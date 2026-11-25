@@ -7,6 +7,7 @@ import { GEN_HORSES } from './horses.gen.js';
 import { GEN_GOLD, type GoldData } from './gold.gen.js';
 import { EXTRA_GOLD, EXCLUDED_GOLD_IDS } from './gold-extra.js';
 import { EXTRA_ITEMS } from './extra-items.js';
+import { VUHON_ITEMS } from './vuhon-items.gen.js';
 import { XIAOYAO_ITEMS } from './xiaoyao-items.gen.js';
 import { BOOK_ITEMS, CANKHON_RING, TOKEN_ITEM, TOWN_PORTAL_ITEM, type BookEffect } from './books.js';
 import { ELIXIR_ITEMS, type ExpElixirEffect } from './elixirs.js';
@@ -72,7 +73,7 @@ const HORSE_ITEMS: ItemDef[] = GEN_HORSES.map(h => ({
 }));
 
 export const ITEMS: Record<string, ItemDef> = Object.fromEntries(
-  [...GEN_ITEMS, ...EXTRA_ITEMS, ...XIAOYAO_ITEMS, ...HORSE_ITEMS, ...GEN_GOLD.filter(it => !EXCLUDED_GOLD_IDS.has(it.id)), ...EXTRA_GOLD, ...MANTLE_ITEMS, ...ELIXIR_ITEMS, ...BOOK_ITEMS, ...TK_ALL_ITEMS, TOKEN_ITEM, CANKHON_RING, TOWN_PORTAL_ITEM].map(it => [it.id, it]),
+  [...GEN_ITEMS, ...EXTRA_ITEMS, ...VUHON_ITEMS, ...XIAOYAO_ITEMS, ...HORSE_ITEMS, ...GEN_GOLD.filter(it => !EXCLUDED_GOLD_IDS.has(it.id)), ...EXTRA_GOLD, ...MANTLE_ITEMS, ...ELIXIR_ITEMS, ...BOOK_ITEMS, ...TK_ALL_ITEMS, TOKEN_ITEM, CANKHON_RING, TOWN_PORTAL_ITEM].map(it => [it.id, it]),
 );
 export const ITEM_LIST: ItemDef[] = Object.values(ITEMS);
 

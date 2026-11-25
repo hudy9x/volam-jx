@@ -21,7 +21,9 @@ export function updatePotions(w: World, sim: Sim): void {
 function pump(sim: Sim, now: number): void {
   const runs = sim.potions;
   if (!runs) return;
-  const lifeMult = 1 + Math.max(0, sim.combat?.bag ? attrOf(sim.combat.bag, 'lifereplenish_p') : 0) / 100;
+  const bag = sim.combat?.bag;
+  const dec = Math.min(90, Math.max(0, bag ? attrOf(bag, 'lifereplenish_dec_p') : 0));
+  const lifeMult = (1 + Math.max(0, bag ? attrOf(bag, 'lifereplenish_p') : 0) / 100) * (1 - dec / 100);
   for (const r of runs) {
     while (r.left > 0 && now >= r.next) {
       if (r.stat === 'hp') sim.hp = Math.min(sim.a.maxHp, sim.hp + Math.round(r.per * lifeMult));

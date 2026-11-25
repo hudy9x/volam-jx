@@ -340,4 +340,44 @@ export const SKILL_OVERRIDES: Record<number, SkillOverride> = {
       seriesdamage_p: [[[1, 15], [20, 50], [21, 52]], null, null],
     },
   },
+
+  // Vũ Hồn: khóa kỹ năng cấp 180 (Tận Trung Báo Quốc #1986), bỏ trễ WaitTime (wait: 0) & cân bằng sát thương/bất tử về mặt bằng 12 phái
+  1733: { wait: 0 },
+  1734: { wait: 0 },
+  1963: { wait: 0 },
+  1965: { wait: 0 },
+  1967: { wait: 0 },
+  1970: { wait: 0 },
+  1977: { wait: 0 },
+  1978: { wait: 0 },
+  1979: { wait: 0 },
+  1981: { wait: 0 },
+  1983: { wait: 0 },
+  1986: { inactive: true, reqLevel: 180 },
+  1982: {
+    maxLevel: 30,
+    attrs: {
+      lock_life: [[[1, 100], [20, 1500], [30, 2200]], [[1, 18], [20, 45], [30, 54]], [[1, 1], [30, 1]]],
+      skill_enhance: [[[1, 3], [20, 45], [30, 65]], [[1, 18], [20, 45], [30, 54]], null],
+    },
+  },
+  1991: {
+    attrs: {
+      resume_life_p: [[[1, 15], [20, 35], [30, 45]], [[1, 20], [20, 20]], null],
+    },
+  },
+  1985: {
+    wait: 0,
+    attrs: {
+      physicsenhance_p: [[[1, 25], [20, 420], [30, 520]], null, null],
+      firedamage_v: [[[1, 20], [20, 360], [30, 480]], null, [[1, 20], [20, 360], [30, 480]]],
+    },
+  },
+  1969: {
+    wait: 0,
+    attrs: {
+      physicsenhance_p: [[[1, 40], [20, 460], [30, 560]], null, null],
+      firedamage_v: [[[1, 20], [20, 420], [30, 560]], null, [[1, 20], [20, 420], [30, 560]]],
+    },
+  },
 };

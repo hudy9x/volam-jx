@@ -3,7 +3,7 @@
 // how a skill plays.
 import { eventFromLevel, eventSkill, shownEvents } from './events.js';
 import { attr } from './formula.js';
-import { skillRange } from './info.js';
+import { skillRange, specialPointLabel } from './info.js';
 import { skillActionMs, skillResourceCost } from './casting.js';
 import { getSkill, tuningOf } from './registry.js';
 import type { SkillDef } from './types.js';
@@ -52,8 +52,15 @@ const DAMAGE_HIDDEN = new Set(['ignoredefense_p', 'magicdamage_v', 'seriesdamage
 /** Shown on their own line. */
 const OWN_LINE = new Set(['skill_cost_v', 'skill_costtype_v', 'skill_attackradius', 'seriesdamage_p']);
 
-/** Extra school/branch headers not present in SHXT magicdesc.gen.ts (Tiêu Dao 1301..1306). */
+/** Extra school/branch headers not present in SHXT magicdesc.gen.ts (Vũ Hồn 1011..1017, Tiêu Dao 1301..1306). */
 const EXTRA_ATTRIB_TEXT: Record<string, string> = {
+  1011: 'Võ công lưu phái: Đao pháp (Ngoại công)',
+  1012: 'Võ công lưu phái: Thuẫn pháp (Ngoại công)',
+  1013: 'Võ công lưu phái: Đao pháp (Hỗ trợ)',
+  1014: 'Võ công lưu phái: Thuẫn pháp (Hỗ trợ)',
+  1015: 'Võ công lưu phái: Thuẫn pháp (Bị động)',
+  1016: 'Võ công lưu phái: Đao pháp (Bị động)',
+  1017: 'Võ công lưu phái: Hỗ trợ - bị động',
   1301: 'Võ công lưu phái: Kiếm pháp (Ngoại công)',
   1302: 'Võ công lưu phái: Cầm pháp (Nội công)',
   1303: 'Võ công lưu phái: Kiếm pháp (Hỗ trợ)',
@@ -75,6 +82,17 @@ const EXTRA_DESC: Record<string, string> = {
   me2waterdamage_p: 'Tăng sát thương lên hệ Thủy: <color=orange>#d1+%<color>',
   water2medamage_p: 'Giảm sát thương từ hệ Thủy: <color=orange>#d1+%<color>',
   anti_block_rate: 'Bỏ qua tỉ lệ đỡ đòn: <color=orange>#d1+%<color>',
+  block_rate: 'Xác suất đỡ đòn: <color=orange>#d1+%<color>',
+  lock_life: 'Sinh lực không tụt dưới <color=orange>#d1-<color> trong <color=orange>#f2- giây<color>',
+  lifereplenish_dec_p: 'Giảm hiệu quả hồi sinh lực: <color=orange>#d1-%<color>, duy trì <color=orange>#f2- giây<color>',
+  anti_do_hurt_p: 'Kháng thọ thương: <color=orange>#d1+%<color>',
+  anti_do_stun_p: 'Kháng choáng: <color=orange>#d1+%<color>',
+  skill_enhance: 'Sát thương kỹ năng: <color=orange>#d1+%<color>',
+  me2metaldamage_p: 'Tăng sát thương lên hệ Kim: <color=orange>#d1+%<color>',
+  metal2medamage_p: 'Giảm sát thương từ hệ Kim: <color=orange>#d1+%<color>',
+  resume_life_p: 'Hồi phục lập tức <color=orange>#d1-%<color> sinh lực tối đa',
+  cast_when_buff_removed: 'Khi kết thúc trạng thái tự kích hoạt <color=water>#l1-<color>',
+  reset_bufftime: 'Làm mới thời gian duy trì <color=water>#l1-<color>',
   unravel_effect: 'Hóa giải hiệu ứng bất lợi: <color=orange>#d1+<color>',
   staticmagicshield_p: 'Hộ thuẫn hấp thụ sát thương bằng <color=orange>#d1-%<color> nội lực tối đa, duy trì <color=orange>#f2- giây<color>',
   missle_hitcount: 'Số lần tấn công / mục tiêu tối đa: <color=orange>#d1-<color>',
@@ -200,9 +218,17 @@ export function describeAttr(skill: SkillDef, name: string, level: number): TipL
       ];
     }
   }
-  if (name === 'autocastskill' && Math.floor(v[0] / 256) === 2117) {
+  if (name === 'special_point_base') {
+    return richText(`Tối đa tích lũy: <color=orange>${v[2]} tầng [${specialPointLabel(skill.id)}]<color>`);
+  }
+  if (name === 'cost_sp') {
+    return richText(`<color=orange>Điều kiện thi triển: <color><color=yellow>${v[2]} tầng [${specialPointLabel(skill.id)}]<color>`);
+  }
+  if (name === 'autocastskill' && (Math.floor(v[0] / 256) === 2117 || Math.floor(v[0] / 256) === 1989)) {
+    const subId = Math.floor(v[0] / 256);
     const sec = Math.max(1, Math.floor(Math.floor(v[2] / 256) / 18));
-    return richText(`Mỗi <color=orange>${sec} giây<color> tự động nhận <color=orange>1 tầng [Âm Luật]<color>`);
+    const gain = subId === 1989 ? 2 : 1;
+    return richText(`Mỗi <color=orange>${sec} giây<color> tự động nhận <color=orange>${gain} tầng [${specialPointLabel(subId)}]<color>`);
   }
   if (name === 'autoreplyskill' || name === 'autoattackskill' || name === 'autorescueskill' || name === 'autodeathskill') {
     const subId = Math.floor(v[0] / 256);

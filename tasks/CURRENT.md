@@ -1,3 +1,26 @@
+## 2026-11-25 · Tool Bot: Chọn nhanh nhân vật cân đối theo môn phái
+
+- **USER yêu cầu:** bổ sung tính năng chọn nhanh theo tỉ lệ cân đối giữa các môn phái trong tool Bot (mặc định bật, chia phần dư ngẫu nhiên giữa các phái).
+- **Thay đổi:**
+  - `packages/shared/src/bots/index.ts`: thêm `selectBotsBalanced(bots, count, rand)` gom theo `faction`, xáo ngẫu nhiên thứ tự phái và bot trong từng phái (Fisher–Yates), rồi chia vòng (round-robin) cho đến khi đủ số lượng.
+  - `tools/bots/ui/BotPanel.ts`, `tools/bots/ui/botPanel.css`: thêm checkbox **Cân đối theo phái** (`#bl-balance`, mặc định `checked`) trong thanh **Chọn nhanh**; cập nhật `selectCount()` dùng `selectBotsBalanced` khi bật (hoặc `slice` từ trên xuống khi tắt) và hiển thị số phái / mật độ bot mỗi phái; căn vùng bấm checkbox `≥ 44px`.
+  - `tests/bot-roster.test.ts`, `tools/bots/README.md`: bổ sung test kiểm chứng `selectBotsBalanced` (20 bot đủ 12 phái có `xiaoyao`, 24 bot mỗi phái 2, phái thiếu bot, biên `0`/`-5`/rỗng/vượt tổng, và 2 seed khác nhau cho kết quả khác nhau) và cập nhật hướng dẫn sử dụng.
+- **Kiểm tra:** `npx tsc -p packages/shared && npx tsc -p tools/bots` (0 lỗi), `git diff --check` đạt. (Lưu ý: `npm run typecheck` có 1 lỗi sẵn có ở `apps/client/src/game/audio/fxSounds.ts:5`; `npm run test:bots` có 3 lỗi sẵn có gồm `tests/bot-roster.test.ts:15` do `FACTIONS` mới thêm `vuhontang` chưa có bot trong roster). Chưa commit/push.
+
+## 2026-11-25 · Tích hợp môn phái Vũ Hồn (`vuhontang`) theo kiến trúc overlay tách biệt (đã commit)
+
+- **USER yêu cầu:** đọc `/Users/hudy/ws/volam-3005/documents/vu-hon.md` và triển khai thêm môn phái **Vũ Hồn (`vuhontang`)** vào `jx-system-online`.
+- **Thay đổi:**
+  - **Generator & Assets (`gen:vuhon`):** thêm `apps/client/tools/gen-vuhon.ts` và script `"gen:vuhon"` trong `apps/client/package.json` đọc trực tiếp `volam-3005/Client/data/updatejx15.pak`, `Settings/*` và `Server/script/skill/wuhuntang.lua`, sinh tách biệt: `packages/shared/src/skills/factions/vuhontang/{skills.gen.ts,missiles.gen.ts,tuning.ts,index.ts}` (32 kỹ năng, 14 missile, override 16 hướng `M523`/`M527`, căn giữa pivot `M529`), `packages/shared/src/items/vuhon-items.gen.ts` (`melee-7-1..10` Đao Thuẫn & `melee-8-1..10` Thuẫn Đao kèm 5 icon `obj-shield01..05.webp`), `apps/client/src/game/fx/vuhon-fx.gen.ts` (35 FX, hỗ trợ multi-page WebP cho `Status 234`), `apps/client/src/art/jx/vuhon.gen.ts` (1.206 sheet `SwordShieldW*`/`ShieldSwordW*`, ngoại trang `156..160`, vũ khí `235..246`), và `apps/client/src/game/audio/vuhon-sounds.gen.ts`.
+  - **Đăng ký phái, vũ khí & HKMP:** cập nhật `packages/shared/src/characters/{factions.ts,starter.ts,suggest.ts}`, `packages/shared/src/combat/rules.ts` (`vuhontang: 'evil'`), `packages/shared/src/skills/core/{types.ts,info.ts}` (`WEAPON_NAMES` 7/8, `weaponTypeOf`, `HAND_WEAPONS`/`SWING_ON_FOOT`, `specialPointLabel`), `packages/shared/src/formulas/combat.ts` (`weaponClass` ánh xạ `7→11`, `8→12` và `CLASS_BOUND` thêm `11, 12`), `packages/shared/src/skills/index.ts`, `packages/shared/src/items/items.ts`, bổ sung 4 bộ HKMP Vũ Hồn (`suite 33..36` Nam/Nữ, kèm hút nội lực `stealmanaenhance_p` 5–8%) trong `packages/shared/src/items/gold-extra.ts`, và cân bằng thông số + đặt `wait: 0` cho toàn bộ chiêu chủ động Vũ Hồn trong `packages/shared/src/skills/common/skill-overrides.ts` (khóa kỹ năng 180 `#1986`).
+  - **Engine combat & Tài nguyên `[Nộ]`:**
+    - `packages/shared/src/skills/core/category.ts`: sửa regex `SKILL_ATTR` không loại trừ `skill_enhance`, thêm label trạng thái Vũ Hồn, giải mã bit `1 << 24` trong `triggersOf`.
+    - `packages/shared/src/skills/core/describe.ts`, `SkillEngine.ts`, `apps/client/src/ui/hud/{vitals.ts,status.ts}`: hiển thị `[Nộ]` cho Vũ Hồn (và `[Âm Luật]` cho Tiêu Dao), hỗ trợ `autoreplyskill` từ buff chủ động đang active (`1971 → 1973`).
+    - `packages/shared/src/status/states.ts`, `apps/server/src/world/systems/{status.ts,combat.ts,potions.ts}`, `apps/server/src/world/players.ts`, `packages/shared/src/formulas/{damage.ts,effects/hurt.ts}`: cài `lock_life`, `cast_when_buff_removed` + `resume_life_p` (`1982 → 1991` theo cấp `1984`), `reset_bufftime` (`1985 → 1988`), `lifereplenish_dec_p`, `block_rate`/`anti_block_rate`, `anti_do_hurt_p`, `me2metaldamage_p`/`metal2medamage_p`.
+  - **Client Renderer & FX:** cập nhật `apps/client/src/art/jx/index.ts` (gộp `VUHON_*`, fallback trang phục thường sang bộ Vũ Hồn `156` cho `SwordShieldW*`/`ShieldSwordW*`), `apps/client/src/game/fx/SkillFx.ts`, `apps/client/src/game/audio/fxSounds.ts`.
+  - **Tài liệu & Kiểm thử:** thêm `docs/vu-hon.md` và `tests/vuhon.test.ts`.
+- **Kiểm tra:** `node --import tsx --test tests/vuhon.test.ts tests/xiaoyao.test.ts tests/damage-floor-and-skillbar-swap.test.ts` (**21/21 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` đạt. Đã commit trên `main`, chưa push.
+
 ## 2026-11-25 · Phím chức năng `1–9`: phân loại chiêu thức, không đưa buff/bị động/vòng sáng lên tay trái & kích hoạt ngay (đã commit)
 
 - **USER yêu cầu:** khắc phục 2 vấn đề của phím tắt `1–9` (và chạm ô `1–9` trên Quickbar): (1) không đưa chiêu bị động / trấn phái dạng buff / hỗ trợ / vòng sáng vào ô chuột trái (`left`), và (2) khi bấm `1–9` phải kích hoạt chiêu thức ngay (chọn phương án **1A + 2A**).

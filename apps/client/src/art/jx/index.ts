@@ -3,6 +3,7 @@ import {
   JX_ASSOC, JX_FOOT, JX_PARTS, JX_SHADOWS, JX_SHEETS, JX_SORT, NPC_SHADOWS, NPC_SHEETS, type AssocKey, type NpcAction, type Sx,
 } from './data.gen';
 import { XIAOYAO_ASSOC, XIAOYAO_PARTS, XIAOYAO_SHADOWS, XIAOYAO_SHEETS, XIAOYAO_SORT } from './xiaoyao.gen';
+import { VUHON_ASSOC, VUHON_PARTS, VUHON_SHADOWS, VUHON_SHEETS, VUHON_SORT } from './vuhon.gen';
 import { MANTLE_PARTS, MANTLE_SHEETS } from './mantles.gen';
 import { assetUrl } from '../assets';
 
@@ -47,8 +48,8 @@ export interface Pose {
 
 /** Part id given to shadow layers (not a paper-doll part). */
 export const SHADOW_PART = -1;
-const sheetMeta = (key: string): readonly number[] | undefined => JX_SHEETS[key] ?? XIAOYAO_SHEETS[key];
-const assocOf = (sx: Sx, weapon: number) => JX_ASSOC[sx][weapon] ?? XIAOYAO_ASSOC[sx][weapon];
+const sheetMeta = (key: string): readonly number[] | undefined => JX_SHEETS[key] ?? XIAOYAO_SHEETS[key] ?? VUHON_SHEETS[key];
+const assocOf = (sx: Sx, weapon: number) => JX_ASSOC[sx][weapon] ?? XIAOYAO_ASSOC[sx][weapon] ?? VUHON_ASSOC[sx][weapon];
 const shadowLayer = (key: string | undefined): Layer | undefined => {
   const meta = key ? sheetMeta(key) : undefined;
   return key && meta ? { part: SHADOW_PART, key, meta } : undefined;
@@ -82,15 +83,21 @@ export function poseFor(look: Look, key: AssocKey): Pose | null {
   if (action) {
     const layers: Layer[] = [];
     const isGuqin = action.startsWith('GuqinW');
+    const isVuhon = action.startsWith('SwordShieldW') || action.startsWith('ShieldSwordW');
     for (const [partStr, rows] of Object.entries(JX_PARTS[look.sx])) {
       const part = Number(partStr);
       const slot = PART_SLOT[part];
       const row = look[slot];
       const xyPart = XIAOYAO_PARTS[look.sx][part];
-      let sheet = row >= 0 ? (rows[row]?.[action] ?? xyPart?.[row]?.[action]) : undefined;
-      // Original volam-3005 npcres tables fall back all outfits to Xiaoyao default row (161) for GuqinW* actions.
+      const vhPart = VUHON_PARTS[look.sx][part];
+      let sheet = row >= 0 ? (rows[row]?.[action] ?? xyPart?.[row]?.[action] ?? vhPart?.[row]?.[action]) : undefined;
+      // Original volam-3005 npcres tables fall back all outfits to Xiaoyao default row (161) for GuqinW* actions,
+      // and to Vũ Hồn default row (156) for SwordShieldW* / ShieldSwordW* actions.
       if (!sheet && isGuqin && (slot === 'helm' || slot === 'armor')) {
         sheet = xyPart?.[161]?.[action];
+      }
+      if (!sheet && isVuhon && (slot === 'helm' || slot === 'armor')) {
+        sheet = vhPart?.[156]?.[action];
       }
       const meta = sheet ? sheetMeta(sheet) : undefined;
       if (sheet && meta) layers.push({ part, key: sheet, meta });
@@ -102,7 +109,7 @@ export function poseFor(look: Look, key: AssocKey): Pose | null {
       if (mKey && mMeta) layers.push({ part: 16, key: mKey, meta: mMeta });
     }
     const body = layers.find(l => l.part === BODY);
-    const shadowKey = JX_SHADOWS[look.sx][action] ?? XIAOYAO_SHADOWS[look.sx][action];
+    const shadowKey = JX_SHADOWS[look.sx][action] ?? XIAOYAO_SHADOWS[look.sx][action] ?? VUHON_SHADOWS[look.sx][action];
     if (body) pose = { action, layers, body, shadow: shadowLayer(shadowKey) };
   }
   poseCache.set(cacheKey, pose);
@@ -115,7 +122,7 @@ export function poseFor(look: Look, key: AssocKey): Pose | null {
  * (direction * frames per direction + frame).
  */
 export function drawOrder(sx: Sx, pose: Pose, dir: number, frame: number): number[] {
-  const table = JX_SORT[sx][pose.action] ?? XIAOYAO_SORT[sx][pose.action];
+  const table = JX_SORT[sx][pose.action] ?? XIAOYAO_SORT[sx][pose.action] ?? VUHON_SORT[sx][pose.action];
   const def = JX_SORT[sx].DEFAULT;
   const [, , , , perDir, dirs] = pose.body.meta;
   const row = spriteRow(dir, dirs);

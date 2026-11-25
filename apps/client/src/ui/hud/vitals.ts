@@ -1,4 +1,4 @@
-import { ELEMENT_NAMES, portraitFaction, type Element, type FactionDef, type Gender } from '@vltk/shared';
+import { ELEMENT_NAMES, portraitFaction, specialPointLabel, type Element, type FactionDef, type Gender } from '@vltk/shared';
 import type { ActorState } from '../../state/actor';
 import { $, mount } from '../kit/dom';
 import './vitals.css';
@@ -15,7 +15,7 @@ const HTML = `
     <div class="vbar mp" title="Nội lực"><i id="hud-mp"></i><span id="hud-mp-text"></span></div>
     <div class="vbar exp" id="hud-exp-bar" title="Kinh nghiệm"><i id="hud-exp"></i><span id="hud-exp-text"></span></div>
   </div>
-  <div class="hud-sp" id="hud-sp" title="Âm Luật" hidden>Âm Luật <strong id="hud-sp-text">0/0</strong></div>
+  <div class="hud-sp" id="hud-sp" title="Tài nguyên môn phái" hidden><span id="hud-sp-label">Âm Luật</span> <strong id="hud-sp-text">0/0</strong></div>
   <button type="button" id="hud-rank" title="Bảng xếp hạng">Hạng <span>BXH</span></button>
 </div>`;
 
@@ -26,8 +26,12 @@ export class Vitals {
     $('hud-rank').addEventListener('click', openRankings);
   }
 
+  private spLabel = 'Âm Luật';
+
   /** Name, faction (or hệ before joining) · level, portrait; again whenever level / faction change. */
   setCharacter(actor: ActorState, faction: FactionDef | undefined, series?: Element): void {
+    this.spLabel = specialPointLabel(actor.faction);
+    $('hud-sp-label').textContent = this.spLabel;
     $('hud-name').textContent = actor.name;
     $('hud-level').textContent = String(actor.level);
     const who = faction?.name ?? (series ? `Hệ ${ELEMENT_NAMES[series]}` : '');
@@ -64,6 +68,6 @@ export class Vitals {
     if (spMax <= 0) { el.hidden = true; return; }
     el.hidden = false;
     $('hud-sp-text').textContent = `${sp}/${spMax}`;
-    el.title = `Âm Luật: ${sp} / ${spMax} tầng`;
+    el.title = `${this.spLabel}: ${sp} / ${spMax} tầng`;
   }
 }

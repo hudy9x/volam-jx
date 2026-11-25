@@ -1,7 +1,7 @@
-import { applyState, attr, attrOf, expireStates as expire, getSkill, staticShieldPool, type StateApply } from '@vltk/shared';
+import { applyState, attr, attrOf, expireStatesWithRemoved, getSkill, stateDurationMs, staticShieldPool, type StateApply } from '@vltk/shared';
 import type { Sim } from '../entity.js';
 import type { World } from '../World.js';
-import { syncStates } from './sync.js';
+import { syncStates, syncVitals } from './sync.js';
 import { refreshStats } from '../progress.js';
 import { clearEffects, combatOf, refreshMonsterCombat, refreshMoveScale } from './effects.js';
 
@@ -74,6 +74,18 @@ export function addState(w: World, sim: Sim, st: StateApply & { reflected?: bool
     const pool = staticShieldPool(sim.a.maxMp, sim.a.maxHp, shieldAttr[0]);
     sim.shieldHp = Math.max(sim.shieldHp ?? 0, pool);
   }
+  // Hồi sinh lực tức thì theo % MaxHP (vd. 1991 Trung Vũ Lưu Phong BUFF).
+  const resumePct = s ? attr(s, 'resume_life_p', st.level ?? 1)?.[0] ?? 0 : 0;
+  if (resumePct > 0 && sim.a.maxHp > 0 && !sim.tkTowerTier) {
+    const gain = Math.floor((sim.a.maxHp * resumePct) / 100);
+    if (gain > 0) {
+      const before = sim.hp;
+      sim.hp = Math.min(sim.a.maxHp, sim.hp + gain);
+      const actual = Math.floor(sim.hp - before);
+      if (actual > 0) w.events.push({ t: 'heal', id: sim.id, v: actual });
+      syncVitals(sim);
+    }
+  }
   syncStates(sim);
   statesChanged(w, sim);
 }
@@ -104,9 +116,22 @@ export function clearStates(sim: Sim): void {
 }
 
 export function expireStates(w: World, sim: Sim): void {
-  if (!expire(sim.states, w.now)) return;
+  const { changed, removed } = expireStatesWithRemoved(sim.states, w.now);
+  if (!changed) return;
   if (!hasStaticShield(sim)) sim.shieldHp = 0;
   if (!hasRandMove(sim)) { sim.randMoveOrigin = undefined; sim.randMoveAt = undefined; }
   syncStates(sim);
   statesChanged(w, sim);
+  for (const r of removed) {
+    const s = getSkill(r.id);
+    const castAttr = s ? attr(s, 'cast_when_buff_removed', r.level) : null;
+    if (!castAttr || castAttr[0] <= 0) continue;
+    const sub = getSkill(castAttr[0]);
+    if (!sub) continue;
+    const srcSkillId = castAttr[2];
+    const subLv = srcSkillId > 0 ? (sim.skills.get(srcSkillId) ?? 0) : r.level;
+    if (subLv <= 0) continue;
+    const ms = Math.max(1000, stateDurationMs(sub, subLv));
+    addState(w, sim, { skill: sub.id, kind: 'buff', ms, by: sim.id, level: subLv });
+  }
 }

@@ -158,6 +158,8 @@ export function resolveHit(parts: DamageParts, ctx: HitContext, rng: () => numbe
     const ignore = (attr(skill, 'ignoredefense_p', level)?.[0] ?? 0) + attrOf(a.bag, 'ignoredefense_p');
     if (rng() * 100 >= hitChance(ar, t.def, ignore)) { out.miss = true; return out; }
   }
+  const blockPct = Math.max(0, attrOf(t.bag, 'block_rate') - attrOf(a.bag, 'anti_block_rate'));
+  if (blockPct > 0 && rng() * 100 < Math.min(80, blockPct)) { out.miss = true; return out; }
   const critPct = (attr(skill, 'deadlystrike_p', level)?.[0] ?? 0) + attrOf(a.bag, 'deadlystrikeenhance_p') + attrOf(a.bag, 'deadlystrike_p');
   out.crit = rng() * 100 < Math.min(CRIT.maxCritPct, critPct);
   const heavyPct = attrOf(a.bag, 'enhancehit_rate') - attrOf(t.bag, 'anti_enhancehit_rate');
@@ -192,6 +194,14 @@ export function resolveHit(parts: DamageParts, ctx: HitContext, rng: () => numbe
   if (a.series === 'thuy') {
     const fromWater = attrOf(t.bag, 'water2medamage_p');
     if (fromWater > 0) dmg *= Math.max(0.2, 1 - fromWater / 100);
+  }
+  if (t.series === 'kim') {
+    const vsMetal = attrOf(a.bag, 'me2metaldamage_p');
+    if (vsMetal !== 0) dmg *= Math.max(0.1, 1 + vsMetal / 100);
+  }
+  if (a.series === 'kim') {
+    const fromMetal = attrOf(t.bag, 'metal2medamage_p');
+    if (fromMetal > 0) dmg *= Math.max(0.2, 1 - fromMetal / 100);
   }
   if (ctx.pvp) dmg *= pvpScale;
   out.dmg = dmg > 0 ? Math.max(1, Math.floor(dmg)) : 0;

@@ -72,16 +72,27 @@ export function applyState(states: ActiveStates, st: StateApply, now: number): b
   return fresh;
 }
 
-/** Drop the states (and attributes) that have ended; true when something changed. */
-export function expireStates(states: ActiveStates, now: number): boolean {
+/** Drop the states (and attributes) that have ended; returns removed state `{ id, level }` pairs. */
+export function expireStatesWithRemoved(states: ActiveStates, now: number): { changed: boolean; removed: Array<{ id: number; level: number }> } {
   let changed = false;
+  const removed: Array<{ id: number; level: number }> = [];
   for (const [id, st] of states) {
-    if (st.until > 0 && st.until <= now) { states.delete(id); changed = true; continue; }
+    if (st.until > 0 && st.until <= now) {
+      states.delete(id);
+      removed.push({ id, level: st.level });
+      changed = true;
+      continue;
+    }
     const before = st.attrs.length;
     st.attrs = st.attrs.filter(a => a.until === 0 || a.until > now);
     if (st.attrs.length !== before) changed = true;
   }
-  return changed;
+  return { changed, removed };
+}
+
+/** Drop the states (and attributes) that have ended; true when something changed. */
+export function expireStates(states: ActiveStates, now: number): boolean {
+  return expireStatesWithRemoved(states, now).changed;
 }
 
 /** Sum of the attributes of every active state (weaponType: addphysicsdamage_p only for the matching weapon). */

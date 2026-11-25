@@ -16,7 +16,7 @@ export type Camp = 'new' | 'justice' | 'balance' | 'evil' | 'free';
 export const FACTION_CAMPS: Record<string, Camp> = {
   shaolin: 'justice', emei: 'justice', gaibang: 'justice', wudang: 'justice',
   tianwang: 'balance', tangmen: 'balance', cuiyan: 'balance', kunlun: 'balance', huashan: 'balance', xiaoyao: 'balance',
-  wudu: 'evil', tianren: 'evil',
+  wudu: 'evil', tianren: 'evil', vuhontang: 'evil',
 };
 export const campOf = (faction: string, graduated = false): Camp =>
   graduated && faction ? 'free' : (FACTION_CAMPS[faction] ?? 'new');

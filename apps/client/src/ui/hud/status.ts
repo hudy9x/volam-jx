@@ -1,4 +1,4 @@
-import { SKILL_CATEGORY_NAMES, SkillStyle, TK_ALL_ITEMS, getSkill, skillCategory, stateLines, weaponOk, type ItemDef } from '@vltk/shared';
+import { SKILL_CATEGORY_NAMES, SkillStyle, TK_ALL_ITEMS, getSkill, skillCategory, specialPointLabel, stateLines, weaponOk, type ItemDef } from '@vltk/shared';
 import type { ActorState } from '../../state/actor';
 import { progress } from '../../state/progress';
 import { skillbar } from '../../state/skillbar';
@@ -83,7 +83,7 @@ export class StatusIcons {
         }
         const lines = [
           `${s.name} · Bị động (cấp ${lv})`,
-          ...(hasSp && spMax > 0 ? [`Âm Luật hiện có: ${sp} / ${spMax} tầng`] : []),
+          ...(hasSp && spMax > 0 ? [`${specialPointLabel(s.id)} hiện có: ${sp} / ${spMax} tầng`] : []),
           ...stateLines(s, lv),
         ];
         el.title = lines.join('\n');

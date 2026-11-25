@@ -45,11 +45,13 @@ const SKILL_OWN = /^(skill_|missle_|addskilldamage|addskillexp)/;
  * 4 chùy, 5 song đao, 7 ám khí, 9 tay không; other values, e.g. 6 on auras, = any weapon — same reading as jx-web-main).
  */
 export function weaponClass(weaponType: number): number {
+  if (weaponType === 7) return 11;
+  if (weaponType === 8) return 12;
   if (weaponType >= 100) return 7;
   if (weaponType < 0) return 9;
   return weaponType;
 }
-const CLASS_BOUND = new Set([0, 1, 2, 3, 4, 5, 7, 9]);
+const CLASS_BOUND = new Set([0, 1, 2, 3, 4, 5, 7, 9, 11, 12]);
 export const boostsWeapon = (p3: number, weaponType: number) => !CLASS_BOUND.has(p3) || p3 === weaponClass(weaponType);
 
 /** Add one attribute of a skill (passive / state) to a bag, honouring the weapon class of addphysicsdamage_p. */

@@ -77,6 +77,12 @@ const CATALOG: Record<string, { shared: number[]; routes: SkillRoute[] }> = {
       { id: 'guqin', name: 'Tiêu Dao Cầm (Nội công)', damageKind: 'internal', skills: [2137, 2136, 2116, 2138, 2140, 2121, 2122] },
     ],
   },
+  vuhontang: {
+    shared: [1982], routes: [
+      { id: 'blade', name: 'Vũ Hồn Đao (Ngoại công)', damageKind: 'external', skills: [1975, 1734, 1976, 1977, 1979, 1980, 1981] },
+      { id: 'shield', name: 'Vũ Hồn Thuẫn (Ngoại công)', damageKind: 'external', skills: [1964, 1733, 1976, 1965, 1963, 1980, 1971] },
+    ],
+  },
 };
 
 type Weights = Record<Potential, number>;

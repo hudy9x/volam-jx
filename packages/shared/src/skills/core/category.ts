@@ -17,7 +17,7 @@ const DAMAGE_ATTRS = new Set([
   'physicsenhance_p', 'physicsdamage_v', 'colddamage_v', 'firedamage_v', 'lightingdamage_v', 'lightingdamage_p', 'poisondamage_v', 'magicdamage_v',
 ]);
 /** Attributes about the skill itself, never a state. */
-const SKILL_ATTR = /^(skill_|missle_|addskill|deadlystrike_p$|attackrating_p$|seriesdamage_p$|ignoredefense_p$|auto\w*skill$|cost_sp$|special_point_)/;
+const SKILL_ATTR = /^(skill_(?!enhance$)|missle_|addskill|deadlystrike_p$|attackrating_p$|seriesdamage_p$|ignoredefense_p$|auto\w*skill$|cost_sp$|special_point_)/;
 
 /** Names of the state attributes the prototype shows (others show their original key). */
 const STATE_LABELS: Record<string, string> = {
@@ -35,6 +35,10 @@ const STATE_LABELS: Record<string, string> = {
   invincibility: 'Bất tử', hidebodyunlock: 'Không thể bị chọn', frozen_action: 'Định thân', forbit_attack: 'Cấm công',
   unravel_effect: 'Hóa giải hiệu ứng', me2waterdamage_p: 'Tăng sát thương lên hệ Thủy',
   water2medamage_p: 'Giảm sát thương từ hệ Thủy', anti_block_rate: 'Bỏ qua đỡ đòn',
+  lock_life: 'Khóa sàn sinh lực', lifereplenish_dec_p: 'Giảm hồi sinh lực',
+  block_rate: 'Xác suất đỡ đòn', anti_do_hurt_p: 'Kháng thọ thương', anti_do_stun_p: 'Kháng choáng',
+  skill_enhance: 'Tăng sát thương kỹ năng', me2metaldamage_p: 'Tăng sát thương lên hệ Kim',
+  metal2medamage_p: 'Giảm sát thương từ hệ Kim', resume_life_p: 'Hồi sinh lực tức thì',
 };
 
 export const stateLabel = (name: string) => STATE_LABELS[name] ?? name;
@@ -116,9 +120,10 @@ export function triggersOf(s: SkillDef, level: number): Trigger[] {
     if (!curves?.[0]) continue;
     const a = Math.floor(link(level, curves[0]));
     const c = curves[2] ? Math.floor(link(level, curves[2])) : 100;
-    const skill = Math.floor(a / 256);
+    const raw = a & 0xffffff;
+    const skill = Math.floor(raw / 256);
     if (!getSkill(skill)) continue;
-    out.push({ kind, skill, level: Math.max(1, a % 256), chance: Math.min(100, c % 256 || 100), cooldownMs: Math.floor(c / 256) * JX_TICK_MS });
+    out.push({ kind, skill, level: Math.max(1, raw % 256), chance: Math.min(100, c % 256 || 100), cooldownMs: Math.floor(c / 256) * JX_TICK_MS });
   }
   return out;
 }

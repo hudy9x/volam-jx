@@ -6,7 +6,7 @@ import {
 } from '../core/category.js';
 import { eventSkill, type SkillEventKind } from '../core/events.js';
 import { attr, attr1 } from '../core/formula.js';
-import { castAnim, cellRadius, isCastable, weaponName, weaponOk } from '../core/info.js';
+import { castAnim, cellRadius, isCastable, specialPointLabel, weaponName, weaponOk } from '../core/info.js';
 import { canPaySkillCost, skillActionMs, skillResourceCost } from '../core/casting.js';
 import { getMissile, getSkill, tuningOf } from '../core/registry.js';
 import { AURA_PULSE_MS, AURA_STATE_MS, CELL, DAMAGE_SCALE, MAX_EVENT_DEPTH, MIN_CAST_MS } from '../core/tuning.js';
@@ -175,7 +175,7 @@ export class SkillEngine {
       }
       const needSp = cost.sp ?? 0;
       if (needSp > 0 && (c.sp ?? 0) < needSp) {
-        return `Cần ${needSp} tầng Âm Luật (hiện có ${c.sp ?? 0}).`;
+        return `Cần ${needSp} tầng ${specialPointLabel(id)} (hiện có ${c.sp ?? 0}).`;
       }
     } // monsters cast for free
     return null;
@@ -810,16 +810,27 @@ export class SkillEngine {
     }
   }
 
-  /** Fire `c`'s passive skills of this kind (chance + cooldown from the data) at `other`. */
+  /** Fire `c`'s passive skills (and active buff `autoreplyskill` states like 1971) of this kind at `other`. */
   private trigger(c: Combatant, kind: TriggerKind, other: Combatant | undefined): void {
     const now = this.port.now();
+    const sources: Array<{ skill: SkillDef; level: number }> = [];
     for (const [id, rawLevel] of c.skills) {
       if (rawLevel <= 0) continue;
       const passive = getSkill(id);
       if (!passive || passive.inactive || !passive.attrs) continue;
       if (kind !== 'death' && passive.style !== SkillStyle.Passive) continue;
       const level = levelOf(c, id) ?? rawLevel;
-      if (level <= 0) continue;
+      if (level > 0) sources.push({ skill: passive, level });
+    }
+    if (kind === 'reply' && c.states) {
+      for (const [id, st] of c.states) {
+        if (st.until > 0 && st.until <= now) continue;
+        const s = getSkill(id);
+        if (!s || s.inactive || s.style === SkillStyle.Passive || !s.attrs?.autoreplyskill) continue;
+        if (st.level > 0) sources.push({ skill: s, level: st.level });
+      }
+    }
+    for (const { skill: passive, level } of sources) {
       for (const tr of triggersOf(passive, level)) {
         if (tr.kind !== kind) continue;
         const key = `${c.id}:${tr.skill}`;

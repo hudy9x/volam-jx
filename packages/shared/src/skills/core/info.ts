@@ -30,8 +30,8 @@ export function maxLevelOf(s: SkillDef): number {
  * côn Attack1 = RangeWCut. Kiếm and chùy keep Magic on foot (kiếm khí / a swing already).
  * Mounted every weapon uses RideCut (Attack1); RideMagic only raises the weapon like a bùa.
  */
-const SWING_ON_FOOT: Record<number, 'attack' | 'attack2'> = { 1: 'attack2', 2: 'attack', 3: 'attack2', 100: 'attack', 101: 'attack', 102: 'attack' };
-const HAND_WEAPONS = new Set([0, 1, 2, 3, 4, 100, 101, 102]);
+const SWING_ON_FOOT: Record<number, 'attack' | 'attack2'> = { 1: 'attack2', 2: 'attack', 3: 'attack2', 7: 'attack', 8: 'attack', 100: 'attack', 101: 'attack', 102: 'attack' };
+const HAND_WEAPONS = new Set([0, 1, 2, 3, 4, 7, 8, 100, 101, 102]);
 
 /**
  * Pose of the caster: 'attack' / 'attack2' (ngoại công) or 'cast' (nội công) — skills.txt CharAnimId = column of the
@@ -108,8 +108,16 @@ export function weaponName(type: number): string {
 export function weaponTypeOf(item: { kind: string; type: number } | undefined): number {
   if (!item) return -1;
   if (item.kind === 'range') return 100 + item.type;
-  if (item.kind === 'melee') return item.type <= 5 ? item.type : -1;
+  if (item.kind === 'melee') return (item.type <= 5 || item.type === 7 || item.type === 8) ? item.type : -1;
   return -1;
+}
+
+const VUHON_SP_SKILLS = new Set([1965, 1976, 1977, 1982, 1989]);
+
+/** Label of faction special resource stacks: `[Nộ]` for Vũ Hồn, `[Âm Luật]` for Tiêu Dao. */
+export function specialPointLabel(factionOrSkillId?: string | number): string {
+  if (typeof factionOrSkillId === 'number') return VUHON_SP_SKILLS.has(factionOrSkillId) ? 'Nộ' : 'Âm Luật';
+  return factionOrSkillId === 'vuhontang' ? 'Nộ' : 'Âm Luật';
 }
 
 

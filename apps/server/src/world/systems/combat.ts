@@ -5,7 +5,9 @@ import {
   combatRulesAt, combatPairRules,
   isTangmenTrapSkill,
   levelOf,
+  attr,
   attrOf,
+  stateDurationMs,
   damageReturn,
   lifeSteal,
   clearSegment,
@@ -29,7 +31,7 @@ import { clearStates } from './status.js';
 import { practice, recordDamage, refreshStats, shareKillExp } from '../progress.js';
 import { applyHitEffects, castTiming, clearEffects, combatOf } from './effects.js';
 import { dropLoot } from './drops.js';
-import { syncVitals } from './sync.js';
+import { syncStates, syncVitals } from './sync.js';
 import { clearEnmity, clearFollow } from '../commands.js';
 
 // Using skills and taking their results. The shared SkillEngine decides what a skill does and how much it hurts
@@ -167,6 +169,13 @@ export function applyHit(w: World, attacker: Sim, target: Sim, hit: HitResult & 
   recordDamage(target, attacker, Math.min(dmg, Math.max(0, target.hp)));
   if (!hit.dot) practice(w, attacker, hit.skill);
   target.hp -= dmg;
+  // Khóa sàn sinh lực (Vũ Mục Di Thư 1982 lock_life): không tụt dưới ngưỡng trong thời gian buff.
+  if (!target.tkTowerTier) {
+    const lockLife = attrOf(targetBag, 'lock_life');
+    if (lockLife > 0 && target.hp < lockLife) {
+      target.hp = Math.min(target.a.maxHp, lockLife);
+    }
+  }
   // Hấp Tinh Yểm (poison2decmana_p, Ngũ Độc 719): độc sát trừ thêm nội lực theo % sát thương độc mỗi tick.
   if (hit.dot && dmg > 0 && target.mp > 0) {
     const decManaPct = attrOf(targetBag, 'poison2decmana_p');
@@ -229,12 +238,30 @@ export function applyHit(w: World, attacker: Sim, target: Sim, hit: HitResult & 
   }
   // Choáng / chậm / độc / co giật of the hit (formulas/effects.ts → systems/effects.ts); Trụ miễn nhiễm khống chế.
   if (hit.effects && !target.tkTowerTier) applyHitEffects(w, attacker, target, hit.effects, hit.skill);
+  // Làm mới thời gian duy trì debuff khi trúng chiêu (Trừ Gian Diệt Nịnh 1985 reset_bufftime -> 1988).
+  if (!hit.dot && hit.skill) {
+    const hitSkill = getSkill(hit.skill);
+    const resetAttr = hitSkill ? attr(hitSkill, 'reset_bufftime', levelOf(attacker, hit.skill) ?? 1) : null;
+    if (resetAttr && resetAttr[0] > 0) {
+      const existing = target.states.get(resetAttr[0]);
+      const targetSub = getSkill(resetAttr[0]);
+      if (existing && targetSub) {
+        const dur = stateDurationMs(targetSub, existing.level);
+        if (dur > 0) {
+          existing.until = w.now + dur;
+          syncStates(target);
+        }
+      }
+    }
+  }
   syncVitals(target);
 }
 
 export function heal(w: World, target: Sim, amount: number): void {
   if (target.dead || target.tkTowerTier) return;
-  const boost = 1 + Math.max(0, attrOf(combatOf(target).bag, 'lifereplenish_p')) / 100;
+  const bag = combatOf(target).bag;
+  const dec = Math.min(90, Math.max(0, attrOf(bag, 'lifereplenish_dec_p')));
+  const boost = (1 + Math.max(0, attrOf(bag, 'lifereplenish_p')) / 100) * (1 - dec / 100);
   const before = target.hp;
   target.hp = Math.min(target.a.maxHp, target.hp + amount * boost);
   const v = Math.round(target.hp - before);
