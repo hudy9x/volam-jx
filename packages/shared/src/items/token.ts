@@ -12,7 +12,7 @@ import type { Gender } from '../characters/factions.js';
 export { TOKEN_ITEM, TOKEN_ITEM_ID, TOWN_PORTAL_ITEM, TOWN_PORTAL_ID } from './books.js';
 
 /** Options; 'faction' / 'gender' reset potential + skill points to their defaults, keep items and level (USER 2026-11-12). */
-export type TokenOp = 'level' | 'exp' | 'skills' | 'money' | 'gold' | 'faction' | 'gender' | 'washPotential' | 'washSkills' | 'ring' | 'graduate' | 'tkAccum' | 'horse150' | 'potionMax';
+export type TokenOp = 'level' | 'exp' | 'skills' | 'money' | 'gold' | 'vanlocMaterials' | 'faction' | 'gender' | 'washPotential' | 'washSkills' | 'ring' | 'graduate' | 'tkAccum' | 'horse150' | 'potionMax';
 
 export const TOKEN = {
   /** "Thăng cấp 150". */
@@ -31,13 +31,17 @@ export const TOKEN = {
   /** Ngũ Hoa Ngọc Lộ Hoàn tối đa 60 lọ. */
   potionId: 'potion-2-5',
   potionMax: 60,
+  /** Nguyên liệu Vân Lộc nhận từ Lệnh bài. */
+  vanlocLenhQty: 10,
+  vanlocThachQty: 50,
 };
 
 /** Hoàng kim môn phái sets a faction can take: suite number, a name (the words its pieces share) and the pieces. */
-export function factionSuites(faction: string, gender?: Gender | string): { suite: number; name: string; pieces: ItemDef[] }[] {
+export function factionSuites(faction: string, gender?: Gender | string, includeVanLoc = false): { suite: number; name: string; pieces: ItemDef[] }[] {
   const sx = gender ? sexOf(gender) : undefined;
   const out: { suite: number; name: string; pieces: ItemDef[] }[] = [];
   for (const [k, pieces] of Object.entries(SUITES)) {
+    if (!includeVanLoc && pieces[0]?.gold?.tier === 'vanloc') continue;
     const menpai = pieces[0]?.req.find(r => r[0] === 'requiremenpai')?.[1];
     if (menpai === undefined || MENPAI[menpai] !== faction) continue;
     if (sx && pieces.some(p => p.sex && p.sex !== sx)) continue;

@@ -39,6 +39,9 @@ const RESIST_OF: Record<ElementPart | 'phys' | 'poison', ResistKind> = { phys: '
 const ANTI_RES: Record<ResistKind, string> = {
   phys: 'anti_physicsres_p', poison: 'anti_poisonres_p', cold: 'anti_coldres_p', fire: 'anti_fireres_p', light: 'anti_lightingres_p',
 };
+const ANTI_RES_YAN: Record<ResistKind, string> = {
+  phys: 'anti_physicsres_yan_p', poison: 'anti_poisonres_yan_p', cold: 'anti_coldres_yan_p', fire: 'anti_fireres_yan_p', light: 'anti_lightingres_yan_p',
+};
 
 /** [P1, P3 || P1] of a skill attribute at a level (min / max of a damage range). */
 const range = (s: SkillDef, name: string, level: number): Range => {
@@ -139,7 +142,9 @@ export function effectiveResist(kind: ResistKind, ctx: HitContext): number {
   const { attacker: a, target: t, skill, level } = ctx;
   const cap = Math.min(RESIST.absoluteMax, t.resistMax[kind]);
   // Kẹp trần kháng trước khi áp dụng xuyên kháng / ngũ hành khắc chế để đồ overcap kháng không vô hiệu hóa tương khắc.
-  let r = Math.min(cap, t.resist[kind]) - attrOf(a.bag, ANTI_RES[kind]) - attrOf(a.bag, 'anti_allres_p');
+  let r = Math.min(cap, t.resist[kind])
+    - attrOf(a.bag, ANTI_RES[kind]) - attrOf(a.bag, ANTI_RES_YAN[kind])
+    - attrOf(a.bag, 'anti_allres_p') - attrOf(a.bag, 'anti_allres_yan_p');
   // Ngũ hành (SRC ReceiveDamage): a skill of the series that counters the target lowers its resist by seriesdamage_p, a
   // countered one raises it.
   const series = (skill.series ?? -1) >= 0 ? SERIES_ORDER[skill.series!] : a.series;
@@ -204,6 +209,8 @@ export function resolveHit(parts: DamageParts, ctx: HitContext, rng: () => numbe
     if (fromMetal > 0) dmg *= Math.max(0.2, 1 - fromMetal / 100);
   }
   if (ctx.pvp) dmg *= pvpScale;
+  const sorb = Math.max(0, attrOf(t.bag, 'sorbdamage_p') + attrOf(t.bag, 'sorbdamage_yan_p') - attrOf(a.bag, 'anti_sorbdamage_yan_p'));
+  if (dmg > 0 && sorb > 0) dmg = Math.max(1, dmg - sorb);
   out.dmg = dmg > 0 ? Math.max(1, Math.floor(dmg)) : 0;
   if (parts.poison && parts.poison.tick > 0) {
     const tick = (parts.poison.tick * (100 - effectiveResist('poison', ctx))) / 100 * pvpScale;

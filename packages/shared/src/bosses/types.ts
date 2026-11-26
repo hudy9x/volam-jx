@@ -183,4 +183,6 @@ export const GOLDEN_BOSS_SPECIAL_ITEMS: readonly string[] = [
   'potion-2-5',
   'potion-0-5',
   'potion-1-5',
+  'vanloc-thach',
+  'vanloc-lenh',
 ];

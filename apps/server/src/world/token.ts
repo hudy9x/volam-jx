@@ -1,5 +1,5 @@
 import {
-  CAMP_NAMES, CANKHON_RING_ID, FACTIONS, ITEMS, LEVEL, MAX_BAG_POTIONS, MAX_MONEY, TOKEN, TOKEN_ITEM, TOKEN_ITEM_ID, TOWN_PORTAL_ID, addToBag, bagPotionCount, campOf, createGold, expToNext, factionAllowsGender, factionSuites, findPlace, getSkill,
+  CAMP_NAMES, CANKHON_RING_ID, FACTIONS, ITEMS, LEVEL, MAX_BAG_POTIONS, MAX_MONEY, TOKEN, TOKEN_ITEM, TOKEN_ITEM_ID, TOWN_PORTAL_ID, VANLOC_LENH_ID, VANLOC_THACH_ID, addToBag, bagPotionCount, campOf, createGold, createItem, expToNext, factionAllowsGender, factionSuites, findPlace, getSkill,
   learnTiers, levelCap, pointsAtLevel, roomFor, type Element, type Item, type TokenOp,
 } from '@vltk/shared';
 import { db } from '../account/db.js';
@@ -60,6 +60,24 @@ export function useToken(w: World, sim: Sim, op: TokenOp, suite?: number, factio
     }
     case 'gold':
       return giveSuite(w, sim, Number(suite));
+    case 'vanlocMaterials': {
+      const lenhDef = ITEMS[VANLOC_LENH_ID];
+      const thachDef = ITEMS[VANLOC_THACH_ID];
+      if (!lenhDef || !thachDef) return false;
+      const copy = sim.bag!.map(it => (it ? { ...it } : null));
+      const lenhItem = createItem(lenhDef, newItemUid());
+      lenhItem.qty = TOKEN.vanlocLenhQty;
+      const thachItem = createItem(thachDef, newItemUid());
+      thachItem.qty = TOKEN.vanlocThachQty;
+      if (!addToBag(copy, lenhItem) || !addToBag(copy, thachItem)) {
+        w.hooks.notify(sim, 'Hành trang không đủ chỗ.');
+        return false;
+      }
+      addToBag(sim.bag!, { ...lenhItem, uid: newItemUid() });
+      addToBag(sim.bag!, { ...thachItem, uid: newItemUid() });
+      w.hooks.notify(sim, `Nhận được ${TOKEN.vanlocLenhQty} × Vân Lộc Lệnh và ${TOKEN.vanlocThachQty} × Vân Lộc Thạch.`);
+      return true;
+    }
     case 'faction':
       return changeFaction(w, sim, String(faction ?? ''));
     case 'gender':
@@ -157,7 +175,7 @@ function learnTierSkills(w: World, sim: Sim): void {
 /** A whole hoàng kim môn phái set of the own faction (5 pieces, rolled with the character's luck) into the bag. */
 function giveSuite(w: World, sim: Sim, suite: number): boolean {
   if (!sim.a.faction) { w.hooks.notify(sim, 'Phải gia nhập môn phái trước.'); return false; }
-  const set = factionSuites(sim.a.faction, sim.a.gender).find(s => s.suite === suite);
+  const set = factionSuites(sim.a.faction, sim.a.gender, true).find(s => s.suite === suite);
   if (!set) { w.hooks.notify(sim, 'Bộ trang bị không thuộc môn phái của bạn.'); return false; }
   const bag = sim.bag!;
   const copy = [...bag];

@@ -6,7 +6,7 @@ import { attr } from '../skills/core/formula.js';
 import { getSkill } from '../skills/core/registry.js';
 import { SkillStyle, type SkillDef } from '../skills/core/types.js';
 import { addAttr, attrOf, type AttrBag } from './attrs.js';
-import { RESIST_ATTR, RESIST_KINDS, type CharacterStats, type ResistKind } from './character.js';
+import { RESIST_ATTR, RESIST_KINDS, RESIST_YAN_ATTR, type CharacterStats, type ResistKind } from './character.js';
 import { monsterCurve } from './monster.js';
 import { EFFECTS, RESIST } from './tuning.js';
 
@@ -98,7 +98,7 @@ export function playerCombat(
   return {
     kind: 'player', level, series, ar: c.ar, def: c.def, resist: c.resist, resistMax: c.resistMax,
     physMin: c.physMin, physMax: c.physMax, weaponType, bag, skillBonus,
-    hitRecover: EFFECTS.playerHitRecover + attrOf(bag, 'fasthitrecover_v'), hurtFrames: EFFECTS.playerHurtFrames,
+    hitRecover: EFFECTS.playerHitRecover + attrOf(bag, 'fasthitrecover_v') + attrOf(bag, 'fasthitrecover_yan_v'), hurtFrames: EFFECTS.playerHurtFrames,
   };
 }
 
@@ -114,12 +114,12 @@ export function monsterCombat(
   for (const k of RESIST_KINDS) {
     const cap = Math.min(RESIST.absoluteMax, RESIST.cap + attrOf(bag, 'allresmax_p') + attrOf(bag, RESIST_ATTR[k].max));
     resistMax[k] = cap;
-    resist[k] = Math.max(-cap, Math.min(cap, resistPct + attrOf(bag, RESIST_ATTR[k].res) + attrOf(bag, 'allres_p')));
+    resist[k] = Math.max(-cap, Math.min(cap, resistPct + attrOf(bag, RESIST_ATTR[k].res) + attrOf(bag, RESIST_YAN_ATTR[k]) + attrOf(bag, 'allres_p') + attrOf(bag, 'allres_yan_p')));
   }
   const ar = c.ar * (1 + attrOf(bag, 'attackratingenhance_p') / 100);
   const def = Math.max(0, c.def + attrOf(bag, 'adddefense_v'));
   return {
     kind: 'monster', level, series, ar, def, resist, resistMax, physMin: c.damage, physMax: c.damage, weaponType: -1, bag, skillBonus,
-    hitRecover: hitRecover + attrOf(bag, 'fasthitrecover_v'), hurtFrames: EFFECTS.monsterHurtFrames,
+    hitRecover: hitRecover + attrOf(bag, 'fasthitrecover_v') + attrOf(bag, 'fasthitrecover_yan_v'), hurtFrames: EFFECTS.monsterHurtFrames,
   };
 }

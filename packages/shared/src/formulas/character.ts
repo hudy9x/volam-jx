@@ -16,6 +16,14 @@ export const RESIST_ATTR: Record<ResistKind, { res: string; max: string }> = {
   fire: { res: 'fireres_p', max: 'fireresmax_p' },
   light: { res: 'lightingres_p', max: 'lightingresmax_p' },
 };
+/** Hệ Dương (*_yan_p, volam-3005): cộng thẳng vào kháng tương ứng trước khi kẹp trần. */
+export const RESIST_YAN_ATTR: Record<ResistKind, string> = {
+  phys: 'physicsres_yan_p',
+  poison: 'poisonres_yan_p',
+  cold: 'coldres_yan_p',
+  fire: 'fireres_yan_p',
+  light: 'lightingres_yan_p',
+};
 
 export type Potential = 'str' | 'dex' | 'vit' | 'eng';
 export const POTENTIALS: Potential[] = ['str', 'dex', 'vit', 'eng'];
@@ -66,9 +74,11 @@ export function characterStats(input: CharacterInput): CharacterStats {
 
   // level_add.txt: Sinh khí × LifePerVitality + cấp × LifePerLevel (checked on 9 of 10 new-character files), then items.
   const life = Math.max(STATS.minLife,
-    (vit * add.lifePerVitality + level * add.lifePerLevel + attrOf(bag, 'lifemax_v')) * (1 + attrOf(bag, 'lifemax_p') / 100));
+    (vit * add.lifePerVitality + level * add.lifePerLevel + attrOf(bag, 'lifemax_v') + attrOf(bag, 'lifemax_yan_v'))
+    * (1 + (attrOf(bag, 'lifemax_p') + attrOf(bag, 'lifemax_yan_p')) / 100));
   const mana = Math.max(STATS.minMana,
-    (eng * add.manaPerEnergy + level * add.manaPerLevel + attrOf(bag, 'manamax_v')) * (1 + attrOf(bag, 'manamax_p') / 100));
+    (eng * add.manaPerEnergy + level * add.manaPerLevel + attrOf(bag, 'manamax_v') + attrOf(bag, 'manamax_yan_v'))
+    * (1 + (attrOf(bag, 'manamax_p') + attrOf(bag, 'manamax_yan_p')) / 100));
 
   // Chính xác / Né tránh: base from Thân pháp, then points and % from items and skills.
   const arBase = Math.max(0, dex * STATS.arPerDex + STATS.arBase) + attrOf(bag, 'attackrating_v') + attrOf(bag, 'attackratingenhance_v');
@@ -88,7 +98,7 @@ export function characterStats(input: CharacterInput): CharacterStats {
   for (const k of RESIST_KINDS) {
     const cap = Math.min(RESIST.absoluteMax, RESIST.cap + attrOf(bag, 'allresmax_p') + attrOf(bag, RESIST_ATTR[k].max));
     resistMax[k] = cap;
-    const raw = add.resist[k] + attrOf(bag, RESIST_ATTR[k].res) + attrOf(bag, 'allres_p');
+    const raw = add.resist[k] + attrOf(bag, RESIST_ATTR[k].res) + attrOf(bag, RESIST_YAN_ATTR[k]) + attrOf(bag, 'allres_p') + attrOf(bag, 'allres_yan_p');
     resist[k] = Math.max(-cap, Math.min(cap, raw));
   }
   return {

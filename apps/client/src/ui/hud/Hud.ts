@@ -18,6 +18,7 @@ import { BigMap } from '../windows/bigmap';
 import { CharacterWindow } from '../windows/character';
 import { DeathWindow } from '../windows/death';
 import { ForgeWindow } from '../windows/forge';
+import { VanLocWindow } from '../windows/vanloc';
 import { HorseShopWindow } from '../windows/horseShop';
 import { InspectWindow } from '../windows/inspect';
 import { InventoryWindow } from '../windows/inventory';
@@ -156,7 +157,8 @@ export class Hud implements WorldUi {
     this.character = new CharacterWindow(root, ctx);
     new InspectWindow(root);
     const forge = new ForgeWindow(root, ctx);
-    this.shop = new ShopWindow(root, ctx, trade, kind => forge.open(kind));
+    const vanlocWin = new VanLocWindow(root, ctx);
+    this.shop = new ShopWindow(root, ctx, trade, kind => forge.open(kind), () => vanlocWin.open());
     token.onForge = () => forge.open(undefined, true);
     this.horseShop = new HorseShopWindow(root, ctx, trade);
     this.travel = new TravelWindow(root, ctx);

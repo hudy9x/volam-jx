@@ -17,5 +17,7 @@ export * from './mantles.js';
 export * from './tongkim-items.js';
 export * from './token.js';
 export * from './gold.gen.js';
+export * from './vanloc.gen.js';
+export * from './vanloc.js';
 export * from './ground-objs.gen.js';
 export { extraGroundObjSprite } from './extra-items.js';

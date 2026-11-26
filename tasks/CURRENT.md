@@ -1,3 +1,13 @@
+## 2026-11-26 · Bổ sung 27 bộ trang bị Hoàng Kim Vân Lộc (270 món), công thức volam-3005, luồng thu thập/đổi & Lệnh bài 2 cột (đã commit)
+
+- **USER yêu cầu:** đọc `/Users/hudy/ws/volam-3005/documents/trang-bi-van-loc.md`, tạo HTML preview, mang công thức `volam-3005` sang và triển khai toàn bộ 27 bộ trang bị Vân Lộc cùng luồng thu thập (Vân Lộc Lệnh / Vân Lộc Thạch), bổ sung nút nhận nguyên liệu vào Lệnh bài và chia menu Lệnh bài thành 2 cột.
+- **Thay đổi:**
+  - **Generator & Preview:** thêm `apps/client/tools/gen-vanloc.ts` (`npm run gen:vanloc -w @vltk/client` trong `apps/client/package.json`), sinh `packages/shared/src/items/vanloc.gen.ts` (270 món thuộc 27 bộ / 12 phái, gồm 20 món Vũ Hồn từ `slistcache.pak`) + 10 icon `.webp` (`8` Vũ Hồn, `yunluling`, `yunlushi`) vào `apps/client/public/assets/items/`; thêm `docs/van-loc-preview.html` xem trước độc lập.
+  - **Công thức `volam-3005`:** cập nhật `packages/shared/src/formulas/{character.ts,combat.ts,damage.ts}` hỗ trợ nhóm thuộc tính hệ Dương (`lifemax_yan_v/p`, `manamax_yan_v/p`, `*res_yan_p`, `allres_yan_p`, `fasthitrecover_yan_v`), xuyên kháng Dương (`anti_*_yan_p`, `anti_allres_yan_p`) và Triệt tiêu sát thương (`sorbdamage_p` + `sorbdamage_yan_p` − `anti_sorbdamage_yan_p`).
+  - **Bộ 10 món & nguyên liệu:** cập nhật `packages/shared/src/items/{gold.ts,describe.ts,items.ts,shops.ts,token.ts,index.ts}` + `vanloc.ts` + `packages/shared/src/bosses/types.ts` + `protocol.ts` hỗ trợ `suiteSizeOf` (`5` vs `10` món), `expandActive` (`4/7` món), đăng ký `vanloc-lenh` & `vanloc-thach` vào Quân Nhu Quan (Tống Kim) và `GOLDEN_BOSS_SPECIAL_ITEMS`.
+  - **Server & Client Đổi/Trùng luyện + Lệnh bài 2 cột:** thêm `apps/server/src/world/vanloc.ts` (`C2S.vanloc` trong `MapRoom.ts`), `apps/client/src/ui/windows/{vanloc.ts,vanloc.css}` mở từ nút **Đổi Vân Lộc** ở `shop.ts` (`Hud.ts`, `ports.ts`, `WorldScene.ts`), thêm `TokenOp = 'vanlocMaterials'` (`10 × Vân Lộc Lệnh`, `50 × Vân Lộc Thạch`) trong `apps/server/src/world/token.ts`, gắn nhãn `[Vân Lộc 10 món]` / `[HKMP 5 món]` và đổi `#token-main` sang lưới 2 cột responsive (`token.ts`, `token.css`).
+- **Kiểm tra:** `node --import tsx --test tests/vanloc.test.ts tests/vuhon.test.ts tests/mantle-fortune.test.ts` (**14/14 pass**), `npx tsc -p packages/shared && npx tsc -p apps/server && npx tsc -p apps/client` (0 lỗi), `npm run build` (thành công), `git diff --check` đạt. Đã commit trên `main`, chưa push.
+
 ## 2026-11-25 · Tool Bot: Chọn nhanh nhân vật cân đối theo môn phái
 
 - **USER yêu cầu:** bổ sung tính năng chọn nhanh theo tỉ lệ cân đối giữa các môn phái trong tool Bot (mặc định bật, chia phần dư ngẫu nhiên giữa các phái).

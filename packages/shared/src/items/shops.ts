@@ -7,6 +7,7 @@ import { TOKEN_ITEM } from './books.js';
 import { ELIXIR_ITEMS } from './elixirs.js';
 import { MANTLE_ITEMS } from './mantles.js';
 import { TK_SHOP_ITEMS } from './tongkim-items.js';
+import { VANLOC_MATERIALS } from './vanloc.js';
 import { usableItem } from './potions.js';
 
 /**
@@ -51,7 +52,7 @@ export const SHOP_ITEMS: Record<ShopId, ItemDef[]> = {
   /** Kỳ Trân Các: bí kíp (items/books.ts) + Tiên Thảo Lộ + Phi phong (100 KNB) + the GM lệnh bài for 1 lượng. */
   kytran: [...MANTLE_ITEMS, ...ELIXIR_ITEMS, ...ITEM_LIST.filter(it => it.book), TOKEN_ITEM],
   /** Quân Nhu Quan: vật phẩm chiến trường Tống Kim mua bằng điểm tích lũy. */
-  tongkim: TK_SHOP_ITEMS,
+  tongkim: [...TK_SHOP_ITEMS, ...VANLOC_MATERIALS],
 };
 
 /** Shop that sells a table row (server check for buying). */

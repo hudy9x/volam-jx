@@ -16,7 +16,7 @@ import {
   type UnequipMsg, type UseMsg,
   type StallBuyMsg, type StallInspectMsg, type StallOpenMsg, type StallPriceMsg,
   type TkActionMsg,
-  type InspectMsg, type InspectResultMsg, type EnmityMsg, type FollowMsg,
+  type InspectMsg, type InspectResultMsg, type EnmityMsg, type FollowMsg, type VanLocMsg,
 } from '@vltk/shared';
 import { verifyToken } from '../account/auth.js';
 import { db } from '../account/db.js';
@@ -27,6 +27,7 @@ import {
   addMoney, buyItem, discardItem, equipItem, forgeItem, forgeItems, moveBagItem, moveStashItem, restoreStash, sellItem, sellItems, sortGrid, splitGridItem, transferBetweenGrids, transferStashCurrency, unequipItem, useItem,
 } from '../world/inventory.js';
 import { useToken } from '../world/token.js';
+import { handleVanLoc } from '../world/vanloc.js';
 import { teamOffline, teamOnline, teamOrder } from '../world/teams.js';
 import { chatHistoryFor, chatOffline, chatOlder, chatOnline, onlineCount, chatReact, chatRoomOpen, chatSay } from '../world/chat.js';
 import { addPlayer, revive } from '../world/players.js';
@@ -262,6 +263,7 @@ export class MapRoom extends Room<{ state: MapState }> {
       }
       return forgeItem(this.world, sim, String(msg?.item), Number(msg?.series), parseLines(msg?.lines), msg?.token === true);
     });
+    inventoryOp<VanLocMsg>(C2S.vanloc, (sim, msg) => handleVanLoc(this.world, sim, msg));
     inventoryOp<BagMoveMsg>(C2S.bagMove, (sim, msg) => moveBagItem(sim, Number(msg?.from), Number(msg?.to)));
     const sendStash = (client: Client, sim: Sim) => {
       const user = sim.owner ? db.getUser(sim.owner) : undefined;

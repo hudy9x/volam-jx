@@ -259,6 +259,11 @@ export interface InspectResultMsg {
 export interface EnmityMsg { targetId?: string }
 /** Theo sau (follow): targetId = session id of player to follow; empty/omitted = stop. */
 export interface FollowMsg { targetId?: string }
+/** Đổi / ghép / trùng luyện trang bị Vân Lộc tại Thợ Rèn. */
+export type VanLocMsg =
+  | { op: 'exchange'; itemId: string }
+  | { op: 'craftToken' }
+  | { op: 'reforge'; bagIndex: number };
 
 export const C2S = {
   move: 'move',
@@ -273,6 +278,7 @@ export const C2S = {
   use: 'use',
   discard: 'discard',
   forge: 'forge',
+  vanloc: 'vanloc',
   bagMove: 'bagMove',
   bagSort: 'bagSort',
   bagSplit: 'bagSplit',

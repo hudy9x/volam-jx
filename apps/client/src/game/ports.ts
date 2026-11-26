@@ -1,4 +1,4 @@
-import type { TokenMsg, TeamOrderMsg, SuggestMsg, EquipSlot, FactionDef, MapMeta, NpcAction, NoticeTone, Potential } from '@vltk/shared';
+import type { TokenMsg, TeamOrderMsg, SuggestMsg, EquipSlot, FactionDef, MapMeta, NpcAction, NoticeTone, Potential, VanLocMsg } from '@vltk/shared';
 import type { ActorState } from '../state/actor';
 
 /**
@@ -40,6 +40,8 @@ export interface WorldActions {
   forge: (item: string, series: number, lines: ([string, number] | null)[], token?: boolean) => void;
   /** Batch forge multiple blue pieces in a single C2S.forge message. */
   forgeBatch: (batch: Array<{ item: string; series: number; lines: ([string, number] | null)[] }>, token?: boolean) => void;
+  /** Đổi / ghép / trùng luyện trang bị Vân Lộc tại Thợ Rèn. */
+  vanloc: (msg: VanLocMsg) => void;
   /** Move a bag piece so its top-left cell is `to`. */
   bagMove: (from: number, to: number) => void;
   /** Sort/compact one page of bag or stash. */

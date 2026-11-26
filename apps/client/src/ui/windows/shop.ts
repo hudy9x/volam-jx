@@ -28,6 +28,7 @@ const HTML = `
       <button type="button" class="tab" data-mode="buy">Mua</button>
       <button type="button" class="tab" data-mode="sell">Bán</button>
       <button type="button" class="btn sm" id="shop-forge" title="Chọn trang bị, ngũ hành và từng dòng thuộc tính (giá trị tối đa)">Chế tạo</button>
+      <button type="button" class="btn sm" id="shop-vanloc" title="Đổi, ghép Vân Lộc Lệnh và trùng luyện trang bị Vân Lộc">Đổi Vân Lộc</button>
     </div>
     ${moneyHtml('shop-money')}
     <div id="shop-tk-row" class="hidden" title="Điểm tích lũy Tống Kim hiện có"><span class="money" id="shop-tk-accum"></span></div>
@@ -47,7 +48,13 @@ export class ShopWindow {
   private allSexes = false;
 
   /** `openForge`: Thợ rèn → Chế tạo (windows/forge.ts), on the kind of the current tab. */
-  constructor(parent: HTMLElement, private ctx: HudContext, private confirm: TradeConfirm, openForge: (kind: ItemKind) => void) {
+  constructor(
+    parent: HTMLElement,
+    private ctx: HudContext,
+    private confirm: TradeConfirm,
+    openForge: (kind: ItemKind) => void,
+    openVanLoc?: () => void,
+  ) {
     mount(parent, HTML);
     $('shop-buy-knb').addEventListener('click', () => {
       const n = Number($<HTMLInputElement>('shop-knb-count').value);
@@ -59,6 +66,7 @@ export class ShopWindow {
     $('shop-knb-count').addEventListener('input', knbLabel); knbLabel();
     knbPurchaseResult.watch(() => { $<HTMLButtonElement>('shop-buy-knb').disabled = false; });
     $('shop-forge').addEventListener('click', () => openForge(this.tab));
+    $('shop-vanloc').addEventListener('click', () => openVanLoc?.());
     dialogs.register(ID, {
       onClose: () => trade.set({ shop: null, mode: 'buy' }),
     });
@@ -117,6 +125,7 @@ export class ShopWindow {
     $('shop-tabs').classList.toggle('hidden', !smith);
     $('shop-all-row').classList.toggle('hidden', !smith);
     $('shop-forge').classList.toggle('hidden', !smith);
+    $('shop-vanloc').classList.toggle('hidden', !smith);
     $(ID).querySelector('.trade-modes .tab[data-mode="sell"]')?.classList.toggle('hidden', isTkShop);
     $(ID).querySelector('.money-row')?.classList.toggle('hidden', isTkShop);
     $('shop-tk-row').classList.toggle('hidden', !isTkShop);

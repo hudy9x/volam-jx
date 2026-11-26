@@ -5,13 +5,25 @@ import { HIDDEN_LINES } from '../formulas/tuning.js';
 import { ITEMS, QUALITY, type Equipment, type Item, type ItemDef } from './items.js';
 import { createItem, itemDef, type EquipSlot } from './items.js';
 import { activeHidden, activeLines } from './magic.js';
+import type { GoldData } from './gold.gen.js';
 import type { MagicLine } from './magic.js';
 
-/** Pieces of a set. */
+/** Extended hoàng kim set metadata supporting 10-piece Vân Lộc sets and ExpandMagic1/2 activation. */
+export interface GoldDataExt extends GoldData {
+  size?: number;
+  tier?: 'vanloc';
+  needToActive?: [number, number];
+  expand?: [string, number[], number[]][];
+}
+
+/** Pieces of a standard HKMP set. */
 export const SUITE_SIZE = 5;
-/** All rows of each suite (1–28). */
+/** All rows of each suite (1–28 HKMP, 29–36 extra, 106–572 Vân Lộc). */
 export const SUITES: Record<number, ItemDef[]> = {};
 for (const def of Object.values(ITEMS)) if (def.gold) (SUITES[def.gold.suite] ??= []).push(def);
+
+/** Expected full set size for `suite` (5 for standard HKMP, 10 for Vân Lộc). */
+export const suiteSizeOf = (suite: number): number => SUITES[suite]?.[0]?.gold?.size ?? SUITE_SIZE;
 
 /**
  * A new hoàng kim piece: quality 0–10 (SRC KItemGenerator::Gen_GoldEquipment: rolled from the creator's luck; here
@@ -36,7 +48,13 @@ export const suiteWorn = (equip: Equipment, suite: number): number =>
   Object.values(equip).filter(it => it && ITEMS[it.def]?.gold?.suite === suite).length;
 
 /** The full set is worn: every hidden line of its pieces is on (DATA: suites 1–28 have no set-bonus lines; SRC). */
-export const fullSuite = (equip: Equipment, suite: number): boolean => suiteWorn(equip, suite) >= SUITE_SIZE;
+export const fullSuite = (equip: Equipment, suite: number): boolean => suiteWorn(equip, suite) >= suiteSizeOf(suite);
+
+/** Whether `expand[idx]` (NeedToActive1=4, NeedToActive2=7) of `suite` is active for the currently worn pieces. */
+export function expandActive(equip: Equipment, suite: number, idx = 0): boolean {
+  const need = SUITES[suite]?.[0]?.gold?.needToActive?.[idx] ?? suiteSizeOf(suite);
+  return suiteWorn(equip, suite) >= need;
+}
 
 /** P3 of magic line `i` of a piece (allskill_v: the skill id, 0 = võ công vốn có): from the gold row / the fixed lines. */
 export function lineParam3(def: ItemDef | undefined, i: number): number {
@@ -79,6 +97,13 @@ export function equipSkillBonus(equip: Equipment, charSeries = -1): { all: numbe
     item.magic.forEach(([name, value, hidden], i) => {
       if (name !== 'allskill_v' || (hidden && !on.has(i))) return;
       const skill = lineParam3(def, i);
+      if (skill > 0) out.per[skill] = (out.per[skill] ?? 0) + value; else out.all += value;
+    });
+    def.gold?.expand?.forEach(([name, lo], idx) => {
+      if (name !== 'allskill_v' || !expandActive(equip, def.gold!.suite, idx)) return;
+      const value = lo[0] ?? 0;
+      const skill = lo[2] ?? 0;
+      if (value <= 0) return;
       if (skill > 0) out.per[skill] = (out.per[skill] ?? 0) + value; else out.all += value;
     });
   }

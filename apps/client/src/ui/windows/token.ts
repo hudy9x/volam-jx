@@ -14,6 +14,7 @@ const HTML = `
     <button type="button" class="btn" data-op="money">Nhận ${TOKEN.money / 10_000} vạn lượng</button>
     <button type="button" class="btn" data-op="tkAccum">Nhận ${TOKEN.tkAccum.toLocaleString('vi-VN')} điểm tích lũy</button>
     <button type="button" class="btn" data-op="gold">Nhận bộ hoàng kim môn phái…</button>
+    <button type="button" class="btn" data-op="vanlocMaterials">Nhận ${TOKEN.vanlocLenhQty} Vân Lộc Lệnh &amp; ${TOKEN.vanlocThachQty} Vân Lộc Thạch</button>
     <button type="button" class="btn" data-op="faction">Đổi môn phái…</button>
     <button type="button" class="btn" data-op="graduate">Xuất sư / Về trận doanh phái (màu đỏ ↔ màu phái)</button>
     <button type="button" class="btn" data-op="forge">Nhận đồ xanh (mở Chế tạo, miễn phí, ở mọi nơi)</button>
@@ -88,10 +89,13 @@ export class TokenWindow {
     const self = this.ctx.self();
     const faction = self?.faction ?? '';
     if (!faction) { this.ctx.notice('Phải gia nhập môn phái trước.'); return; }
-    this.sub(`Chọn bộ hoàng kim ${FACTIONS[faction]?.name ?? ''} (vào hành trang):`, factionSuites(faction, self?.gender).map(s => ({
-      label: `${s.name} — ${s.pieces.map(p => p.name.replace(s.name, '').trim()).join(', ')}`,
-      pick: () => this.send({ op: 'gold', suite: s.suite }),
-    })));
+    this.sub(`Chọn bộ hoàng kim ${FACTIONS[faction]?.name ?? ''} (vào hành trang):`, factionSuites(faction, self?.gender, true).map(s => {
+      const tag = s.pieces[0]?.gold?.tier === 'vanloc' ? '[Vân Lộc 10 món]' : '[HKMP 5 món]';
+      return {
+        label: `${tag} ${s.name} — ${s.pieces.map(p => p.name.replace(s.name, '').trim()).join(', ')}`,
+        pick: () => this.send({ op: 'gold', suite: s.suite }),
+      };
+    }));
   }
 
   private factions(): void {
