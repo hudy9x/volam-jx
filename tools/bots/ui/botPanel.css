@@ -93,7 +93,8 @@
 #bots-page .bp-quick-select { align-items:end; gap:8px; }
 #bots-page .bp-quick-select>span { align-self:center; color:#b8c1ba; font-size:13px; }
 #bots-page .bp-quick-select>.bp-f { flex:0 1 160px; }
-#bots-page .bp-quick-select button,#bots-page .bp-quick-select input { min-height:44px; }
+#bots-page .bp-quick-select button,#bots-page .bp-quick-select input:not([type=checkbox]) { min-height:44px; }
+#bots-page .bp-quick-select .bp-quick-balance { min-height:44px; cursor:pointer; padding:0 4px; }
 #bots-page #bl-quick-status:empty { display:none; }
 
 #bots-page #sc-auto>.bp-f:has(#sc-a-autoPriority) { grid-column:1/-1; }

@@ -325,3 +325,54 @@ export {
 
 /** A bot the runner may connect as (POST /api/dev/bots/login). */
 export interface BotLogin { username: string; token: string; charId: string; mapId: number; autoBuff?: boolean }
+
+function shuffleInPlace<T>(items: T[], rand: () => number): T[] {
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [items[i], items[j]] = [items[j], items[i]];
+  }
+  return items;
+}
+
+/**
+ * Pick `count` bots distributed evenly across factions via randomized round-robin.
+ * Factions with fewer bots are exhausted first and skipped in subsequent rounds.
+ */
+export function selectBotsBalanced<T extends { faction: string }>(
+  bots: readonly T[],
+  count: number,
+  rand: () => number = Math.random,
+): T[] {
+  if (count <= 0 || bots.length === 0) return [];
+  if (count >= bots.length) return [...bots];
+
+  const byFaction = new Map<string, T[]>();
+  for (const bot of bots) {
+    const key = bot.faction || '';
+    let bucket = byFaction.get(key);
+    if (!bucket) {
+      bucket = [];
+      byFaction.set(key, bucket);
+    }
+    bucket.push(bot);
+  }
+
+  const queues = shuffleInPlace([...byFaction.values()], rand).map(bucket => shuffleInPlace(bucket, rand));
+  const picked: T[] = [];
+  let round = 0;
+
+  while (picked.length < count) {
+    let addedInRound = false;
+    for (const queue of queues) {
+      if (round < queue.length) {
+        picked.push(queue[round]);
+        addedInRound = true;
+        if (picked.length === count) break;
+      }
+    }
+    if (!addedInRound) break;
+    round++;
+  }
+
+  return picked;
+}

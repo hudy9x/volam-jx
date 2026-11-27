@@ -11,7 +11,7 @@ Mở **http://localhost:4568/**. Đây là app riêng, không có Vite/HMR và k
 ## Chạy trực tiếp trên trang
 
 1. Chọn tab **Tất cả**, **Online**, **Offline** hoặc **Chưa thiết lập** (tổng số ở cuối tên tab), rồi tích chọn các tên ở **Chọn nhân vật**. Checkbox đầu bảng chọn/bỏ chọn toàn bộ kết quả lọc trong tab hiện tại; lựa chọn ở tab khác được giữ.
-   Có thể dùng **Chọn 10 / Chọn 20 / Chọn 30** hoặc nhập **Số lượng nhân vật** rồi bấm **Chọn** (Enter cũng được). Chọn các tên đầu tiên theo thứ tự bảng trong tab/bộ lọc hiện tại, thay lựa chọn trong kết quả lọc và giữ lựa chọn ngoài kết quả lọc. Nếu ít người hơn số yêu cầu, chọn tất cả số đang có và báo số thực tế. Số lượng phải là số nguyên dương.
+   Có thể dùng **Chọn 10 / Chọn 20 / Chọn 30** hoặc nhập **Số lượng nhân vật** rồi bấm **Chọn** (Enter cũng được). Checkbox **Cân đối theo phái** (bật mặc định) sẽ chia đều ngẫu nhiên giữa các môn phái trong tab/bộ lọc hiện tại theo vòng; bỏ tick để chọn các tên đầu tiên theo thứ tự bảng. Thao tác này thay lựa chọn trong kết quả lọc và giữ lựa chọn ngoài kết quả lọc. Nếu ít người hơn số yêu cầu, chọn tất cả số đang có và báo số thực tế. Số lượng phải là số nguyên dương.
 2. Chọn **kịch bản** ở hàng thao tác ngay dưới bộ lọc.
 3. Bấm **Chạy kịch bản**. Bot vào lần lượt; bảng chuyển từ Đang chuẩn bị/Chờ vào game sang Online theo kết nối thực, cột Kịch bản hiện tên đang chạy.
 4. Tích chọn bot cần dừng và bấm **Dừng bot đã chọn**; những bot khác tiếp tục chạy. Bot chuyển Offline, vẫn giữ kịch bản.

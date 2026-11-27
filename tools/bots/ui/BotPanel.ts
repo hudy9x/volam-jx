@@ -1,6 +1,6 @@
 import {
   BOT_LEVEL_BANDS, botMapIds, BOT_ROSTER, BOT_IDENTITIES, BOT_TONGKIM_TACTICS, BOT_TONGKIM_TACTIC_IDS, ELEMENT_NAMES, DEFAULT_AUTO, DEFAULT_BOT_SCENARIO, DEFAULT_BOT_TEMPLATE, FACTIONS, FACTION_IDS, HORSES, MAPS,
-  SHOP_ITEMS, potionTotal, type AutoSettings, type BotInfo, type BotScenario, type BotTemplate, type BotTongKimTactic,
+  SHOP_ITEMS, potionTotal, selectBotsBalanced, type AutoSettings, type BotInfo, type BotScenario, type BotTemplate, type BotTongKimTactic,
 } from '@vltk/shared';
 import { SERVER_URL } from './config';
 import { storage } from '../../../apps/client/src/platform/storage';
@@ -116,8 +116,9 @@ const PAGE = `
     <button type="button" data-count="10">Chọn 10</button><button type="button" data-count="20">Chọn 20</button><button type="button" data-count="30">Chọn 30</button>
     <label class="bp-f"><span>Số lượng nhân vật</span><input id="bl-count-input" type="number" min="1" step="1" value="10" required aria-describedby="bl-quick-hint"></label>
     <button type="submit" id="bl-select-count">Chọn</button>
+    <label class="bp-c bp-quick-balance"><input id="bl-balance" type="checkbox" checked> Cân đối theo phái</label>
   </form>
-  <p id="bl-quick-hint" class="bp-note">Chọn các nhân vật đầu tiên theo thứ tự bảng trong tab và bộ lọc hiện tại, thay lựa chọn trong kết quả lọc; lựa chọn ngoài kết quả lọc được giữ.</p>
+  <p id="bl-quick-hint" class="bp-note">Mặc định chia đều ngẫu nhiên giữa các môn phái trong tab và bộ lọc hiện tại; bỏ tick để chọn lần lượt từ trên xuống. Thay lựa chọn trong kết quả lọc và giữ lựa chọn ngoài kết quả lọc.</p>
   <p id="bl-quick-status" class="bp-note" role="status"></p>
   <div id="bl-panel" role="tabpanel" aria-labelledby="bl-tab-online" tabindex="0" class="bp-table"><table><thead><tr><th><label class="bp-select-cell" title="Chọn hoặc bỏ chọn kết quả lọc hiện tại"><input id="bl-all" type="checkbox" aria-label="Chọn tất cả kết quả lọc hiện tại"></label></th><th>Nhân vật</th><th>Phái / Hệ</th><th>Cấp</th><th>Bản đồ</th><th>Trang bị</th><th>Ngựa</th><th>Trạng thái</th><th>Thiết lập</th><th>Kịch bản</th></tr></thead>
   <tbody id="bl-body"></tbody></table></div>
@@ -722,13 +723,23 @@ class BotPanel {
     }
     const shown = this.filtered();
     if (!shown.length) { this.$('bl-quick-status').textContent = 'Không có nhân vật trong kết quả lọc hiện tại.'; return; }
+    const balanced = this.on_('bl-balance');
+    const chosen = balanced ? selectBotsBalanced(shown, count) : shown.slice(0, count);
     for (const b of shown) this.picked.delete(b.username);
-    for (const b of shown.slice(0, count)) this.picked.add(b.username);
+    for (const b of chosen) this.picked.add(b.username);
     this.savedScenario = ''; this.showCommand(); this.renderList();
-    const selected = Math.min(count, shown.length);
-    this.$('bl-quick-status').textContent = selected < count
-      ? `Chỉ có ${shown.length} nhân vật khớp bộ lọc; đã chọn ${selected} nhân vật.`
-      : `Đã chọn ${selected} nhân vật đầu tiên trong kết quả lọc.`;
+    const byFaction = new Map<string, number>();
+    for (const b of chosen) byFaction.set(b.faction, (byFaction.get(b.faction) ?? 0) + 1);
+    const counts = [...byFaction.values()];
+    const minPer = Math.min(...counts), maxPer = Math.max(...counts);
+    const rangeText = minPer === maxPer ? `${minPer} bot/phái` : `${minPer}–${maxPer} bot/phái`;
+    if (chosen.length < count) {
+      this.$('bl-quick-status').textContent = `Chỉ có ${shown.length} nhân vật khớp bộ lọc; đã chọn ${chosen.length} nhân vật (${byFaction.size} phái).`;
+    } else if (balanced) {
+      this.$('bl-quick-status').textContent = `Đã chọn ${chosen.length} nhân vật cân đối trên ${byFaction.size} phái (${rangeText}).`;
+    } else {
+      this.$('bl-quick-status').textContent = `Đã chọn ${chosen.length} nhân vật đầu tiên trong kết quả lọc.`;
+    }
   }
 
   private botTab(b: BotInfo): 'online' | 'offline' | 'new' {
