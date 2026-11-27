@@ -176,7 +176,7 @@ test('Server handleVanLoc: ghép Vân Lộc Lệnh, đổi trang bị Vân Lộc
   assert.ok(notices.some(n => n.includes('Cần 3 Vân Lộc Thạch')));
 });
 
-test('Lệnh bài useToken vanlocMaterials: nhận 10 Vân Lộc Lệnh và 50 Vân Lộc Thạch', () => {
+test('Lệnh bài useToken vanlocMaterials: nhận 100 Vân Lộc Lệnh và 100 Vân Lộc Thạch', () => {
   const notices: string[] = [];
   const w = {
     meta: { id: 999999 },

@@ -1,6 +1,6 @@
 import {
-  CAMP_NAMES, CANKHON_RING_ID, FACTIONS, ITEMS, LEVEL, MAX_BAG_POTIONS, MAX_MONEY, TOKEN, TOKEN_ITEM, TOKEN_ITEM_ID, TOWN_PORTAL_ID, VANLOC_LENH_ID, VANLOC_THACH_ID, addToBag, bagPotionCount, campOf, createGold, createItem, expToNext, factionAllowsGender, factionSuites, findPlace, getSkill,
-  learnTiers, levelCap, pointsAtLevel, roomFor, type Element, type Item, type TokenOp,
+  CAMP_NAMES, CANKHON_RING_ID, FACTIONS, GOLD_TIER_CONFIG, ITEMS, LEVEL, MAX_BAG_POTIONS, MAX_MONEY, TOKEN, TOKEN_ITEM, TOKEN_ITEM_ID, TOWN_PORTAL_ID, addToBag, bagPotionCount, campOf, createGold, createItem, expToNext, factionAllowsGender, factionSuites, findPlace, getSkill,
+  learnTiers, levelCap, pointsAtLevel, roomFor, type Element, type GoldTier, type Item, type TokenOp,
 } from '@vltk/shared';
 import { db } from '../account/db.js';
 import type { Sim } from './entity.js';
@@ -60,24 +60,12 @@ export function useToken(w: World, sim: Sim, op: TokenOp, suite?: number, factio
     }
     case 'gold':
       return giveSuite(w, sim, Number(suite));
-    case 'vanlocMaterials': {
-      const lenhDef = ITEMS[VANLOC_LENH_ID];
-      const thachDef = ITEMS[VANLOC_THACH_ID];
-      if (!lenhDef || !thachDef) return false;
-      const copy = sim.bag!.map(it => (it ? { ...it } : null));
-      const lenhItem = createItem(lenhDef, newItemUid());
-      lenhItem.qty = TOKEN.vanlocLenhQty;
-      const thachItem = createItem(thachDef, newItemUid());
-      thachItem.qty = TOKEN.vanlocThachQty;
-      if (!addToBag(copy, lenhItem) || !addToBag(copy, thachItem)) {
-        w.hooks.notify(sim, 'Hành trang không đủ chỗ.');
-        return false;
-      }
-      addToBag(sim.bag!, { ...lenhItem, uid: newItemUid() });
-      addToBag(sim.bag!, { ...thachItem, uid: newItemUid() });
-      w.hooks.notify(sim, `Nhận được ${TOKEN.vanlocLenhQty} × Vân Lộc Lệnh và ${TOKEN.vanlocThachQty} × Vân Lộc Thạch.`);
-      return true;
-    }
+    case 'vanlocMaterials':
+      return giveTierMaterials(w, sim, 'vanloc', TOKEN.vanlocLenhQty, TOKEN.vanlocThachQty);
+    case 'huyenvienMaterials':
+      return giveTierMaterials(w, sim, 'huyenvien', TOKEN.huyenvienLenhQty, TOKEN.huyenvienThachQty);
+    case 'kimoMaterials':
+      return giveTierMaterials(w, sim, 'kimo', TOKEN.kimoLenhQty, TOKEN.kimoThachQty);
     case 'faction':
       return changeFaction(w, sim, String(faction ?? ''));
     case 'gender':
@@ -121,6 +109,27 @@ export function useToken(w: World, sim: Sim, op: TokenOp, suite?: number, factio
       return toggleGraduate(w, sim);
   }
   return false;
+}
+
+/** Cấp Lệnh & Bảo Thạch của bậc Hoàng Kim tương ứng vào hành trang. */
+function giveTierMaterials(w: World, sim: Sim, tier: GoldTier, lenhQty: number, thachQty: number): boolean {
+  const cfg = GOLD_TIER_CONFIG[tier];
+  const lenhDef = ITEMS[cfg.tokenId];
+  const thachDef = ITEMS[cfg.stoneId];
+  if (!lenhDef || !thachDef) return false;
+  const copy = sim.bag!.map(it => (it ? { ...it } : null));
+  const lenhItem = createItem(lenhDef, newItemUid());
+  lenhItem.qty = lenhQty;
+  const thachItem = createItem(thachDef, newItemUid());
+  thachItem.qty = thachQty;
+  if (!addToBag(copy, lenhItem) || !addToBag(copy, thachItem)) {
+    w.hooks.notify(sim, 'Hành trang không đủ chỗ.');
+    return false;
+  }
+  addToBag(sim.bag!, { ...lenhItem, uid: newItemUid() });
+  addToBag(sim.bag!, { ...thachItem, uid: newItemUid() });
+  w.hooks.notify(sim, `Nhận được ${lenhQty} × ${cfg.tokenName} và ${thachQty} × ${cfg.stoneName}.`);
+  return true;
 }
 
 /** Xuất sư (camp 'free', red name colour) / trở về trận doanh môn phái. */

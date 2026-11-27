@@ -260,11 +260,11 @@ export interface InspectResultMsg {
 export interface EnmityMsg { targetId?: string }
 /** Theo sau (follow): targetId = session id of player to follow; empty/omitted = stop. */
 export interface FollowMsg { targetId?: string }
-/** Đổi / ghép / trùng luyện trang bị Vân Lộc tại Thợ Rèn. */
+/** Đổi / ghép / trùng luyện trang bị Vân Lộc / Huyền Viên / Kim Ô tại Thợ Rèn. */
 export type VanLocMsg =
-  | { op: 'exchange'; itemId: string }
-  | { op: 'craftToken' }
-  | { op: 'reforge'; bagIndex: number };
+  | { op: 'exchange'; itemId: string; tier?: import('./items/gold.js').GoldTier }
+  | { op: 'craftToken'; tier?: import('./items/gold.js').GoldTier }
+  | { op: 'reforge'; bagIndex: number; tier?: import('./items/gold.js').GoldTier };
 
 export const C2S = {
   move: 'move',

@@ -20,6 +20,8 @@
     "gen:drops": "tsx tools/gen-drops.ts",
     "gen:gold": "tsx tools/gen-gold.ts",
     "gen:vanloc": "tsx tools/gen-vanloc.ts",
+    "gen:huyenvien-kimo": "tsx tools/gen-huyenvien-kimo.ts",
+    "gen:kimo-sprites": "tsx tools/gen-kimo-sprites.ts",
     "gen:mantles": "tsx tools/gen-mantles.ts",
     "gen:ground-objs": "tsx tools/gen-ground-objs.ts",
     "gen:manifest": "tsx tools/gen-manifest.ts"

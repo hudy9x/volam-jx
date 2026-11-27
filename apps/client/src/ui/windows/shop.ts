@@ -28,7 +28,7 @@ const HTML = `
       <button type="button" class="tab" data-mode="buy">Mua</button>
       <button type="button" class="tab" data-mode="sell">Bán</button>
       <button type="button" class="btn sm" id="shop-forge" title="Chọn trang bị, ngũ hành và từng dòng thuộc tính (giá trị tối đa)">Chế tạo</button>
-      <button type="button" class="btn sm" id="shop-vanloc" title="Đổi, ghép Vân Lộc Lệnh và trùng luyện trang bị Vân Lộc">Đổi Vân Lộc</button>
+      <button type="button" class="btn sm" id="shop-vanloc" title="Đổi, ghép Lệnh bài và trùng luyện trang bị Vân Lộc / Huyền Viên / Kim Ô">Đổi Hoàng Kim</button>
     </div>
     ${moneyHtml('shop-money')}
     <div id="shop-tk-row" class="hidden" title="Điểm tích lũy Tống Kim hiện có"><span class="money" id="shop-tk-accum"></span></div>

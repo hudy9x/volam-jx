@@ -108,16 +108,17 @@ export class PakReader {
     const probe = Buffer.alloc(96);
     const readLen = fs.readSync(this.fd, probe, 0, probe.length, e.off);
     const p = probe.subarray(0, readLen).indexOf(SPR_MAGIC);
+    const isUcl = e.method === 0x20 || e.method === 1;
     if (p < 0) {
       // Fallback: try reading directly at e.off
       const raw = Buffer.alloc(e.comp);
       fs.readSync(this.fd, raw, 0, e.comp, e.off);
-      return e.method === 0x20 ? uclDecompress(raw, e.orig) : raw;
+      return isUcl ? uclDecompress(raw, e.orig) : raw;
     }
-    const startOff = e.method === 0x20 ? e.off + p - 1 : e.off + p;
+    const startOff = isUcl ? e.off + p - 1 : e.off + p;
     const raw = Buffer.alloc(e.comp);
     fs.readSync(this.fd, raw, 0, e.comp, startOff);
-    return e.method === 0x20 ? uclDecompress(raw, e.orig) : raw;
+    return isUcl ? uclDecompress(raw, e.orig) : raw;
   }
 
   /** Read and decompress a .wav entry (aligning RIFF header when offsets shifted in patched PAKs). */

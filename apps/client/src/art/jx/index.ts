@@ -4,6 +4,7 @@ import {
 } from './data.gen';
 import { XIAOYAO_ASSOC, XIAOYAO_PARTS, XIAOYAO_SHADOWS, XIAOYAO_SHEETS, XIAOYAO_SORT } from './xiaoyao.gen';
 import { VUHON_ASSOC, VUHON_PARTS, VUHON_SHADOWS, VUHON_SHEETS, VUHON_SORT } from './vuhon.gen';
+import { KIMO_ASSOC, KIMO_PARTS, KIMO_SHEETS } from './kimo.gen';
 import { MANTLE_PARTS, MANTLE_SHEETS } from './mantles.gen';
 import { assetUrl } from '../assets';
 
@@ -48,8 +49,10 @@ export interface Pose {
 
 /** Part id given to shadow layers (not a paper-doll part). */
 export const SHADOW_PART = -1;
-const sheetMeta = (key: string): readonly number[] | undefined => JX_SHEETS[key] ?? XIAOYAO_SHEETS[key] ?? VUHON_SHEETS[key];
-const assocOf = (sx: Sx, weapon: number) => JX_ASSOC[sx][weapon] ?? XIAOYAO_ASSOC[sx][weapon] ?? VUHON_ASSOC[sx][weapon];
+const sheetMeta = (key: string): readonly number[] | undefined =>
+  JX_SHEETS[key] ?? XIAOYAO_SHEETS[key] ?? VUHON_SHEETS[key] ?? KIMO_SHEETS[key];
+const assocOf = (sx: Sx, weapon: number) =>
+  JX_ASSOC[sx][weapon] ?? XIAOYAO_ASSOC[sx][weapon] ?? VUHON_ASSOC[sx][weapon] ?? KIMO_ASSOC[sx][weapon];
 const shadowLayer = (key: string | undefined): Layer | undefined => {
   const meta = key ? sheetMeta(key) : undefined;
   return key && meta ? { part: SHADOW_PART, key, meta } : undefined;
@@ -90,7 +93,8 @@ export function poseFor(look: Look, key: AssocKey): Pose | null {
       const row = look[slot];
       const xyPart = XIAOYAO_PARTS[look.sx][part];
       const vhPart = VUHON_PARTS[look.sx][part];
-      let sheet = row >= 0 ? (rows[row]?.[action] ?? xyPart?.[row]?.[action] ?? vhPart?.[row]?.[action]) : undefined;
+      const koPart = KIMO_PARTS[look.sx][part];
+      let sheet = row >= 0 ? (rows[row]?.[action] ?? xyPart?.[row]?.[action] ?? vhPart?.[row]?.[action] ?? koPart?.[row]?.[action]) : undefined;
       // Original volam-3005 npcres tables fall back all outfits to Xiaoyao default row (161) for GuqinW* actions,
       // and to Vũ Hồn default row (156) for SwordShieldW* / ShieldSwordW* actions.
       if (!sheet && isGuqin && (slot === 'helm' || slot === 'armor')) {

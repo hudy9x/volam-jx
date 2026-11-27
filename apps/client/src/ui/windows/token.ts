@@ -30,8 +30,10 @@ const HTML = `
 
     <div class="token-group-title">Trang bị &amp; Vật phẩm</div>
     <div class="token-grid">
-      ${itemBtn('gold', 'Nhận bộ Hoàng Kim môn phái', 'Chọn bộ HKMP 5 món hoặc Vân Lộc 10 món', true)}
+      ${itemBtn('gold', 'Nhận bộ Hoàng Kim môn phái', 'Chọn bộ HKMP 5 món hoặc Vân Lộc / Huyền Viên / Kim Ô 10 món', true)}
       ${itemBtn('vanlocMaterials', 'Nhận nguyên liệu Vân Lộc', `${TOKEN.vanlocLenhQty} Vân Lộc Lệnh &amp; ${TOKEN.vanlocThachQty} Vân Lộc Thạch`)}
+      ${itemBtn('huyenvienMaterials', 'Nhận nguyên liệu Huyền Viên', `${TOKEN.huyenvienLenhQty} Huyền Viên Lệnh &amp; ${TOKEN.huyenvienThachQty} Huyền Viên Thạch`)}
+      ${itemBtn('kimoMaterials', 'Nhận nguyên liệu Kim Ô', `${TOKEN.kimoLenhQty} Kim Ô Lệnh &amp; ${TOKEN.kimoThachQty} Kim Ô Thạch`)}
       ${itemBtn('forge', 'Nhận đồ xanh', 'Mở Chế tạo miễn phí ở mọi nơi', true)}
       ${itemBtn('ring', 'Nhận Càn Khôn Giới Chỉ', 'Kích hoạt toàn bộ thuộc tính ẩn')}
       ${itemBtn('horse150', 'Mua ngựa 150', 'Ngẫu nhiên: Bôn Tiêu / Phiên Vũ / Dương Sa')}
@@ -131,10 +133,18 @@ export class TokenWindow {
     const faction = self?.faction ?? '';
     if (!faction) { this.ctx.notice('Phải gia nhập môn phái trước.'); return; }
     this.sub(`Chọn bộ hoàng kim ${FACTIONS[faction]?.name ?? ''} (vào hành trang):`, factionSuites(faction, self?.gender, true).map(s => {
-      const isVanloc = s.pieces[0]?.gold?.tier === 'vanloc';
+      const tier = s.pieces[0]?.gold?.tier;
+      const tag = tier === 'vanloc'
+        ? 'Vân Lộc 10 món'
+        : tier === 'huyenvien'
+          ? 'Huyền Viên 10 món'
+          : tier === 'kimo'
+            ? 'Kim Ô 10 món'
+            : 'HKMP 5 món';
+      const tagClass = tier ?? 'hkmp';
       return {
-        tag: isVanloc ? 'Vân Lộc 10 món' : 'HKMP 5 món',
-        tagClass: isVanloc ? 'vanloc' : 'hkmp',
+        tag,
+        tagClass,
         title: s.name,
         desc: s.pieces.map(p => p.name.replace(s.name, '').trim()).join(', '),
         pick: () => this.send({ op: 'gold', suite: s.suite }),

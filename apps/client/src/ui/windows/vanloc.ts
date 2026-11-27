@@ -1,14 +1,14 @@
 import {
   FACTIONS,
+  GOLD_TIERS,
+  GOLD_TIER_CONFIG,
   KIND_NAMES,
-  VANLOC_CRAFT,
-  VANLOC_LENH_ID,
-  VANLOC_THACH_ID,
-  isVanLocItem,
+  goldTierOf,
+  goldTierSuites,
   itemDef,
   itemQty,
   moneyText,
-  vanlocSuites,
+  type GoldTier,
   type Item,
   type ItemDef,
 } from '@vltk/shared';
@@ -23,12 +23,15 @@ import './vanloc.css';
 
 const ID = 'vanloc-panel';
 const HTML = `
-<section id="${ID}" class="dlg hidden" data-title="Thợ Rèn — Trang Bị Vân Lộc">
+<section id="${ID}" class="dlg hidden" data-title="Thợ Rèn — Đổi Trang Bị Hoàng Kim">
+  <div class="vl-tiers">
+    ${GOLD_TIERS.map((t, i) => `<button type="button" class="tab${i === 0 ? ' on' : ''}" data-tier="${t}">${GOLD_TIER_CONFIG[t].label}</button>`).join('')}
+  </div>
   <div class="vl-resources" id="vl-res"></div>
   <div class="vl-tabs">
-    <button type="button" class="tab on" data-vtab="exchange">Đổi Vân Lộc (1 Lệnh)</button>
-    <button type="button" class="tab" data-vtab="craft">Ghép Vân Lộc Lệnh</button>
-    <button type="button" class="tab" data-vtab="reforge">Trùng Luyện (${VANLOC_CRAFT.reforgeStones} Thạch)</button>
+    <button type="button" class="tab on" data-vtab="exchange" id="vl-tab-exchange">Đổi trang bị (1 Lệnh)</button>
+    <button type="button" class="tab" data-vtab="craft" id="vl-tab-craft">Ghép Lệnh</button>
+    <button type="button" class="tab" data-vtab="reforge" id="vl-tab-reforge">Trùng Luyện</button>
   </div>
   <div id="vl-body" class="vl-body"></div>
 </section>`;
@@ -41,8 +44,9 @@ function countBag(bag: (Item | null)[], defId: string): number {
   return n;
 }
 
-/** Cửa sổ đổi trang bị Vân Lộc, ghép Vân Lộc Lệnh từ Vân Lộc Thạch và trùng luyện phẩm chất (Thợ Rèn). */
+/** Cửa sổ đổi trang bị Vân Lộc / Huyền Viên / Kim Ô, ghép Lệnh từ Thạch và trùng luyện phẩm chất (Thợ Rèn). */
 export class VanLocWindow {
+  private tier: GoldTier = 'vanloc';
   private tab: VTab = 'exchange';
   private faction = '';
   private suite = 0;
@@ -50,6 +54,14 @@ export class VanLocWindow {
   constructor(parent: HTMLElement, private ctx: HudContext) {
     mount(parent, HTML);
     dialogs.register(ID, {});
+    document.querySelectorAll<HTMLButtonElement>(`#${ID} .vl-tiers .tab`).forEach(btn => {
+      btn.addEventListener('click', () => {
+        this.tier = btn.dataset.tier as GoldTier;
+        document.querySelectorAll<HTMLElement>(`#${ID} .vl-tiers .tab`).forEach(t => t.classList.toggle('on', t === btn));
+        this.syncDefaultSuite(false);
+        this.render();
+      });
+    });
     document.querySelectorAll<HTMLButtonElement>(`#${ID} .vl-tabs .tab`).forEach(btn => {
       btn.addEventListener('click', () => {
         this.tab = btn.dataset.vtab as VTab;
@@ -62,30 +74,41 @@ export class VanLocWindow {
     });
   }
 
-  open(): void {
+  private syncDefaultSuite(preferSelf: boolean): void {
     const selfFaction = this.ctx.self()?.faction ?? '';
-    const suites = vanlocSuites(selfFaction);
+    const targetFaction = preferSelf ? selfFaction : (this.faction || selfFaction);
+    const suites = targetFaction ? goldTierSuites(this.tier, targetFaction) : [];
     if (suites.length) {
-      this.faction = selfFaction;
+      this.faction = targetFaction;
       this.suite = suites[0].suite;
     } else {
-      const all = vanlocSuites();
+      const all = goldTierSuites(this.tier);
       if (all.length) {
         this.faction = all[0].faction;
         this.suite = all[0].suite;
       }
     }
+  }
+
+  open(): void {
+    this.syncDefaultSuite(true);
     this.render();
     dialogs.open(ID);
   }
 
   private render(): void {
+    const cfg = GOLD_TIER_CONFIG[this.tier];
     const inv = inventory.get();
-    const tokens = countBag(inv.bag, VANLOC_LENH_ID);
-    const stones = countBag(inv.bag, VANLOC_THACH_ID);
+    const tokens = countBag(inv.bag, cfg.tokenId);
+    const stones = countBag(inv.bag, cfg.stoneId);
+
+    $('vl-tab-exchange').textContent = `Đổi ${cfg.label} (1 Lệnh)`;
+    $('vl-tab-craft').textContent = `Ghép ${cfg.tokenName}`;
+    $('vl-tab-reforge').textContent = `Trùng Luyện (${cfg.reforgeStones} Thạch)`;
+
     $('vl-res').innerHTML = `
-      <span class="vl-res-item">Vân Lộc Lệnh: <strong>${tokens}</strong></span>
-      <span class="vl-res-item">Vân Lộc Thạch: <strong>${stones}</strong></span>
+      <span class="vl-res-item">${cfg.tokenName}: <strong>${tokens}</strong></span>
+      <span class="vl-res-item">${cfg.stoneName}: <strong>${stones}</strong></span>
       <span class="vl-res-item">Ngân lượng: <strong>${moneyText(inv.money)}</strong> lượng</span>
     `;
     if (this.tab === 'exchange') this.renderExchange(tokens);
@@ -94,7 +117,7 @@ export class VanLocWindow {
   }
 
   private renderExchange(tokens: number): void {
-    const allSuites = vanlocSuites();
+    const allSuites = goldTierSuites(this.tier);
     const factionKeys = [...new Set(allSuites.map(s => s.faction))];
     if (!factionKeys.includes(this.faction)) this.faction = factionKeys[0] ?? '';
     const fSuites = allSuites.filter(s => s.faction === this.faction);
@@ -115,7 +138,7 @@ export class VanLocWindow {
     }
     fSel.addEventListener('change', () => {
       this.faction = fSel.value;
-      const next = vanlocSuites(this.faction)[0];
+      const next = goldTierSuites(this.tier, this.faction)[0];
       if (next) this.suite = next.suite;
       this.render();
     });
@@ -164,7 +187,7 @@ export class VanLocWindow {
       btn.className = 'btn sm vl-btn';
       btn.textContent = 'Đổi (1 Lệnh)';
       btn.disabled = tokens < 1;
-      btn.addEventListener('click', () => this.ctx.actions()?.vanloc({ op: 'exchange', itemId: def.id }));
+      btn.addEventListener('click', () => this.ctx.actions()?.vanloc({ op: 'exchange', itemId: def.id, tier: this.tier }));
 
       info.append(nameEl, metaEl, btn);
       card.append(iconWrap, info);
@@ -177,36 +200,38 @@ export class VanLocWindow {
   }
 
   private renderCraft(stones: number, money: number): void {
-    const can = stones >= VANLOC_CRAFT.stonesPerToken && money >= VANLOC_CRAFT.craftMoney;
+    const cfg = GOLD_TIER_CONFIG[this.tier];
+    const can = stones >= cfg.stonesPerToken && money >= cfg.craftMoney;
     const box = document.createElement('div');
     box.className = 'vl-craft-box';
     box.innerHTML = `
-      <div><strong>Ghép Vân Lộc Lệnh</strong></div>
-      <div class="muted">Nguyên liệu: <strong>${VANLOC_CRAFT.stonesPerToken} Vân Lộc Thạch</strong> + <strong>${moneyText(VANLOC_CRAFT.craftMoney)} lượng</strong> → <strong>1 Vân Lộc Lệnh</strong>.</div>
+      <div><strong>Ghép ${cfg.tokenName}</strong></div>
+      <div class="muted">Nguyên liệu: <strong>${cfg.stonesPerToken} ${cfg.stoneName}</strong> + <strong>${moneyText(cfg.craftMoney)} lượng</strong> → <strong>1 ${cfg.tokenName}</strong>.</div>
     `;
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'btn vl-btn';
-    btn.textContent = 'Ghép 1 Vân Lộc Lệnh';
+    btn.textContent = `Ghép 1 ${cfg.tokenName}`;
     btn.disabled = !can;
-    btn.addEventListener('click', () => this.ctx.actions()?.vanloc({ op: 'craftToken' }));
+    btn.addEventListener('click', () => this.ctx.actions()?.vanloc({ op: 'craftToken', tier: this.tier }));
     box.appendChild(btn);
     $('vl-body').replaceChildren(box);
   }
 
   private renderReforge(stones: number, money: number, bag: (Item | null)[]): void {
-    const canPay = stones >= VANLOC_CRAFT.reforgeStones && money >= VANLOC_CRAFT.reforgeMoney;
+    const cfg = GOLD_TIER_CONFIG[this.tier];
+    const canPay = stones >= cfg.reforgeStones && money >= cfg.reforgeMoney;
     const viewer = itemViewer(this.ctx.self());
     const entries: { idx: number; item: Item; def: ItemDef }[] = [];
     bag.forEach((it, idx) => {
       const def = itemDef(it);
-      if (it && def && isVanLocItem(def)) entries.push({ idx, item: it, def });
+      if (it && def && goldTierOf(def) === this.tier) entries.push({ idx, item: it, def });
     });
 
     if (!entries.length) {
       const empty = document.createElement('div');
       empty.className = 'vl-craft-box muted';
-      empty.textContent = 'Không có trang bị Vân Lộc nào trong hành trang để trùng luyện.';
+      empty.textContent = `Không có trang bị ${cfg.label} nào trong hành trang để trùng luyện.`;
       $('vl-body').replaceChildren(empty);
       return;
     }
@@ -236,9 +261,9 @@ export class VanLocWindow {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'btn sm vl-btn';
-      btn.textContent = `Trùng luyện (${VANLOC_CRAFT.reforgeStones} Thạch + ${moneyText(VANLOC_CRAFT.reforgeMoney)})`;
+      btn.textContent = `Trùng luyện (${cfg.reforgeStones} Thạch + ${moneyText(cfg.reforgeMoney)})`;
       btn.disabled = !canPay;
-      btn.addEventListener('click', () => this.ctx.actions()?.vanloc({ op: 'reforge', bagIndex: idx }));
+      btn.addEventListener('click', () => this.ctx.actions()?.vanloc({ op: 'reforge', bagIndex: idx, tier: this.tier }));
 
       info.append(nameEl, metaEl, btn);
       card.append(iconWrap, info);

@@ -15,6 +15,16 @@
 .vl-res-item strong {
   color: #ffe98c;
 }
+.vl-tiers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.vl-tiers .tab {
+  min-height: 36px;
+  font-weight: 700;
+}
 .vl-tabs {
   display: flex;
   flex-wrap: wrap;

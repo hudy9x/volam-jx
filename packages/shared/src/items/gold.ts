@@ -8,10 +8,13 @@ import { activeHidden, activeLines } from './magic.js';
 import type { GoldData } from './gold.gen.js';
 import type { MagicLine } from './magic.js';
 
-/** Extended hoàng kim set metadata supporting 10-piece Vân Lộc sets and ExpandMagic1/2 activation. */
+/** Bậc trang bị Hoàng Kim 10 món mở rộng. */
+export type GoldTier = 'vanloc' | 'huyenvien' | 'kimo';
+
+/** Extended hoàng kim set metadata supporting 10-piece sets and ExpandMagic1/2 activation. */
 export interface GoldDataExt extends GoldData {
   size?: number;
-  tier?: 'vanloc';
+  tier?: GoldTier;
   needToActive?: [number, number];
   expand?: [string, number[], number[]][];
 }
