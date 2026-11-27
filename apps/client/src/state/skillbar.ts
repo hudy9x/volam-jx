@@ -42,6 +42,8 @@ class SkillBarState {
   bonus: Record<number, number> = {};
   /** Practice exp toward the next level (practice / kill-exp skills). */
   exp: Record<number, number> = {};
+  /** Skill ids currently locked by the owner. */
+  locked = new Set<number>();
   faction = '';
   weapon = -1;
   private storeKey = '';
@@ -77,12 +79,17 @@ class SkillBarState {
   }
 
   /** Levels the server says the character knows. */
-  setLevels(levels: Record<number, number>, exp: Record<number, number> = {}, bonus: Record<number, number> = {}): void {
+  setLevels(levels: Record<number, number>, exp: Record<number, number> = {}, bonus: Record<number, number> = {}, locked: number[] = []): void {
     this.levels = { ...levels };
     this.exp = { ...exp };
     this.bonus = { ...bonus };
+    this.locked = new Set(locked);
     if (this.faction && this.barEmpty()) this.fillDefaults();
     this.changed('all');
+  }
+
+  isLocked(id: number): boolean {
+    return this.locked.has(id);
   }
 
   setWeapon(type: number): void {
@@ -101,8 +108,9 @@ class SkillBarState {
     return base > 0 ? base + (this.bonus[id] ?? 0) : base;
   }
 
-  /** The worn weapon can use this skill. */
+  /** The worn weapon can use this skill (and it is not locked). */
   usable(id: number): boolean {
+    if (this.locked.has(id)) return false;
     const s = getSkill(id);
     return !!s && weaponOk(s, this.weapon);
   }
@@ -126,7 +134,7 @@ class SkillBarState {
   slotAura(): number {
     for (const slot of ['right', 'left'] as const) {
       const id = this.skillAt(slot);
-      if (id !== null && getSkill(id)?.aura && this.levelOf(id) > 0) return id;
+      if (id !== null && !this.locked.has(id) && getSkill(id)?.aura && this.levelOf(id) > 0) return id;
     }
     return 0;
   }

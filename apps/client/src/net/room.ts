@@ -32,7 +32,7 @@ export async function joinMap(mapId: number, charId: string): Promise<Room> {
   room.onMessage(S2C.tradeBuy, (msg: { error?: string }) => marketResult.set({ kind: 'buy', ...msg }));
   room.onMessage(S2C.inventory, (msg: InventoryMsg) => inventory.set(msg));
   room.onMessage(S2C.stash, (msg: StashMsg) => stash.set(msg));
-  room.onMessage(S2C.skills, (msg: SkillsMsg) => skillbar.setLevels(msg.levels, msg.exp, msg.bonus));
+  room.onMessage(S2C.skills, (msg: SkillsMsg) => skillbar.setLevels(msg.levels, msg.exp, msg.bonus, msg.locked));
   room.onMessage(S2C.stats, (msg: StatsMsg) => progress.set(msg));
   room.onMessage(S2C.team, receiveTeam);
   room.onMessage(S2C.chat, (msg: ChatLine | ChatLine[]) => receiveChat(msg));

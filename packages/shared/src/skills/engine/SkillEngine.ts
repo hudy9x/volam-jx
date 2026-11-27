@@ -67,6 +67,7 @@ interface Aura { s: SkillDef; level: number; next: number }
 
 /** Level a combatant uses a skill at: learned + what its worn pieces add (only when learned above 0; common skills work at level 0+). */
 export function levelOf(c: Combatant, id: number): number | undefined {
+  if (c.lockedSkills?.has(id)) return 0;
   const raw = c.skills.get(id);
   if (raw === undefined) return undefined;
   const base = raw <= 0 && getSkill(id)?.pack === 'common' ? 1 : raw;
@@ -133,7 +134,7 @@ export class SkillEngine {
   resolveSpMax(c: Combatant): number {
     let max = 0;
     for (const [id, lv] of c.skills) {
-      if (lv <= 0) continue;
+      if (lv <= 0 || c.lockedSkills?.has(id)) continue;
       const s = getSkill(id);
       if (!s || s.style !== SkillStyle.Passive || !s.attrs?.special_point_base) continue;
       const v = attr(s, 'special_point_base', levelOf(c, id) ?? lv);
@@ -540,7 +541,7 @@ export class SkillEngine {
       }
       // 1. Passive autocastskill
       for (const [id, rawLv] of c.skills) {
-        if (rawLv <= 0) continue;
+        if (rawLv <= 0 || c.lockedSkills?.has(id)) continue;
         const s = getSkill(id);
         if (!s || s.inactive || s.style !== SkillStyle.Passive || !s.attrs?.autocastskill) continue;
         this.runAutoCast(c, s, levelOf(c, id) ?? rawLv, now);
@@ -815,18 +816,19 @@ export class SkillEngine {
     const now = this.port.now();
     const sources: Array<{ skill: SkillDef; level: number }> = [];
     for (const [id, rawLevel] of c.skills) {
-      if (rawLevel <= 0) continue;
+      if (rawLevel <= 0 || c.lockedSkills?.has(id)) continue;
       const passive = getSkill(id);
       if (!passive || passive.inactive || !passive.attrs) continue;
       if (kind !== 'death' && passive.style !== SkillStyle.Passive) continue;
       const level = levelOf(c, id) ?? rawLevel;
       if (level > 0) sources.push({ skill: passive, level });
     }
-    if (kind === 'reply' && c.states) {
+    if ((kind === 'reply' || kind === 'attack') && c.states) {
+      const attrKey = kind === 'reply' ? 'autoreplyskill' : 'autoattackskill';
       for (const [id, st] of c.states) {
         if (st.until > 0 && st.until <= now) continue;
         const s = getSkill(id);
-        if (!s || s.inactive || s.style === SkillStyle.Passive || !s.attrs?.autoreplyskill) continue;
+        if (!s || s.inactive || s.style === SkillStyle.Passive || !s.attrs?.[attrKey]) continue;
         if (st.level > 0) sources.push({ skill: s, level: st.level });
       }
     }

@@ -1,3 +1,16 @@
+## 2026-11-27 · Hoa Sơn 21 kỹ năng + icon volam-3005, Lệnh bài thẻ nền tối, Tẩy tủy reset 0 (cả 90/120/150), Khóa kỹ năng & tắt test ngựa hoang 9101 (đã commit)
+
+- **USER yêu cầu:** đồng bộ 21 icon kỹ năng Hoa Sơn từ `volam-3005`, rút gọn bảng học Hoa Sơn về 21 kỹ năng chuẩn (0 trùng icon), tăng tạm cooldown cứu nguy Tử Hà Kiếm Khí (`#1365`) lên 45s, đổi giao diện nút Lệnh bài sang thẻ nền tối chia nhóm, tắt `testMode` map Đồng cỏ thử nghiệm (`9101`), tẩy tủy kỹ năng reset mọi chiêu (kể cả 90/120/150) về 0, và bổ sung tính năng **Khóa kỹ năng (`lockedSkills`)** để vô hiệu hóa kỹ năng/bị động/buff/Auto theo ý muốn.
+- **Thay đổi:**
+  - **Hoa Sơn 21 kỹ năng & icon:** đồng bộ 21 `.webp` (`36×36` lossless) vào `apps/client/public/assets/skill/icon/`; cập nhật `apps/client/tools/data/huashan.ts`, `packages/shared/src/skills/factions/huashan/{index.ts,routes.ts}`, mở rộng `SkillEngine.ts` (`autoattackskill` cho `1369 → 1368`), và tăng cooldown `#1365` lên 45s (`810 ticks`) trong `packages/shared/src/skills/common/skill-overrides.ts`.
+  - **Lệnh bài thẻ nền tối:** cập nhật `apps/client/src/ui/windows/{token.ts,token.css}` chia 3 nhóm, 2 cột thẻ tối + mô tả phụ, đồng bộ cho danh sách con.
+  - **Tắt `testMode` map `9101`:** đặt `"testMode": false` trong `packages/shared/src/monsters/wild-horses.json`.
+  - **Tẩy tủy kỹ năng về 0 & Khóa kỹ năng (`lockedSkills`):**
+    - `packages/shared/src/protocol.ts`, `packages/shared/src/skills/engine/{types.ts,SkillEngine.ts}`: thêm `C2S.toggleSkillLock`, `SkillsMsg.locked`, `Combatant.lockedSkills` (bỏ qua trong `levelOf`, `resolveSpMax`, `autocastskill`, `trigger`).
+    - `apps/server/src/{account/db.ts,world/entity.ts,world/players.ts,world/progress.ts,world/commands.ts,world/token.ts,net/MapRoom.ts}`: `washPoints('skills')` xóa chiêu `90/120/150` và đặt chiêu thường về `0`; lưu/đồng bộ `lockedSkills`, `toggleSkillLock` gỡ state/aura đang bật và tính lại chỉ số; `commandCast`/`setSlotAura` chặn chiêu đang khóa.
+    - `apps/client/src/{state/skillbar.ts,net/room.ts,game/ports.ts,game/WorldScene.ts,ui/hud/status.ts,ui/windows/skills.ts,ui/windows/skills.css}`: đồng bộ `locked`, Auto/Quickbar bỏ qua chiêu khóa, ẩn icon bị động khóa trên HUD, thêm nút **Khóa kỹ năng / Mở khóa** và huy hiệu `🔒` trong bảng Kỹ năng.
+- **Kiểm tra:** `node --import tsx --test tests/skill-lock.test.ts tests/huashan-routes.test.ts` (**8/8 pass**), `npx tsc -p packages/shared && npx tsc -p apps/server && npx tsc -p apps/client` (0 lỗi), `npm run build` (thành công), `git diff --check` đạt.
+
 ## 2026-11-26 · Bổ sung 27 bộ trang bị Hoàng Kim Vân Lộc (270 món), công thức volam-3005, luồng thu thập/đổi & Lệnh bài 2 cột (đã commit)
 
 - **USER yêu cầu:** đọc `/Users/hudy/ws/volam-3005/documents/trang-bi-van-loc.md`, tạo HTML preview, mang công thức `volam-3005` sang và triển khai toàn bộ 27 bộ trang bị Vân Lộc cùng luồng thu thập (Vân Lộc Lệnh / Vân Lộc Thạch), bổ sung nút nhận nguyên liệu vào Lệnh bài và chia menu Lệnh bài thành 2 cột.

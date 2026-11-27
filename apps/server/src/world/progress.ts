@@ -8,6 +8,7 @@ import { equipSkillBonus, equipmentFortune, isMantleActive, lookOf, wornActiveCo
 import { ArraySchema } from '@colyseus/schema';
 import type { Sim } from './entity.js';
 import { syncVitals } from './systems/sync.js';
+import { removeState } from './systems/status.js';
 import { refreshCamp } from './teams.js';
 import type { World } from './World.js';
 
@@ -24,11 +25,15 @@ export function viewerOf(sim: Sim): ItemViewer {
   };
 }
 
-/** Learned levels + the levels worn pieces add (sim.skillBonus): what skills are used at. */
+/** Learned levels + the levels worn pieces add (sim.skillBonus), excluding locked skills. */
 export function effectiveSkills(sim: Sim): Map<number, number> {
-  if (!sim.skillBonus?.size) return sim.skills;
-  const out = new Map(sim.skills);
-  for (const [id, b] of sim.skillBonus) out.set(id, (out.get(id) ?? 0) + b);
+  const locked = sim.lockedSkills;
+  if (!sim.skillBonus?.size && !locked?.size) return sim.skills;
+  const out = new Map<number, number>();
+  for (const [id, lv] of sim.skills) {
+    if (locked?.has(id)) continue;
+    out.set(id, lv + (sim.skillBonus?.get(id) ?? 0));
+  }
   return out;
 }
 
@@ -91,7 +96,7 @@ export function refreshStats(sim: Sim, fresh = false): void {
   const factionSkills = new Set(sim.a.faction ? learnableSkills(sim.a.faction) : []);
   sim.skillBonus = new Map();
   for (const [id, lv] of sim.skills) {
-    if (lv <= 0) continue;
+    if (lv <= 0 || sim.lockedSkills?.has(id)) continue;
     const b = (factionSkills.has(id) ? plus.all : 0) + (plus.per[id] ?? 0);
     if (b) sim.skillBonus.set(id, b);
   }
@@ -150,8 +155,8 @@ export function unlockSkills(sim: Sim, stored?: Record<string, number>): boolean
       continue;
     }
     const kept = Number(stored?.[id]);
-    // Tiers 90 / 120 / 150 appear only through a bí kíp (Kỳ Trân Các); already learned ones stay.
-    if (!(kept >= 0 && stored && id in stored) && sim.a.faction && TIER_BOOKS.includes(tierOf(sim.a.faction, id)?.level ?? 0)) continue;
+    // Tiers 90 / 120 / 150 appear only through a bí kíp (Kỳ Trân Các); already learned ones (> 0) stay.
+    if (!(kept > 0 && stored && id in stored) && sim.a.faction && TIER_BOOKS.includes(tierOf(sim.a.faction, id)?.level ?? 0)) continue;
     if ((s.reqLevel ?? 1) > level && !BASIC_SKILLS.includes(id) && s.pack !== 'common') continue;
     sim.skills.set(id, Number.isFinite(kept) && kept >= start ? Math.min(kept, s.maxLevel ?? 20) : start);
     added = true;
@@ -279,7 +284,7 @@ export function useBook(w: World, sim: Sim, book: BookEffect): boolean {
   const tier = learnTiers(sim.a.faction).filter(t => t.level === book.tier && t.label.startsWith('Cấp')).flatMap(t => t.skills).filter(id => getSkill(id));
   if (!tier.length) { w.hooks.notify(sim, `Môn phái không có kỹ năng cấp ${book.tier}.`); return false; }
   if (book.kind === 'learn') {
-    const id = tier.find(i => !sim.skills.has(i));
+    const id = tier.find(i => (sim.skills.get(i) ?? 0) <= 0);
     if (id === undefined) { w.hooks.notify(sim, `Đã lĩnh ngộ hết kỹ năng cấp ${book.tier}.`); return false; }
     const s = getSkill(id)!;
     sim.skills.set(id, startLevel(s));
@@ -362,7 +367,7 @@ export function applySuggestion(w: World, sim: Sim, kind: 'skills' | 'potential'
   return true;
 }
 
-/** Tẩy tủy (lệnh bài): every potential point back (unspent), or every point skill back to its start level (points back). */
+/** Tẩy tủy (lệnh bài): every potential point back (unspent), or reset all non-basic skills to 0 (including 90/120/150) and return skill points. */
 export function washPoints(w: World, sim: Sim, what: 'potential' | 'skills'): boolean {
   const p = sim.progress!.prog;
   const pts = pointsAtLevel(p.level);
@@ -371,15 +376,43 @@ export function washPoints(w: World, sim: Sim, what: 'potential' | 'skills'): bo
     p.potentialPoints = pts.potential;
     w.hooks.notify(sim, `Tẩy tủy tiềm năng: trả lại ${pts.potential} điểm tiềm năng.`);
   } else {
-    for (const [id] of sim.skills) {
-      const s = getSkill(id);
-      if (s && skillGrowth(s) === 'points' && !BASIC_SKILLS.includes(id)) sim.skills.set(id, startLevel(s));
+    for (const [id] of [...sim.skills]) {
+      if (BASIC_SKILLS.includes(id)) continue;
+      if (sim.a.faction && TIER_BOOKS.includes(tierOf(sim.a.faction, id)?.level ?? 0)) sim.skills.delete(id);
+      else sim.skills.set(id, 0);
     }
+    sim.progress!.skillExp.clear();
+    if (sim.slotAura && !BASIC_SKILLS.includes(sim.slotAura)) sim.slotAura = 0;
     p.skillPoints = pts.skill;
-    w.hooks.notify(sim, `Tẩy tủy kỹ năng: trả lại ${pts.skill} điểm kỹ năng (chiêu luyện / bí kíp giữ nguyên).`);
+    w.hooks.notify(sim, `Tẩy tủy kỹ năng: trả lại ${pts.skill} điểm kỹ năng (toàn bộ kỹ năng kể cả 90 / 120 / 150 đã về 0).`);
     w.hooks.skills(sim);
   }
   refreshStats(sim);
+  w.hooks.progress(sim);
+  return true;
+}
+
+/** Khóa / mở khóa một kỹ năng: tắt hoàn toàn bị động, bùa lợi/vòng sáng đang bật và ẩn khỏi Auto. */
+export function toggleSkillLock(w: World, sim: Sim, id: number): boolean {
+  const s = getSkill(id);
+  if (!s || BASIC_SKILLS.includes(id) || !sim.skills.has(id)) return false;
+  const locked = (sim.lockedSkills ??= new Set());
+  if (locked.has(id)) {
+    locked.delete(id);
+    w.hooks.notify(sim, `Đã mở khóa kỹ năng ${s.name}.`);
+  } else {
+    locked.add(id);
+    for (const stId of [id, s.events?.start, s.child]) {
+      if (stId && sim.states.has(stId)) removeState(w, sim, stId);
+    }
+    if (sim.slotAura === id) {
+      sim.slotAura = undefined;
+      if (w.engine.auraOf(sim) === id) w.engine.holdAura(sim, undefined);
+    }
+    w.hooks.notify(sim, `Đã khóa kỹ năng ${s.name}.`);
+  }
+  refreshStats(sim);
+  w.hooks.skills(sim);
   w.hooks.progress(sim);
   return true;
 }

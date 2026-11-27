@@ -1,5 +1,5 @@
 import {
-  ELEMENT_NAMES, LEVEL, factionsFor, getPack, getSkill, isCastable, learnTiers, maxLevelOf, raiseError, skillCategory, skillExpToNext,
+  BASIC_SKILLS, ELEMENT_NAMES, LEVEL, factionsFor, getPack, getSkill, isCastable, learnTiers, maxLevelOf, raiseError, skillCategory, skillExpToNext,
   practicePerHit, skillGrowth, weaponOk, type Gender, type SkillDef,
 } from '@vltk/shared';
 import { skillIconUrl } from '../../art/icons';
@@ -146,9 +146,10 @@ export class SkillsWindow {
     const shown = this.shownLevel(s.id);
     const level = shown.base;
     const isCommon = s.pack === 'common';
+    const locked = skillbar.isLocked(s.id);
     const castable = !s.inactive && isCastable(s) && (level > 0 || isCommon);
     const el = document.createElement('div');
-    el.className = `sk-cell ${CATEGORY_CLASS[skillCategory(s)]}${s.id === this.selected ? ' sel' : ''}${!s.inactive && (level > 0 || isCommon) ? '' : ' unlearned'}`;
+    el.className = `sk-cell ${CATEGORY_CLASS[skillCategory(s)]}${s.id === this.selected ? ' sel' : ''}${!s.inactive && (level > 0 || isCommon) ? '' : ' unlearned'}${locked ? ' locked' : ''}`;
     el.classList.toggle('blocked', castable && !weaponOk(s, skillbar.weapon));
     el.draggable = castable;
     el.innerHTML = '<div class="sk-ico"><img alt="" draggable="false"/></div><div class="sk-foot"><span class="lv"></span><button type="button" class="sk-add">+</button></div>';
@@ -184,6 +185,13 @@ export class SkillsWindow {
       tag.title = tier;
       ico.appendChild(tag);
     }
+    if (locked) {
+      const badge = document.createElement('span');
+      badge.className = 'sk-lock-badge';
+      badge.textContent = '🔒';
+      badge.title = 'Kỹ năng đang bị khóa';
+      ico.appendChild(badge);
+    }
     el.addEventListener('click', () => { this.selected = s.id; this.popOpen = true; showSkillTip(null); this.render(); });
     el.addEventListener('dblclick', () => { if (castable) this.assign('left', s.id); });
     el.addEventListener('dragstart', e => e.dataTransfer?.setData('text/skill', String(s.id)));
@@ -202,15 +210,20 @@ export class SkillsWindow {
     const cell = s ? document.querySelector<HTMLElement>(`#skill-grid .sk-cell[data-id="${s.id}"]`) : null;
     if (!s || !this.popOpen || !cell) { box.classList.add('hidden'); return; }
     const { total, base: level, bonus } = this.shownLevel(s.id);
-    const castable = isCastable(s) && (level > 0 || s.pack === 'common');
+    const locked = skillbar.isLocked(s.id);
+    const canLock = s.id !== BASIC_SKILL && !BASIC_SKILLS.includes(s.id);
+    const castable = !locked && isCastable(s) && (level > 0 || s.pack === 'common');
     const p = progress.get();
     box.innerHTML = `<div class="sk-pop-name"></div>
       <div class="sk-level"><span></span><button type="button" class="btn2 sk-plus" title="Cộng 1 điểm kỹ năng">+</button></div>
       <div class="sk-grow muted"></div>
       <div class="row"><button type="button" class="btn2" data-to="left">Tay trái</button><button type="button" class="btn2" data-to="right">Tay phải</button></div>
-      <button type="button" class="btn2" data-description>Mô tả</button>
+      <div class="row"><button type="button" class="btn2" data-description>Mô tả</button>${canLock ? `<button type="button" class="btn2 sk-lock" data-lock>${locked ? 'Mở khóa' : 'Khóa kỹ năng'}</button>` : ''}</div>
       ${import.meta.env.DEV ? '<div class="row dev"><button type="button" class="btn2" data-d="-1" title="Dev: đổi cấp">−</button><button type="button" class="btn2" data-d="1" title="Dev: đổi cấp">+</button></div>' : ''}`;
-    (box.querySelector('.sk-pop-name') as HTMLElement).textContent = s.name;
+    (box.querySelector('.sk-pop-name') as HTMLElement).textContent = locked ? `${s.name} (Đang khóa)` : s.name;
+    box.querySelector('[data-lock]')?.addEventListener('click', () => {
+      this.ctx.actions()?.toggleSkillLock(s.id);
+    });
     box.querySelector('[data-description]')?.addEventListener('click', () => {
       tooltip.hide();
       const content = document.querySelector<HTMLElement>('#skill-description .sk-description-body')!;

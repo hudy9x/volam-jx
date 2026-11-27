@@ -51,7 +51,7 @@ export class StatusIcons {
     const passives: Array<{ id: number; lv: number }> = [];
     for (const [idStr, rawLv] of Object.entries(skillbar.levels)) {
       const id = Number(idStr);
-      if (stateSet.has(id) || rawLv <= 0) continue;
+      if (stateSet.has(id) || rawLv <= 0 || skillbar.isLocked(id)) continue;
       const s = getSkill(id);
       if (!s || s.inactive || s.style !== SkillStyle.Passive || !s.icon) continue;
       if (!weaponOk(s, skillbar.weapon)) continue;

@@ -55,6 +55,7 @@ export interface CharacterRecord {
   equip?: Equipment | Record<string, string>;
   /** Levels of learned skills (id -> level); missing = default level. */
   skills?: Record<string, number>;
+  lockedSkills?: number[];
   /** Tiền túi (lượng); missing = saved before money existed (gets START_MONEY). */
   money?: number;
   knb?: number;

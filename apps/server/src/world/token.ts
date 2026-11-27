@@ -201,6 +201,7 @@ function resetPoints(sim: Sim): void {
   p.potentialPoints = pts.potential;
   p.skillPoints = pts.skill;
   sim.skills.clear();
+  sim.lockedSkills?.clear();
   sim.progress!.skillExp.clear();
   unlockSkills(sim);
   refreshStats(sim, true);

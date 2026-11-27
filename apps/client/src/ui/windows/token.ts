@@ -5,25 +5,48 @@ import type { HudContext } from '../hud/context';
 import './token.css';
 
 const ID = 'token-dlg';
+
+function itemBtn(op: TokenOp | 'forge', title: string, desc?: string, arrow = false): string {
+  return `<button type="button" class="token-item" data-op="${op}">`
+    + `<span class="token-item-body">`
+    + `<span class="token-item-title">${title}</span>`
+    + (desc ? `<span class="token-item-desc">${desc}</span>` : '')
+    + `</span>`
+    + (arrow ? `<span class="token-item-arrow" aria-hidden="true">›</span>` : '')
+    + `</button>`;
+}
+
 const HTML = `
 <section id="${ID}" class="dlg hidden" data-title="Lệnh bài">
-  <div id="token-main" class="token-list">
-    <button type="button" class="btn" data-op="level">Thăng cấp ${TOKEN.level}</button>
-    <button type="button" class="btn" data-op="exp">Nhận ${TOKEN.expMin / 1e6} triệu – ${TOKEN.expMax / 1e9} tỷ kinh nghiệm</button>
-    <button type="button" class="btn" data-op="skills">Học kỹ năng cấp 90 / 120 / 150 (tăng cấp 150, cấp tối đa)</button>
-    <button type="button" class="btn" data-op="money">Nhận ${TOKEN.money / 10_000} vạn lượng</button>
-    <button type="button" class="btn" data-op="tkAccum">Nhận ${TOKEN.tkAccum.toLocaleString('vi-VN')} điểm tích lũy</button>
-    <button type="button" class="btn" data-op="gold">Nhận bộ hoàng kim môn phái…</button>
-    <button type="button" class="btn" data-op="vanlocMaterials">Nhận ${TOKEN.vanlocLenhQty} Vân Lộc Lệnh &amp; ${TOKEN.vanlocThachQty} Vân Lộc Thạch</button>
-    <button type="button" class="btn" data-op="faction">Đổi môn phái…</button>
-    <button type="button" class="btn" data-op="graduate">Xuất sư / Về trận doanh phái (màu đỏ ↔ màu phái)</button>
-    <button type="button" class="btn" data-op="forge">Nhận đồ xanh (mở Chế tạo, miễn phí, ở mọi nơi)</button>
-    <button type="button" class="btn" data-op="ring">Nhận Càn Khôn Giới Chỉ (kích hoạt toàn bộ thuộc tính ẩn)</button>
-    <button type="button" class="btn" data-op="horse150">Mua ngựa 150 (ngẫu nhiên: Bôn Tiêu / Phiên Vũ / Dương Sa)</button>
-    <button type="button" class="btn" data-op="potionMax">Mua Ngũ Hoa Ngọc Lộ Hoàn (tối đa ${TOKEN.potionMax} lọ)</button>
-    <button type="button" class="btn" data-op="gender">Đổi giới tính</button>
-    <button type="button" class="btn" data-op="washPotential">Tẩy tủy: trả lại toàn bộ điểm tiềm năng</button>
-    <button type="button" class="btn" data-op="washSkills">Tẩy tủy: trả lại toàn bộ điểm kỹ năng</button>
+  <div id="token-main">
+    <div class="token-group-title">Nhân vật &amp; Tài nguyên</div>
+    <div class="token-grid">
+      ${itemBtn('level', `Thăng cấp ${TOKEN.level}`)}
+      ${itemBtn('exp', 'Nhận kinh nghiệm', `${TOKEN.expMin / 1e6} triệu – ${TOKEN.expMax / 1e9} tỷ EXP`)}
+      ${itemBtn('skills', 'Học kỹ năng 90 / 120 / 150', 'Tăng cấp 150, mở cấp tối đa')}
+      ${itemBtn('money', `Nhận ${TOKEN.money / 10_000} vạn lượng`)}
+      ${itemBtn('tkAccum', `Nhận ${TOKEN.tkAccum.toLocaleString('vi-VN')} điểm tích lũy`)}
+    </div>
+
+    <div class="token-group-title">Trang bị &amp; Vật phẩm</div>
+    <div class="token-grid">
+      ${itemBtn('gold', 'Nhận bộ Hoàng Kim môn phái', 'Chọn bộ HKMP 5 món hoặc Vân Lộc 10 món', true)}
+      ${itemBtn('vanlocMaterials', 'Nhận nguyên liệu Vân Lộc', `${TOKEN.vanlocLenhQty} Vân Lộc Lệnh &amp; ${TOKEN.vanlocThachQty} Vân Lộc Thạch`)}
+      ${itemBtn('forge', 'Nhận đồ xanh', 'Mở Chế tạo miễn phí ở mọi nơi', true)}
+      ${itemBtn('ring', 'Nhận Càn Khôn Giới Chỉ', 'Kích hoạt toàn bộ thuộc tính ẩn')}
+      ${itemBtn('horse150', 'Mua ngựa 150', 'Ngẫu nhiên: Bôn Tiêu / Phiên Vũ / Dương Sa')}
+      ${itemBtn('potionMax', 'Mua Ngũ Hoa Ngọc Lộ Hoàn', `Tối đa ${TOKEN.potionMax} lọ`)}
+    </div>
+
+    <div class="token-group-title">Môn phái &amp; Tẩy tủy</div>
+    <div class="token-grid">
+      ${itemBtn('faction', 'Đổi môn phái', 'Giữ nguyên cấp và trang bị', true)}
+      ${itemBtn('graduate', 'Xuất sư / Về trận doanh phái', 'Chuyển đổi màu đỏ ↔ màu phái')}
+      ${itemBtn('gender', 'Đổi giới tính', 'Trả tiềm năng &amp; kỹ năng về mặc định')}
+      ${itemBtn('washPotential', 'Tẩy tủy tiềm năng', 'Trả lại toàn bộ điểm tiềm năng')}
+      ${itemBtn('washSkills', 'Tẩy tủy kỹ năng', 'Trả lại toàn bộ điểm kỹ năng')}
+    </div>
+
     <p class="muted">Đổi phái / giới tính: điểm tiềm năng và điểm kỹ năng trả về mặc định, giữ nguyên trang bị và cấp. Tẩy tủy: trả lại điểm để
       cộng lại (nút Gợi ý ở Trang bị (C) / Kỹ năng).</p>
   </div>
@@ -51,7 +74,7 @@ export class TokenWindow {
       else if (op === 'faction') this.factions();
       else if (op === 'gender') { if (confirm('Đổi giới tính? Điểm tiềm năng và kỹ năng sẽ trả về mặc định.')) this.send({ op: 'gender' }); }
       else if (op === 'washPotential' || op === 'washSkills') {
-        if (confirm(op === 'washPotential' ? 'Tẩy tủy toàn bộ điểm tiềm năng?' : 'Tẩy tủy toàn bộ điểm kỹ năng (chiêu luyện / bí kíp giữ nguyên)?')) this.send({ op });
+        if (confirm(op === 'washPotential' ? 'Tẩy tủy toàn bộ điểm tiềm năng?' : 'Tẩy tủy toàn bộ điểm kỹ năng (reset mọi kỹ năng kể cả 90 / 120 / 150 về 0)?')) this.send({ op });
       } else this.send({ op: op as TokenOp });
     }));
     $('token-back').addEventListener('click', () => this.back());
@@ -71,13 +94,31 @@ export class TokenWindow {
     $('token-sub').classList.add('hidden');
   }
 
-  private sub(title: string, items: { label: string; pick: () => void }[]): void {
+  private sub(title: string, items: { title: string; desc?: string; tag?: string; tagClass?: string; pick: () => void }[]): void {
     $('token-sub-title').textContent = title;
     $('token-sub-list').replaceChildren(...items.map(it => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'btn';
-      b.textContent = it.label;
+      b.className = 'token-item';
+      const body = document.createElement('span');
+      body.className = 'token-item-body';
+      const head = document.createElement('span');
+      head.className = 'token-item-title';
+      if (it.tag) {
+        const tag = document.createElement('span');
+        tag.className = `token-tag ${it.tagClass ?? ''}`.trim();
+        tag.textContent = it.tag;
+        head.append(tag, document.createTextNode(' '));
+      }
+      head.append(document.createTextNode(it.title));
+      body.append(head);
+      if (it.desc) {
+        const d = document.createElement('span');
+        d.className = 'token-item-desc';
+        d.textContent = it.desc;
+        body.append(d);
+      }
+      b.append(body);
       b.addEventListener('click', it.pick);
       return b;
     }));
@@ -90,9 +131,12 @@ export class TokenWindow {
     const faction = self?.faction ?? '';
     if (!faction) { this.ctx.notice('Phải gia nhập môn phái trước.'); return; }
     this.sub(`Chọn bộ hoàng kim ${FACTIONS[faction]?.name ?? ''} (vào hành trang):`, factionSuites(faction, self?.gender, true).map(s => {
-      const tag = s.pieces[0]?.gold?.tier === 'vanloc' ? '[Vân Lộc 10 món]' : '[HKMP 5 món]';
+      const isVanloc = s.pieces[0]?.gold?.tier === 'vanloc';
       return {
-        label: `${tag} ${s.name} — ${s.pieces.map(p => p.name.replace(s.name, '').trim()).join(', ')}`,
+        tag: isVanloc ? 'Vân Lộc 10 món' : 'HKMP 5 món',
+        tagClass: isVanloc ? 'vanloc' : 'hkmp',
+        title: s.name,
+        desc: s.pieces.map(p => p.name.replace(s.name, '').trim()).join(', '),
         pick: () => this.send({ op: 'gold', suite: s.suite }),
       };
     }));
@@ -103,6 +147,6 @@ export class TokenWindow {
     const gender = self?.gender === 'female' ? 'female' : 'male';
     this.sub('Chọn môn phái mới (điểm tiềm năng / kỹ năng trả về mặc định):', Object.values(FACTIONS)
       .filter(f => f.id !== self?.faction && factionAllowsGender(f.id, gender))
-      .map(f => ({ label: f.name, pick: () => { if (confirm(`Chuyển sang ${f.name}?`)) { this.send({ op: 'faction', faction: f.id }); this.back(); } } })));
+      .map(f => ({ title: f.name, pick: () => { if (confirm(`Chuyển sang ${f.name}?`)) { this.send({ op: 'faction', faction: f.id }); this.back(); } } })));
   }
 }

@@ -483,6 +483,7 @@ export class WorldScene extends Phaser.Scene {
       addPotential: (stat, n) => this.room.send(C2S.addPotential, { stat, n }),
       joinFaction: faction => this.room.send(C2S.joinFaction, { faction }),
       raiseSkill: skill => this.room.send(C2S.raiseSkill, { skill }),
+      toggleSkillLock: skill => this.room.send(C2S.toggleSkillLock, { skill }),
       token: msg => this.room.send(C2S.token, msg),
       stallInspect: charId => this.room.send(C2S.stallInspect, { charId }),
       stallPrice: (uid, price, currency) => this.room.send(C2S.stallPrice, { uid, price, currency }),

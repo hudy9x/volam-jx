@@ -50,6 +50,7 @@ export interface Sim {
   castUntil: number;
   /** Learned skills (id -> level); monsters: their MonsterDef skills. */
   skills: Map<number, number>;
+  lockedSkills?: Set<number>;
   /** Levels worn pieces add (allskill_v; world/progress.ts refreshStats). */
   skillBonus?: Map<number, number>;
   cooldowns: Map<number, number>;
@@ -151,7 +152,7 @@ export interface Sim {
 export function makeSim(id: string, kind: Sim['kind'], a: Actor, element: Element, speed: number): Sim {
   return {
     id, kind, a, element, speed, hp: a.hp, mp: a.mp, dead: false, path: [], pending: null,
-    castUntil: 0, skills: new Map(), cooldowns: new Map(), baseDamage: [10, 20], weaponType: -1,
+    castUntil: 0, skills: new Map(), lockedSkills: new Set(), cooldowns: new Map(), baseDamage: [10, 20], weaponType: -1,
     animUntil: 0, states: new Map(), stateSig: '', lastDamagedAt: 0, lastAttackAt: 0,
   };
 }

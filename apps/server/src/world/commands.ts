@@ -51,6 +51,7 @@ export function commandMove(w: World, sim: Sim, x: number, y: number): void {
 /** Use a skill on a target / point. Out of range => walk closer first. `lock` = keep attacking that target. */
 export function commandCast(w: World, sim: Sim, skillId: number, targetId: string | undefined, x: number, y: number, lock = false,
   reach?: number): void {
+  if (sim.lockedSkills?.has(skillId)) { w.hooks.notify(sim, 'Kỹ năng đang bị khóa.'); return; }
   const skillDef = getSkill(skillId);
   if (sim.dead || sim.a.stallTitle || (isConfused(sim) && !skillDef?.attrs?.ignorenegativestate_p) || !Number.isFinite(x) || !Number.isFinite(y)) return;
   clearFollow(w, sim);
@@ -80,7 +81,7 @@ export function commandCast(w: World, sim: Sim, skillId: number, targetId: strin
  * it off; a skill that is not a learned aura is ignored.
  */
 export function setSlotAura(w: World, sim: Sim, skillId: number): void {
-  const id = skillId > 0 && getSkill(skillId)?.aura && sim.skills.has(skillId) ? skillId : undefined;
+  const id = skillId > 0 && !sim.lockedSkills?.has(skillId) && getSkill(skillId)?.aura && sim.skills.has(skillId) ? skillId : undefined;
   if (id === sim.slotAura) return;
   const old = sim.slotAura;
   sim.slotAura = id;

@@ -12,7 +12,7 @@ import {
   DEFAULT_SPEED, setActiveSpeedConfig,
   type BagMoveMsg, type BagSortMsg, type BagSplitMsg, type BagStashTransferMsg, type StashCurrencyMsg, type StashMoveMsg, type StashMsg,
   type BuyMsg, type CastMsg, type DevMoneyMsg, type DevLevelMsg, type DevSpeedMsg, type DiscardMsg, type EquipMsg, type ForgeMsg, type InventoryMsg, type MountMsg, type AuraMsg, type ChatMsg, type ChatMoreMsg, type ChatReactMsg, type MoveMsg,
-  type AddPotentialMsg, type PickupMsg, type JoinFactionMsg, type Potential, type RaiseSkillMsg, type StatsMsg, type LogMsg, type NoticeMsg, type OnlineMsg, type PkMsg, type SellMsg, type SkillLevelMsg, type SkillsMsg, type TeleportMsg, type TransferMsg,
+  type AddPotentialMsg, type PickupMsg, type JoinFactionMsg, type Potential, type RaiseSkillMsg, type ToggleSkillLockMsg, type StatsMsg, type LogMsg, type NoticeMsg, type OnlineMsg, type PkMsg, type SellMsg, type SkillLevelMsg, type SkillsMsg, type TeleportMsg, type TransferMsg,
   type UnequipMsg, type UseMsg,
   type StallBuyMsg, type StallInspectMsg, type StallOpenMsg, type StallPriceMsg,
   type TkActionMsg,
@@ -33,7 +33,7 @@ import { chatHistoryFor, chatOffline, chatOlder, chatOnline, onlineCount, chatRe
 import { addPlayer, revive } from '../world/players.js';
 import { applyBotSetup } from '../world/botSetup.js';
 import { configureBotBuffs } from '../world/botBuffs.js';
-import { applySuggestion, addPotential, expNext, gainExp, joinFaction, raiseSkill } from '../world/progress.js';
+import { applySuggestion, addPotential, expNext, gainExp, joinFaction, raiseSkill, toggleSkillLock } from '../world/progress.js';
 import { refreshMoveScale } from '../world/systems/effects.js';
 import { pickup } from '../world/systems/drops.js';
 import { tongKim, scatterTkPoint } from '../world/tongkim.js';
@@ -351,6 +351,7 @@ export class MapRoom extends Room<{ state: MapState }> {
     progressOp<AddPotentialMsg>(C2S.addPotential, (sim, msg) => addPotential(this.world, sim, msg?.stat as Potential, Number(msg?.n)));
     progressOp<JoinFactionMsg>(C2S.joinFaction, (sim, msg) => joinFaction(this.world, sim, String(msg?.faction)));
     progressOp<RaiseSkillMsg>(C2S.raiseSkill, (sim, msg) => raiseSkill(this.world, sim, Number(msg?.skill)));
+    progressOp<ToggleSkillLockMsg>(C2S.toggleSkillLock, (sim, msg) => toggleSkillLock(this.world, sim, Number(msg?.skill)));
     progressOp<SuggestMsg>(C2S.suggest, (sim, msg) => (msg?.kind === 'skills' || msg?.kind === 'potential')
       && applySuggestion(this.world, sim, msg.kind, typeof msg.route === 'string' ? msg.route : undefined));
 
@@ -651,6 +652,7 @@ export class MapRoom extends Room<{ state: MapState }> {
     client.send(S2C.skills, {
       levels: Object.fromEntries(sim.skills), exp: Object.fromEntries(sim.progress?.skillExp ?? []),
       bonus: Object.fromEntries(sim.skillBonus ?? []),
+      locked: [...(sim.lockedSkills ?? [])],
     } satisfies SkillsMsg);
   }
 
@@ -777,7 +779,9 @@ export class MapRoom extends Room<{ state: MapState }> {
       db.updateCharacter(sim.charId, {
         ...at, gender: sim.a.gender as never, horse: sim.a.horse || null, mounted: sim.a.mounted, bag: sim.bag?.slice(),
         bagSpill: sim.bagSpill?.length ? sim.bagSpill.slice() : undefined, equip: { ...sim.equip },
-        skills: Object.fromEntries(sim.skills), money: sim.money ?? 0, knb: sim.knb ?? 0,
+        skills: Object.fromEntries(sim.skills),
+        lockedSkills: sim.lockedSkills?.size ? [...sim.lockedSkills] : undefined,
+        money: sim.money ?? 0, knb: sim.knb ?? 0,
         expBuff: sim.expBuff && sim.expBuff.until > Date.now() ? sim.expBuff : undefined,
         ...(sim.progress ? {
           faction: sim.a.faction, graduated: !!sim.graduated, series: sim.progress.series, level: sim.progress.prog.level, progress: sim.progress.prog,

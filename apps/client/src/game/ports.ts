@@ -65,6 +65,8 @@ export interface WorldActions {
   joinFaction: (faction: string) => void;
   /** One skill point into a point skill. */
   raiseSkill: (skill: number) => void;
+  /** Lock or unlock a skill (disables passives, triggers, buffs, auto). */
+  toggleSkillLock: (skill: number) => void;
   /** Dev: gain levels (server DEV_TOOLS on). */
   devLevel: (levels: number) => void;
   /** Dev: add money (server DEV_TOOLS on). */

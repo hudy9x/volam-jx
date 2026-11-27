@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FACTIONS, describeSkill, getSkill, guessRoute, learnableSkills, levelCap, planPotential, planSkills, raiseError, skillGrowth, skillRoutes } from '../packages/shared/src/index.js';
+import { FACTIONS, describeSkill, getSkill, guessRoute, learnableSkills, levelCap, planPotential, planSkills, raiseError, skillGrowth, skillRoutes, triggersOf } from '../packages/shared/src/index.js';
 import { huashanSkillInfo } from '../packages/shared/src/skills/factions/huashan/routes.js';
 
 const zero = { str: 0, dex: 0, vit: 0, eng: 0 };
@@ -12,7 +12,7 @@ test('level 60 Qi investment selects Qi, respects trấn phái priority and neve
   const before = structuredClone(levels);
   const plan = planSkills('huashan', undefined, levels, 60, 50);
   assert.equal(guessRoute('huashan', levels)?.id, 'qi');
-  assert.equal(guessRoute('huashan', { 1377: 10, 1365: 20 })?.id, 'qi');
+  assert.equal(guessRoute('huashan', { 1376: 10, 1365: 20 })?.id, 'qi');
   assert.equal(plan.route?.id, 'qi');
   assert.equal(plan.rows.find(r => r.id === 1358)?.to, 1); // Level cap at character level 60.
   assert.equal(plan.rows.find(r => r.id === 1374)?.to, 20);
@@ -50,21 +50,28 @@ test('explicit combat type controls potential without losing equipment requireme
   assert.equal(levels[1349], 20);
 });
 
-test('metadata covers all 28 learning entries and distinguishes shared icons and corrected descriptions', () => {
-  assert.equal(learnableSkills('huashan').length, 28);
-  for (const id of learnableSkills('huashan')) {
+test('metadata covers all 21 learning entries with 21 unique icons and valid 1364/1369 triggers', () => {
+  const learn = learnableSkills('huashan');
+  assert.equal(learn.length, 21);
+  const icons = learn.map(id => getSkill(id)?.icon).filter(Boolean);
+  assert.equal(new Set(icons).size, 21);
+  for (const id of learn) {
     const text = describeSkill(getSkill(id)!, 1, 20).head.flat().map(s => s.text).join('\n');
     assert.match(text, /Tuyến: (Kiếm Tông|Khí Tông|Dùng chung)/);
     assert.ok(huashanSkillInfo(id));
   }
   const text = (id: number) => describeSkill(getSkill(id)!, 1, 20).head.flat().map(s => s.text).join('\n');
-  assert.match(text(1381), /bảo vệ.*hồi phục/);
-  assert.doesNotMatch(text(1381), /gây sát thương diện rộng/);
   assert.match(text(1365), /hồi sinh lực/);
-  for (const id of [1348, 1352, 1357, 1377, 1384]) assert.match(text(id), /chưa được hỗ trợ/);
+  assert.match(text(1384), /chưa được hỗ trợ/);
   assert.match(text(1364), /thục luyện/);
-  assert.equal(skillGrowth(getSkill(1363)!), 'points');
   assert.equal(skillGrowth(getSkill(1364)!), 'practice');
+  assert.equal(skillGrowth(getSkill(1369)!), 'practice');
+  assert.deepEqual(triggersOf(getSkill(1364)!, 1).map(t => ({ kind: t.kind, skill: t.skill })), [{ kind: 'reply', skill: 1363 }]);
+  assert.deepEqual(triggersOf(getSkill(1369)!, 1).map(t => ({ kind: t.kind, skill: t.skill })), [{ kind: 'attack', skill: 1368 }]);
+  assert.deepEqual(
+    triggersOf(getSkill(1365)!, 20).map(t => ({ kind: t.kind, skill: t.skill, chance: t.chance, cooldownMs: t.cooldownMs })),
+    [{ kind: 'rescue', skill: 1366, chance: 50, cooldownMs: 45000 }],
+  );
 });
 
 test('preview can be replayed by the server point loop; no route spills, practice changes or overspending', () => {

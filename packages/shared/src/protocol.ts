@@ -220,6 +220,7 @@ export interface AddPotentialMsg { stat: Potential; n: number }
 export interface JoinFactionMsg { faction: string }
 /** One skill point into a point skill (skills/core/learning.ts). */
 export interface RaiseSkillMsg { skill: number }
+export interface ToggleSkillLockMsg { skill: number }
 /** Tổ đội order (apps/server/src/world/teams.ts): invite / accept / decline by name, leave, kick / lead a member. */
 export interface TeamOrderMsg { op: 'invite' | 'accept' | 'decline' | 'leave' | 'kick' | 'lead' | 'disband'; name?: string }
 /** Players in one team at most (original JX1 team: 8). */
@@ -292,6 +293,7 @@ export const C2S = {
   pickup: 'pickup',
   joinFaction: 'joinFaction',
   raiseSkill: 'raiseSkill',
+  toggleSkillLock: 'toggleSkillLock',
   devMoney: 'devMoney',
   devLevel: 'devLevel',
   devSpeed: 'devSpeed',
@@ -384,6 +386,8 @@ export interface SkillsMsg {
   exp?: Record<number, number>;
   /** Levels worn pieces add (allskill_v): shown in blue over the learned level. */
   bonus?: Record<number, number>;
+  /** Skill ids currently locked by the owner. */
+  locked?: number[];
 }
 
 export const S2C = {

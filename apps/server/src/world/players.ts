@@ -29,7 +29,7 @@ export interface PlayerRecord {
   id: string; owner?: string; name: string; faction: string; graduated?: boolean; gender: string; level: number; x: number; y: number;
   horse?: string | null; mounted?: boolean;
   /** Stored hành trang / worn items: concrete items, or table ids from older builds (restored by inventory.ts). */
-  bag?: unknown; bagSpill?: unknown; equip?: unknown; skills?: Record<string, number>;
+  bag?: unknown; bagSpill?: unknown; equip?: unknown; skills?: Record<string, number>; lockedSkills?: number[];
   /** Tiền túi; missing (saved before money existed) = START_MONEY. */
   money?: number;
   knb?: number;
@@ -72,6 +72,7 @@ export function addPlayer(w: World, sessionId: string, char: PlayerRecord): Sim 
     skillExp: new Map(fresh ? [] : Object.entries(char.skillExp ?? {}).map(([k, v]) => [Number(k), Math.max(0, Number(v) || 0)])),
   };
   // Skills: basic attacks, common skills and (after joining) the faction's, from their ReqLevel (world/progress.ts).
+  sim.lockedSkills = new Set(fresh ? [] : (char.lockedSkills ?? []).map(Number).filter(n => Number.isFinite(n) && n > 0));
   unlockSkills(sim, fresh ? undefined : char.skills);
   const restored = restoreBag(char.bag, char.bagSpill);
   sim.bag = restored.bag;

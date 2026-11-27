@@ -25,6 +25,8 @@ export interface Combatant {
   weaponType: number;
   /** Learned skills: original id -> level. */
   skills: Map<number, number>;
+  /** Skill ids locked by the owner (ignored by engine/passives/triggers). */
+  lockedSkills?: Set<number>;
   /** Levels added by worn pieces (allskill_v) to skills learned above 0; the skill is used at learned + bonus. */
   skillBonus?: Map<number, number>;
   /** Skill id -> time (ms) it is ready again. */

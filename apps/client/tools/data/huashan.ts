@@ -51,15 +51,15 @@ export const HUASHAN_TEXT: Record<number, { name: string; desc: string }> = {
 
 /** Learning tiers by ReqLevel (Kiếm Tông and Khí Tông side by side), like the other factions' tiers. */
 export const HUASHAN_LEARN: { label: string; level: number; skills: number[] }[] = [
-  { label: 'Nhập môn', level: 10, skills: [1347, 1348, 1372] },
+  { label: 'Nhập môn', level: 10, skills: [1347, 1372] },
   { label: 'Cấp 10', level: 10, skills: [1349, 1350, 1374] },
   { label: 'Cấp 20', level: 20, skills: [1375] },
-  { label: 'Cấp 30', level: 30, skills: [1351, 1352, 1376, 1377] },
+  { label: 'Cấp 30', level: 30, skills: [1351, 1376] },
   { label: 'Cấp 40', level: 40, skills: [1354, 1378] },
-  { label: 'Cấp 50', level: 50, skills: [1355, 1357, 1379] },
-  { label: 'Cấp 60', level: 60, skills: [1360, 1380, 1381] },
+  { label: 'Cấp 50', level: 50, skills: [1355, 1379] },
+  { label: 'Cấp 60', level: 60, skills: [1360, 1380] },
   { label: 'Trấn phái', level: 60, skills: [1358] },
-  { label: 'Cấp 90', level: 90, skills: [1363, 1364, 1382] },
+  { label: 'Cấp 90', level: 90, skills: [1364, 1382] },
   { label: 'Cấp 120', level: 120, skills: [1365] },
-  { label: 'Cấp 150', level: 150, skills: [1368, 1369, 1384] },
+  { label: 'Cấp 150', level: 150, skills: [1369, 1384] },
 ];

@@ -9,6 +9,10 @@ export type SkillOverride = Omit<Partial<SkillDef>, 'attrs'> & {
  * Keys are original skills.txt IDs.
  */
 export const SKILL_OVERRIDES: Record<number, SkillOverride> = {
+  // 0. Thiếu Lâm: Sư Tử Hống (#20) và tầng hình ảnh Kim Ba (#22) bung ngay khi dứt động tác (bỏ trễ 2 + 5 tick)
+  20: { wait: 0 },
+  22: { wait: 0 },
+
   // 1. Thiên Vương: Bá Vương Tạm Kim (#1060) giảm xuống 2 thức (2×3 = 6 tia) và giãn nhịp giữa các thức (5 ticks)
   1060: { childNum: 2, genData: 5 },
 
@@ -66,6 +70,17 @@ export const SKILL_OVERRIDES: Record<number, SkillOverride> = {
     attrs: {
       castspeed_v: [[[1, 1], [30, 20], [31, 20]], [[1, -1], [30, -1]], null],
       attackspeed_v: [[[1, 1], [30, 20], [31, 20]], [[1, -1], [30, -1]], null],
+    },
+  },
+
+  // Hoa Sơn: Tử Hà Kiếm Khí (#1365, cấp 120) — tạm nâng thời gian hồi chiêu cứu nguy từ 5s lên 45s (810 ticks)
+  1365: {
+    attrs: {
+      autorescueskill: [
+        [[1, 349697], [20, 349716], [21, 349717]],
+        [[1, -1], [20, -1]],
+        [[1, 45 * 18 * 256 + 1], [20, 45 * 18 * 256 + 50], [21, 45 * 18 * 256 + 50]],
+      ],
     },
   },
 
