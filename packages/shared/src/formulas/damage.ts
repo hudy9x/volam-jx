@@ -59,7 +59,11 @@ export const isExternal = (s: SkillDef, level: number): boolean => !!attr(s, 'ph
  * SRC KPlayer::GetEchoDamage, docs/formulas/damage.md §1.
  */
 export function skillDamage(s: SkillDef, level: number, root: number, a: CombatStats): DamageParts {
-  const bonus = (a.skillBonus[root] ?? 0) + (root !== s.id ? a.skillBonus[s.id] ?? 0 : 0) + attrOf(a.bag, 'skill_enhance');
+  // Child skills with their own addskilldamage entries use their own bonus rather than stacking with the root skill's bonus.
+  const skillPct = root !== s.id && a.skillBonus[s.id] !== undefined
+    ? a.skillBonus[s.id]
+    : (a.skillBonus[root] ?? 0);
+  const bonus = skillPct + attrOf(a.bag, 'skill_enhance');
   const k = (100 + bonus) / 100;
   const external = isExternal(s, level);
   const adds = external ? ADD_EXTERNAL : ADD_INTERNAL;
@@ -85,8 +89,10 @@ export function skillDamage(s: SkillDef, level: number, root: number, a: CombatS
   const anyDamage = enhance || phys[1] > 0 || lightPct > 0 || ELEMENT_PARTS.some(el => parts[el][1] > 0) || attr(s, 'poisondamage_v', level);
   // A plain hit (Công kích vật lý, monster swings): the base physical damage with the weapon mastery.
   if (!anyDamage) parts.phys = scale(base, (100 + mastery) / 100);
-  // Adds from equipment / passives / states (physical add only on ngoại công skills and plain hits).
-  if (!anyDamage || external) parts.phys = add(parts.phys, [attrOf(a.bag, adds.phys), attrOf(a.bag, adds.phys, 2) || attrOf(a.bag, adds.phys)]);
+  // Adds from equipment / passives / states (players already include addphysicsdamage_v in base physMin/physMax via characterStats).
+  if ((!anyDamage || external) && a.kind !== 'player') {
+    parts.phys = add(parts.phys, [attrOf(a.bag, adds.phys), attrOf(a.bag, adds.phys, 2) || attrOf(a.bag, adds.phys)]);
+  }
   for (const el of ELEMENT_PARTS) {
     const lo = attrOf(a.bag, adds[el]), hi = attrOf(a.bag, adds[el], 2) || lo;
     if (lo || hi) parts[el] = add(parts[el], [lo, Math.max(lo, hi)]);

@@ -9,6 +9,18 @@
   - **Kiểm thử:** thêm `tests/huyenvien-kimo.test.ts`.
 - **Kiểm tra:** `node --import tsx --test tests/vanloc.test.ts tests/huyenvien-kimo.test.ts tests/vuhon.test.ts` (**16/16 pass**), `npx tsc -p packages/shared && npx tsc -p apps/server && npx tsc -p apps/client` (0 lỗi), `npm run build` (thành công), `git diff --check` đạt. Đã commit trên `main`, chưa push.
 
+## 2026-11-27 · Sửa 3 lỗi công thức sát thương vật lý / chiêu con & cân bằng Băng Tước Hoạt Kỳ (Thúy Yên 150) (đã commit)
+
+- **USER yêu cầu:** commit toàn bộ thay đổi đang chờ (`8fb0604`), sau đó triển khai sửa 3 lỗi công thức sát thương và cân bằng **Băng Tước Hoạt Kỳ (`#1063`)** theo Hướng A (giữ 3 tia như `volam-3005`, hạ hệ số sát thương về mặt bằng chuẩn), đồng thời ghi chú theo dõi cân bằng Thúy Yên vào `tasks/BACKLOG.md` (`KN16`).
+- **Thay đổi:**
+  - `packages/shared/src/formulas/damage.ts` (`skillDamage`):
+    - Chiêu con có `addskilldamage` riêng trong `skillBonus` chỉ lấy phần riêng của chính nó (`a.skillBonus[s.id]`), không cộng chồng với `a.skillBonus[root]` (chỉ kế thừa `root` khi chiêu con không có mục riêng).
+    - Không cộng lần 2 `addphysicsdamage_v` cho người chơi (`a.kind !== 'player'`), vì `characterStats` đã cộng sẵn vào `physMin`/`physMax`.
+  - `apps/server/src/world/progress.ts` (`equipmentBag`, `refreshStats`): lọc `P3` của `addphysicsdamage_p` theo loại vũ khí (`boostsWeapon(lineParam3(def, i), weaponType)`) đối với đồ Hoàng Kim / cố định (`def.gold || def.fixedMagic`), giữ nguyên đồ xanh (`P3 = 6`).
+  - `packages/shared/src/skills/factions/cuiyan/tuning.ts`, `apps/client/src/ui/windows/character.ts`: đặt `1063: { damage: 0.48 }` và nhân `tuningOf(id).damage ?? 1` khi hiển thị Lực tay trái/phải trong bảng Nhân vật (`F3`).
+  - `tests/physics-damage-and-cuiyan-balance.test.ts`, `tasks/BACKLOG.md`: bổ sung 4 test case kiểm chứng và ghi nhận mục theo dõi `KN16`.
+- **Kiểm tra:** `node --import tsx --test tests/physics-damage-and-cuiyan-balance.test.ts tests/damage-floor-and-skillbar-swap.test.ts tests/vanloc.test.ts tests/xiaoyao.test.ts tests/mantle-fortune.test.ts tests/boss-resistance.test.ts` (**33/33 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` đạt. Đã commit trên `main`, chưa push.
+
 ## 2026-11-27 · Hoa Sơn 21 kỹ năng + icon volam-3005, Lệnh bài thẻ nền tối, Tẩy tủy reset 0 (cả 90/120/150), Khóa kỹ năng & tắt test ngựa hoang 9101 (đã commit)
 
 - **USER yêu cầu:** đồng bộ 21 icon kỹ năng Hoa Sơn từ `volam-3005`, rút gọn bảng học Hoa Sơn về 21 kỹ năng chuẩn (0 trùng icon), tăng tạm cooldown cứu nguy Tử Hà Kiếm Khí (`#1365`) lên 45s, đổi giao diện nút Lệnh bài sang thẻ nền tối chia nhóm, tắt `testMode` map Đồng cỏ thử nghiệm (`9101`), tẩy tủy kỹ năng reset mọi chiêu (kể cả 90/120/150) về 0, và bổ sung tính năng **Khóa kỹ năng (`lockedSkills`)** để vô hiệu hóa kỹ năng/bị động/buff/Auto theo ý muốn.

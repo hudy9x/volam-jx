@@ -2,7 +2,7 @@ import { equipSkillBonus, equipmentFortune, isMantleActive, lookOf, wornActiveCo
   BASIC_SKILLS, FACTIONS, LEVEL, POTENTIALS, addAttr, addExp, getExpElixirMultiplier, mergeBag, moveFactor, passiveBag, playerCombat, resolveSpeed, skillBonuses, stateBag, baseValue, characterStats, expAfterGap, expShare,
   expToNext, getSkill, isoDistance, itemDef, joinFactionError, learnableSkills, levelCap, monsterExp, newProgress, practicePerHit,
   TIER_BOOKS, learnTiers, raiseError, skillExpToNext, skillGrowth, startLevel, tierOf, weaponBaseDamage, weaponTypeOf,
-  QUALITY, activeLines, bossMultiplier, seriesOf, passiveVisualSkills,
+  QUALITY, activeLines, bossMultiplier, seriesOf, passiveVisualSkills, boostsWeapon, lineParam3,
   type AttrBag, type BookEffect, type ItemViewer, type Element, type EquipSlot, type Equipment, type Item, type Potential, type Progress,
 } from '@vltk/shared';
 import { ArraySchema } from '@colyseus/schema';
@@ -62,7 +62,7 @@ export function restoreProgress(stored: Partial<Progress> | undefined, fresh: bo
  * USER: blue pieces and hoàng kim môn phái (TB11) only — their magic lines: prefixes always, hidden lines when activated
  * (items/magic.ts activeHidden: ngũ hành tương sinh of the activating slots and of the character).
  */
-export function equipmentBag(equip: Equipment, charSeries = -1, mounted = true): AttrBag {
+export function equipmentBag(equip: Equipment, charSeries = -1, mounted = true, weaponType = weaponTypeOf(itemDef(equip.weapon))): AttrBag {
   const bag: AttrBag = {};
   for (const [slot, item] of Object.entries(equip) as [EquipSlot, Item | undefined][]) {
     const def = itemDef(item);
@@ -79,7 +79,12 @@ export function equipmentBag(equip: Equipment, charSeries = -1, mounted = true):
     // Hoàng kim (TB13): the full set (or a Càn Khôn Giới Chỉ) turns every hidden line on. allskill_v → skill levels
     // (equipSkillBonus), not an attribute.
     const on = activeLines(item, wornActiveCount(equip, slot, charSeries));
-    item.magic.forEach(([name, value, hidden], i) => { if (name !== 'allskill_v' && (!hidden || on.has(i))) addAttr(bag, name, value); });
+    item.magic.forEach(([name, value, hidden], i) => {
+      if (name === 'allskill_v' || (hidden && !on.has(i))) return;
+      // Chỉ lọc P3 của addphysicsdamage_p cho đồ Hoàng Kim/cố định (đồ xanh dùng P3=6 cho mọi vũ khí).
+      if (name === 'addphysicsdamage_p' && (def.gold || def.fixedMagic) && !boostsWeapon(lineParam3(def, i), weaponType)) return;
+      addAttr(bag, name, value);
+    });
   }
   return bag;
 }
@@ -106,7 +111,7 @@ export function refreshStats(sim: Sim, fresh = false): void {
   const seriesIdx = seriesOf(pp.series);
   sim.fortune = equipmentFortune(equip, seriesIdx);
   sim.a.mantle = isMantleActive(equip, seriesIdx) ? lookOf(equip).mantle : -1;
-  const rawBag = mergeBag(mergeBag(equipmentBag(equip, seriesIdx, sim.a.mounted), passiveBag(levels, wtype)), stateBag(sim.states, wtype));
+  const rawBag = mergeBag(mergeBag(equipmentBag(equip, seriesIdx, sim.a.mounted, wtype), passiveBag(levels, wtype)), stateBag(sim.states, wtype));
   // Tống Kim rank buff (SHXT skill 661): lifemax_p = 10 + 10*rank, allres_p = 5*(rank - 1).
   const bag = sim.a.battleCamp && sim.a.battleRank > 0
     ? mergeBag(rawBag, {

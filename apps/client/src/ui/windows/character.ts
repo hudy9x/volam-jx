@@ -1,5 +1,5 @@
 import { PK_MODE_NAMES,
-  ELEMENT_NAMES, SLOT_NAMES, wornActiveCount, canWear, getSkill, itemDef, portraitFaction, speedPoints, attackSpeedPct, castSpeedPct, totalSpeedPercents, resolveSpeed, seriesOf, skillDamage,
+  ELEMENT_NAMES, SLOT_NAMES, wornActiveCount, canWear, getSkill, itemDef, portraitFaction, speedPoints, attackSpeedPct, castSpeedPct, totalSpeedPercents, resolveSpeed, seriesOf, skillDamage, tuningOf,
   type EquipSlot, type Gender, type InventoryMsg, type Item, type Potential,
 } from '@vltk/shared';
 import { itemViewer, ownSeries, progress } from '../../state/progress';
@@ -174,8 +174,10 @@ export class CharacterWindow {
       const s = getSkill(id);
       if (!s || !p.combat) return `${st.physMin}/${st.physMax}`;
       const d = skillDamage(s, Math.max(1, skillbar.levelOf(id)), id, p.combat);
-      const lo = d.phys[0] + d.cold[0] + d.fire[0] + d.light[0], hi = d.phys[1] + d.cold[1] + d.fire[1] + d.light[1];
-      return `${Math.floor(lo)}/${Math.floor(hi)}${d.poison ? ` +độc ${Math.floor(d.poison.tick)}` : ''}`;
+      const scale = tuningOf(id).damage ?? 1;
+      const lo = (d.phys[0] + d.cold[0] + d.fire[0] + d.light[0]) * scale;
+      const hi = (d.phys[1] + d.cold[1] + d.fire[1] + d.light[1]) * scale;
+      return `${Math.floor(lo)}/${Math.floor(hi)}${d.poison ? ` +độc ${Math.floor(d.poison.tick * scale)}` : ''}`;
     };
     set('ca-dmg-l', hand('left')); set('ca-dmg-r', hand('right'));
     if (p.combat) {
