@@ -11,6 +11,7 @@ import { MONSTERS } from '../monsters/index.js';
 import { getSkill, isCastable, skillCategory, canPaySkillCost, skillHpReserve, type SkillResourceCost } from '../skills/index.js';
 import { CLOSE_REACH, approachDistance, type AutoSettings } from './settings.js';
 import { autoAuraSkill, autoBuffSkills } from './buffs.js';
+import { pickTacticalSkill, TACTICAL_DASH_RETRY_MS, TACTICAL_GAP_MS, TACTICAL_SKILL_IDS, type TacticalEnemy } from './tactical.js';
 
 type Settings = AutoSettings;
 
@@ -54,6 +55,7 @@ export interface AutoActorState {
   tkTower?: number;
   tkInvuln?: boolean;
   tkTarget?: string;
+  sp?: number;
 }
 
 /** An actor as auto-fight sees it (the client's actor views and the bot's room actors fit this). */
@@ -220,6 +222,8 @@ export class AutoPlay {
   private utility: { skill: number; target?: string; until: number; startedAt: number; actionMs: number; seenBusy: boolean } | null = null;
   private buffTried = new Map<number, number>();
   private curseTried = new Map<string, number>();
+  private lastTactical = -Infinity;
+  private tacticalTried = new Map<number, number>();
   private lastReturn = -Infinity;
   private lastMountAt = -Infinity;
   private lastAutoMount = true;
@@ -268,6 +272,8 @@ export class AutoPlay {
     this.lastMountAt = -Infinity;
     this.buffTried.clear();
     this.lastBuff = -Infinity;
+    this.tacticalTried.clear();
+    this.lastTactical = -Infinity;
     this.utility = null;
     this.pickTried.clear();
     this.lastInRangePick = -Infinity;
@@ -391,6 +397,7 @@ export class AutoPlay {
     this.focus = target?.id ?? null;
     if (this.waitForUtility(now, self)) return;
     if (opts.autoBuff && this.buff(now, self, learned)) return;
+    if (opts.autoBuff && this.tactical(now, self, target ?? null, learned, opts)) return;
     if (target) {
       if (opts.autoSeek) this.anchor = { x: target.x, y: target.y };
       if (this.stuck(now, self, target, opts)) return;
@@ -722,6 +729,61 @@ export class AutoPlay {
       return true;
     }
     return false;
+  }
+
+  private readyIgnoreMount(now: number, self: AutoActor, id: number): boolean {
+    if (!this.canUseIgnoringMount(id)) return false;
+    if (now < (this.tacticalTried.get(id) ?? -Infinity)) return false;
+    const s = getSkill(id);
+    if (!self.state.mounted || !s?.noHorse) return this.host.ready(id);
+    const cost = this.host.resourceCost?.(id);
+    return cost ? canPaySkillCost(cost, self.state) : self.state.mp >= this.host.cost(id);
+  }
+
+  private tactical(now: number, self: AutoActor, target: AutoActor | null, learned: number[], opts: Settings): boolean {
+    if (now - this.lastTactical < TACTICAL_GAP_MS) return false;
+    const learnedSet = new Set(learned);
+    const enemies: TacticalEnemy[] = [];
+    for (const v of this.host.actors()) {
+      if (!this.candidate(v, opts, now)) continue;
+      if (isoDistance(self.x, self.y, v.x, v.y) > 550) continue;
+      enemies.push({
+        id: v.id,
+        x: v.x,
+        y: v.y,
+        isPlayer: v.state.kind === 'player',
+        isTower: (v.state.tkTower ?? 0) >= 1,
+      });
+    }
+    const tacticalTarget: TacticalEnemy | null = target
+      ? { id: target.id, x: target.x, y: target.y, isPlayer: target.state.kind === 'player', isTower: (target.state.tkTower ?? 0) >= 1 }
+      : null;
+    const action = pickTacticalSkill({
+      me: {
+        x: self.x,
+        y: self.y,
+        hp: self.state.hp,
+        maxHp: self.state.maxHp,
+        mounted: self.state.mounted,
+        states: self.state.states,
+        sp: self.state.sp,
+      },
+      target: tacticalTarget,
+      enemies,
+      retreatAnchor: this.anchor,
+      readyIgnoreMount: id => learnedSet.has(id) && this.readyIgnoreMount(now, self, id),
+    });
+    if (!action) return false;
+    if (action.needDismount && this.ensureMount(now, self, false)) return true;
+    if (!this.host.usable(action.skill) || !this.host.ready(action.skill)) return false;
+    this.lastTactical = now;
+    this.tacticalTried.set(
+      action.skill,
+      now + (action.skill === TACTICAL_SKILL_IDS.DOAN_HON_THICH ? TACTICAL_DASH_RETRY_MS : TACTICAL_GAP_MS),
+    );
+    const castTarget = action.targetId ? (target?.id === action.targetId ? target : this.find(action.targetId)) : undefined;
+    this.host.cast(action.skill, castTarget, action.x, action.y, Boolean(action.lock), action.reach);
+    return true;
   }
 
   /** A bùa hại from keys 1–9 on the target when it is a player, a boss, or many monsters are around (jx-web-main A6). */

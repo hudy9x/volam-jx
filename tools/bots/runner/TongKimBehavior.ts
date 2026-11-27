@@ -16,13 +16,18 @@ import {
   isoDistance,
   itemDef,
   itemQty,
+  pickTacticalSkill,
   potionMs,
   potionTotal,
   roomFor,
+  TACTICAL_DASH_RETRY_MS,
+  TACTICAL_GAP_MS,
+  TACTICAL_SKILL_IDS,
   tkMapLayout,
   type BotScenario,
   type BotTongKimTactic,
   type Element,
+  type TacticalEnemy,
   type TkCamp,
   type TkLaneId,
   type TkStateMsg,
@@ -334,6 +339,17 @@ export class TongKimBehavior implements Behavior {
       return;
     }
 
+    // Đang tàng hình (#713) khi máu thấp -> ưu tiên rút về hậu doanh, không đánh phá ẩn.
+    const hpRatio = me.maxHp > 0 ? me.hp / me.maxHp : 1;
+    if (hpRatio < 0.50 && [...(me.states ?? [])].includes(TACTICAL_SKILL_IDS.NGU_TUYET_AN)) {
+      if (now >= this.nextMoveAt) {
+        this.nextMoveAt = now + 650;
+        const cfg = tkMapLayout(this.bot.mapId) ?? TK_MAPS[TK_BATTLE_MAP_ID];
+        this.bot.send(C2S.move, { x: cfg[myCamp].spawn.x, y: cfg[myCamp].spawn.y });
+      }
+      return;
+    }
+
     // 4. Giao tranh ngoài tiền tuyến: tìm mục tiêu phe địch ưu tiên.
     const scanRadius = this.sc.tongkim?.scanRadius ?? DEFAULT_BOT_TONGKIM.scanRadius;
     const target = this.pickTarget(me, myCamp, scanRadius, tactic, endgame, siegeRole, now);
@@ -341,6 +357,7 @@ export class TongKimBehavior implements Behavior {
     if (this.pickupTkDrops(me, now, !!target || endgame !== 'none')) return;
     if (target) {
       if (this.bot.prepareCombat(now)) return;
+      if (this.tryTacticalSkill(me, myCamp, target, now)) return;
       const attacks = this.bot.attacks();
       const skill = attacks.length ? attacks[this.atkIndex++ % attacks.length] : 1;
       const range = Math.max(60, this.bot.range(skill));
@@ -369,6 +386,8 @@ export class TongKimBehavior implements Behavior {
   private siegeWpIdx = 1;
   private siegeMatchId = 0;
   private siegeTowerLastHp = new Map<string, { hp: number; hurtAt: number }>();
+  private nextTacticalAt = 0;
+  private tacticalCooldowns = new Map<number, number>();
 
   private stepSiegeMode(me: any, myCamp: TkCamp, st: TkStateMsg, now: number): void {
     const cfg = tkMapLayout(this.bot.mapId) ?? tkMapLayout(TK_BATTLE_MAP_ID);
@@ -406,12 +425,20 @@ export class TongKimBehavior implements Behavior {
 
     // 1. Thoát khóa mục tiêu khi bị trụ bắn và máu đã xuống thấp (< 45% maxHP)
     const myMaxHp = Math.max(1, Number(me.maxHp ?? me.state?.maxHp ?? 1));
+    if (myHp < myMaxHp * 0.50 && [...(me.states ?? [])].includes(TACTICAL_SKILL_IDS.NGU_TUYET_AN)) {
+      if (now >= this.nextMoveAt) {
+        this.nextMoveAt = now + 700;
+        this.bot.send(C2S.move, { x: home.x, y: home.y });
+      }
+      return;
+    }
     const targetingMe = enemyTowers.find(t => t.state.tkTarget === myId && isoDistance(me.x, me.y, t.x, t.y) <= TK_SIEGE.towerRange + 80);
     if (targetingMe && myHp < myMaxHp * 0.45) {
       this.siegeRetreatUntil = now + 2200;
       this.siegeRetreatPos = pointTowardHome(targetingMe.x, targetingMe.y, TK_SIEGE.towerRange + 130);
     }
     if (now < this.siegeRetreatUntil && this.siegeRetreatPos) {
+      if (this.tryTacticalSkill(me, myCamp, null, now)) return;
       if (isoDistance(me.x, me.y, this.siegeRetreatPos.x, this.siegeRetreatPos.y) > 90 && now >= this.nextMoveAt) {
         this.nextMoveAt = now + 750;
         this.bot.send(C2S.move, this.siegeRetreatPos);
@@ -445,6 +472,7 @@ export class TongKimBehavior implements Behavior {
         .sort((a, b) => (a.state.kind === 'monster' ? 0 : 1) - (b.state.kind === 'monster' ? 0 : 1) || isoDistance(me.x, me.y, a.x, a.y) - isoDistance(me.x, me.y, b.x, b.y))[0];
       if (threat) {
         if (this.bot.prepareCombat(now)) return;
+        if (this.tryTacticalSkill(me, myCamp, threat, now)) return;
         const attacks = this.bot.attacks();
         const skill = attacks.length ? attacks[this.atkIndex++ % attacks.length] : 1;
         const range = Math.max(60, this.bot.range(skill));
@@ -505,6 +533,7 @@ export class TongKimBehavior implements Behavior {
 
     if (combatTarget) {
       if (this.bot.prepareCombat(now)) return;
+      if (this.tryTacticalSkill(me, myCamp, combatTarget, now)) return;
       const attacks = this.bot.attacks();
       const skill = attacks.length ? attacks[this.atkIndex++ % attacks.length] : 1;
       const range = Math.max(60, this.bot.range(skill));
@@ -679,6 +708,68 @@ export class TongKimBehavior implements Behavior {
       this.bot.cast(id, undefined, me.x, me.y, false);
       return;
     }
+  }
+
+  private tryTacticalSkill(
+    me: any,
+    myCamp: TkCamp,
+    target: { id: string; x: number; y: number } | null,
+    now: number,
+  ): boolean {
+    if (!this.bot.autoSettings.autoBuff || now < this.nextTacticalAt) return false;
+    if (isInTkSafeCamp(this.bot.mapId, me.x, me.y)) return false;
+    const actors = this.bot.actors();
+    const enemies: TacticalEnemy[] = [];
+    let targetActor: (typeof actors)[number] | undefined;
+    for (const a of actors) {
+      if (target && a.id === target.id) targetActor = a;
+      if (a.isSelf || a.state.hp <= 0) continue;
+      if (!a.state.battleCamp || a.state.battleCamp === myCamp) continue;
+      if (isInTkSafeCamp(this.bot.mapId, a.x, a.y)) continue;
+      if (isoDistance(me.x, me.y, a.x, a.y) > 550) continue;
+      enemies.push({
+        id: a.id,
+        x: a.x,
+        y: a.y,
+        isPlayer: a.state.kind === 'player',
+        isTower: (a.state.tkTower ?? 0) >= 1,
+      });
+    }
+    const tacticalTarget: TacticalEnemy | null = target
+      ? {
+        id: target.id,
+        x: target.x,
+        y: target.y,
+        isPlayer: targetActor?.state.kind === 'player',
+        isTower: (targetActor?.state.tkTower ?? 0) >= 1,
+      }
+      : null;
+    const cfg = tkMapLayout(this.bot.mapId) ?? TK_MAPS[TK_BATTLE_MAP_ID];
+    const action = pickTacticalSkill({
+      me: {
+        x: me.x,
+        y: me.y,
+        hp: me.hp,
+        maxHp: me.maxHp,
+        mounted: me.mounted,
+        states: me.states,
+        sp: me.sp,
+      },
+      target: tacticalTarget,
+      enemies,
+      retreatAnchor: cfg?.[myCamp]?.spawn ?? null,
+      readyIgnoreMount: id => now >= (this.tacticalCooldowns.get(id) ?? 0)
+        && (typeof this.bot.readyIgnoreMount === 'function' ? this.bot.readyIgnoreMount(id, now) : this.bot.ready(id, now)),
+    });
+    if (!action) return false;
+    if (action.needDismount && this.bot.requestDismount?.(now)) return true;
+    if (!this.bot.ready(action.skill, now)) return false;
+    this.nextTacticalAt = now + TACTICAL_GAP_MS;
+    if (action.skill === TACTICAL_SKILL_IDS.DOAN_HON_THICH) {
+      this.tacticalCooldowns.set(action.skill, now + TACTICAL_DASH_RETRY_MS);
+    }
+    this.bot.cast(action.skill, action.targetId, action.x, action.y, Boolean(action.lock), action.reach);
+    return true;
   }
 
   private pickTarget(
@@ -923,6 +1014,7 @@ export class TongKimBehavior implements Behavior {
       else if (camp !== myCamp && d <= 380) enemies++;
     }
     if (enemies < 3 || allies > 0) return false;
+    if (this.tryTacticalSkill(me, myCamp, null, now)) return true;
     if (now >= this.nextMoveAt) {
       this.nextMoveAt = now + 650;
       const anchor = this.findNearestAllyCluster(me, myCamp) ?? backPortalFor(this.bot.mapId, myCamp);

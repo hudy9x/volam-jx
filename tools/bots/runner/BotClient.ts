@@ -289,6 +289,25 @@ export class BotClient {
     return !!me && canPaySkillCost(skillResourceCost(s, Math.max(1, this.levelOf(id))), me);
   }
 
+  /** Kiểm tra sẵn sàng dùng kỹ năng, bỏ qua điều kiện xuống ngựa (dùng trước khi gọi requestDismount). */
+  readyIgnoreMount(id: number, now = performance.now()): boolean {
+    const s = getSkill(id);
+    if (!s || this.levelOf(id) <= 0 || !weaponOk(s, this.weapon()) || now < (this.cooldowns.get(id) ?? 0)) return false;
+    const me = this.me();
+    return !!me && canPaySkillCost(skillResourceCost(s, Math.max(1, this.levelOf(id))), me);
+  }
+
+  /** Gửi lệnh xuống ngựa có giãn nhịp 1000 ms khi cần dùng chiêu noHorse. */
+  requestDismount(now = performance.now()): boolean {
+    const me = this.me();
+    if (!me?.mounted) return false;
+    if (now - this.dismountAt >= 1000) {
+      this.dismountAt = now;
+      this.send(C2S.mount, { on: false });
+    }
+    return true;
+  }
+
   range(id: number): number { const s = getSkill(id); return s ? castRange(s, Math.max(1, this.levelOf(id))) : 0; }
 
   /** Cast like a click: the client's cooldown guess starts (skillbar.startCooldown). */

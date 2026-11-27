@@ -127,7 +127,7 @@ test('blue preference survives both player and bot configuration normalizers', (
 
 test('all 11 factions maintain learned buffs with empty hotkeys, excluding stealth and manual cleanse', async () => {
   const { allPacks, learnableSkills } = await import('../packages/shared/src/index.js');
-  const expected: Record<string, number[]> = {shaolin:[15,273], tianwang:[33,42], tangmen:[], wudu:[], emei:[], cuiyan:[100,109], gaibang:[277,130], tianren:[150,715], wudang:[157], kunlun:[171], huashan:[1376,1380,1358,1364,1369]};
+  const expected: Record<string, number[]> = {shaolin:[15,273], tianwang:[33,42], tangmen:[], wudu:[], emei:[], cuiyan:[100,109], gaibang:[277,130], tianren:[150], wudang:[157], kunlun:[171], huashan:[1376,1380,1358,1364,1369]};
   for (const p of allPacks().filter(p => !['common', 'monsters'].includes(p.id))) {
     const r = rig(); r.actors.length = 0;
     const learned = [...learnableSkills(p.id), ...learnableSkills('common')];

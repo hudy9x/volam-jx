@@ -2,3 +2,4 @@
 export * from './settings.js';
 export * from './AutoPlay.js';
 export * from './buffs.js';
+export * from './tactical.js';

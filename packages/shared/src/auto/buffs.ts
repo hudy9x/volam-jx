@@ -4,7 +4,7 @@ import { getSkill, isCastable, skillCategory, type SkillDef } from '../skills/in
 export function autoBuffSkills(learned: Iterable<number>): number[] {
   return [...new Set(learned)].filter(id => {
     const s = getSkill(id);
-    if (!s || s.pack === 'common' || !isCastable(s) || s.aura || id === 713 || id === 716) return false;
+    if (!s || s.pack === 'common' || !isCastable(s) || s.aura || id === 713 || id === 715 || id === 716) return false;
     // Hoa Sơn's friendly fields are labelled support/attack in the source table.
     return skillCategory(s) === 'buff' || id === 1376 || id === 1380;
   }).sort((a, b) => Number(a === 1364 || a === 1369) - Number(b === 1364 || b === 1369));

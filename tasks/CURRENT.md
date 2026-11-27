@@ -11,6 +11,15 @@
     - `apps/client/src/{state/skillbar.ts,net/room.ts,game/ports.ts,game/WorldScene.ts,ui/hud/status.ts,ui/windows/skills.ts,ui/windows/skills.css}`: đồng bộ `locked`, Auto/Quickbar bỏ qua chiêu khóa, ẩn icon bị động khóa trên HUD, thêm nút **Khóa kỹ năng / Mở khóa** và huy hiệu `🔒` trong bảng Kỹ năng.
 - **Kiểm tra:** `node --import tsx --test tests/skill-lock.test.ts tests/huashan-routes.test.ts` (**8/8 pass**), `npx tsc -p packages/shared && npx tsc -p apps/server && npx tsc -p apps/client` (0 lỗi), `npm run build` (thành công), `git diff --check` đạt.
 
+## 2026-11-27 · Bot & Auto: Kích hoạt chủ động 6 kỹ năng chiến thuật (#715, #713, #716, #710, #40, #2118) (đã commit)
+
+- **USER yêu cầu:** bổ sung kích hoạt chủ động theo tình huống cho các kỹ năng chiến thuật / cơ động của bot: **Ngự Tuyết Ẩn (`#713`)**, **Xuất Ứ Bất Nhiễm (`#716`)**, **Mê Ảnh Tung (`#710`)**, **Đoạn Hồn Thích (`#40`)**, **Táp Đạp Lưu Tinh (`#2118`)** và **Ma Âm Phệ Phách (`#715`)**.
+- **Thay đổi:**
+  - `packages/shared/src/auto/{buffs.ts,tactical.ts,index.ts,AutoPlay.ts}`: tách `#715` khỏi `autoBuffSkills()`; tạo `pickTacticalSkill()` với giãn nhịp `TACTICAL_GAP_MS = 800 ms` và `TACTICAL_DASH_RETRY_MS = 2500 ms` xử lý 6 kỹ năng theo tình huống giao tranh / thoát thân / áp sát; tích hợp vào `AutoPlay.tactical()`.
+  - `tools/bots/runner/{BotClient.ts,TongKimBehavior.ts}`: thêm `readyIgnoreMount()`, `requestDismount()` và `tryTacticalSkill()` cho Mode 1/2, `tryTacticalFallback` và Mode 3 (`stepSiegeMode`); ưu tiên rút về hậu doanh khi đang tàng hình `#713` với `HP < 50%`.
+  - `docs/auto.md`, `tests/auto-behavior.test.ts`, `tests/bot-tactical-skills.test.ts`: cập nhật tài liệu và bổ sung test kiểm chứng 6 kỹ năng + giãn nhịp.
+- **Kiểm tra:** `node --import tsx --test tests/bot-tactical-skills.test.ts tests/bot-buff-learning.test.ts tests/skill-120-cuiyan-tianren.test.ts tests/skill-120-wudang-kunlun.test.ts` (**14/14 pass**), `npx tsc -p packages/shared && npx tsc -p tools/bots && npx tsc -p apps/server && npx tsc -p apps/client` (0 lỗi), `git diff --check` đạt. Đã commit trên `main`, chưa push.
+
 ## 2026-11-26 · Bổ sung 27 bộ trang bị Hoàng Kim Vân Lộc (270 món), công thức volam-3005, luồng thu thập/đổi & Lệnh bài 2 cột (đã commit)
 
 - **USER yêu cầu:** đọc `/Users/hudy/ws/volam-3005/documents/trang-bi-van-loc.md`, tạo HTML preview, mang công thức `volam-3005` sang và triển khai toàn bộ 27 bộ trang bị Vân Lộc cùng luồng thu thập (Vân Lộc Lệnh / Vân Lộc Thạch), bổ sung nút nhận nguyên liệu vào Lệnh bài và chia menu Lệnh bài thành 2 cột.
