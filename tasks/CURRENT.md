@@ -1,3 +1,101 @@
+## 2026-11-28 · Giải thích bóng và lưu ảnh vật thể trong Map Creator
+
+- Chỉ đối chiếu Store.upload/save, exportMap, MapView.loadChunk/dropChunk và Preview; không sửa tính năng. Cây/đá custom không có shadow generator/dynamic lighting: bóng có sẵn trong RGB/alpha đi cùng sprite, ảnh không có bóng thì game không tự thêm; shadow nhân vật trong Preview là pose.shadow riêng.
+- Upload lưu WebP lossless trên đĩa projects/<id>/assets ngay; cần Lưu thiết kế để giữ thư viện/tham chiếu, defaultScale và placement. Export world chỉ từ objects đã đặt, resize/dedup cùng asset+kích thước trong mỗi chunk; game stream chunks quanh camera, drop texture xa. Editor loadImages tải các ảnh thư viện/overview vào trình duyệt, khác cơ chế game chỉ tải ảnh world cần dùng theo chunk. Không commit/push.
+
+## 2026-11-28 · Map Creator nhớ tỷ lệ ảnh, chọn/di chuyển/clone nhóm, toàn cửa sổ
+
+- USER yêu cầu workflow nhanh hơn: tỷ lệ riêng theo loại ảnh, chọn nhiều/clone nhiều/kéo nhóm, canvas lớn như Photoshop và công cụ dọc trái, bảng lớp/vật thể phải. Đã triển khai, không sửa/publish map có sẵn hay game ở phiên này.
+- Asset.defaultScale optional0.01–4 lưu cùng project (mặc định1 cho project cũ). Chọn ảnh → Tỷ lệ đặt mặc định, hiện kích thước đặt; instance mới dùng giá trị của ảnh, không thay instance cũ/ảnh nguồn. Nới minscale instance0.01, backendvalidate cả defaultScale. Lưu/undo/redo tương thích nguồn cũ.
+- Chọn bằng Shift/Ctrl/Cmd+click hoặc kéo vùng trống, Shift+khoanh để thêm, Ctrl/Cmd+A chọn tất cả, Esc bỏ chọn. Chọn nhiều bằng nút cho cảm ứng; danh sách phải cũng toggle chọn. Khoanh/hit theo boundingbox, không alpha. Kéo group giữ delta chung khi sát biên; một lần kéo là một bước undo. Clone số nhóm1–100, chặn trước khi vượt5000object; giữ scale/anchor/collider/depth, IDs/collider riêng. Delete/undo/redo áp dụng nhóm; panelthuộc tính chỉ mở khi chọn1object.
+- Main toàn100dvh trên desktop, canvasflex; rail44px dọc bên trái, tabs Tài nguyên/Lớp&vật thể bên phải cuộn riêng; có Ẩn bảng/Toàn màn hình. Thay kích thước giữ tâm góc nhìn, mobile railtrái/canvas và bảng dưới. README ghi ngoại lệ maxwidth1480 theo USER, cách dùng/giới hạn/các bản clone sátbiên cóthểchồng.
+- Impact trước sửa validateProjectMEDIUM/UIcontrolsdrawMEDIUM/các hàm còn lạiLOW; endDragUNKNOWN đã đối chiếu pointerup/pointercancel trongsource. Không cóHIGH/CRITICAL. Giữ các thay đổi từ phiên trước, không commit/push.
+- 10testCreator (2mới: defaultscale save/legacy/invalid; groupclamp/cloneindependence/limit) +6previewstreaming đạt. Fulltypecheck/clientbuild đạt (chỉ cảnh báo chunk size có sẵn); esbuild bundletool khởi động thành công; diffcheck đạt.
+- Browser Chromium1440×1000 và390×844: tỷ lệ từng ảnh/đặt3instance, marquee chọn2, kéo2object100×50, undo/redo, clone2nhóm→4bản mới, keyboardCtrl+A/D/Delete/Z, modifiers và chọn bằng touchscreen giả lập; save/reload giữ preset,0pageerror/0tràn ngang. Desktopcanvas1050×622 ở1440×1000, thửẩn bảng vàfullscreen thật trongbrowser đạt. Thửproject9101 hiện94object chọn cùnglúc ở1920×1080, không sửa. SHA project9100/9101 và registry trước/sau giống nhau.
+- Testcổng4579/dirprojectregistrymaps/tmp riêng đã dừng/dọn. Creator4569 đã restart bản mới; game2567/5173/DB không đụng. Evidence tools/map-creator/projects/_verification/group-editor-2026-11-28/{results.json,smoke.mjs,existing-map-9101.png,...}. Chưa phone/native thật. Khi bàn giao nhắc lưu nháp đang sửa trước khi reload tab cũ.
+
+## 2026-11-28 · Map Creator nhập ảnh trực tiếp từ thư mục
+
+- USER muốn dùng Creator tạo map và đặt ảnh lớn trực tiếp vào thư mục, sau đó thêm cây/đá thành lớp riêng. Đã thêm tools/map-creator/imports/ (gitignore, giữ .gitkeep), nút Nhập từ thư mục + chọn ảnh/nền hoặc vật thể/làm mới. Có trạng thái rỗng/lỗi/loading, Esc/trả focus; dùng Dialogs/token sẵn có. Không sửa game hay publish map.
+- GET/api/imports liệt kê tên/dung lượng tệp PNG/JPG/WebP trực tiếp; POST/api/projects/:id/import đọc từ đĩa qua ProjectStore.upload, dùng chung chuẩn hóa lossless/giới hạn và khóa xử lý ảnh HTTP. Chặn path traversal, symlink/thư mục con và sai kind. MAP_CREATOR_IMPORT_DIR đổi thư mục nếu cần. Không sửa/di chuyển nguồn; sau nhập/lưu không phụ thuộc thư mục imports. Thay nền giữ xác nhận/undo như upload; lưu thiết kế và bật game vẫn riêng.
+- 8tests Creator đạt, gồm2test mới về nguồn/dedup/save/reopen sau xóa source và path/symlink/ảnh giả; native18432×17920 export1260tile vẫn đạt. Fulltypecheck/diffcheck đạt; server khởi động đã bundle tool bằng esbuild thành công. Impact UIupload LOW; callback server đã đối chiếu source route và store không đổi.
+- Browser Chromium1440×1000/390×844: nhập world/đặt1vật thể/lưu/reload, xóa nguồn vẫn tải được asset, hủy thay ground giữ world, Esc/trả focus và không tràn ngang đạt/0pageerror. HTTP nhập PNG gốc628342389byte18432×17920 đạt, dùng lại TIFF đã có theo hash (585ms là dedup, không phải thời gian chuyển đổi mới). Chạy cổng4579/dirprojectregistrymaps tạm riêng rồi dọn; main9100revision4/PNG giữ nguyên. Chưa kiểm phone/native thật.
+- README có hướng dẫn và giới hạn1GiB nền/32MiBworld; script npmtest:map-creator bao gồm test mới. Evidence tools/map-creator/projects/_verification/local-import-2026-11-28/. Đã mở Creator mới4569, không đụng game2567/5173/DB thật, không commit/push và giữ thay đổi có sẵn.
+
+## 2026-11-28 · Giải thích độ nét map thành phố so với map9100
+
+- Chỉ đối chiếu, không sửa game/map: gen-maps giữ kích thước frame SPR khi ghép ground/đặt object, ground WebP quality90 và object nearLossless quality60. Map9100 hiện dùng PNG native xuất ground lossless, không có worldobjects riêng; cùng MapView/render với originals, custom có overview tạm lúc chờ native.
+- Không thể kết luận cũ nét hơn vì PNG hay ít nén: cũ thực tế có nén mất dữ liệu ground. Độ sắc cảm nhận do nét biên/tương phản/kích thước chi tiết so với nhân vật trong art nguồn là suy luận thị giác; chưa có lịch sử dựng Frame14 để kết luận upscale. Tách lớp giúp che khuất/biên tập/tỷ lệ, không tự tăng độ phân giải. Crop khớp PNG chỉ chứng minh không mất thêm trong vùng kiểm, không chứng minh ngang độ sắc art thành phố.
+
+## 2026-11-28 · PNG gốc map9100, sửa độ nét và đo lại game thật
+
+- USER yêu cầu dùng PNG gốc, sửa lọc/tỷ lệ và test trực tiếp; thêm phản hồi mapCreator mềm hơn thành phố gốc. Đã thực hiện, thay kết luận chỉ điều tra ở mục cũ bên dưới.
+- Map9100 projectrevision4/buildr4-9e686b17 đã bật qua CreatorAPI, nguồn Frame14.png628342389byte, nguyên18432×17920;1260tile WebP lossless512px, ground392.425MiB. Mainserver2567/api/maps và publictile5173 HTTP200 đã xác nhận; map9101 không đổi. Nguồn vàDB thật không sửa.
+- Tăng uploadground1GiB, giữ world32MiB; HTTP ghi luồng ra tệp tạm có giới hạn/backpressure, Store nhận đường dẫn và hash theo luồng, giữ BufferAPI/dedup. PNG upload200~42.2s, export200~56.3s. Giải quyết ENOSPC bằng dọn build thử của chính phiên và hardlink các bản Creator/public giống SHA, giữ cả đường dẫn và build cũ.
+- Render fixed viewport: antialias=false (trước chỉ antialiasGL=false nên cònLINEAR), CSSpixelated, căn scale/offset theo pixel vật lý khi đủ chỗ; màn hình nhỏ vẫn fit, backing2×/khung1280×720/800 giữ nguyên. Có thể thêm viền. Chờ image.decode trước addImage lênGPU, tải/giải mã tối đa6.
+- Ba tile PNG đầu/giữa/cuối khớp RGB/alpha. Cùng crop256×128: JPG/rendercũ RMSE6.7123, PNG/rendercũ6.6980, PNG/rendermới0 ở2và3physicalpx/sourcepixel; không quy toàn map. Cho thấy blur thêm ở renderer/scale, không chỉ định dạng. BiệnKinh chụp cùngclient; chưa định lượng so nội dung khác nhau, art nguồn vẫn quyết định chi tiết.
+- Game thật Chromium151headed/M1Max, cổng riêng2568/5174/DBfake. Finalbefore/after cùngPNG40sđibộ:59.97→59.88FPS, frame>50ms1→0; p95~18.5ms,0mẫu hở nền. Lượt đầu có5–8spike nên đã sửa decode và đo lại; giữ bằng chứng. Local entry574→933ms. Mạng4Mbps/100ms vào bằngoverview3993ms,59.98FPS/0frame>50ms; cache794ms/0bytemap. Chưa phải thời điểm đủ detail. Max42groundtile~42MiBRGBA +overview~19.69MiB, không phải toànRAM/VRAMgame.
+- Desktop1920×1080DPR2 qualityRMSE0/60FPSidle; click100worldpx đúng. Mobile390×844DPR3emulation60FPSidle/touch80worldpx đúng; không phải phone/native thật, chưa crowd/combat. Finalbrowser0errors.
+- 32tests liên quan đạt:viewport3/Creator6/previewstreaming6/publicationaccessportalsmanager17. Fulltypecheck/build sau decode đạt (build chỉ cảnh báo chunksize có sẵn), diffcheck đạt. Impact trước sửa bootGame/computeViewportCRITICAL đã thông báo và kiểm HUD/input; còn lạiLOW/UNKNOWN đã đối chiếu text. Không commit/push, giữ sửa có sẵn.
+- Evidence: tools/map-creator/projects/_verification/png-sharp-2026-11-28/{performance-report.md,summary.json,benchmark/}; đã dừng testserver2568, giữ Creator4569/game2567/5173.
+
+## 2026-11-28 · Kiểm tra PNG Frame14 và độ mềm ảnh trong game (chỉ điều tra)
+
+- USER gửi2ảnh so PNG trong viewer với game9100, hỏi có dùng /Users/hudy/Downloads/Frame 14.png được không. Chưa yêu cầu đổi source/sửa render rõ ràng; chưa thay map hay sửa code.
+- PNG18432×17920, RGBA8/sRGB,628342389byte (~599MiB), vượt limit upload512MiB. JPG nguồn423719732byte, cùng kích thước; project9100revision3 vẫn dùngJPG,0worldobjects (cây/đá trong ground đã bake).
+- Cropopaque512×512 tại9216,8704: PNG/JPG MAE0,505/255, RMSE0,758, PSNR50,53dB, maxchanneldelta4. Chỉ là một vùng mẫu, không quy toàn bộ ảnh; mức khác nhỏ không tự giải thích hết độ mềm screenshot.
+- Mã game render2x rồi fit canvas theo viewport, camera100/150/200%; render.antialiasGL=false chỉ tắtMSAA, render.antialias không đặt nênPhaser mặc địnhtrue (linear filtering), không cósetFilter riêng cho ground. Nguồn PNG dùng được, nhưng cần xem cả nội suy/scale và preview tạm; chưa xác minh runtime đang ở zoom/LOD nào trong ảnh USER.
+- Hướng đề xuất: nhậpPNGgiữnative/lossless (cần tănglimit hoặc importerlocal), đồng thời A/B cùngcrop/tỷlệ/đợi detailđủ để tách vấn đề nguồn vàrender. Không commit/push, không tự thaygame/map/DB.
+
+## 2026-11-28 · Đã mở ground gốc map9100 & đo trực tiếp game thật
+
+- Đã đối chiếu trực tiếp3tile đã publish với JPG gốc: khớp từng pixel; đã dừng server2568/Vite5174 và dọn dữ liệu tài khoản thử/tmp, giữ đầy đủ báo cáo/ảnh/script. Map Creator4569 và map9100 bản mới vẫn hoạt động.
+- USER duyệt thay ground JPG gốc và kiểm hiệu năng thực tế. Đã sao lưu project/registry trước đổi vào tools/map-creator/projects/_verification/native-ground-game-2026-11-28/; giữ assets/build8K cũ.
+- Project9100 bản3:18432×17920, Frame14.jpg gốc; buildr3-f8190798,1260tile lossless512. Đã đóng/mở qua API Map Creator; kiểm mainserver/api/maps thấy enabled/native kích thước/build đúng. Map9101 giữ nguyên. Nguồn vàgameDB thật không bị sửa tay.
+- Đo trên Chromium151 headed, ANGLE Metal M1 Max, game client/Colyseus thật, server2568/Vite5174 và DB/spawn/registry riêng. Local trước/sau đi bộ40s119,57→119,72FPS,0frame>50ms. Vùng ground giữ cao nhất42region; overview thêm19,69MiBtexture, không tải cả bộ423,7MiB.
+- Phát hiện/sửa: camera quét từ vị trí cũ làm tải dư; WorldScene.create/addView center tại feet trước preload/follow. Minimap giảm từ~6MiB còn1514860byte, chỉ overview nén quality88; ground lossless không đổi. MapView cho custom map hiện overview trước rồi stream detail, chỉ bật overview khi thiếu native trong view+96px để che mép giữa nhịp cull24px; originals giữ luồng cũ, preview fail chờ native, destroy gỡ overview.
+- Mạng4Mbps/100ms: trước nền tạm vào~11,34s; sau3,652s vào được (ảnh gốc còn tải dần). Lượt cuối đi bộ40s60FPS/p9518,9ms,0frame>50ms,0mẫu hở không được preview che,0lỗi; quay lại cacheấm724ms,0byte map. Các lượt khác120FPS, không gán nhịp60/120 giữa lượt cho riêng mạng. Viewportmobile390×844 đạt, chưa đo phone/native thật hoặc cảnh đông người/combat.
+- 29test liên quan đạt; fulltypecheck/clientbuild vàdiffcheck đạt. Full buildr3 giống byte1260tile/minimap với buildbenchmarkr2-9fbef96c. Báo cáo/tất cả screenshot/JSON/script ở evidence folder, performance-report.md vàsummary.json. Không commit/push. Giữ thay đổi có sẵn từ phiên Map Creator/map-assets/registry trước đó.
+
+## 2026-11-28 · Xác minh nguyên nhân ground mất nét và tải từng phần
+
+- USER hỏi giữ nét so với JPG gốc400MB và cơ chế streaming; phiên này chỉ kiểm tra/giải thích, chưa thay ground hoặc sửa mã.
+- Đã xác minh project/map9100 “New trường bạch sơn” hiện bật với nguồn Frame 14-map-creator-8192x7968.webp, kích thước8192×7968 (0object/0vùng tô), vẫn là bản thu nhỏ/nén mất dữ liệu; chưa dùng JPG18432×17920. Registry có thay đổi do thao tác ngoài phiên trước, giữ nguyên.
+- Game MapView tải ground512×512 quanh camera, có nạp đệm và loại mảnh xa; không tải toàn bộ1260tile. Pipeline đã sửa hỗ trợ TIFF lossless/native tile từ JPG gốc; overview4096 chỉ xem toàn cảnh, tile native trong editor từzoom50%, kiểm nét ở100%. Đã giải thích bản13MB còn khoảng20% pixel, không phục hồi chi tiết bằng chuyển định dạng/phóng lớn.
+- Hướng xử lý: nhập JPG gốc vào9100, lưu/xuất lại và đóng/mở map để áp dụng build mới; chưa thực hiện vì USER đang hỏi phương án. Không commit/push hoặc đụng DB/game đang chạy.
+
+## 2026-11-28 · Map Creator hỗ trợ ground nguyên kích thước 18432 × 17920
+
+- USER yêu cầu giữ ảnh Frame 14.jpg ở kích thước map Trường Bạch sơn Bắc thay vì thu nhỏ để upload.
+- Ground nhận PNG/JPG/WebP tối đa512MiB, cạnh24576px, tổng384Mi-pixel; giữ grid32×16. World giữ giới hạn32MiB/8192px. Đồng bộ validator project/registry, không đổi kích thước map gốc hay tự publish.
+- Ground trên8192px lưu TIFF lossless chia tile512, bỏ metadata, có overview4096px. Editor tải tối đa4tile đồng thời/giữ128tile, native khi zoom≥50%; tọa độ và sprite giữ1:1. Chơi thử/export dùng alpha đúng tâm ô từ nguồn theo strip512, tránh full-map RGBA.
+- Export tối đa4tile đồng thời, WebP lossless effort1; preview map lớn≤4096px, ground/native nav và minimap1:8 giữ kích thước chuẩn. Giới hạn JSON lưu tăng16MiB để tô645120ô không bị từ chối. Có retry tile khi mở lại project.
+- Kiểm tra: 6 test Map Creator (gồm ảnh18432×17920 thật được sinh trong test, save/reopen, export1260tile, registry/publish, pixel mép, alpha qua strip); 19 test liên quan publication/access/preview/portals/manager đều đạt; npm run typecheck/build và git diff --check đạt.
+- Smoke HTTP dùng chính /Users/hudy/Downloads/Frame 14.jpg (423719732byte): upload200~32.6s, save/reopen đúng18432×17920, export200~67.2s;1260tile, nav576×1120. So pixel tile0_0/18_17/35_34 với nguồnTIFF đều khớp. Lưu JSON vùng tô645120ô/4404913byte HTTP200.
+- Browser thật desktop1440×1000/mobile390×844: ground đúng kích thước, player1:1 đi9216,8960→9296,8968, không lỗi console/tràn ngang. Chưa kiểm native/điện thoại thật. Evidence tại tools/map-creator/projects/_verification/fullsize-ground-2026-11-28/ (gitignored).
+- Đã restart Map Creator4569 bản mới; không đụng game2567/5173, map/player/DB/registry thật. Kiểm thử HTTP dùng cổng4579 và thư mục/tmp riêng. Không commit/push; giữ CURRENT/map-assets có sẵn trước phiên.
+
+## 2026-11-28 · Thảo luận thế giới bot phát triển từ cấp 1
+
+- USER muốn nâng cấp kịch bản bot thành thế giới thu nhỏ có luyện công, mua bán; mọi bot bắt đầu cấp 1. Phiên này chỉ khảo sát và đề xuất thiết kế, chưa phê duyệt triển khai.
+- Đã đối chiếu runner `BotClient`/`behaviors`, `botSetup`, `botBuffs`, market và tài liệu Auto/Rao bán: tái sử dụng AutoPlay; cần lớp mục tiêu dài hạn, tiến trình nhập phái/học kỹ năng/trang bị, ví và mua hàng theo nhu cầu, lưu trí nhớ qua restart.
+- Ràng buộc: sạp cần cấp 60; rao qua chat là luồng riêng; preset hiện cấp sẵn sức mạnh/tiền/thuốc, buff bot có đường cấp riêng; Lệnh bài còn nguồn đồ miễn phí. Học giá thị trường chưa có, dữ liệu bot mua hiện không eligible cho học giá người chơi.
+- Hướng đề xuất để thảo luận: chế độ đời sống riêng khỏi preset kiểm thử, bootstrap cấp 1 một lần, hành vi theo nhu cầu + các bước thực hiện có xác nhận, kinh tế thu/chi thật, vai trò mềm và lịch lệch nhau; thử vòng sinh tồn trước rồi mới mua bán/tổ đội/sự kiện. Chưa sửa source game, cấu hình bot hoặc DB, không commit/push.
+- Đầu phiên HEAD `fd419ac`, working tree đã có sửa CURRENT và `tools/map-assets/`; giữ nguyên công việc ground.
+
+## 2026-11-28 · Hoàn tất ground mới Trường Bạch sơn Bắc từ hai terrain
+
+- Đã có nguồn trong `tools/map-assets`: `image 2034.png` (đá), `image 2077.png` (tuyết); còn 2 cây/3 đá rời chưa đặt vì phạm vi chỉ ground.
+- Đã ghép ground độc lập `18432 × 17920 px`, đúng kích thước map 322; lấy texture nội vùng ở tỷ lệ 1:1, không phóng ảnh, không xoay/lật. Bố cục mới tuyết phía bắc/đá phía nam và đường uốn lượn, không sao chép layout/nav map gốc.
+- Project: `tools/map-creator/projects/truong-bach-son-bac-ground/` (gitignore), nguồn và script tái tạo nằm trong source. Output có `ground.png`, 1260 mảnh WebP lossless 512×512, preview 1:8, crop 1:1, manifest hash/seed và verification.
+- Đã xem preview/crop/mối nối, xác minh kích thước/count/PNG. Chưa tích hợp vào game hoặc Map Creator (giới hạn upload 8192×8192), chưa thay map gốc, chưa tạo nav/cổng/props. Không sửa source game, không commit/push.
+
+## 2026-11-28 · Ghép ground Trường Bạch sơn Bắc — chờ hai terrain nguồn
+
+- USER yêu cầu ghép hai terrain trong `tools/map-assets` thành ground mới, cùng kích thước thật map Trường Bạch sơn Bắc.
+- Đã xác minh catalog: map `322`, kích thước `18432 × 17920 px`. Thư mục `tools/map-assets` hiện rỗng, chưa có hai ảnh nguồn để ghép; chưa sinh hoặc thay ground/map game.
+- Đầu phiên working tree sạch, HEAD `fd419ac`; checkpoint đầu CURRENT ghi trang bị Huyền Viên/Kim Ô đã commit nhưng không khớp commit mới nhất. Chưa commit/push.
+
 ## 2026-11-27 · Bổ sung 27 bộ trang bị Hoàng Kim Huyền Viên (270 món) & 27 bộ Kim Ô (270 món), đổi/ghép tại Thợ Rèn & Lệnh bài (đã commit)
 
 - **USER yêu cầu:** đọc `/Users/hudy/ws/volam-3005/documents/trang-bi-kim-o.md` và `/Users/hudy/ws/volam-3005/documents/trang-bi-huyen-vien.md`, ghép trang bị Kim Ô và Huyền Viên vào dự án, cơ chế đổi tương tự Vân Lộc tại Thợ Rèn bằng **Kim Ô Lệnh / Kim Ô Thạch** và **Huyền Viên Lệnh / Huyền Viên Thạch**.

@@ -27,3 +27,7 @@ tools/bots/data/.assignments.json*
 demo
 apps/client/zip
 **/.DS_Store
+# Local source images for Map Creator
+tools/map-creator/imports/*
+!tools/map-creator/imports/.gitkeep
+tools/map-assets

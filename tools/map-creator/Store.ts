@@ -1,8 +1,11 @@
 import fs from 'node:fs/promises';
+import { existsSync, createReadStream } from 'node:fs';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import { blankProject, validateProject, type Project, type Asset } from './model.js';
+import { CUSTOM_MAP_MAX_SIDE } from '../../packages/shared/src/maps/custom-limits.js';
+import { IMAGE_OPTIONS, WORLD_MAX_SIDE, WORLD_UPLOAD_BYTES, GROUND_UPLOAD_BYTES, groundOverview } from './images.js';
 
 export class ProjectStore {
   constructor(readonly root: string) {}
@@ -41,7 +44,7 @@ export class ProjectStore {
       const old = await this.read(id);
       if (old.revision !== value.revision) throw Error('Project đã được lưu ở tab khác. Giữ bản đang sửa, tải lại sau khi sao lưu JSON.');
       for (const a of [...value.assets, ...(value.ground ? [value.ground] : [])]) {
-        const m = await sharp(this.assetPath(id, a.id)).metadata();
+        const m = await sharp(this.assetPath(id, a.id), IMAGE_OPTIONS).metadata();
         if (m.width !== a.width || m.height !== a.height) throw Error('Kích thước ảnh không khớp ảnh đã upload.');
       }
       const p = structuredClone(value); p.name = p.name.trim(); p.revision++;
@@ -49,12 +52,36 @@ export class ProjectStore {
       return p;
     } finally { this.saving.delete(id); }
   }
-  async upload(id: number, bytes: Buffer, name: string): Promise<Asset> {
+  async upload(id: number, bytes: Buffer | string, name: string, ground = false): Promise<Asset> {
     await this.read(id);
-    if (!bytes.length || bytes.length > 32 * 1024 * 1024) throw Error('Ảnh tối đa 32 MB.');
-    const image = sharp(bytes, { limitInputPixels: 8192 * 8192, animated: false });
+    const maxBytes = ground ? GROUND_UPLOAD_BYTES : WORLD_UPLOAD_BYTES;
+    const length = typeof bytes === 'string' ? (await fs.stat(bytes)).size : bytes.length;
+    if (!length || length > maxBytes) throw Error(`Ảnh tối đa ${maxBytes / 1024 / 1024} MB.`);
+    const image = sharp(bytes, ground ? IMAGE_OPTIONS : { limitInputPixels: WORLD_MAX_SIDE ** 2, animated: false });
     const meta = await image.metadata();
-    if (!['png', 'jpeg', 'webp'].includes(meta.format ?? '') || (meta.pages ?? 1) > 1 || !meta.width || !meta.height || meta.width > 8192 || meta.height > 8192 || (meta.orientation ?? 1) !== 1) throw Error('Dùng PNG/JPG/WebP tĩnh, tối đa 8192×8192, ảnh đã xoay đúng chiều.');
+    const maxSide = ground ? CUSTOM_MAP_MAX_SIDE : WORLD_MAX_SIDE;
+    if (!['png', 'jpeg', 'webp'].includes(meta.format ?? '') || (meta.pages ?? 1) > 1 || !meta.width || !meta.height || meta.width > maxSide || meta.height > maxSide || (meta.orientation ?? 1) !== 1) throw Error(`Dùng PNG/JPG/WebP tĩnh, tối đa ${maxSide} px mỗi cạnh, ảnh đã xoay đúng chiều.`);
+    if (ground && (meta.width % 32 || meta.height % 16)) throw Error('Ảnh nền rộng phải chia hết cho 32, cao chia hết cho 16. Hãy chỉnh kích thước ảnh và thêm lại.');
+    if (meta.width > WORLD_MAX_SIDE || meta.height > WORLD_MAX_SIDE) {
+      // WebP cannot hold a full-size map. Tiled lossless TIFF permits bounded random reads.
+      const digest = createHash('sha256').update('tiled-ground-v1:');
+      if (typeof bytes === 'string') { for await (const chunk of createReadStream(bytes)) digest.update(chunk); }
+      else digest.update(bytes);
+      const hash = digest.digest('hex');
+      const target = path.join(this.folder(id), 'assets', `${hash}.tiff`);
+      const tmp = `${target}.${randomUUID()}.tmp`;
+      const overview = `${target}.webp`;
+      const tmpOverview = `${overview}.${randomUUID()}.tmp`;
+      try {
+        if (!existsSync(target)) {
+          await image.tiff({ compression: 'deflate', tile: true, tileWidth: 512, tileHeight: 512, predictor: 'horizontal' }).toFile(tmp);
+          await fs.writeFile(tmpOverview, await groundOverview(tmp));
+          await fs.rename(tmpOverview, overview);
+          await fs.rename(tmp, target);
+        }
+      } finally { await fs.rm(tmp, { force: true }); await fs.rm(tmpOverview, { force: true }); }
+      return { id: hash, name: name.slice(0, 120).trim() || 'Ảnh', width: meta.width, height: meta.height };
+    }
     const output = await image.webp({ lossless: true }).toBuffer();
     const hash = createHash('sha256').update(output).digest('hex');
     await fs.writeFile(this.assetPath(id, hash), output, { flag: 'wx' }).catch(e => { if (e.code !== 'EEXIST') throw e; });
@@ -62,7 +89,8 @@ export class ProjectStore {
   }
   assetPath(id: number, asset: string): string {
     if (!/^[a-f0-9]{64}$/.test(asset)) throw Error('Ảnh không hợp lệ.');
-    return path.join(this.folder(id), 'assets', `${asset}.webp`);
+    const base = path.join(this.folder(id), 'assets', asset);
+    return existsSync(`${base}.tiff`) ? `${base}.tiff` : `${base}.webp`;
   }
   async atomic(file: string, value: unknown): Promise<void> {
     const tmp = `${file}.${randomUUID()}.tmp`;

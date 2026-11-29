@@ -46,6 +46,8 @@ export class MapView {
   private destroyed = false;
   private readonly prefix: string;
   private readonly base: string;
+  private readonly progressive: boolean;
+  private preview: Phaser.GameObjects.Image | null = null;
   /** Diagnostic A/B switch; streaming remains independent of visibility. */
   cullingEnabled = true;
   private lastCull = { x: NaN, y: NaN, w: 0, h: 0 };
@@ -53,6 +55,7 @@ export class MapView {
   constructor(private scene: Phaser.Scene, meta: MapMeta) {
     this.prefix = `map${meta.id}`;
     this.base = meta.assets.replace(/\/$/, '');
+    this.progressive = !!meta.customBuild;
   }
 
   /** Loads map.json plus everything needed to draw a view of the camera's size centred on (x, y). */
@@ -66,7 +69,12 @@ export class MapView {
     }
     const cam = this.scene.cameras.main;
     const w = cam.width / cam.zoom, h = cam.height / cam.zoom;
-    await Promise.all(this.ensure(new Phaser.Geom.Rectangle(x - w / 2, y - h / 2, w, h)));
+    // A custom map can be hundreds of MB lossless. Show its bounded overview first,
+    // then refine the camera area without blocking gameplay or exposing empty tiles.
+    if (this.progressive) await this.loadPreview();
+    if (this.destroyed) return;
+    const jobs = this.ensure(new Phaser.Geom.Rectangle(x - w / 2, y - h / 2, w, h));
+    if (!this.preview) await Promise.all(jobs);
   }
 
   /** Call every frame with the camera's world view. */
@@ -83,6 +91,16 @@ export class MapView {
     if (!force && Math.abs(view.x - l.x) < 24 && Math.abs(view.y - l.y) < 24 && view.width === l.w && view.height === l.h) return;
     this.lastCull = { x: view.x, y: view.y, w: view.width, h: view.height };
     const x0 = view.x - CULL_MARGIN, y0 = view.y - CULL_MARGIN, x1 = view.right + CULL_MARGIN, y1 = view.bottom + CULL_MARGIN;
+    if (this.preview && this.json) {
+      // Camera.worldView advances again during pre-render. Keep a small safety strip
+      // so a newly exposed edge stays covered between the 24px culling updates.
+      const [gx0, gy0, gx1, gy1] = this.span(view, CULL_MARGIN, this.json.regionSize);
+      let missing = false;
+      for (let y = gy0; y <= gy1 && !missing; y++) for (let x = gx0; x <= gx1; x++) {
+        if (this.hasRegion(x, y) && !this.regions.get(`${x}_${y}`)?.image) { missing = true; break; }
+      }
+      this.preview.setVisible(missing);
+    }
     for (const r of this.regions.values()) {
       const img = r.image;
       if (img) img.visible = !this.cullingEnabled || (img.x < x1 && img.x + img.width > x0 && img.y < y1 && img.y + img.height > y0);
@@ -94,6 +112,9 @@ export class MapView {
 
   destroy(): void {
     this.destroyed = true;
+    this.preview?.destroy();
+    this.preview = null;
+    if (this.scene.textures.exists(`${this.prefix}-preview`)) this.scene.textures.remove(`${this.prefix}-preview`);
     for (const r of this.regions.values()) this.dropRegion(r);
     for (const c of this.chunks.values()) this.dropChunk(c);
     this.regions.clear();
@@ -102,6 +123,15 @@ export class MapView {
   }
 
   // ---------------------------------------------------------------- streaming
+
+  private async loadPreview(): Promise<void> {
+    const image = await this.image(assetUrl(`${this.base}/minimap.webp`));
+    if (!image || this.destroyed || !this.json) return;
+    const key = `${this.prefix}-preview`;
+    if (!this.scene.textures.exists(key)) this.scene.textures.addImage(key, image);
+    this.preview = this.scene.add.image(0, 0, key).setOrigin(0).setDepth(GROUND_DEPTH - 1)
+      .setDisplaySize(this.json.width, this.json.height);
+  }
 
   private ensure(view: Phaser.Geom.Rectangle): Promise<void>[] {
     const j = this.json!;
@@ -209,12 +239,16 @@ export class MapView {
       const run = () => {
         this.pending++;
         const img = new Image();
+        let settled = false;
         const done = (ok: boolean) => {
+          if (settled) return;
+          settled = true;
           this.pending--;
           this.queue.shift()?.();
           resolve(ok ? img : null);
         };
-        img.onload = () => done(true);
+        // Complete decoding before addImage uploads to the GPU, rather than doing it during a render frame.
+        img.onload = () => { void img.decode().then(() => done(true), () => done(false)); };
         img.onerror = () => { console.warn('map image failed', url); done(false); };
         img.src = url;
       };

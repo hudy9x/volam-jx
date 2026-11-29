@@ -19,25 +19,40 @@ Backend chỉ bind 127.0.0.1; không mở LAN. Giao diện responsive, canvas d�
 ## Cách dùng
 
 1. **Tạo map**: nhập tên và ID 1000–999999 chưa dùng. Tạo project không đưa map vào game.
-2. **Upload ground**: PNG/JPG/WebP tĩnh, tối đa32MB/8192×8192. Chiều rộng chia hết32, chiều cao chia hết16 theo lưới đi lại. Tool lấy kích thước thật, không upscale hoặc kéo méo. Ground gồm đất/cỏ/đường; cây/đá/lều cần che nhân vật phải tách riêng.
-3. **Upload ảnh world**: chọn nhiều ảnh cùng lúc, ưu tiên PNG/WebP trong suốt. Ảnh được chuẩn hóa WebP lossless, loại bỏ metadata; cùng nội dung chỉ lưu một asset. Chọn ảnh trong thư viện, chọn **Đặt vật thể**, click map nhiều lần để đặt nhiều instance.
-4. **Chọn / kéo**: click world hoặc chọn từ danh sách. Chỉnh tên, X/Y, tỷ lệ0,1–4, chânX/Y theo pixel ảnh gốc, độ lệch lớp che khuất theo pixel map. Điểm chân mặc định giữa đáy ảnh. Chọn từ danh sách nếu ảnh trong suốt chồng nhau khó click.
+2. **Upload ground**: PNG/JPG/WebP tĩnh, tối đa **1 GiB**, mỗi cạnh tối đa **24.576 px**, tổng tối đa **384 Mi-pixel**; hỗ trợ nguyên kích thước **18.432×17.920** của Trường Bạch sơn Bắc. Chiều rộng chia hết32, chiều cao chia hết16 theo lưới đi lại. Tool lấy kích thước thật, không upscale hoặc kéo méo. Ground gồm đất/cỏ/đường; cây/đá/lều cần che nhân vật phải tách riêng.
+3. **Upload ảnh world**: chọn nhiều ảnh cùng lúc, tối đa **32 MB/8192×8192** mỗi ảnh, ưu tiên PNG/WebP trong suốt. Ảnh được chuẩn hóa WebP lossless, loại bỏ metadata; cùng nội dung chỉ lưu một asset. Chọn ảnh trong thư viện, chọn **Đặt vật thể**, click map nhiều lần để đặt nhiều instance.
+4. **Chọn / kéo**: click world hoặc chọn từ danh sách. Chỉnh tên, X/Y, tỷ lệ0,01–4, chânX/Y theo pixel ảnh gốc, độ lệch lớp che khuất theo pixel map. Điểm chân mặc định giữa đáy ảnh. Chọn từ danh sách nếu ảnh trong suốt chồng nhau khó click.
 5. **Chặn di chuyển tại chân**: bật collider ellipse, chỉnh bán kính và độ lệch tâm theo pixel ảnh gốc (sẽ nhân theo scale). Chỉ bao phần chiếm đất, không bao toàn tán cây. Collider mặc định tắt để tránh đoán footprint từ ảnh upload.
 6. **Tô chặn / Xóa chặn**: sửa blocker địa hình. Cọ1 tác động1ô; tăng bán kính cọ để tô nhiều ô. Tô tay và collider tách biệt, di chuyển object không để lại collider cũ. Ground alpha cũng được xét khi xuất.
 7. **Điểm vào**: chọn chế độ rồi click map hoặc nhập tọa độ ở thuộc tính. Điểm phải nằm trên ground có thể đi.
 8. **Lưu thiết kế**: lưu ảnh/tham chiếu/bố cục lên ổ đĩa; mở từ danh sách hoặc tải lại tab rồi chọn project. Ctrl/Cmd+S để lưu. Có cảnh báo thay đổi chưa lưu và chống ghi đè từ tab khác bằng revision.
 9. **Tùy chọn tệp → Tạo ảnh xem trước**: lưu project trước rồi sinh bản xuất mới, không ghi đè bản xuất cũ. Mở link preview để xem hình đã ghép. Đây là bản xuất xem trước, chưa tự bật trong game; không cấu hình quái/Boss/cổng.
 
+Ground lớn được giữ nguyên pixel trong nguồn lossless chia tile. Editor tải overview tối đa4096px khi xem toàn cảnh, tải các mảnh512px ở vùng đang xem từ zoom50%; bộ nhớ giữ tối đa128mảnh và tải tối đa4mảnh đồng thời. Tọa độ, collider, grid và tỷ lệ nhân vật vẫn theo kích thước ground thật. Chơi thử và xuất đọc alpha tại đúng tâm ô32×16 từ nguồn, không lấy từ overview. Bản `preview.webp` của map lớn giới hạn4096px; ground xuất vẫn đủ512px/mảnh và minimap vẫn tỷ lệ1:8. Upload ảnh lớn xử lý tuần tự để tránh nhiều ảnh giải mã đồng thời. HTTP upload ghi luồng xuống tệp tạm có giới hạn dung lượng, không gom toàn bộ tệp lớn thành Buffer trước khi giải mã.
+
 Thay ground khi đã đặt world hoặc tô chặn cần xác nhận: world đã đặt/vùng tô được xóa để tránh lệch tọa độ; thư viện ảnh còn giữ. Hoàn tác khôi phục bản trước trong phiên. World bị xóa có thể hoàn tác; không có chức năng xóa project/ảnh nguồn qua UI.
 
 Điều khiển: lăn chuột zoom tại con trỏ, nút Vừa khung, chuột giữa hoặc chế độ Kéo khung để pan. Delete xóa world đang chọn. Ctrl/Cmd+Z hoàn tác, Ctrl/Cmd+Shift+Z làm lại. Lịch sử tối đa50bước, không lưu lịch sử qua reload. Pan/zoom/lưới không đổi nội dung map.
+
+## Nhập ảnh trực tiếp từ thư mục
+
+1. Đặt PNG/JPG/WebP gốc vào `tools/map-creator/imports/` (ngay trong thư mục, không dùng thư mục con hoặc liên kết).
+2. Tạo hoặc mở project tại http://localhost:4569, chọn **Tài nguyên → Nhập từ thư mục**.
+3. Bấm **Làm mới danh sách** sau khi thêm tệp; chọn ảnh, chọn **Ảnh nền** hoặc **Ảnh vật thể**, rồi **Nhập ảnh**.
+4. Bổ sung cây/đá, chỉnh điểm chân, lớp che và collider, sau đó **Lưu thiết kế**. Nhập ảnh chưa tự lưu hay cập nhật map trong game.
+
+Tool đọc tệp trực tiếp trên máy chạy tool, không tải qua trình duyệt và không sửa/di chuyển tệp gốc. Sau nhập thành công, project có bản lossless riêng trong assets; xóa ảnh khỏi imports không làm mất ảnh đã nhập. Không thả ảnh vào assets hoặc sửa project.json bằng tay. Ảnh trong imports bị gitignore; sao lưu riêng nếu cần giữ nguồn.
+
+Giới hạn vẫn như upload: nền1GiB/cạnh24576px/tổng384Mi-pixel/lưới32×16, vật thể32MiB/cạnh8192px. Nhập từ thư mục bỏ bước truyền ảnh, không bỏ thời gian xử lý, giới hạn pixel hoặc dung lượng đĩa cần cho bản lossless. Thay nền có vật thể/vùng tô vẫn hỏi trước và hỗ trợ hoàn tác. `MAP_CREATOR_IMPORT_DIR` đổi thư mục nguồn nếu cần (hướng dẫn trên UI ghi đường dẫn mặc định).
 
 ## Dữ liệu và đầu ra
 
 ```text
 projects/<id>/
   project.json                Nguồn chỉnh sửa: ground, assets, objects, entry, blocked
-  assets/<sha256>.webp        Hình upload được chuẩn hóa
+  assets/<sha256>.webp        Ảnh nhỏ/world được chuẩn hóa
+  assets/<sha256>.tiff        Ground lớn: TIFF lossless chia tile, bỏ metadata
+  assets/<sha256>.tiff.webp   Overview tối đa4096px, không thay ground nguồn
   builds/r<revision>-<key>/
     ground/<col>_<row>.webp   Ground512×512; mảnh biên đệm alpha
     objects/<cx>_<cy>.json    Page/frame/piece theo định dạng MapView
@@ -72,6 +87,7 @@ Giao diện tuân thủ docs/tools-ui-ux-guidelines.md, dùng lại Dialogs cho 
 ```sh
 npm run typecheck
 npm run test:map-creator
+node --import tsx --test tests/map-local-images.test.ts
 npm run test:map-publication
 ```
 
@@ -114,3 +130,32 @@ Kiểm UX2026-11-15: Chrome và trình duyệt trong app, desktop1440×1000/mobi
 Nút Mở/Đóng map: icon pulse xanh khi chưa mở/đã đóng; map đang mở dùng pulse đỏ nhấp nháy cạnh Đóng map theo USER2026-11-15 (ngoại lệ animation trạng thái được yêu cầu, chỉ icon). Tôn trọng prefers-reduced-motion bằng icon đỏ đứng yên. Chữ vẫn phân biệt trạng thái, không phụ thuộc màu. “Thiết kế bản N” là revision bản lưu, không phải level map; bản trong game có thể cũ hơn bản đã lưu.
 
 USER đính chính2026-11-15: icon trạng thái là **chấm tròn đặc**, không phải đường nhịp tim; giữ màu xanh/đỏ và nhịp nháy đỏ như trên.
+
+## Kiểm tra ground lớn (2026-11-28)
+
+Đã thử JPG 423.719.732 byte ở18432×17920 qua HTTP upload/lưu/mở lại/xuất đủ1260tile512px, đối chiếu pixel tile đầu/giữa/cuối với nguồn lossless. Bản xuất khoảng67giây trên máy phát triển. Lưu JSON tối đa16MiB để hỗ trợ vùng tô trên map lớn. Tests thêm trường hợp upload/native export/publish18432×17920, giới hạn pixel/world, lấy alpha chính xác qua biên strip. Browser1440×1000 và390×844 kiểm ground, di chuyển nhân vật1:1, không tràn ngang/lỗi console; chưa kiểm điện thoại thật/native. Bản fullsize TIFF có thể lớn hơn tệp upload vì giữ lossless; sao lưu cả assets TIFF lẫn overview.
+
+## Chất lượng và streaming trong game (2026-11-28)
+
+Ground native vẫn WebP lossless512px/mảnh. Minimap giữ1:8, dùng quality88 để tránh ảnh overview nhiều MB làm chậm lúc vào map. Với map tự dựng, game hiện overview trước rồi tải tile native quanh camera; overview chỉ vẽ khi vùng camera+safety margin96px chưa đủ detail, tự ẩn khi nét đủ. Nếu overview lỗi, game chờ detail như trước; rời map gỡ texture overview. Map gốc giữ luồng chờ native. Camera được căn tại người chơi trước tải/follow để không quét qua vùng xa.
+
+Đã đo client/Colyseus thật trên cổng riêng2568/5174, M1 Max: local đi bộ khoảng119,7FPS; mạng4Mbps vào được bằng overview~3,65s thay vì~11,3s, quay lại có cache~0,72s. Lượt đi bộ40s cuối không có frame>50ms hoặc mẫu hở nền. Đây không phải mốc tất cả chi tiết đã tải xong, không bảo đảm cho mọi thiết bị. Bằng chứng và giới hạn phép đo: `projects/_verification/native-ground-game-2026-11-28/performance-report.md` (gitignore). Chạy `npm run test:map-preview` để kiểm cả streaming/fallback.
+
+## PNG gốc và độ nét trong game (2026-11-28)
+
+Map9100 dùng Frame14.png nguyên18432×17920, xuất WebP lossless512px/tile. PNG628342389byte được nhận qua upload theo luồng. Game fixed viewport tắt lọc linear, dùng nearest/pixelated; tỷ lệ hiển thị căn theo pixel vật lý khi đủ chỗ, có thể tăng viền quanh khung. Màn hình nhỏ vẫn fit, backing render2× và khung1280×720/800 giữ nguyên. HUD/input dùng cùng layout. Chờ image.decode() trước khi đưa tile lên GPU, tối đa6 ảnh đang tải/giải mã. Overview tạm vẫn mềm cho tới khi native đủ.
+
+Đối chiếu cùng crop256×128: PNG với render cũ RMSE6,698/255; render mới RMSE0 ở2 và3 pixel vật lý/pixel nguồn. Ba tile đầu/giữa/cuối xuất từ PNG khớp RGB/alpha tuyệt đối. Đây là kiểm tra vùng mẫu, không chứng minh mọi cảnh/thiết bị. Báo cáo test game thật và giới hạn: projects/_verification/png-sharp-2026-11-28/performance-report.md (gitignore).
+
+## Không gian chỉnh sửa và thao tác nhóm (2026-11-28)
+
+Theo yêu cầu USER, editor dùng toàn cửa sổ thay cho giới hạn nội dung1480px của guideline: canvas ở giữa, thanh công cụ dọc bên trái, các bảng Tài nguyên / Lớp & vật thể ở bên phải. Bảng phải cuộn độc lập. **Ẩn bảng** mở thêm diện tích canvas; **Toàn màn hình** dùng fullscreen của trình duyệt khi được hỗ trợ. Thay kích thước cửa sổ/ẩn bảng giữ tâm góc nhìn. Màn hình hẹp giữ công cụ bên trái canvas và đưa bảng xuống dưới; chưa kiểm thiết bị native/điện thoại thật.
+
+- Chọn một ảnh trong Tài nguyên, nhập **Tỷ lệ đặt mặc định** (0,01–4). Ví dụ0,15=15%; dòng dưới hiện kích thước sẽ đặt. Mỗi loại ảnh nhớ riêng trong project sau **Lưu thiết kế**, hỗ trợ hoàn tác. Không sửa ảnh gốc hoặc đổi các vật thể đã đặt. Project cũ không có giá trị này mặc định1. Xuất vẫn resize bản world theo tỷ lệ từng instance.
+- **V / Chọn kéo**: Shift/Ctrl/Cmd + click chọn thêm/bỏ chọn; kéo từ vùng trống để khoanh những vật thể có khung ảnh giao vùng chọn. Shift + kéo thêm vào nhóm hiện tại. Bấm vùng trống hoặc Esc để bỏ chọn. Bounding box tính cả phần trong suốt của sprite; không phải chọn theo alpha.
+- **Chọn nhiều** trên thanh trái là cách chọn thêm bằng chạm không cần bàn phím. Bấm tên vật thể trong bảng cũng hỗ trợ chọn nhiều. **Chọn tất cả / Ctrl/Cmd+A** chọn toàn bộ vật thể trong map, không chỉ kết quả đang tìm.
+- Kéo một vật thể đã chọn để di chuyển cả nhóm. Cả nhóm bị giới hạn theo điểm chân trong map; giữ khoảng cách tương đối khi chạm biên. Một lần kéo là một bước hoàn tác. Bấm/chạm một vật thể đã chọn trong chế độ chọn nhiều để bỏ nó; kéo vẫn giữ cả nhóm.
+- Bảng **Lớp & vật thể** hiện số chọn và **Số bản sao của nhóm**1–100. **Nhân bản nhóm / Ctrl/Cmd+D** tạo số nhóm mới tương ứng, mỗi nhóm lệch32×16worldpx nếu còn chỗ, chọn các bản mới. Gần biên các bản có thể chồng nhau; kéo nhóm mới ra vị trí mong muốn. Chặn tổng trên5000vật thể trước khi nhân bản, không tạo dở dang. Clone giữ scale/anchor/collider/lớp che, dùng ID và collider riêng.
+- **Delete / Xóa** xóa nhóm đã chọn; undo/redo áp dụng cho cả thao tác. Thuộc tính từng vật thể chỉ mở khi chọn đúng1vật thể. Các phím không chạy khi nhập liệu, mở dialog, chơi thử hoặc đang gửi yêu cầu.
+
+Đã kiểm browser1440×1000 và390×844: preset từng ảnh, đặt liên tiếp, kéo/khoanh chọn, clone nhiều nhóm, undo/redo/delete, lưu/reload, ẩn bảng/fullscreen, không tràn ngang. Chạy npm run test:map-creator (gồm kiểm defaultScale tương thích project cũ, giới hạn clone và dịch nhóm sát biên). Bằng chứng cục bộ: projects/_verification/group-editor-2026-11-28/ (gitignore). Không tự thay map đang bật trong game.

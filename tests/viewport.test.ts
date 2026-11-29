@@ -35,3 +35,21 @@ test('a drag keeps its grabbed point and grid destination under fractional HUD t
     assert.equal(gridCellAt(grid, { clientX: -1000, clientY: -1000 } as DragEvent, grab, 0), -1);
   }
 });
+
+test('game alignment uses whole physical pixels when they fit, and preserves small-screen fit', () => {
+  for (const ratio of [1, 1.25, 2, 3]) for (const [w, h] of [[1440, 1000], [1792, 1208], [1920, 1080], [390, 844], [1, 1]]) {
+    const fit = computeViewport(w, h, '1280x720');
+    const v = computeViewport(w, h, '1280x720', ratio);
+    assert.ok(v.scale <= fit.scale + 1e-8);
+    assert.ok(v.left >= 0 && v.top >= 0);
+    assert.ok(v.left + v.width * v.scale <= w + 1e-8);
+    assert.ok(v.top + v.height * v.scale <= h + 1e-8);
+    if (fit.scale * ratio >= 1) assert.ok(Math.abs(v.scale * ratio - Math.round(v.scale * ratio)) < 1e-8);
+    else assert.equal(v.scale, fit.scale);
+    assert.ok(Math.abs(v.left * ratio - Math.round(v.left * ratio)) < 1e-8);
+    assert.ok(Math.abs(v.top * ratio - Math.round(v.top * ratio)) < 1e-8);
+  }
+  assert.equal(computeViewport(1440, 1000, '1280x720', 2).scale, 1);
+  assert.equal(computeViewport(1920, 1080, '1280x720', 2).scale, 1.5);
+  assert.equal(computeViewport(390, 844, '1280x720', 3).scale, 390 / 1280);
+});

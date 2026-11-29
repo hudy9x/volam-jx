@@ -23,11 +23,11 @@ let booted: Promise<void> | null = null;
 export function bootGame(onProgress: (p: number) => void, fixedViewport = true): Promise<void> {
   if (booted) return booted;
   booted = new Promise(resolve => {
-    const layout = fixedViewport ? computeViewport(window.innerWidth, window.innerHeight, settings.get().viewport) : null;
+    const layout = fixedViewport ? computeViewport(window.innerWidth, window.innerHeight, settings.get().viewport, window.devicePixelRatio) : null;
     publishViewport(layout);
     const host = document.getElementById('game')!;
     const placeHost = () => {
-      const v = fixedViewport ? computeViewport(window.innerWidth, window.innerHeight, settings.get().viewport) : null;
+      const v = fixedViewport ? computeViewport(window.innerWidth, window.innerHeight, settings.get().viewport, window.devicePixelRatio) : null;
       if (v) Object.assign(host.style, { inset: 'auto', left: `${v.left}px`, top: `${v.top}px`, width: `${v.width * v.scale}px`, height: `${v.height * v.scale}px` });
       return v;
     };
@@ -39,7 +39,7 @@ export function bootGame(onProgress: (p: number) => void, fixedViewport = true):
       audio: { noAudio: true },
       backgroundColor: '#000000',
       roundPixels: true,
-      render: { antialiasGL: !fixedViewport },
+      render: { antialias: !fixedViewport, antialiasGL: !fixedViewport },
       scale: {
         mode: Phaser.Scale.NONE,
         width: layout ? layout.width * RENDER_SCALE : window.innerWidth * DPR,
@@ -58,6 +58,7 @@ export function bootGame(onProgress: (p: number) => void, fixedViewport = true):
         // Scale.NONE leaves stale CSS dimensions when its zoom becomes exactly 1.
         game.canvas.style.width = `${v.width * v.scale}px`;
         game.canvas.style.height = `${v.height * v.scale}px`;
+        game.canvas.style.imageRendering = 'pixelated';
         game.scale.refresh();
         publishViewport(v);
       } else game.scale.resize(window.innerWidth * DPR, window.innerHeight * DPR);

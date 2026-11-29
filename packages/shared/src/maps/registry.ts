@@ -1,4 +1,5 @@
 import type { MapMeta } from './types.js';
+import { CUSTOM_MAP_MAX_SIDE, CUSTOM_MAP_MAX_PIXELS } from './custom-limits.js';
 export interface CustomMap {
   id: number; name: string; type: 'Field' | 'City' | 'Cave'; region: string;
   size: { width: number; height: number }; entry: { x: number; y: number };
@@ -13,7 +14,7 @@ export function validateMapRegistry(value: unknown, originalIds: ReadonlySet<num
     if (typeof m.name !== 'string' || !m.name.trim() || m.name.length > 120 || !['Field', 'City', 'Cave'].includes(m.type) || typeof m.region !== 'string' || m.region.length > 80 || typeof m.enabled !== 'boolean') throw Error('Thông tin map không hợp lệ.');
     if (!/^r\d+-[a-f0-9]{8}$/.test(m.build) || !Number.isSafeInteger(m.projectRevision) || m.projectRevision < 1) throw Error('Bản xuất map không hợp lệ.');
     const { width, height } = m.size ?? {}, { x, y } = m.entry ?? {};
-    if (![width, height, x, y].every(Number.isSafeInteger) || width < 32 || height < 16 || width > 8192 || height > 8192 || width % 32 || height % 16 || x < 0 || y < 0 || x >= width || y >= height) throw Error('Kích thước hoặc điểm vào map không hợp lệ.');
+    if (![width, height, x, y].every(Number.isSafeInteger) || width < 32 || height < 16 || width > CUSTOM_MAP_MAX_SIDE || height > CUSTOM_MAP_MAX_SIDE || width * height > CUSTOM_MAP_MAX_PIXELS || width % 32 || height % 16 || x < 0 || y < 0 || x >= width || y >= height) throw Error('Kích thước hoặc điểm vào map không hợp lệ.');
   }
 }
 export function customMapMeta(m: CustomMap): MapMeta {

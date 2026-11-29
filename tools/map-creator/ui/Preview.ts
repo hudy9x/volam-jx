@@ -14,18 +14,19 @@ export class MapPreview {
   private grid!: NavigationGrid;
   private path: Point[] = [];
   private run = resolveSpeed('run', trackBasePercent('run'));
-  async load(p: Project, ground: HTMLImageElement): Promise<void> {
+  async load(p: Project): Promise<void> {
     const res = await fetch('/api/preview'), data = await res.json();
     if (!res.ok) throw Error(data.error ?? 'Không tải được nhân vật thử.');
     this.data = data;
     this.sheets = await Promise.all(this.data.sheets.map(async src => { const img = new Image(); img.src = src; await img.decode(); return img; }));
     const blocked = navigationMask(p), cols = p.width / CELL_W, rows = p.height / CELL_H;
-    // Match export's alpha threshold at each navigation cell center, without a full-sized RGBA allocation.
-    const sample = document.createElement('canvas'); sample.width = cols; sample.height = rows;
-    const ctx = sample.getContext('2d', { willReadFrequently: true })!; ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(ground, 0, 0, cols, rows); const rgba = ctx.getImageData(0, 0, cols, rows).data;
+    // Read exact native-source cell-center alpha; the visual overview must not determine navigation.
+    const alphaResponse = await fetch(`/api/projects/${p.id}/assets/${p.ground!.id}?view=alpha`);
+    if (!alphaResponse.ok) throw Error('Không đọc được vùng đi lại của ground.');
+    const alpha = new Uint8Array(await alphaResponse.arrayBuffer());
+    if (alpha.length !== cols * rows) throw Error('Kích thước ground không khớp vùng đi lại.');
     const bytes = new Uint8Array(Math.ceil(blocked.length / 8));
-    for (let i = 0; i < blocked.length; i++) if (blocked[i] || rgba[i * 4 + 3] < 128) bytes[i >> 3] |= 1 << (i & 7);
+    for (let i = 0; i < blocked.length; i++) if (blocked[i] || alpha[i] < 128) bytes[i >> 3] |= 1 << (i & 7);
     let binary = ''; for (const byte of bytes) binary += String.fromCharCode(byte);
     this.grid = decodeGrid({ kind: 'grid', columns: cols, rows, cellSize: { width: CELL_W, height: CELL_H }, blockedBase64: btoa(binary) }, { width: p.width, height: p.height });
     this.home(p.entry);

@@ -78,6 +78,9 @@ export class WorldScene extends Phaser.Scene {
     this.mapView = map;
     const me = state.actors.get(this.room.sessionId);
     const at = me ? { x: me.x, y: me.y } : this.meta.raw.entry;
+    const { width, height } = this.meta.raw.size;
+    this.cameras.main.setBounds(0, 0, width, height);
+    this.cameras.main.centerOn(at.x, at.y);
     this.ui.loading(`Đang tải bản đồ ${this.meta.name}…`);
     // The navigation grid (NPC placement) comes with the map, not with the code.
     const nav = hasNav(this.meta.id) ? Promise.resolve()
@@ -162,6 +165,9 @@ export class WorldScene extends Phaser.Scene {
     const view = new ActorView(this, id, actor, isSelf, this.meta.safe);
     this.views.set(id, view);
     if (isSelf) {
+      // MapView.ready preloads around these feet. Do not sweep from the old/default camera
+      // position and evict that freshly loaded ground while the follow lerp catches up.
+      this.cameras.main.centerOn(actor.x, actor.y);
       this.cameras.main.startFollow(view.anchor, true, 0.15, 0.15);
       this.ui.setCharacter(actor, FACTIONS[actor.faction]);
     }

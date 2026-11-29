@@ -1,14 +1,19 @@
+import { objectBounds, groupDelta, duplicateGroup } from './selection.js';
+import type { LocalImage } from '../LocalImages.js';
 import { dialogs } from '../../../apps/client/src/ui/kit/dialog.js';
 import { navigationMask, validateProject, CELL_W, CELL_H, type Project, type Asset, type WorldObject } from '../model.js';
 import type { CustomMap } from '../../../packages/shared/src/maps/registry.js';
 import './main.css';
 import { MapPreview } from './Preview.js';
+import { GroundTiles } from './GroundTiles.js';
 import { tools, labelAction } from './actions.js';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const input = (id: string) => $<HTMLInputElement>(id);
 const canvas = $<HTMLCanvasElement>('canvas'), ctx = canvas.getContext('2d')!;
 let project: Project | null = null, selected = '', chosenAsset = '', mode = 'select';
+let selection = new Set<string>(), additiveSelect = false;
+function setSelection(ids: Iterable<string>) { selection = new Set(ids); selected = selection.size === 1 ? [...selection][0] : ''; }
 let dirty = false, busy = false, zoom = 1, panX = 0, panY = 0;
 let play: MapPreview | null = null, previewFrame = 0;
 let editCamera = { zoom: 1, panX: 0, panY: 0 };
@@ -31,6 +36,7 @@ function confirmPublication(text: string, accept = 'Xác nhận', title = 'Map t
 }
 let history: string[] = [], future: string[] = [];
 const images = new Map<string, HTMLImageElement>();
+const groundTiles = new GroundTiles();
 let mask: Uint8Array = new Uint8Array(0), painted = new Set<number>();
 const assetUrl = (a: string) => `/api/projects/${project!.id}/assets/${a}`;
 const selectedObject = () => project?.objects.find(o => o.id === selected);
@@ -71,6 +77,10 @@ function controls() {
   $<HTMLFieldSetElement>('resources').disabled = !project || busy || !!play;
   $<HTMLFieldSetElement>('map-fields').disabled = !project || busy || !!play;
   $<HTMLFieldSetElement>('object-fields').disabled = !selectedObject() || busy || !!play;
+  $<HTMLFieldSetElement>('selection-actions').disabled = !selection.size || busy || !!play;
+  $<HTMLButtonElement>('select-all').disabled = !project?.objects.length || busy || !!play;
+  $<HTMLButtonElement>('clear-selection').disabled = !selection.size || busy || !!play;
+  $<HTMLButtonElement>('multi-select').disabled = !project?.ground || busy || !!play;
   $('stage').style.pointerEvents = busy ? 'none' : '';
   $('state').textContent = project ? `#${project.id} · ${dirty ? 'Chưa lưu' : `Đã lưu · bản ${project.revision}`}${busy ? ' · Đang xử lý…' : ''}` : 'Chưa mở map';
   $<HTMLButtonElement>('undo').disabled = !history.length || busy || !!play;
@@ -99,6 +109,7 @@ async function projectList() {
 async function loadImages() {
   if (!project) return;
   const assets = [...project.assets, ...(project.ground ? [project.ground] : [])];
+  for (const key of images.keys()) if (!assets.some(a => a.id === key)) images.delete(key);
   await Promise.all(assets.map(async a => {
     if (images.has(a.id)) return;
     const image = new Image(); image.src = assetUrl(a.id); await image.decode(); images.set(a.id, image);
@@ -108,7 +119,7 @@ async function openProject(id: number) {
   const p = await api<Project>(`/api/projects/${id}`);
   publication = await api(`/api/projects/${id}/publication`);
   input('map-type').value = publication?.map?.type ?? 'Field';
-  project = p; selected = ''; chosenAsset = ''; history = []; future = []; images.clear(); dirty = false;
+  project = p; setSelection([]); chosenAsset = ''; history = []; future = []; images.clear(); groundTiles.reset(); dirty = false;
   await loadImages(); painted = new Set(p.blocked); mask = navigationMask(p); render(); fit();
   status(`Đã mở ${p.name}.`);
 }
@@ -120,7 +131,7 @@ function render() {
   input('map-name').value = project?.name ?? '';
   input('entry-x').value = String(project?.entry.x ?? 0); input('entry-y').value = String(project?.entry.y ?? 0);
   $('ground-info').textContent = project?.ground ? `${project.ground.name} · ${project.width}×${project.height}` : 'Chưa có ảnh nền';
-  renderLists(); inspector(); controls(); draw();
+  renderLists(); renderAssetSettings(); inspector(); controls(); draw();
 }
 function renderLists() {
   const query = input('search').value.toLocaleLowerCase('vi');
@@ -129,19 +140,23 @@ function renderLists() {
     const img = document.createElement('img'); img.src = assetUrl(a.id); img.alt = '';
     const text = document.createElement('span'); text.textContent = `${a.name} (${a.width}×${a.height})`;
     b.append(img, text); b.setAttribute('aria-pressed', String(chosenAsset === a.id));
-    b.onclick = () => { chosenAsset = a.id; setMode('place'); renderLists(); status(`Click map để đặt ${a.name}. Có thể đặt nhiều lần.`); };
+    b.onclick = () => { chosenAsset = a.id; setMode('place'); renderLists(); renderAssetSettings(); status(`Click map để đặt ${a.name}. Có thể đặt nhiều lần.`); };
     return b;
   }));
   const oq = input('object-search').value.toLocaleLowerCase('vi');
   $('objects').replaceChildren(...(project?.objects ?? []).filter(o => o.name.toLocaleLowerCase('vi').includes(oq)).map(o => {
-    const b = document.createElement('button'); b.textContent = o.name; b.className = o.id === selected ? 'selected' : '';
-    b.onclick = () => { selected = o.id; setMode('select'); inspector(); renderLists(); draw(); controls(); }; return b;
+    const b = document.createElement('button'); b.textContent = o.name; b.className = selection.has(o.id) ? 'selected' : ''; b.setAttribute('aria-pressed', String(selection.has(o.id)));
+    b.onclick = e => { if (e.shiftKey || e.ctrlKey || e.metaKey || additiveSelect) toggleSelection(o.id); else setSelection([o.id]); setMode('select'); inspector(); renderLists(); draw(); controls(); }; return b;
   }));
   if (project && !project.assets.length) $('assets').textContent = 'Chưa có ảnh vật thể.';
   if (project && !project.objects.length) $('objects').textContent = 'Chưa đặt vật thể.';
 }
 function inspector() {
-  const o = selectedObject(); $('selection-empty').hidden = !!o; $('object-fields').hidden = !o;
+  const o = selectedObject();
+  $('selection-count').textContent = `${selection.size} vật thể đang chọn`;
+  $('selection-actions').hidden = !selection.size;
+  $('selection-empty').textContent = selection.size > 1 ? 'Kéo một vật thể đã chọn để di chuyển cả nhóm. Chọn riêng một vật thể để sửa thuộc tính.' : 'Chọn vật thể trên map hoặc trong danh sách để chỉnh.';
+  $('selection-empty').hidden = !!o; $('object-fields').hidden = !o;
   $<HTMLFieldSetElement>('object-fields').disabled = !o || busy;
   input('object-name').value = o?.name ?? '';
   document.querySelectorAll<HTMLInputElement>('[data-prop]').forEach(el => { el.value = String(o?.[el.dataset.prop as 'x'] ?? ''); });
@@ -150,9 +165,9 @@ function inspector() {
 }
 function mutate(change: () => void) {
   if (!project || busy) return;
-  const before = JSON.stringify(project);
-  change();
-  try { validateProject(project); } catch (e) { project = JSON.parse(before); inspector(); render(); status((e as Error).message, true); return; }
+  const before = JSON.stringify(project), oldSelection = [...selection];
+  try { change(); } catch (e) { project = JSON.parse(before); setSelection(oldSelection); render(); status((e as Error).message, true); return; }
+  try { validateProject(project); } catch (e) { project = JSON.parse(before); setSelection(oldSelection); inspector(); render(); status((e as Error).message, true); return; }
   history.push(before); if (history.length > 50) history.shift(); future = [];
   changed(); render();
 }
@@ -175,7 +190,8 @@ function draw() {
   if (!project) return;
   ctx.translate(panX, panY); ctx.scale(zoom, zoom);
   ctx.fillStyle = '#202621'; ctx.fillRect(0, 0, project.width, project.height);
-  if (project.ground && images.has(project.ground.id)) ctx.drawImage(images.get(project.ground.id)!, 0, 0);
+  if (project.ground && images.has(project.ground.id)) ctx.drawImage(images.get(project.ground.id)!, 0, 0, project.width, project.height);
+  groundTiles.draw(ctx, project, { left: -panX / zoom, top: -panY / zoom, right: (r.width - panX) / zoom, bottom: (r.height - panY) / zoom }, zoom, draw, text => status(text, true));
   const layers = project.objects.map(o => ({ depth: o.y + o.depthOffset, draw: () => { const image = images.get(o.asset); if (image) ctx.drawImage(image, o.x - o.anchorX * o.scale, o.y - o.anchorY * o.scale, image.width * o.scale, image.height * o.scale); } }));
   for (const actor of play?.actors ?? []) layers.push({ depth: actor.y, draw: () => play!.draw(ctx, actor, zoom) });
   for (const layer of layers.sort((a, b) => a.depth - b.depth)) layer.draw();
@@ -190,20 +206,22 @@ function draw() {
     for (let x = 0; x <= project.width; x += stepX) { ctx.moveTo(x, 0); ctx.lineTo(x, project.height); }
     for (let y = 0; y <= project.height; y += stepY) { ctx.moveTo(0, y); ctx.lineTo(project.width, y); } ctx.stroke();
   }
-  const o = selectedObject();
-  if (o && !play) {
+  for (const o of project.objects.filter(o => selection.has(o.id) && !play)) {
     const a = project.assets.find(a => a.id === o.asset)!;
     ctx.strokeStyle = '#b9d8bf'; ctx.lineWidth = 2 / zoom;
     ctx.strokeRect(o.x - o.anchorX * o.scale, o.y - o.anchorY * o.scale, a.width * o.scale, a.height * o.scale);
     ctx.beginPath(); ctx.moveTo(o.x - 8 / zoom, o.y); ctx.lineTo(o.x + 8 / zoom, o.y); ctx.moveTo(o.x, o.y - 8 / zoom); ctx.lineTo(o.x, o.y + 8 / zoom); ctx.stroke();
     if (o.collider.enabled) { const c = o.collider; ctx.beginPath(); ctx.ellipse(o.x + c.ox * o.scale, o.y + c.oy * o.scale, c.rx * o.scale, c.ry * o.scale, 0, 0, Math.PI * 2); ctx.strokeStyle = '#f2ad9b'; ctx.stroke(); }
   }
+  if (drag?.type === 'marquee' && drag.box) { const b = drag.box; ctx.fillStyle = '#b9d8bf20'; ctx.strokeStyle = '#b9d8bf'; ctx.lineWidth = 1 / zoom; ctx.fillRect(b.left,b.top,b.right-b.left,b.bottom-b.top); ctx.strokeRect(b.left,b.top,b.right-b.left,b.bottom-b.top); }
   if (play) return;
   const e = project.entry;
   ctx.beginPath(); ctx.arc(e.x, e.y, 6 / zoom, 0, Math.PI * 2); ctx.fillStyle = '#b9d8bf'; ctx.fill(); ctx.strokeStyle = '#142318'; ctx.lineWidth = 2 / zoom; ctx.stroke();
   ctx.font = `${12 / zoom}px system-ui`; ctx.fillStyle = '#e6e9e6'; ctx.fillText('Điểm vào', e.x + 10 / zoom, e.y - 8 / zoom);
 }
-let drag: { pointer: number; x: number; y: number; panX: number; panY: number; object?: WorldObject; ox: number; oy: number; type: string } | null = null;
+let drag: { pointer: number; x: number; y: number; panX: number; panY: number; ox: number; oy: number; type: string;
+  origins?: { id: string; x: number; y: number }[]; before?: string; wasDirty?: boolean; moved?: boolean; toggleOnTap?: string;
+  previous?: string[]; box?: { left: number; top: number; right: number; bottom: number } } | null = null;
 function paint(x: number, y: number) {
   if (!project) return;
   const cols = project.width / CELL_W, rows = project.height / CELL_H, radius = Math.max(0, Math.min(11, Number(input('brush').value) - 1));
@@ -224,7 +242,7 @@ canvas.addEventListener('pointerdown', e => {
     if (mode === 'place') {
       const a = project.assets.find(a => a.id === chosenAsset);
       if (!a) { status('Chọn một ảnh vật thể trong thư viện trước.', true); return; }
-      mutate(() => { const o: WorldObject = { id: crypto.randomUUID(), asset: a.id, name: a.name, x: Math.round(p.x), y: Math.round(p.y), scale: 1, anchorX: a.width / 2, anchorY: a.height, depthOffset: 0, collider: { enabled: false, rx: 24, ry: 12, ox: 0, oy: 0 } }; project!.objects.push(o); selected = o.id; }); return;
+      mutate(() => { const o: WorldObject = { id: crypto.randomUUID(), asset: a.id, name: a.name, x: Math.round(p.x), y: Math.round(p.y), scale: a.defaultScale ?? 1, anchorX: a.width / 2, anchorY: a.height, depthOffset: 0, collider: { enabled: false, rx: 24, ry: 12, ox: 0, oy: 0 } }; project!.objects.push(o); setSelection([o.id]); }); return;
     }
     if (mode === 'entry') { mutate(() => { project!.entry = { x: Math.floor(p.x), y: Math.floor(p.y) }; }); return; }
     if (mode === 'block' || mode === 'erase') {
@@ -234,9 +252,19 @@ canvas.addEventListener('pointerdown', e => {
         const a = project!.assets.find(a => a.id === o.asset)!;
         return p.x >= o.x - o.anchorX * o.scale && p.y >= o.y - o.anchorY * o.scale && p.x <= o.x + (a.width - o.anchorX) * o.scale && p.y <= o.y + (a.height - o.anchorY) * o.scale;
       });
-      selected = o?.id ?? ''; inspector(); renderLists(); controls(); draw();
-      if (!o) return;
-      checkpoint(); drag = { pointer: e.pointerId, x: p.x, y: p.y, panX, panY, object: o, ox: o.x, oy: o.y, type: 'object' };
+      const additive = e.shiftKey || e.ctrlKey || e.metaKey || additiveSelect;
+      const already = !!o && selection.has(o.id);
+      if (o) {
+        if (!already) setSelection(additive ? [...selection, o.id] : [o.id]);
+        drag = { pointer: e.pointerId, x: p.x, y: p.y, panX, panY, ox: 0, oy: 0, type: 'objects',
+          origins: project.objects.filter(o => selection.has(o.id)).map(o => ({ id: o.id, x: o.x, y: o.y })), before: JSON.stringify(project), wasDirty: dirty,
+          toggleOnTap: additive && already ? o.id : undefined };
+      } else {
+        const previous = additive ? [...selection] : [];
+        if (!additive) setSelection([]);
+        drag = { pointer: e.pointerId, x: p.x, y: p.y, panX, panY, ox: 0, oy: 0, type: 'marquee', previous };
+      }
+      showSidebarPanel('layers'); inspector(); renderLists(); controls(); draw();
     }
   }
   if (drag) canvas.setPointerCapture(e.pointerId);
@@ -249,16 +277,40 @@ canvas.addEventListener('pointermove', e => {
     const n = Math.max(1, Math.ceil(Math.max(Math.abs(p.x - drag.x) / CELL_W, Math.abs(p.y - drag.y) / CELL_H)));
     for (let i = 1; i <= n; i++) paint(drag.x + (p.x - drag.x) * i / n, drag.y + (p.y - drag.y) * i / n);
     drag.x = p.x; drag.y = p.y;
-  } else if (drag.object) {
-    drag.object.x = Math.max(0, Math.min(project.width - 1, Math.round(drag.ox + p.x - drag.x)));
-    drag.object.y = Math.max(0, Math.min(project.height - 1, Math.round(drag.oy + p.y - drag.y)));
+  } else if (drag.type === 'marquee') {
+    drag.box = { left: Math.min(drag.x, p.x), top: Math.min(drag.y,p.y), right: Math.max(drag.x,p.x), bottom: Math.max(drag.y,p.y) };
+    const b = drag.box;
+    setSelection([...(drag.previous ?? []), ...project.objects.filter(o => { const r = objectBounds(project!, o); return r.right >= b.left && r.left <= b.right && r.bottom >= b.top && r.top <= b.bottom; }).map(o => o.id)]);
+    showSidebarPanel('layers'); inspector(); renderLists(); controls(); draw();
+  } else if (drag.origins) {
+    if (!drag.moved && Math.hypot(p.x-drag.x,p.y-drag.y)*zoom < 3) return;
+    drag.moved = true;
+    const { dx, dy } = groupDelta(project, drag.origins, p.x-drag.x, p.y-drag.y);
+    const origins = new Map(drag.origins.map(o => [o.id, o]));
+    for (const o of project.objects) { const origin = origins.get(o.id); if (origin) { o.x = origin.x + dx; o.y = origin.y + dy; } }
     changed(); inspector();
   }
 });
-function endDrag(e: PointerEvent) { if (drag?.pointer === e.pointerId) { drag = null; if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId); render(); } }
+function endDrag(e: PointerEvent) {
+  if (drag?.pointer !== e.pointerId) return;
+  if (drag.type === 'objects') {
+    if (e.type === 'pointercancel' && drag.before) { project = JSON.parse(drag.before); dirty = drag.wasDirty!; mask = navigationMask(project!); }
+    else if (drag.moved && drag.before !== JSON.stringify(project)) { history.push(drag.before!); if (history.length > 50) history.shift(); future = []; }
+    else if (drag.toggleOnTap) toggleSelection(drag.toggleOnTap);
+  }
+  drag = null;
+  if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+  render();
+}
 canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
 canvas.addEventListener('wheel', e => { e.preventDefault(); const r = canvas.getBoundingClientRect(); zoomAt(Math.exp(-e.deltaY * .0015), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
-new ResizeObserver(() => { if (play) centerPlayer(); draw(); }).observe($('stage'));
+let stageSize = { width: canvas.clientWidth, height: canvas.clientHeight };
+new ResizeObserver(() => {
+  const width = canvas.clientWidth, height = canvas.clientHeight;
+  if (play) centerPlayer();
+  else { panX += (width - stageSize.width) / 2; panY += (height - stageSize.height) / 2; }
+  stageSize = { width, height }; draw();
+}).observe($('stage'));
 document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach(b => b.onclick = () => setMode(b.dataset.mode!));
 $('fit').onclick = fit;
 $('zoom-in').onclick = () => zoomAt(1.25, canvas.clientWidth / 2, canvas.clientHeight / 2);
@@ -268,7 +320,7 @@ input('search').oninput = renderLists; input('object-search').oninput = renderLi
 function restore(from: string[], to: string[]) {
   if (!project || !from.length || busy) return;
   const rev = project.revision; to.push(JSON.stringify(project)); project = JSON.parse(from.pop()!); project!.revision = rev;
-  if (!project!.objects.some(o => o.id === selected)) selected = '';
+  setSelection([...selection].filter(id => project!.objects.some(o => o.id === id)));
   void run(async () => { await loadImages(); changed(); render(); });
 }
 $('undo').onclick = () => restore(history, future); $('redo').onclick = () => restore(future, history);
@@ -278,8 +330,8 @@ input('object-name').onchange = () => mutate(() => { selectedObject()!.name = in
 document.querySelectorAll<HTMLInputElement>('[data-prop]').forEach(el => el.onchange = () => mutate(() => { (selectedObject()![el.dataset.prop as 'x'] as number) = Number(el.value); }));
 document.querySelectorAll<HTMLInputElement>('[data-collider]').forEach(el => el.onchange = () => mutate(() => { selectedObject()!.collider[el.dataset.collider as 'rx'] = Number(el.value); }));
 input('collider-enabled').onchange = () => mutate(() => { selectedObject()!.collider.enabled = input('collider-enabled').checked; });
-$('duplicate').onclick = () => mutate(() => { const o = structuredClone(selectedObject()!); o.id = crypto.randomUUID(); o.x = Math.min(project!.width - 1, o.x + 32); o.y = Math.min(project!.height - 1, o.y + 16); project!.objects.push(o); selected = o.id; });
-$('delete').onclick = () => mutate(() => { project!.objects = project!.objects.filter(o => o.id !== selected); selected = ''; });
+$('duplicate').onclick = () => mutate(() => { setSelection(duplicateGroup(project!, selection, Number(input('clone-count').value))); });
+$('delete').onclick = () => mutate(() => { project!.objects = project!.objects.filter(o => !selection.has(o.id)); setSelection([]); });
 async function save() {
   if (!project) return;
   validateProject(project);
@@ -334,23 +386,82 @@ $('create').onclick = () => void run(async () => {
     await openProject(p.id); await projectList(); dialogs.close('create-dialog'); $('new').focus();
   } catch (e) { $('create-error').textContent = (e as Error).message; }
 });
-async function upload(files: FileList | null, ground: boolean) {
+function showSidebarPanel(panel: string) {
+  for (const element of document.querySelectorAll<HTMLElement>('[data-side-panel]')) element.hidden = element.dataset.sidePanel !== panel;
+  for (const button of document.querySelectorAll<HTMLElement>('[data-side-tab]')) button.setAttribute('aria-pressed', String(button.dataset.sideTab === panel));
+}
+for (const button of document.querySelectorAll<HTMLButtonElement>('[data-side-tab]')) button.onclick = () => showSidebarPanel(button.dataset.sideTab!);
+showSidebarPanel('resources');
+function toggleSelection(id: string) { const next = new Set(selection); if (next.has(id)) next.delete(id); else next.add(id); setSelection(next); }
+function renderAssetSettings() {
+  const a = project?.assets.find(a => a.id === chosenAsset);
+  $('asset-settings').hidden = !a;
+  input('asset-scale').value = String(a?.defaultScale ?? 1);
+  $('asset-size').textContent = a ? `${a.name}: ${Math.round(a.width * (a.defaultScale ?? 1))} × ${Math.round(a.height * (a.defaultScale ?? 1))} px khi đặt` : '';
+}
+input('asset-scale').onchange = () => mutate(() => { const a = project!.assets.find(a => a.id === chosenAsset); if (a) a.defaultScale = Number(input('asset-scale').value); });
+$('select-all').onclick = () => { if (!project || busy || play) return; setSelection(project.objects.map(o => o.id)); showSidebarPanel('layers'); render(); };
+$('clear-selection').onclick = () => { setSelection([]); render(); };
+$('multi-select').onclick = () => { additiveSelect = !additiveSelect; $('multi-select').setAttribute('aria-pressed', String(additiveSelect)); status(additiveSelect ? 'Chọn nhiều: chạm vật thể để thêm/bỏ chọn; kéo vật thể đã chọn để di chuyển nhóm.' : 'Giữ Shift/Ctrl/Cmd để chọn thêm, hoặc kéo khung ở vùng trống.'); };
+$('fullscreen').onclick = async () => {
+  try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); }
+  catch { status('Trình duyệt chưa cho phép toàn màn hình. Có thể dùng nút Ẩn bảng bên phải để mở rộng canvas.'); }
+};
+document.addEventListener('fullscreenchange', () => { $('fullscreen').textContent = document.fullscreenElement ? 'Thoát toàn màn hình' : 'Toàn màn hình'; });
+$('toggle-sidebar').onclick = () => { const hidden = document.body.classList.toggle('hide-sidebar'); $('toggle-sidebar').setAttribute('aria-pressed', String(hidden)); $('toggle-sidebar').textContent = hidden ? 'Hiện bảng' : 'Ẩn bảng'; };
+async function upload(files: FileList | LocalImage[] | null, ground: boolean, local = false) {
   if (!project || !files?.length) return;
   if (ground && (project.objects.length || project.blocked.length) && !await confirmPublication('Thay nền sẽ xóa vật thể đã đặt và vùng tô chặn. Ảnh trong thư viện vẫn được giữ. Có thể hoàn tác trước khi lưu.', 'Thay nền', 'Thay ảnh nền')) return;
   checkpoint();
   try {
-    for (const file of Array.from(files)) {
+    for (const file of Array.from<File | LocalImage>(files)) {
       status(`Đang tải ${file.name}…`);
-      const a = await api<Asset>(`/api/projects/${project.id}/assets?name=${encodeURIComponent(file.name)}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file });
+      const maxMB = ground ? 1024 : 32;
+      if (file.size > maxMB * 1024 * 1024) throw Error(`Ảnh tối đa ${maxMB} MB.`);
+      const a = local
+        ? await api<Asset>(`/api/projects/${project.id}/import`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: file.name, kind: ground ? 'ground' : 'world' }) })
+        : await api<Asset>(`/api/projects/${project.id}/assets?kind=${ground ? 'ground' : 'world'}&name=${encodeURIComponent(file.name)}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file as File });
       if (ground) {
         if (a.width % CELL_W || a.height % CELL_H) throw Error('Ảnh nền rộng phải chia hết cho 32, cao chia hết cho 16. Hãy chỉnh kích thước ảnh và thêm lại.');
-        project.ground = a; project.width = a.width; project.height = a.height; project.entry = { x: a.width / 2, y: a.height / 2 }; project.objects = []; project.blocked = []; selected = '';
+        project.ground = a; project.width = a.width; project.height = a.height; project.entry = { x: a.width / 2, y: a.height / 2 }; project.objects = []; project.blocked = []; setSelection([]);
       } else if (!project.assets.some(x => x.id === a.id)) { if (project.assets.length >= 300) throw Error('Thư viện tối đa 300 ảnh.'); project.assets.push(a); chosenAsset = a.id; }
       changed();
     }
   } finally { await loadImages(); render(); if (ground) fit(); }
   status(ground ? 'Đã thêm ảnh nền. Đặt điểm vào và vật thể, rồi lưu thiết kế.' : 'Đã thêm ảnh vật thể. Chọn ảnh rồi click map để đặt.');
 }
+let localImages: LocalImage[] = [];
+dialogs.register('local-import-dialog', { onClose: () => $('import-local').focus() });
+async function refreshLocalImages() {
+  $('local-error').textContent = 'Đang đọc thư mục…';
+  $<HTMLButtonElement>('local-apply').disabled = true;
+  try {
+    const previous = input('local-file').value;
+    localImages = (await api<{ files: LocalImage[] }>('/api/imports')).files;
+    const select = $<HTMLSelectElement>('local-file'); select.replaceChildren();
+    localImages.forEach(f => select.add(new Option(`${f.name} · ${(f.size / 1024 / 1024).toFixed(1)} MB`, f.name)));
+    if (localImages.some(f => f.name === previous)) select.value = previous;
+    $('local-error').textContent = localImages.length ? `${localImages.length} ảnh có thể chọn.` : 'Chưa có ảnh. Thêm PNG/JPG/WebP vào thư mục imports rồi bấm Làm mới danh sách.';
+    $<HTMLButtonElement>('local-apply').disabled = !localImages.length;
+  } catch (e) { $('local-error').textContent = (e as Error).message; }
+}
+$('import-local').onclick = () => { if (busy || !project || play) return; dialogs.open('local-import-dialog'); input('local-file').focus(); void refreshLocalImages(); };
+$('local-refresh').onclick = () => void refreshLocalImages();
+$('local-cancel').onclick = () => dialogs.close('local-import-dialog');
+$('local-apply').onclick = () => {
+  const file = localImages.find(f => f.name === input('local-file').value);
+  if (!file || busy) return;
+  const ground = input('local-kind').value === 'ground';
+  dialogs.close('local-import-dialog');
+  void run(() => upload([file], ground, true));
+};
+$('local-import-dialog').addEventListener('keydown', e => {
+  if (e.key !== 'Tab') return;
+  const elements = Array.from($('local-import-dialog').querySelectorAll<HTMLElement>('button:not(:disabled),select:not(:disabled)'));
+  const first = elements[0], last = elements.at(-1)!;
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
 input('ground').onchange = () => void run(async () => { try { await upload(input('ground').files, true); } finally { input('ground').value = ''; } });
 input('world').onchange = () => void run(async () => { try { await upload(input('world').files, false); } finally { input('world').value = ''; } });
 window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
@@ -371,10 +482,12 @@ window.addEventListener('keydown', e => {
   if (mod && key === 's') { e.preventDefault(); if (project && !busy) { if (typing) target.blur(); void run(save); } return; }
   if (typing || busy || drag) return;
   if (mod) {
+    if (key === 'a' && project?.ground) { e.preventDefault(); $('select-all').click(); }
     if (key === 'z') { e.preventDefault(); if (e.shiftKey) restore(future, history); else restore(history, future); }
-    if (key === 'd' && selected) { e.preventDefault(); $('duplicate').click(); }
+    if (key === 'd' && selection.size) { e.preventDefault(); $('duplicate').click(); }
     return;
   }
+  if (key === 'escape') { setSelection([]); render(); return; }
   if (e.altKey) return;
   if (key === '?' || key === 'f1') { e.preventDefault(); $('shortcut-help').click(); return; }
   if (!project?.ground) return;
@@ -387,7 +500,7 @@ window.addEventListener('keydown', e => {
   if ((key === '[' || key === ']') && (mode === 'block' || mode === 'erase')) {
     e.preventDefault(); input('brush').value = String(Math.max(1, Math.min(12, Number(input('brush').value) + (key === ']' ? 1 : -1))));
   }
-  if ((key === 'delete' || key === 'backspace') && selected) { e.preventDefault(); $('delete').click(); }
+  if ((key === 'delete' || key === 'backspace') && selection.size) { e.preventDefault(); $('delete').click(); }
 });
 function releasePan() { spacePan = false; setMode(mode); }
 window.addEventListener('keyup', e => { if (e.key === ' ' && spacePan) { e.preventDefault(); releasePan(); } });
@@ -412,7 +525,7 @@ const actionLabels: [string, string, string, string, string?, boolean?][] = [
   ['fit', 'fit', 'Vừa khung', 'Xem toàn bộ map.', '0', true],
   ['zoom-out', 'minus', 'Thu nhỏ', 'Thu nhỏ tại giữa khung.', '-', true],
   ['zoom-in', 'plus', 'Phóng to', 'Phóng to tại giữa khung.', '+', true],
-  ['duplicate', 'duplicate', 'Nhân bản', 'Tạo bản sao vật thể đang chọn.', 'Ctrl/Cmd+D'],
+  ['duplicate', 'duplicate', 'Nhân bản nhóm', 'Nhân bản toàn bộ nhóm đang chọn theo số bản sao.', 'Ctrl/Cmd+D'],
   ['delete', 'delete', 'Xóa vật thể', 'Xóa vật thể đang chọn; có thể hoàn tác.', 'Delete'],
   ['shortcut-help', 'help', 'Phím tắt', 'Xem thao tác chuột và bàn phím.', '?', true],
   ['map-settings', 'settings', 'Thuộc tính map', 'Chỉnh điểm vào của map.', '', true],
@@ -438,7 +551,7 @@ $('try-map').onclick = () => {
   void run(async () => {
     if (!project?.ground) return;
     status('Đang tải nhân vật và quái thật…');
-    const next = new MapPreview(); await next.load(project, images.get(project.ground.id)!);
+    const next = new MapPreview(); await next.load(project);
     editCamera = { zoom, panX, panY }; play = next; zoom = 1; centerPlayer();
     $('preview-hint').textContent = 'Bấm map để đi · Cuộn để zoom · Esc dừng · Không chiến đấu, không lưu spawn.';
     canvas.style.cursor = 'crosshair'; status(`Đang thử: nhân vật + ${play.actors.length - 1} quái. Hình gốc 1:1, dùng chung tỷ lệ với cây/đất.`);
@@ -456,7 +569,7 @@ $('close-shortcuts').onclick = () => dialogs.close('shortcuts-dialog');
 $('shortcuts-dialog').addEventListener('keydown', e => {
   if (e.key === 'Tab') { e.preventDefault(); const close = $('shortcuts-dialog').querySelector<HTMLElement>('.dlg-x')!; (document.activeElement === close ? $('close-shortcuts') : close).focus(); }
 });
-const shortcuts = [...tools.map(t => [t.key, t.label]), ['Space + kéo', 'Kéo khung tạm thời'], ['Cuộn / + / −', 'Zoom'], ['0', 'Vừa khung'], ['[ / ]', 'Giảm / tăng cỡ cọ'], ['Ctrl/Cmd+S', 'Lưu thiết kế'], ['Ctrl/Cmd+Z', 'Hoàn tác'], ['Ctrl/Cmd+Shift+Z', 'Làm lại'], ['Ctrl/Cmd+D', 'Nhân bản'], ['Delete', 'Xóa vật thể']];
+const shortcuts = [...tools.map(t => [t.key, t.label]), ['Space + kéo', 'Kéo khung tạm thời'], ['Cuộn / + / −', 'Zoom'], ['0', 'Vừa khung'], ['[ / ]', 'Giảm / tăng cỡ cọ'], ['Ctrl/Cmd+S', 'Lưu thiết kế'], ['Ctrl/Cmd+Z', 'Hoàn tác'], ['Ctrl/Cmd+Shift+Z', 'Làm lại'], ['Shift/Ctrl/Cmd + click', 'Thêm/bỏ vật thể khỏi nhóm chọn'], ['Kéo vùng trống', 'Khoanh chọn nhiều vật thể'], ['Ctrl/Cmd+A', 'Chọn tất cả vật thể'], ['Ctrl/Cmd+D', 'Nhân bản nhóm'], ['Delete', 'Xóa vật thể']];
 for (const [key, label] of shortcuts) { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = key; dd.textContent = label; $('shortcut-list').append(dt, dd); }
 const tip = $('action-tooltip');
 function hideTip() { tip.hidden = true; document.querySelectorAll('[aria-describedby="action-tooltip"]').forEach(el => el.removeAttribute('aria-describedby')); }

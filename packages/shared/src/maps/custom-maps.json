@@ -1,6 +1,23 @@
 {
   "version": 1,
   "maps": {
+    "9100": {
+      "id": 9100,
+      "name": "New trường bạch sơn",
+      "type": "Field",
+      "region": "",
+      "size": {
+        "width": 18432,
+        "height": 17920
+      },
+      "entry": {
+        "x": 9216,
+        "y": 8960
+      },
+      "build": "r4-9e686b17",
+      "projectRevision": 4,
+      "enabled": true
+    },
     "9101": {
       "id": 9101,
       "name": "Đồng cỏ thử nghiệm",
