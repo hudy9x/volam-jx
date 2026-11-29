@@ -1,23 +1,20 @@
 import Phaser from 'phaser';
 import { jxSheetUrl, type Layer } from '../../art/jx';
+import { queueDecodedTexture } from '../textureQueue';
 
 // Original sheets as Phaser textures: loaded on demand, sliced into `${row}_${frame}` frames on first use.
 
 export const jxTextureKey = (key: string) => `jx:${key}`;
 
 /**
- * Queue missing sheets on the scene's loader. The loader ignores keys already queued or in flight, and a
- * stopped scene drops its queue, so callers simply ask again later if a sheet never shows up.
+ * Queue missing sheets on the off-thread decode queue.
  */
 export function requestSheets(scene: Phaser.Scene, keys: Iterable<string>): void {
-  let added = false;
   for (const key of keys) {
     const tex = jxTextureKey(key);
     if (scene.textures.exists(tex)) continue;
-    scene.load.image(tex, jxSheetUrl(key));
-    added = true;
+    queueDecodedTexture(scene, tex, jxSheetUrl(key));
   }
-  if (added && !scene.load.isLoading()) scene.load.start();
 }
 
 /** True once the sheet's texture exists; slices it into `${row}_${frame}` frames on first use. */

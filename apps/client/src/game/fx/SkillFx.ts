@@ -4,12 +4,18 @@ import { SKILL_FX } from './fx.gen';
 import { XIAOYAO_SKILL_FX } from './xiaoyao-fx.gen';
 import { VUHON_SKILL_FX } from './vuhon-fx.gen';
 import { assetUrl } from '../../art/assets';
+import { drainTextureUploads, isFxInView, queueDecodedTexture } from '../textureQueue';
+
+export { isFxInView };
 
 /** Something the effects can follow (actor views). */
 export interface FxAnchor { x: number; y: number }
 
 const MAX_TEX = 4096;
 const TAU = Math.PI * 2;
+export const MAX_FLYING_FX = 90;
+export const MAX_ONESHOT_FX = 70;
+const PRIORITY_DIST = 360;
 
 // ======================= sheets =======================
 
@@ -29,15 +35,13 @@ export function fxReady(scene: Phaser.Scene, key: string): boolean {
   const m = meta(key);
   if (!m) return false;
   const pages = m[9] || 1;
-  let ready = true, queued = false;
+  let ready = true;
   for (let p = 0; p < pages; p++) {
     const tex = pageTex(key, p);
     if (scene.textures.exists(tex)) continue;
     ready = false;
-    scene.load.image(tex, pageUrl(key, p));
-    queued = true;
+    queueDecodedTexture(scene, tex, pageUrl(key, p));
   }
-  if (queued && !scene.load.isLoading()) scene.load.start();
   if (!ready) return false;
   const first = scene.textures.get(pageTex(key, 0));
   if (!first.has('0')) {
@@ -74,7 +78,7 @@ const framesPerDir = (key: string) => meta(key)?.[4] ?? 1;
 
 // ======================= effects =======================
 
-interface OneShot { img: Phaser.GameObjects.Image; key: string; tpf: number; row: number; x: number; y: number; start: number; depth: number; follow?: FxAnchor; until: number }
+interface OneShot { img: Phaser.GameObjects.Image; key: string; tpf: number; row: number; x: number; y: number; start: number; depth: number; follow?: FxAnchor; until: number; priority: boolean }
 
 interface Flying {
   def: MissileDef;
@@ -93,7 +97,10 @@ interface Flying {
   owner?: string;
   from?: FxAnchor;
   to?: FxAnchor;
+  priority: boolean;
 }
+
+const MAX_IMG_POOL = 160;
 
 /**
  * Draws the original skill effects for the engine's fx events: pre-cast effects on the caster, missiles
@@ -103,8 +110,33 @@ interface Flying {
 export class SkillFx {
   private flying = new Map<number, Flying>();
   private shots: OneShot[] = [];
+  private imgPool: Phaser.GameObjects.Image[] = [];
 
-  constructor(private scene: Phaser.Scene, private anchorOf: (id: string) => FxAnchor | undefined) {}
+  constructor(
+    private scene: Phaser.Scene,
+    private anchorOf: (id: string) => FxAnchor | undefined,
+    private selfId?: string,
+  ) {}
+
+  private acquireImg(): Phaser.GameObjects.Image {
+    const recycled = this.imgPool.pop();
+    if (recycled) return recycled.setVisible(false).setBlendMode(Phaser.BlendModes.NORMAL);
+    return this.scene.add.image(0, 0, '__DEFAULT').setOrigin(0, 0).setVisible(false);
+  }
+
+  private releaseImg(img: Phaser.GameObjects.Image): void {
+    img.setVisible(false);
+    if (this.imgPool.length < MAX_IMG_POOL) this.imgPool.push(img);
+    else img.destroy();
+  }
+
+  private isPriority(x: number, y: number, ...ids: (string | undefined)[]): boolean {
+    if (!this.selfId) return true;
+    for (const id of ids) if (id === this.selfId) return true;
+    const self = this.anchorOf(this.selfId);
+    if (!self) return false;
+    return isoDistance(self.x, self.y, x, y) <= PRIORITY_DIST;
+  }
 
   /** Handles cast / msl / mend; returns false for events it does not draw. */
   handle(e: FxEvent): boolean {
@@ -112,18 +144,24 @@ export class SkillFx {
       case 'cast': {
         const s = getSkill(e.skill);
         const at = this.anchorOf(e.id) ?? { x: e.x, y: e.y };
-        if (s?.pre) this.oneShot(s.pre, at.x, at.y, { follow: this.anchorOf(e.id), depthBias: 2 });
+        if (s?.pre) {
+          this.oneShot(s.pre, at.x, at.y, {
+            follow: this.anchorOf(e.id),
+            depthBias: 2,
+            priority: this.isPriority(at.x, at.y, e.id),
+          });
+        }
         return true;
       }
       case 'msl': this.spawn(e); return true;
       case 'mend': {
         const f = e.m ? this.flying.get(e.m) : undefined;
-        if (f) { f.img.destroy(); this.flying.delete(e.m); }
+        if (f) { this.releaseImg(f.img); this.flying.delete(e.m); }
         const def = f?.def ?? getMissile(e.k);
         const end = e.c ? def?.fx?.collide ?? def?.fx?.vanish : def?.fx?.vanish;
         // Falling meteors (zSpeed < 0) start high in the sky (def.height) and land at ground level (z = 0).
         const height = def?.zSpeed && def.zSpeed < 0 ? 0 : def?.height;
-        if (end) this.oneShot(end.key, e.x, e.y, { tpf: end.tpf, angle: f?.angle, height });
+        if (end) this.oneShot(end.key, e.x, e.y, { tpf: end.tpf, angle: f?.angle, height, priority: f?.priority ?? this.isPriority(e.x, e.y) });
         return true;
       }
       default: return false;
@@ -131,37 +169,61 @@ export class SkillFx {
   }
 
   /** Play an effect sheet once at a point (or on a moving anchor). */
-  oneShot(key: string, x: number, y: number, opts: { tpf?: number; angle?: number; height?: number; follow?: FxAnchor; depthBias?: number } = {}): void {
+  oneShot(key: string, x: number, y: number, opts: { tpf?: number; angle?: number; height?: number; follow?: FxAnchor; depthBias?: number; priority?: boolean } = {}): void {
     const m = meta(key);
     if (!m) return;
+    const priority = opts.priority ?? this.isPriority(x, y);
+    if (this.shots.length >= MAX_ONESHOT_FX) {
+      if (!priority) return;
+      const idx = this.shots.findIndex(s => !s.priority);
+      if (idx === -1) return;
+      this.releaseImg(this.shots[idx].img);
+      this.shots.splice(idx, 1);
+    }
     // Pre-cast sheets carry their own speed (sprite ms/frame); missile effects use missles.txt ticks.
     const tpf = opts.tpf ?? (m[8] >= 20 ? m[8] / JX_TICK_MS : 1);
-    const img = this.scene.add.image(0, 0, '__DEFAULT').setOrigin(0, 0).setVisible(false);
+    const img = this.acquireImg();
     const now = this.scene.time.now;
     this.shots.push({
       img, key, tpf, row: opts.angle !== undefined ? fxRow(key, opts.angle) : 0, x, y: y - (opts.height ?? 0), start: now,
-      depth: y + (opts.depthBias ?? 1), follow: opts.follow, until: now + 1500,
+      depth: y + (opts.depthBias ?? 1), follow: opts.follow, until: now + 1500, priority,
     });
   }
 
   private spawn(e: Extract<FxEvent, { t: 'msl' }>): void {
     const def = getMissile(e.k);
     if (!def) return;
+    const priority = this.isPriority(e.x, e.y, e.o, e.f);
+    if (this.flying.size >= MAX_FLYING_FX) {
+      if (!priority) return;
+      let evictId: number | undefined;
+      for (const [id, item] of this.flying) {
+        if (!item.priority) { evictId = id; break; }
+      }
+      if (evictId === undefined) return;
+      const old = this.flying.get(evictId)!;
+      this.releaseImg(old.img);
+      this.flying.delete(evictId);
+    }
     const now = this.scene.time.now;
-    const img = this.scene.add.image(0, 0, '__DEFAULT').setOrigin(0, 0).setVisible(false);
+    const img = this.acquireImg();
     this.flying.set(e.m, {
       def, img, fx: def.fx?.fly ?? def.fx?.wait, x: e.x, y: e.y, angle: e.a, speed: e.v / 1000, born: now, dies: now + e.l, last: now,
       height: def.height ?? 0, follow: e.f, owner: e.o,
       from: e.tx !== undefined ? { x: e.x, y: e.y } : undefined,
       to: e.tx !== undefined && e.ty !== undefined ? { x: e.tx, y: e.ty } : undefined,
+      priority,
     });
   }
 
   update(): void {
+    drainTextureUploads(this.scene);
     const now = this.scene.time.now;
+    const view = this.scene.cameras?.main?.worldView;
     for (const [id, f] of this.flying) {
-      if (now >= f.dies + 400) { f.img.destroy(); this.flying.delete(id); continue; } // its mend got lost
+      if (now >= f.dies + 400) { this.releaseImg(f.img); this.flying.delete(id); continue; } // its mend got lost
       this.move(f, Math.min(now, f.dies));
+      if (!isFxInView(f.x, f.y, view)) { f.img.setVisible(false); continue; }
       if (!f.fx || !fxReady(this.scene, f.fx.key)) continue;
       const frames = framesPerDir(f.fx.key);
       const t = Math.floor((now - f.born) / (f.fx.tpf * JX_TICK_MS));
@@ -177,19 +239,29 @@ export class SkillFx {
       showFx(f.img, f.fx.key, fxRow(f.fx.key, f.angle), col, f.x, f.y - z);
       f.img.setDepth(f.y + 1).setVisible(true);
     }
-    this.shots = this.shots.filter(s => {
+    let write = 0;
+    for (let i = 0; i < this.shots.length; i++) {
+      const s = this.shots[i];
+      const x = s.follow ? s.follow.x : s.x, y = s.follow ? s.follow.y : s.y;
+      if (!isFxInView(x, y, view)) {
+        if (now > s.until) { this.releaseImg(s.img); continue; }
+        s.img.setVisible(false);
+        this.shots[write++] = s;
+        continue;
+      }
       if (!fxReady(this.scene, s.key)) {
-        if (now > s.until) { s.img.destroy(); return false; }
-        return true;
+        if (now > s.until) { this.releaseImg(s.img); continue; }
+        this.shots[write++] = s;
+        continue;
       }
       if (!s.img.visible) s.start = Math.max(s.start, now - 50); // started late: play from the beginning
       const col = Math.floor((now - s.start) / (s.tpf * JX_TICK_MS));
-      if (col >= framesPerDir(s.key)) { s.img.destroy(); return false; }
-      const x = s.follow ? s.follow.x : s.x, y = s.follow ? s.follow.y : s.y;
+      if (col >= framesPerDir(s.key)) { this.releaseImg(s.img); continue; }
       showFx(s.img, s.key, s.row, col, x, y);
       s.img.setDepth(s.follow ? s.follow.y + 2 : s.depth).setVisible(true);
-      return true;
-    });
+      this.shots[write++] = s;
+    }
+    this.shots.length = write;
   }
 
   private move(f: Flying, until: number): void {
@@ -222,7 +294,9 @@ export class SkillFx {
   destroy(): void {
     for (const f of this.flying.values()) f.img.destroy();
     for (const s of this.shots) s.img.destroy();
+    for (const img of this.imgPool) img.destroy();
     this.flying.clear();
     this.shots = [];
+    this.imgPool = [];
   }
 }

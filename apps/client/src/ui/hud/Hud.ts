@@ -1,5 +1,5 @@
 import { characterAuto, setCharacterAutoEnabled } from '../../state/characterAuto';
-import type { FactionDef, MapMeta, NoticeTone } from '@vltk/shared';
+import type { FactionDef, MapMarker, MapMeta, NoticeTone } from '@vltk/shared';
 import type { MapActor, MapLabel, NpcTalk, PlayerMenuTarget, ViewRect, WindowId, WorldActions, WorldUi } from '../../game/ports';
 import type { ActorState } from '../../state/actor';
 import { FACTIONS, isoDistance } from '@vltk/shared';
@@ -209,6 +209,7 @@ export class Hud implements WorldUi {
     this.minimap.setMap(meta);
     this.bigmap.setMap(meta);
     this.bigmap.tool?.mapChanged();
+    this.mapMarkers = [];
     this.last = { ...FRESH };
     this.travel.setMap(meta);
     this.tongKimHud.bind(meta.id, msg => actions.tkAction(msg));
@@ -289,24 +290,39 @@ export class Hud implements WorldUi {
   /** Other players of the map, from the minimap's actor list (tổ đội window). */
   private nearby: NearbyPlayer[] = [];
   private nearbyAt = 0;
+  private mapMarkers: MapMarker[] = [];
 
-  drawMinimap(actors: Iterable<MapActor>, selfId: string, view: ViewRect): void {
-    if (performance.now() - this.nearbyAt < 500) { this.minimap.draw(actors, selfId, view); return; }
-    this.nearbyAt = performance.now();
-    const list = [...actors];
-    // Players inside the camera view (what the player sees), nearest to the centre first.
-    const cx = view.x + view.width / 2, cy = view.y + view.height / 2;
-    this.nearby = list.filter(a => a.state.kind === 'player' && a.id !== selfId && a.state.hp > 0
-        && a.x >= view.x && a.x <= view.x + view.width && a.y >= view.y && a.y <= view.y + view.height)
-      .map(a => ({ name: a.state.name ?? '', level: a.state.level ?? 0, camp: a.state.camp, faction: a.state.faction, team: a.state.team,
-        dist: isoDistance(a.x, a.y, cx, cy) }))
-      .sort((a, b) => a.dist - b.dist);
-    actors = list;
-    this.minimap.draw(actors, selfId, view);
+  setMapMarkers(markers: MapMarker[]): void {
+    this.mapMarkers = markers;
   }
 
-  drawBigMap(actors: Iterable<MapActor>, selfId: string, labels: MapLabel[]): void {
-    this.bigmap.draw(actors, selfId, labels, this.minimap.flagPoint());
+  isBigMapOpen(): boolean {
+    return this.bigmap.isOpen;
+  }
+
+  needsMapActors(now: number): boolean {
+    return this.minimap.canDraw(now) || this.bigmap.canDraw(now) || now - this.nearbyAt >= 500;
+  }
+
+  drawMinimap(actors: Iterable<MapActor>, selfId: string, view: ViewRect, self?: MapActor): void {
+    const now = performance.now();
+    if (now - this.nearbyAt >= 500) {
+      this.nearbyAt = now;
+      const list = [...actors];
+      // Players inside the camera view (what the player sees), nearest to the centre first.
+      const cx = view.x + view.width / 2, cy = view.y + view.height / 2;
+      this.nearby = list.filter(a => a.state.kind === 'player' && a.id !== selfId && a.state.hp > 0
+          && a.x >= view.x && a.x <= view.x + view.width && a.y >= view.y && a.y <= view.y + view.height)
+        .map(a => ({ name: a.state.name ?? '', level: a.state.level ?? 0, camp: a.state.camp, faction: a.state.faction, team: a.state.team,
+          dist: isoDistance(a.x, a.y, cx, cy) }))
+        .sort((a, b) => a.dist - b.dist);
+      actors = list;
+    }
+    this.minimap.draw(actors, selfId, view, self, this.mapMarkers);
+  }
+
+  drawBigMap(actors: Iterable<MapActor>, selfId: string, labels: MapLabel[], self?: MapActor): void {
+    this.bigmap.draw(actors, selfId, labels, this.minimap.flagPoint(), self, this.mapMarkers);
   }
 
   toggleWindow(id: WindowId, open?: boolean): void {

@@ -5,7 +5,7 @@ import { Callbacks, CloseCode } from '@colyseus/sdk';
 import {
   combatRulesAt, combatPairRules, AutoPlay, castRange, getSkill, isMelee, isoDistance, skillCategory, skillResourceCost, canPaySkillCost, equipError, SkillStyle, TOWN_MAP_ID, isTkBattleMap, isEnmityActive, pvpAllowed, type Camp,
   C2S, FACTIONS, ITEMS, MAPS, NPC_LINES, S2C, TOWN_NPCS, hasNav, registerNav,
-  type FxEvent, type MapMeta, type NavFile, type NoticeMsg, type TownNpc, type TransferMsg,
+  type FxEvent, type MapMarker, type MapMeta, type NavFile, type NoticeMsg, type TownNpc, type TransferMsg,
 } from '@vltk/shared';
 import { ActorView, type ActorState } from './actors/ActorView';
 import { npcState } from './actors/npcs';
@@ -14,7 +14,7 @@ import { Effects } from './fx/Effects';
 import { MapView } from './map/MapView';
 import { audio } from './audio/Audio';
 import { MAP_MUSIC } from './audio/sounds.gen';
-import { NPC_WINDOWS, type WorldActions, type WorldUi } from './ports';
+import { NPC_WINDOWS, type MapLabel, type WorldActions, type WorldUi } from './ports';
 import { cursorCss, type CursorKind } from '../art/cursors';
 import { KEYS, SLOT_KEYS, type KeyAction } from '../input/keymap';
 import { bagIndexOf, inventory } from '../state/inventory';
@@ -22,6 +22,7 @@ import { settings } from '../state/settings';
 import { BASIC_SKILL, canTriggerKeyCast, skillbar, type BarSlot } from '../state/skillbar';
 import { assetUrl } from '../art/assets';
 import { setActiveZoom, stepZoom, ui, uiPx, zoomPlate, worldRenderScale, textResolution, type ZoomPct } from './display';
+import { clearTextureQueue, drainTextureUploads } from './textureQueue';
 
 /**
  * The map being played: draws the original map, actors and effects, turns clicks / keys into orders for the server,
@@ -49,6 +50,7 @@ export class WorldScene extends Phaser.Scene {
   private mapView: MapView | null = null;
   /** Client-side town NPCs (Thợ rèn, Xa phu). */
   private npcs: { view: ActorView; npc: TownNpc }[] = [];
+  private npcLabels: MapLabel[] = [];
   private portalLabels: Phaser.GameObjects.Text[] = [];
   /** Items / money on the ground (MapState.ground). */
   private ground = new Map<string, GroundView>();
@@ -114,6 +116,7 @@ export class WorldScene extends Phaser.Scene {
     this.npcs = (TOWN_NPCS[this.meta.id] ?? []).map(npc => ({
       npc, view: new ActorView(this, npc.id, npcState(this.meta.id, npc), false, true),
     }));
+    this.npcLabels = this.npcs.map(n => ({ x: n.view.x, y: n.view.y, name: n.npc.name }));
 
     // ---- state sync: create / remove actor views ----
     const $ = Callbacks.get(this.room as any) as any;
@@ -130,6 +133,7 @@ export class WorldScene extends Phaser.Scene {
 
     // ---- messages ----
     this.cleanups.push(this.room.onMessage(S2C.fx, (events: FxEvent[]) => this.effects.handle(events)));
+    this.cleanups.push(this.room.onMessage(S2C.mapMarkers, (markers: MapMarker[]) => this.ui.setMapMarkers?.(markers)));
     this.cleanups.push(this.room.onMessage(S2C.notice, (msg: NoticeMsg) => this.ui.notice(msg.text, msg.tone)));
     // Unexpected disconnects only: our own leave() (map transfer) closes with CONSENTED.
     const onLeave = (code: number) => {
@@ -704,25 +708,40 @@ export class WorldScene extends Phaser.Scene {
       view.update(dt);
     }
     for (const n of this.npcs) n.view.update(dt);
-    this.effects.update();
+    drainTextureUploads(this);
+    this.effects.update(deltaMs);
     this.auto?.update(this.time.now, settings.get());
     this.mapView?.update(this.cameras.main.worldView);
     const self = this.self;
     if (self) {
-      let players = 0;
-      const visibleViews: ActorView[] = [];
-      for (const v of this.views.values()) {
-        if (v.state.kind === 'player') players++;
-        if (!v.isStealthHidden) visibleViews.push(v);
+      const syncedCount = (this.room.state as { playerCount?: number } | undefined)?.playerCount;
+      let players = typeof syncedCount === 'number' && syncedCount > 0 ? syncedCount : 0;
+      const needActors = !this.ui.needsMapActors || this.ui.needsMapActors(performance.now());
+      let visibleViews: ActorView[] | null = null;
+      if (needActors) {
+        visibleViews = [];
+        for (const v of this.views.values()) {
+          if (players === 0 && v.state.kind === 'player') players++;
+          if (!v.isStealthHidden) visibleViews.push(v);
+        }
+      } else if (players === 0) {
+        for (const v of this.views.values()) {
+          if (v.state.kind === 'player') players++;
+        }
       }
       audio.listener = { x: self.x, y: self.y };
       this.ui.update(self.state, players);
-      this.ui.drawMinimap(visibleViews, this.room.sessionId, this.cameras.main.worldView);
-      this.ui.drawBigMap(visibleViews, this.room.sessionId, this.npcs.map(n => ({ x: n.view.x, y: n.view.y, name: n.npc.name })));
+      if (visibleViews) {
+        this.ui.drawMinimap(visibleViews, this.room.sessionId, this.cameras.main.worldView, self);
+        if (!this.ui.isBigMapOpen || this.ui.isBigMapOpen()) {
+          this.ui.drawBigMap(visibleViews, this.room.sessionId, this.npcLabels, self);
+        }
+      }
     }
   }
 
   private teardown(): void {
+    clearTextureQueue(this);
     for (const fn of this.cleanups) { try { fn(); } catch { /* listener already gone */ } }
     this.cleanups = [];
     this.effects?.destroy();
@@ -732,6 +751,7 @@ export class WorldScene extends Phaser.Scene {
     for (const g of this.ground.values()) g.destroy();
     this.ground.clear();
     this.npcs = [];
+    this.npcLabels = [];
     this.portalLabels = [];
     this.mapView?.destroy();
     this.mapView = null;

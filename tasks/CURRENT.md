@@ -1,3 +1,25 @@
+## 2026-11-29 · Tối ưu hiệu năng Client cho cảnh đông người (69 người chơi Tống Kim)
+
+- **Fix #1 (Giải mã ảnh nền & giới hạn upload GPU mỗi frame):**
+  - Thêm `apps/client/src/game/textureQueue.ts` (`TextureUploadBudget`, `queueDecodedTexture`, `drainTextureUploads`, `clearTextureQueue`): tải & `img.decode()` tối đa `6` ảnh song song ngoài Main Thread, giới hạn `3` upload/frame (`4` khi tồn `> 20`), cooldown `5s` khi lỗi.
+  - Thay `scene.load.image()` ở `apps/client/src/game/actors/sheets.ts` (`requestSheets`) và `apps/client/src/game/fx/SkillFx.ts` (`fxReady`) bằng `queueDecodedTexture`; gọi `drainTextureUploads()` trong `WorldScene.update()` / `SkillFx.update()` và `clearTextureQueue()` trong `teardown()`.
+- **Fix #2 & #3 (Object Pool, BitmapText số sát thương, giới hạn FX & giảm vẽ thừa):**
+  - `apps/client/src/game/fx/Effects.ts`: tạo `RetroFont` atlas `dmg-font` một lần cho số sát thương/hồi máu (`BitmapText`, không phát sinh `texImage2D` khi đánh), dùng pool cho cả `BitmapText` và `Text`, thay `tweens.add` bằng vòng `update(dtMs)`, áp ngưỡng đám đông (`SOFT_CROWD_FLOATS = 22`, `MAX_ACTIVE_FLOATS = 42`, ưu tiên bản thân & chí mạng).
+  - `apps/client/src/game/fx/SkillFx.ts`: dùng `imgPool` tái sử dụng `Image`, giới hạn tối đa `90` missile + `70` one-shot (ưu tiên bản thân & lân cận `360 px`), và cắt culling theo `camera.worldView ± 160 px` (`isFxInView`).
+  - `apps/client/src/game/actors/ActorView.ts`: tránh gọi `leaderFlag.clear()`, `stallBg.clear()`, `elementBadge.setDisplaySize()` lặp lại mỗi frame khi không đổi.
+- **Kiểm tra:** `node --import tsx --test tests/render-perf.test.ts tests/minimap-aoi.test.ts tests/control-effects-render.test.cjs` (**19/19 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` đạt. Chưa commit/push.
+
+## 2026-11-29 · Tối ưu Minimap (Mức 1) & Server AOI / Interest Management (Mức 2)
+
+- **Mức 1 (Client culling & tối ưu vòng lặp frame):**
+  - `apps/client/src/ui/hud/minimapCulling.ts` + `minimap.ts`: thêm `isPointInMinimapWindow()` cắt biên vẽ cổng và actor ngoài khung minimap; thêm `canDraw()` và truyền thẳng `self` vào `Minimap.draw()` / `BigMap.draw()`.
+  - `apps/client/src/game/{ports.ts,WorldScene.ts}`, `apps/client/src/ui/hud/Hud.ts`: cache `npcLabels` khi load map, chỉ thu thập `visibleViews` khi `needsMapActors()` (`minimap`/`bigmap`/`nearby` tới nhịp), và chỉ vẽ `BigMap` khi `isBigMapOpen()`.
+- **Mức 2 (Server AOI bằng Colyseus `StateView`, lọc `S2C.fx` & `S2C.mapMarkers`):**
+  - `apps/server/src/net/schema.ts`: chuyển `MapState.actors` & `MapState.ground` sang `.view()`, thêm `playerCount: t.uint16()` để HUD hiển thị đúng tổng người chơi toàn map.
+  - `apps/server/src/world/systems/aoi.ts` + `MapRoom.ts`: thêm `SpatialGrid` (cell `640`) và `AoiManager` với hysteresis (`enter 1850 / leave 2150` cho actor, `1500 / 1750` cho ground), luôn giữ `self`, Boss Hoàng Kim (`boss >= 2`), Trụ Tống Kim (`tkTower > 0`), cừu sát/theo sau; lọc `S2C.fx` theo bán kính AOI (`1950`) và gửi `S2C.mapMarkers` (tổ đội + Boss Hoàng Kim) mỗi `1.5s`; cập nhật `WorldScene.ts` và `tools/bots/runner/BotClient.ts` nhận `S2C.mapMarkers`.
+  - Sửa lỗi mất đồng bộ buff/phụ trợ dưới `StateView`: `apps/server/src/world/systems/sync.ts` (`syncStates`) và `apps/server/src/world/progress.ts` (`passiveFx`) đổi từ gán `new ArraySchema(...)` (làm tách bitmap `StateView`) sang sửa tại chỗ `.splice(0, arr.length, ...)`.
+- **Kiểm tra:** `node --import tsx --test tests/minimap-aoi.test.ts tests/auto-passive-fx.test.ts` (**9/9 pass**, gồm test `Encoder`/`Decoder`/`StateView` cho `states`/`stateEnds`/`passiveFx`), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` đạt. (Lưu ý: `npm run test:auto` đạt 74/76, 2 lỗi sẵn có không liên quan ở `tests/auto-behavior.test.ts` Vũ Hồn và `tests/training-return.test.mts`). Chưa commit/push.
+
 ## 2026-11-28 · Giải thích bóng và lưu ảnh vật thể trong Map Creator
 
 - Chỉ đối chiếu Store.upload/save, exportMap, MapView.loadChunk/dropChunk và Preview; không sửa tính năng. Cây/đá custom không có shadow generator/dynamic lighting: bóng có sẵn trong RGB/alpha đi cùng sprite, ảnh không có bóng thì game không tự thêm; shadow nhân vật trong Preview là pose.shadow riêng.

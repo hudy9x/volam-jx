@@ -1,13 +1,15 @@
 import { localPoint } from '../kit/viewport';
-import { CAMP_COLORS, type Camp } from '@vltk/shared';
-import type { MapMeta } from '@vltk/shared';
+import { CAMP_COLORS, type Camp, type MapMarker, type MapMeta } from '@vltk/shared';
 import type { MapActor, ViewRect } from '../../game/ports';
 import { keyLabel } from '../../input/keymap';
 import { settings } from '../../state/settings';
 import { tkState } from '../../state/tongkim';
 import { assetUrl } from '../../art/assets';
 import { $, mount } from '../kit/dom';
+import { isPointInMinimapWindow } from './minimapCulling';
 import './minimap.css';
+
+export { isPointInMinimapWindow };
 
 const REDRAW_MS = 100;
 /**
@@ -73,8 +75,13 @@ class Minimap {
     img.src = assetUrl(`${meta.assets}/minimap.webp`);
   }
 
+  /** True when this minimap is due for a redraw at `now`. */
+  canDraw(now = performance.now()): boolean {
+    return !!this.meta && now - this.lastDraw >= REDRAW_MS;
+  }
+
   /** Throttled redraw, call every frame. */
-  draw(actors: Iterable<MapActor>, selfId: string, view: ViewRect): void {
+  draw(actors: Iterable<MapActor>, selfId: string, view: ViewRect, selfActor?: MapActor, markers?: readonly MapMarker[]): void {
     const now = performance.now();
     if (!this.meta || now - this.lastDraw < REDRAW_MS) return;
     this.lastDraw = now;
@@ -82,9 +89,13 @@ class Minimap {
     const width = canvas.clientWidth, height = canvas.clientHeight;
     if (!width || !height) {
       if (this.flag) {
-        for (const a of actors) {
-          if (a.id === selfId) { this.trackFlag(this.flag, a, now); break; }
+        let self = selfActor;
+        if (!self) {
+          for (const a of actors) {
+            if (a.id === selfId) { self = a; break; }
+          }
         }
+        if (self) this.trackFlag(this.flag, self, now);
       }
       return;
     }
@@ -104,6 +115,7 @@ class Minimap {
     const wy = mh <= vh ? (mh - vh) / 2 : Math.max(0, Math.min(mh - vh, cy - vh / 2));
     this.win = { x: wx, y: wy, k };
     const toX = (x: number) => (x - wx) * k, toY = (y: number) => (y - wy) * k;
+    const margin = 6 / k;
 
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, width, height);
@@ -118,19 +130,25 @@ class Minimap {
     ctx.strokeStyle = '#000';
     ctx.lineWidth = 1;
     for (const p of this.meta.portals) {
+      if (!isPointInMinimapWindow(p.x, p.y, wx, wy, vw, vh, margin)) continue;
       ctx.beginPath();
       ctx.arc(toX(p.x), toY(p.y), 2.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
 
-    let self: MapActor | undefined;
-    for (const a of actors) if (a.id === selfId) { self = a; break; }
+    let self: MapActor | undefined = selfActor;
+    if (!self) {
+      for (const a of actors) if (a.id === selfId) { self = a; break; }
+    }
     const myBattleCamp = self?.state.battleCamp;
+    const drawnIds = markers?.length ? new Set<string>() : null;
     for (const a of actors) {
       if (a.id === selfId) continue;
       const s = a.state;
       if (s.hp <= 0) continue;
+      if (drawnIds) drawnIds.add(a.id);
+      if (!isPointInMinimapWindow(a.x, a.y, wx, wy, vw, vh, margin)) continue;
       let color: string;
       let r: number;
       if (myBattleCamp && s.battleCamp) {
@@ -149,6 +167,17 @@ class Minimap {
       ctx.beginPath();
       ctx.arc(toX(a.x), toY(a.y), r, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    if (markers?.length) {
+      for (const m of markers) {
+        if (drawnIds?.has(m.id)) continue;
+        if (!isPointInMinimapWindow(m.x, m.y, wx, wy, vw, vh, margin)) continue;
+        ctx.fillStyle = m.kind === 'boss' ? '#ffd700' : '#5ce1e6';
+        ctx.beginPath();
+        ctx.arc(toX(m.x), toY(m.y), m.kind === 'boss' ? 3.2 : 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
@@ -308,7 +337,11 @@ export class MinimapPanel {
     $('hud-players').title = `${n} người chơi trên bản đồ`;
   }
 
-  draw(actors: Iterable<MapActor>, selfId: string, view: ViewRect): void {
-    this.map.draw(actors, selfId, view);
+  canDraw(now = performance.now()): boolean {
+    return this.map.canDraw(now);
+  }
+
+  draw(actors: Iterable<MapActor>, selfId: string, view: ViewRect, self?: MapActor, markers?: readonly MapMarker[]): void {
+    this.map.draw(actors, selfId, view, self, markers);
   }
 }

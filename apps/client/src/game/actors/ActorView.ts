@@ -44,6 +44,9 @@ export class ActorView {
   private readonly decor: StateDecor;
   private elementBadge: Phaser.GameObjects.Image | null = null;
   private elementBadgeKey = '';
+  private elementBadgeSize = 0;
+  private leaderFlagKey = '';
+  private stallBgDrawn = false;
   private jx: JxSprite | null = null;
   private sourceKey = '';
   private shown = false;
@@ -388,12 +391,21 @@ export class ActorView {
     const plate = zoomPlate();
     if (this.shown && this.jx!.height > 0) this.headHeight = this.jx!.height + 8;
     const top = Math.round(this.y - this.lift - this.headHeight);
-    this.leaderFlag.clear().setVisible(s.kind === 'player' && !!s.team && !!s.teamLeader && s.hp > 0);
-    if (s.kind === 'player' && s.team && s.teamLeader && s.hp > 0) {
-      const x=Math.round(this.x), y=top-ui(32);
-      this.leaderFlag.lineStyle(ui(2),0x171b18,1).lineBetween(x,y,x,y+ui(16));
-      this.leaderFlag.lineStyle(ui(1),0xffe7a0,1).lineBetween(x,y,x,y+ui(16));
-      this.leaderFlag.fillStyle(0xffd05a,1).fillTriangle(x+ui(1),y,x+ui(13),y+ui(4),x+ui(1),y+ui(9));
+    const showLeaderFlag = s.kind === 'player' && !!s.team && !!s.teamLeader && s.hp > 0;
+    this.leaderFlag.setVisible(showLeaderFlag);
+    if (showLeaderFlag) {
+      const x = Math.round(this.x), y = top - ui(32);
+      const fk = `${x},${y}`;
+      if (fk !== this.leaderFlagKey) {
+        this.leaderFlagKey = fk;
+        this.leaderFlag.clear();
+        this.leaderFlag.lineStyle(ui(2), 0x171b18, 1).lineBetween(x, y, x, y + ui(16));
+        this.leaderFlag.lineStyle(ui(1), 0xffe7a0, 1).lineBetween(x, y, x, y + ui(16));
+        this.leaderFlag.fillStyle(0xffd05a, 1).fillTriangle(x + ui(1), y, x + ui(13), y + ui(4), x + ui(1), y + ui(9));
+      }
+    } else if (this.leaderFlagKey) {
+      this.leaderFlagKey = '';
+      this.leaderFlag.clear();
     }
     // Players: the colour of their camp (own, or the team leader's) — shared CAMP_COLORS; Đồ sát is marked.
     // Monsters (USER 2026-11-14): normal = white (#ffffff), Boss Xanh (1) = blue (#5cb8ff), Boss Hoàng Kim (2) = gold (#ffd700).
@@ -438,7 +450,12 @@ export class ActorView {
       this.rankLabel?.setVisible(false);
     }
     const showStall = s.kind === 'player' && !!s.stallTitle && s.hp > 0;
-    this.stallBg.clear().setVisible(false);
+    if (this.stallBgDrawn) {
+      this.stallBg.clear().setVisible(false);
+      this.stallBgDrawn = false;
+    } else {
+      this.stallBg.setVisible(false);
+    }
     this.stallLeft?.setVisible(false);
     this.stallMid?.setVisible(false);
     this.stallRight?.setVisible(false);
@@ -493,21 +510,28 @@ export class ActorView {
         this.stallBg.setVisible(true);
         this.stallBg.fillStyle(0x111714, 0.86).fillRect(bx, by, bw, bh);
         this.stallBg.lineStyle(ui(1), 0xcaa348, 0.95).strokeRect(bx, by, bw, bh);
+        this.stallBgDrawn = true;
       }
     }
     if (hasBadge) {
       if (!this.elementBadge) {
         this.elementBadge = this.scene.add.image(0, 0, badgeKey).setOrigin(0.5, 0.5).setDepth(1e6);
         this.elementBadgeKey = badgeKey;
+        this.elementBadgeSize = 0;
       } else if (this.elementBadgeKey !== badgeKey) {
         this.elementBadge.setTexture(badgeKey);
         this.elementBadgeKey = badgeKey;
+        this.elementBadgeSize = 0;
       }
       const labelW = typeof this.label.displayWidth === 'number' ? this.label.displayWidth : 0;
       const labelH = typeof this.label.displayHeight === 'number' ? this.label.displayHeight : ui(13) * plate.textScale;
       const badgeX = Math.round(labelX - labelW / 2 - badgeGap - badgeSize / 2);
       const badgeY = Math.round(labelY - labelH * 0.48);
-      this.elementBadge.setDisplaySize(badgeSize, badgeSize).setPosition(badgeX, badgeY).setVisible(true);
+      if (this.elementBadgeSize !== badgeSize) {
+        this.elementBadge.setDisplaySize(badgeSize, badgeSize);
+        this.elementBadgeSize = badgeSize;
+      }
+      this.elementBadge.setPosition(badgeX, badgeY).setVisible(true);
     } else {
       this.elementBadge?.setVisible(false);
     }

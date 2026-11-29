@@ -74,7 +74,8 @@ export type Ground = SchemaType<typeof Ground>;
 
 export const MapState = schema({
   mapId: t.uint32(),
-  actors: t.map(Actor),
-  ground: t.map(Ground),
+  playerCount: t.uint16(),
+  actors: t.map(Actor).view(),
+  ground: t.map(Ground).view(),
 }, 'MapState');
 export type MapState = SchemaType<typeof MapState>;

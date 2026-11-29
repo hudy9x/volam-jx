@@ -1,5 +1,4 @@
-import { CAMP_COLORS, type Camp } from '@vltk/shared';
-import type { MapMeta } from '@vltk/shared';
+import { CAMP_COLORS, type Camp, type MapMarker, type MapMeta } from '@vltk/shared';
 import type { MapActor, MapLabel } from '../../game/ports';
 import { keyLabel } from '../../input/keymap';
 import { dialogs } from '../kit/dialog';
@@ -125,8 +124,12 @@ export class BigMap {
     return this.meta?.id ?? null;
   }
 
+  canDraw(now = performance.now()): boolean {
+    return this.isOpen && !!this.meta && now - this.lastDraw >= REDRAW_MS;
+  }
+
   /** Throttled redraw while open. */
-  draw(actors: Iterable<MapActor>, selfId: string, labels: MapLabel[], flag: { x: number; y: number } | null = null): void {
+  draw(actors: Iterable<MapActor>, selfId: string, labels: MapLabel[], flag: { x: number; y: number } | null = null, selfActor?: MapActor, markers?: readonly MapMarker[]): void {
     const now = performance.now();
     if (!this.isOpen || !this.meta || now - this.lastDraw < REDRAW_MS) return;
     this.lastDraw = now;
@@ -163,13 +166,17 @@ export class BigMap {
       dot(l.x, l.y, 3, '#7fe08a', true);
       text(l.name, l.x * k, l.y * k - 8 * dpr, '#9cf08a');
     }
-    let self: MapActor | undefined;
-    for (const a of actors) if (a.id === selfId) { self = a; break; }
+    let self: MapActor | undefined = selfActor;
+    if (!self) {
+      for (const a of actors) if (a.id === selfId) { self = a; break; }
+    }
     const myBattleCamp = self?.state.battleCamp;
+    const drawnIds = markers?.length ? new Set<string>() : null;
     for (const a of actors) {
       if (a.id === selfId) continue;
       const s = a.state;
       if (s.hp <= 0 || s.kind === 'npc') continue;
+      if (drawnIds) drawnIds.add(a.id);
       if (myBattleCamp && s.battleCamp) {
         const isNpc = s.kind === 'monster';
         const ally = s.battleCamp === myBattleCamp;
@@ -183,6 +190,12 @@ export class BigMap {
         dot(a.x, a.y, gold ? 4.5 : s.boss === 1 ? 3.4 : 2, gold ? '#ffd700' : s.boss === 1 ? '#5cb8ff' : '#e0503c', !!s.boss);
       }
       else dot(a.x, a.y, 3, (CAMP_COLORS[(s.camp || 'new') as Camp] ?? '#ffffff'), true);
+    }
+    if (markers?.length) {
+      for (const m of markers) {
+        if (drawnIds?.has(m.id)) continue;
+        dot(m.x, m.y, m.kind === 'boss' ? 4.5 : 3, m.kind === 'boss' ? '#ffd700' : '#5ce1e6', true);
+      }
     }
     if (flag) {
       const fx = flag.x * k, fy = flag.y * k;

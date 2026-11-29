@@ -6,6 +6,7 @@ import {
   inspectStall, stallBuy, stallClose, stallOffline, stallOnline, stallOpen, stallSetPrice,
 } from '../world/stalls.js';
 import { Room, ServerError, type Client } from 'colyseus';
+import { StateView } from '@colyseus/schema';
 import {
   bestTrainingMap, trainingMaps, type TrainingMap, type TrainMsg, type TeamOrderMsg, type SuggestMsg, type TokenMsg,
   BAG_SIZE, STASH_SIZE, C2S, MAPS, PROGRESS_VERSION, S2C, TK_SIGNUP_MAP_ID, expToNext, TICK_MS, TOWN_MAP_ID, TOWN_NPCS, combatRulesAt, getExpElixirMultiplier, getGrid, isTkBattleMap, nearestWalkable,
@@ -38,6 +39,7 @@ import { refreshMoveScale } from '../world/systems/effects.js';
 import { pickup } from '../world/systems/drops.js';
 import { tongKim, scatterTkPoint } from '../world/tongkim.js';
 import { World } from '../world/World.js';
+import { AoiManager, AOI_SYNC_INTERVAL_MS, buildMapMarkersForClient, filterFxForClient } from '../world/systems/aoi.js';
 import { MapState } from './schema.js';
 import { PERF, devTools } from '../env.js';
 
@@ -130,6 +132,10 @@ export class MapRoom extends Room<{ state: MapState }> {
   maxMessagesPerSecond = 30;
   private world!: World;
   private saveTimer = 0;
+  private aoi = new AoiManager();
+  private aoiTimer = 0;
+  private markerTimer = 0;
+  private lastMarkerNonEmpty = new Set<string>();
   private closeChat?: () => void;
 
   onCreate(options: JoinOptions): void {
@@ -585,6 +591,14 @@ export class MapRoom extends Room<{ state: MapState }> {
     return { username, charId: char.id };
   }
 
+  private updatePlayerCount(): void {
+    let players = 0;
+    for (const sim of this.world.sims.values()) {
+      if (sim.kind === 'player') players++;
+    }
+    if (this.state.playerCount !== players) this.state.playerCount = players;
+  }
+
   onJoin(client: Client, _options: JoinOptions, auth: AuthData): void {
     const char = db.getCharacter(auth.charId)!;
     online.set(char.id, this.roomId);
@@ -596,6 +610,9 @@ export class MapRoom extends Room<{ state: MapState }> {
       char.bot.pending = false;
       this.saveCharacter(sim);
     }
+    client.view = new StateView();
+    this.aoi.attachClient(client.sessionId, client.view, sim, this.world);
+    this.updatePlayerCount();
     marketOnline(sim, () => { this.sendInventory(client, sim); this.saveCharacter(sim); });
     if (char.bot) {
       if (configureBotBuffs(this.world, sim, normalizeBotTemplate(char.bot.setup))) this.saveCharacter(sim);
@@ -674,13 +691,16 @@ export class MapRoom extends Room<{ state: MapState }> {
   }
 
   onLeave(client: Client): void {
+    this.aoi.detachClient(client.sessionId, client.view);
+    this.lastMarkerNonEmpty.delete(client.sessionId);
     const sim = this.world.sims.get(client.sessionId);
-    if (!sim) return; // already transferred
+    if (!sim) { this.updatePlayerCount(); return; } // already transferred
     if (isTkBattleMap(this.state.mapId)) tongKim.onLeaveBattleMap(sim);
     marketOffline(sim);
     if (sim.charId) stallOffline(sim.charId, sim, false);
     this.saveCharacter(sim);
     this.world.removeSim(client.sessionId);
+    this.updatePlayerCount();
     teamOffline(sim.charId!, sim);
     const owner = db.getCharacter(sim.charId!)?.owner;
     if (owner) chatOffline(owner);
@@ -732,8 +752,39 @@ export class MapRoom extends Room<{ state: MapState }> {
     }
     const t0 = performance.now();
     this.world.update(dt);
+    this.updatePlayerCount();
+    this.aoiTimer += dt;
+    if (this.aoiTimer >= AOI_SYNC_INTERVAL_MS) {
+      this.aoiTimer = 0;
+      this.aoi.syncAll(this.clients, this.world, true);
+    } else {
+      this.aoi.syncAll(this.clients, this.world, false);
+    }
     const events = this.world.takeEvents();
-    if (events.length) this.broadcast(S2C.fx, events);
+    if (events.length) {
+      for (const client of this.clients) {
+        const sim = this.world.sims.get(client.sessionId);
+        if (!sim) continue;
+        const filtered = filterFxForClient(events, sim, this.aoi.visibleActorsOf(client.sessionId));
+        if (filtered.length) client.send(S2C.fx, filtered);
+      }
+    }
+    this.markerTimer += dt;
+    if (this.markerTimer >= 1500) {
+      this.markerTimer = 0;
+      for (const client of this.clients) {
+        const sim = this.world.sims.get(client.sessionId);
+        if (!sim) continue;
+        const markers = buildMapMarkersForClient(sim, this.world.sims.values());
+        if (markers.length > 0) {
+          this.lastMarkerNonEmpty.add(client.sessionId);
+          client.send(S2C.mapMarkers, markers);
+        } else if (this.lastMarkerNonEmpty.has(client.sessionId)) {
+          this.lastMarkerNonEmpty.delete(client.sessionId);
+          client.send(S2C.mapMarkers, markers);
+        }
+      }
+    }
     if (PERF) this.recordPerf(performance.now() - t0, events.length);
     if (this.state.mapId === TK_SIGNUP_MAP_ID || isTkBattleMap(this.state.mapId)) {
       this.tkBroadcastTimer += dt;
@@ -801,6 +852,11 @@ export class MapRoom extends Room<{ state: MapState }> {
     marketOffline(sim);
     stallOffline(sim.charId!, sim, true);
     this.world.removeSim(sim.id);
+    if (client) {
+      this.aoi.detachClient(client.sessionId, client.view);
+      this.lastMarkerNonEmpty.delete(client.sessionId);
+    }
+    this.updatePlayerCount();
     teamOffline(sim.charId!, sim);
     const owner = db.getCharacter(sim.charId!)?.owner;
     if (owner) chatOffline(owner);

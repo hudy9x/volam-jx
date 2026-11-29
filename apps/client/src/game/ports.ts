@@ -1,4 +1,4 @@
-import type { TokenMsg, TeamOrderMsg, SuggestMsg, EquipSlot, FactionDef, MapMeta, NpcAction, NoticeTone, Potential, VanLocMsg } from '@vltk/shared';
+import type { TokenMsg, TeamOrderMsg, SuggestMsg, EquipSlot, FactionDef, MapMarker, MapMeta, NpcAction, NoticeTone, Potential, VanLocMsg } from '@vltk/shared';
 import type { ActorState } from '../state/actor';
 
 /**
@@ -146,8 +146,14 @@ export interface WorldUi {
   /** Every frame: own vitals, position, players on the map. */
   update(self: ActorState, players: number): void;
   /** Every frame (the maps throttle themselves). */
-  drawMinimap(actors: Iterable<MapActor>, selfId: string, view: ViewRect): void;
-  drawBigMap(actors: Iterable<MapActor>, selfId: string, labels: MapLabel[]): void;
+  drawMinimap(actors: Iterable<MapActor>, selfId: string, view: ViewRect, self?: MapActor): void;
+  drawBigMap(actors: Iterable<MapActor>, selfId: string, labels: MapLabel[], self?: MapActor): void;
+  /** True when minimap, bigmap, or nearby list needs an actor snapshot this frame. */
+  needsMapActors?(now: number): boolean;
+  /** True while the big map window is open. */
+  isBigMapOpen?(): boolean;
+  /** Update low-cadence map-wide markers (teammates, golden bosses). */
+  setMapMarkers?(markers: MapMarker[]): void;
   toggleWindow(id: WindowId, open?: boolean): void;
   /** Lên / xuống ngựa (explains when there is no horse). */
   toggleMount(): void;

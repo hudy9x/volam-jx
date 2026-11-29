@@ -5,7 +5,6 @@ import { equipSkillBonus, equipmentFortune, isMantleActive, lookOf, wornActiveCo
   QUALITY, activeLines, bossMultiplier, seriesOf, passiveVisualSkills, boostsWeapon, lineParam3,
   type AttrBag, type BookEffect, type ItemViewer, type Element, type EquipSlot, type Equipment, type Item, type Potential, type Progress,
 } from '@vltk/shared';
-import { ArraySchema } from '@colyseus/schema';
 import type { Sim } from './entity.js';
 import { syncVitals } from './systems/sync.js';
 import { removeState } from './systems/status.js';
@@ -107,7 +106,7 @@ export function refreshStats(sim: Sim, fresh = false): void {
   }
   const levels = effectiveSkills(sim);
   const visuals = passiveVisualSkills(levels);
-  if (visuals.join() !== [...sim.a.passiveFx].join()) sim.a.passiveFx = new ArraySchema<number>(...visuals);
+  if (visuals.join() !== [...sim.a.passiveFx].join()) sim.a.passiveFx.splice(0, sim.a.passiveFx.length, ...visuals);
   const seriesIdx = seriesOf(pp.series);
   sim.fortune = equipmentFortune(equip, seriesIdx);
   sim.a.mantle = isMantleActive(equip, seriesIdx) ? lookOf(equip).mantle : -1;

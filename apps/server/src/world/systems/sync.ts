@@ -1,4 +1,3 @@
-import { ArraySchema } from '@colyseus/schema';
 import { stateList } from '@vltk/shared';
 import type { Sim } from '../entity.js';
 import type { World } from '../World.js';
@@ -18,8 +17,8 @@ export function syncStates(sim: Sim): void {
   const sig = `${ids.join(',')}|${ends.join(',')}`;
   if (sig === sim.stateSig) return;
   sim.stateSig = sig;
-  sim.a.states = new ArraySchema<number>(...ids);
-  sim.a.stateEnds = new ArraySchema<number>(...ends);
+  sim.a.states.splice(0, sim.a.states.length, ...ids);
+  sim.a.stateEnds.splice(0, sim.a.stateEnds.length, ...ends);
 }
 
 /** Actor.ctl: 1 choáng, 2 chậm, 4 độc while they run. */

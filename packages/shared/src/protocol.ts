@@ -390,6 +390,15 @@ export interface SkillsMsg {
   locked?: number[];
 }
 
+/** Lightweight map-wide radar marker sent at low cadence when AOI hides distant actors. */
+export interface MapMarker {
+  id: string;
+  x: number;
+  y: number;
+  kind: 'team' | 'boss';
+  name?: string;
+}
+
 export const S2C = {
   fx: 'fx',
   transfer: 'transfer',
@@ -423,6 +432,8 @@ export const S2C = {
   tkState: 'tkState',
   /** InspectResultMsg: another player's profile & equipped gear. */
   inspect: 'inspect',
+  /** MapMarker[]: low-cadence map-wide markers (teammates, golden bosses). */
+  mapMarkers: 'mapMarkers',
 } as const;
 
 // ---------- REST ----------

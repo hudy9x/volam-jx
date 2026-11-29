@@ -142,7 +142,7 @@ export class BotClient {
       if (this.online && !this.stopped && this.sc.activities.grind && !this.sc.activities.autoInviteTeam && this.sc.activities.autoAcceptTeam && !this.me()?.team && typeof msg?.from === 'string') this.send(C2S.team, { op: 'accept', name: msg.from });
     });
     room.onMessage(S2C.team, (msg: TeamMsg | null) => { this.team = msg; });
-    for (const type of [S2C.notice, S2C.chat, S2C.chatReacts, S2C.chatOlder, S2C.log, S2C.online]) {
+    for (const type of [S2C.notice, S2C.chat, S2C.chatReacts, S2C.chatOlder, S2C.log, S2C.online, S2C.mapMarkers]) {
       room.onMessage(type, () => undefined);
     }
     room.onLeave(() => {
