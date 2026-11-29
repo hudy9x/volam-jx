@@ -1,5 +1,6 @@
 import { DEFAULT_AUTO, type AutoSettings } from '@vltk/shared';
 import { snapZoom, type ZoomPct } from '../game/display';
+import { normalizeCrowdFxMode, type CrowdFxMode } from '../game/crowdLod';
 import { storage } from '../platform/storage';
 import { viewportChoice, type ViewportChoice } from '../platform/viewport';
 
@@ -19,13 +20,19 @@ export interface Settings extends AutoSettings {
   /** Độ phóng camera (%): 100 | 150 | 200. */
   zoom: ZoomPct;
   viewport: ViewportChoice;
+  /** Hiệu ứng đông người: auto | full | minimal. */
+  crowdFx: CrowdFxMode;
+  /** Hiện số điểm sát thương / hồi máu bay lên. */
+  showDamageNumbers: boolean;
+  /** Hiện tên kỹ năng phụ trợ / bùa lợi-hại bay lên. */
+  showStateNames: boolean;
   /** Tổ đội: tự từ chối mọi lời mời. */
   teamRefuse: boolean;
 }
 
 const KEY = 'vltk.settings';
 export const DEFAULT_SETTINGS: Settings = {
-  ...DEFAULT_AUTO, mute: false, master: 80, sfx: 80, music: 50, minimap: true, zoom: 100, viewport: 'auto', teamRefuse: false,
+  ...DEFAULT_AUTO, mute: false, master: 80, sfx: 80, music: 50, minimap: true, zoom: 100, viewport: 'auto', crowdFx: 'auto', showDamageNumbers: true, showStateNames: true, teamRefuse: false,
 };
 
 type Listener = (s: Settings) => void;
@@ -40,6 +47,7 @@ class SettingsStore {
     if (storage.get('vltk.minimap.hidden') === '1' && saved.minimap === undefined) saved.minimap = false;
     if (saved.zoom !== undefined) saved.zoom = snapZoom(saved.zoom);
     saved.viewport = viewportChoice(saved.viewport);
+    saved.crowdFx = normalizeCrowdFxMode(saved.crowdFx);
     this.value = { ...DEFAULT_SETTINGS, ...saved, ...DEFAULT_AUTO };
   }
 
@@ -50,6 +58,7 @@ class SettingsStore {
   set(patch: Partial<Settings>): void {
     if (patch.zoom !== undefined) patch = { ...patch, zoom: snapZoom(patch.zoom) };
     if (patch.viewport !== undefined) patch = { ...patch, viewport: viewportChoice(patch.viewport) };
+    if (patch.crowdFx !== undefined) patch = { ...patch, crowdFx: normalizeCrowdFxMode(patch.crowdFx) };
     this.value = { ...this.value, ...patch };
     const global = { ...this.value } as Partial<Settings>;
     for (const key of Object.keys(DEFAULT_AUTO) as (keyof AutoSettings)[]) delete global[key];

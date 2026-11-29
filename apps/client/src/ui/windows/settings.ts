@@ -19,6 +19,9 @@ const HTML = `
   <label>Khung game <select data-set="viewport"><option value="auto">Tự động theo tỉ lệ màn hình</option><option value="1280x720">1280 × 720 (16:9)</option><option value="1280x800">1280 × 800 (16:10)</option></select></label>
   <label class="check"><input type="checkbox" data-set="minimap" /> Hiện bản đồ nhỏ</label>
   <label class="slider">Độ phóng (%) <input type="range" min="100" max="200" step="50" data-set="zoom" /><span></span></label>
+  <label>Hiệu ứng đông người <select data-set="crowdFx"><option value="auto">Tự động (khuyên dùng)</option><option value="full">Đầy đủ</option><option value="minimal">Tối giản (máy yếu / Mobile)</option></select></label>
+  <label class="check"><input type="checkbox" data-set="showDamageNumbers" /> Hiện số điểm sát thương</label>
+  <label class="check"><input type="checkbox" data-set="showStateNames" /> Hiện tên kỹ năng phụ trợ</label>
   <h4>Bộ nhớ đệm</h4>
   <div class="row spread"><span id="settings-cache">—</span><button type="button" class="btn" id="settings-cache-clear">Xóa bộ nhớ đệm</button></div>
   <h4>Phím tắt</h4>

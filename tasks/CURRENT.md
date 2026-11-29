@@ -1,3 +1,12 @@
+## 2026-11-29 · Crowd LOD & Cài đặt Hiệu ứng đông người (giảm tải GPU)
+
+- **Crowd LOD (`apps/client/src/game/crowdLod.ts`):** thêm `CrowdFxMode` (`'auto' | 'full' | 'minimal'`), ngưỡng `CROWD_LOD_MEDIUM = 15` và `CROWD_LOD_HEAVY = 25`, `resolveCrowdLod()`.
+- **Cài đặt người chơi (`apps/client/src/state/settings.ts`, `apps/client/src/ui/windows/settings.ts`):** thêm tùy chọn **Hiệu ứng đông người** (`auto` mặc định / `full` / `minimal`), checkbox **Hiện số điểm sát thương** (`showDamageNumbers`, mặc định bật; bỏ tick là ẩn ngay `hit`/`heal`) và **Hiện tên kỹ năng phụ trợ** (`showStateNames`, mặc định bật; bỏ tick là ẩn ngay `st` trong `Effects.ts`), lưu chung với cấu hình thiết bị (Web/Desktop/Mobile).
+- **Áp dụng LOD (giữ nguyên 100% bản thân, Boss Hoàng Kim, Trụ Tống Kim và icon Choáng):**
+  - `apps/client/src/game/actors/PaperDoll.ts` & `ActorView.ts`: ẩn bóng đổ (`hideShadow`), vòng sáng bùa lợi/bị động (`hideDecor`, vẫn giữ `ctl` Choáng) và phi phong (`hideMantle`, `part === 16`) cho nhân vật khác khi kích hoạt LOD.
+  - `apps/client/src/game/fx/{SkillFx.ts,Effects.ts}` & `WorldScene.ts`: hạ trần missile/one-shot của người khác (`32/20` ở mức 1, `24/14` ở mức 2, `0/0` ở `'minimal'`), bỏ `pre-cast` / `mend` ở xa (`> 360 px`), và đếm số actor đang hiển thị (`inView && !isStealthHidden`) mỗi frame.
+- **Kiểm tra:** `node --import tsx --test tests/render-perf.test.ts tests/minimap-aoi.test.ts tests/control-effects-render.test.cjs` (**20/20 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` đạt. Chưa commit/push phần Crowd LOD này (đã commit phần trước tại `31a2fb9`).
+
 ## 2026-11-29 · Tối ưu hiệu năng Client cho cảnh đông người (69 người chơi Tống Kim)
 
 - **Fix #1 (Giải mã ảnh nền & giới hạn upload GPU mỗi frame):**

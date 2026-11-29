@@ -7,6 +7,12 @@ import {
   TextureUploadBudget,
   isFxInView,
 } from '../apps/client/src/game/textureQueue.js';
+import {
+  CROWD_LOD_HEAVY,
+  CROWD_LOD_MEDIUM,
+  normalizeCrowdFxMode,
+  resolveCrowdLod,
+} from '../apps/client/src/game/crowdLod.js';
 
 test('TextureUploadBudget deduplicates, caps parallel decodes, and respects per-frame upload budget', () => {
   let now = 1000;
@@ -68,4 +74,36 @@ test('isFxInView culls effects outside camera worldView + margin', () => {
   assert.equal(isFxInView(2500, 1400, view, 160), false); // outside right
   assert.equal(isFxInView(1500, 2000, view, 160), false); // outside bottom
   assert.equal(isFxInView(9999, 9999, undefined, 160), true);
+});
+
+test('crowdLod resolves auto/full/minimal tiers accurately', () => {
+  assert.equal(normalizeCrowdFxMode('full'), 'full');
+  assert.equal(normalizeCrowdFxMode('minimal'), 'minimal');
+  assert.equal(normalizeCrowdFxMode('invalid'), 'auto');
+
+  const low = resolveCrowdLod('auto', CROWD_LOD_MEDIUM);
+  assert.equal(low.level, 0);
+  assert.equal(low.hideOtherShadow, false);
+  assert.equal(low.hideOtherDecor, false);
+
+  const med = resolveCrowdLod('auto', CROWD_LOD_MEDIUM + 1);
+  assert.equal(med.level, 1);
+  assert.equal(med.hideOtherShadow, true);
+  assert.equal(med.hideOtherDecor, true);
+  assert.equal(med.hideOtherMantle, false);
+  assert.equal(med.skipFarOtherOneShot, true);
+
+  const high = resolveCrowdLod('auto', CROWD_LOD_HEAVY + 1);
+  assert.equal(high.level, 2);
+  assert.equal(high.hideOtherMantle, true);
+  assert.equal(high.hideOtherFxAll, false);
+
+  const full = resolveCrowdLod('full', 100);
+  assert.equal(full.level, 0);
+  assert.equal(full.hideOtherShadow, false);
+
+  const min = resolveCrowdLod('minimal', 1);
+  assert.equal(min.level, 2);
+  assert.equal(min.hideOtherFxAll, true);
+  assert.equal(min.maxOtherFlyingFx, 0);
 });

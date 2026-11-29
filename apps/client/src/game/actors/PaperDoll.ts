@@ -80,7 +80,16 @@ export class JxSprite {
    * pose while the wanted one loads; returns false (drawing nothing) until anything is ready. `lift` raises the
    * body above its feet (Khinh công); the shadow stays on the ground.
    */
-  render(x: number, y: number, depth: number, key: AssocKey, dir: number, frame: (frames: number) => number, lift = 0): boolean {
+  render(
+    x: number,
+    y: number,
+    depth: number,
+    key: AssocKey,
+    dir: number,
+    frame: (frames: number) => number,
+    lift = 0,
+    opts?: { hideShadow?: boolean; hideMantle?: boolean },
+  ): boolean {
     const now = this.scene.time.now;
     let pose = this.pose(key);
     const ready = !!pose && pose.layers.every(l => sheetReady(this.scene, l));
@@ -105,12 +114,13 @@ export class JxSprite {
       layers = layers.slice().sort((a, b) => rank(order, a.part) - rank(order, b.part));
     }
     const fx = Math.round(x), fy = Math.round(y), by = Math.round(y - lift);
-    if (pose.shadow && sheetReady(this.scene, pose.shadow)) {
+    if (!opts?.hideShadow && pose.shadow && sheetReady(this.scene, pose.shadow)) {
       this.shadow ??= this.scene.add.image(0, 0, '__DEFAULT').setOrigin(0, 0);
       this.place(this.shadow, pose.shadow, fx, fy, depth + SHADOW_DEPTH, dir, f, bodyFrames);
     } else this.shadow?.setVisible(false);
     let used = 0, height = 0;
     for (const layer of layers) {
+      if (opts?.hideMantle && layer.part === 16) continue;
       const img = this.images[used] ?? (this.images[used] = this.scene.add.image(0, 0, '__DEFAULT').setOrigin(0, 0));
       this.place(img, layer, fx, by, depth + used * 0.001, dir, f, bodyFrames);
       img.setTint(this.tint);

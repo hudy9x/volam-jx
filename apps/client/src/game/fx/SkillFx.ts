@@ -4,6 +4,7 @@ import { SKILL_FX } from './fx.gen';
 import { XIAOYAO_SKILL_FX } from './xiaoyao-fx.gen';
 import { VUHON_SKILL_FX } from './vuhon-fx.gen';
 import { assetUrl } from '../../art/assets';
+import { resolveCrowdLod, type CrowdLodState } from '../crowdLod';
 import { drainTextureUploads, isFxInView, queueDecodedTexture } from '../textureQueue';
 
 export { isFxInView };
@@ -111,12 +112,17 @@ export class SkillFx {
   private flying = new Map<number, Flying>();
   private shots: OneShot[] = [];
   private imgPool: Phaser.GameObjects.Image[] = [];
+  private lod: CrowdLodState = resolveCrowdLod('auto', 0);
 
   constructor(
     private scene: Phaser.Scene,
     private anchorOf: (id: string) => FxAnchor | undefined,
     private selfId?: string,
   ) {}
+
+  setCrowdLod(lod: CrowdLodState): void {
+    this.lod = lod;
+  }
 
   private acquireImg(): Phaser.GameObjects.Image {
     const recycled = this.imgPool.pop();
@@ -130,10 +136,15 @@ export class SkillFx {
     else img.destroy();
   }
 
-  private isPriority(x: number, y: number, ...ids: (string | undefined)[]): boolean {
+  private isSelfActor(...ids: (string | undefined)[]): boolean {
     if (!this.selfId) return true;
     for (const id of ids) if (id === this.selfId) return true;
-    const self = this.anchorOf(this.selfId);
+    return false;
+  }
+
+  private isPriority(x: number, y: number, ...ids: (string | undefined)[]): boolean {
+    if (this.isSelfActor(...ids)) return true;
+    const self = this.anchorOf(this.selfId!);
     if (!self) return false;
     return isoDistance(self.x, self.y, x, y) <= PRIORITY_DIST;
   }
@@ -142,13 +153,17 @@ export class SkillFx {
   handle(e: FxEvent): boolean {
     switch (e.t) {
       case 'cast': {
+        const isSelf = this.isSelfActor(e.id);
+        if (!isSelf && this.lod.hideOtherFxAll) return true;
         const s = getSkill(e.skill);
         const at = this.anchorOf(e.id) ?? { x: e.x, y: e.y };
+        const priority = isSelf || this.isPriority(at.x, at.y, e.id);
+        if (!priority && this.lod.skipFarOtherOneShot) return true;
         if (s?.pre) {
           this.oneShot(s.pre, at.x, at.y, {
             follow: this.anchorOf(e.id),
             depthBias: 2,
-            priority: this.isPriority(at.x, at.y, e.id),
+            priority,
           });
         }
         return true;
@@ -157,11 +172,14 @@ export class SkillFx {
       case 'mend': {
         const f = e.m ? this.flying.get(e.m) : undefined;
         if (f) { this.releaseImg(f.img); this.flying.delete(e.m); }
+        if (!f && this.lod.hideOtherFxAll) return true;
+        const priority = f?.priority ?? this.isPriority(e.x, e.y);
+        if (!priority && this.lod.skipFarOtherOneShot) return true;
         const def = f?.def ?? getMissile(e.k);
         const end = e.c ? def?.fx?.collide ?? def?.fx?.vanish : def?.fx?.vanish;
         // Falling meteors (zSpeed < 0) start high in the sky (def.height) and land at ground level (z = 0).
         const height = def?.zSpeed && def.zSpeed < 0 ? 0 : def?.height;
-        if (end) this.oneShot(end.key, e.x, e.y, { tpf: end.tpf, angle: f?.angle, height, priority: f?.priority ?? this.isPriority(e.x, e.y) });
+        if (end) this.oneShot(end.key, e.x, e.y, { tpf: end.tpf, angle: f?.angle, height, priority });
         return true;
       }
       default: return false;
@@ -173,7 +191,8 @@ export class SkillFx {
     const m = meta(key);
     if (!m) return;
     const priority = opts.priority ?? this.isPriority(x, y);
-    if (this.shots.length >= MAX_ONESHOT_FX) {
+    const maxShots = priority ? MAX_ONESHOT_FX : this.lod.maxOtherOneShotFx;
+    if (this.shots.length >= maxShots) {
       if (!priority) return;
       const idx = this.shots.findIndex(s => !s.priority);
       if (idx === -1) return;
@@ -191,10 +210,13 @@ export class SkillFx {
   }
 
   private spawn(e: Extract<FxEvent, { t: 'msl' }>): void {
+    const isSelf = this.isSelfActor(e.o, e.f);
+    if (!isSelf && this.lod.hideOtherFxAll) return;
     const def = getMissile(e.k);
     if (!def) return;
-    const priority = this.isPriority(e.x, e.y, e.o, e.f);
-    if (this.flying.size >= MAX_FLYING_FX) {
+    const priority = isSelf || this.isPriority(e.x, e.y, e.o, e.f);
+    const maxFlying = priority ? MAX_FLYING_FX : this.lod.maxOtherFlyingFx;
+    if (this.flying.size >= maxFlying) {
       if (!priority) return;
       let evictId: number | undefined;
       for (const [id, item] of this.flying) {

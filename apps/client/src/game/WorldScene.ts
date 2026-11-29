@@ -22,6 +22,7 @@ import { settings } from '../state/settings';
 import { BASIC_SKILL, canTriggerKeyCast, skillbar, type BarSlot } from '../state/skillbar';
 import { assetUrl } from '../art/assets';
 import { setActiveZoom, stepZoom, ui, uiPx, zoomPlate, worldRenderScale, textResolution, type ZoomPct } from './display';
+import { resolveCrowdLod } from './crowdLod';
 import { clearTextureQueue, drainTextureUploads } from './textureQueue';
 
 /**
@@ -103,6 +104,10 @@ export class WorldScene extends Phaser.Scene {
     this.cleanups.push(settings.watch(s => this.applyZoom(s.zoom)));
 
     this.effects = new Effects(this, this.views, this.room.sessionId, skill => skillbar.startCooldown(skill, !!this.self?.state.mounted));
+    this.cleanups.push(settings.watch(s => {
+      this.effects.setShowDamageNumbers(s.showDamageNumbers);
+      this.effects.setShowStateNames(s.showStateNames);
+    }));
     // Hào quang on a hand slot: the server keeps it on (each map room is new, so send it again here).
     let aura = -1;
     let autoAura: number | null = null;
@@ -702,9 +707,16 @@ export class WorldScene extends Phaser.Scene {
   update(_time: number, deltaMs: number): void {
     if (!this.ready) return;
     const dt = deltaMs / 1000;
+    let inViewCount = 0;
+    for (const view of this.views.values()) {
+      if (view.isInView && !view.isStealthHidden) inViewCount++;
+    }
+    const lod = resolveCrowdLod(settings.get().crowdFx, inViewCount);
+    this.effects.setCrowdLod(lod);
     for (const view of this.views.values()) {
       view.setPeaceful(combatRulesAt(this.meta, view.state).safe);
       view.setStealth(this.stealthModeFor(view));
+      view.setCrowdLod({ hideShadow: lod.hideOtherShadow, hideMantle: lod.hideOtherMantle, hideDecor: lod.hideOtherDecor });
       view.update(dt);
     }
     for (const n of this.npcs) n.view.update(dt);

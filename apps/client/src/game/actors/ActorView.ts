@@ -54,6 +54,7 @@ export class ActorView {
   /** Diagnostic A/B switch. State and animation clocks advance while culled. */
   cullingEnabled = true;
   private inView = true;
+  private lod = { hideShadow: false, hideMantle: false, hideDecor: false };
   private diedAt: number | null = null;
   x: number;
   y: number;
@@ -241,7 +242,12 @@ export class ActorView {
   private renderSprite(): boolean {
     const s = this.state, now = this.scene.time.now, jx = this.jx!;
     const render = (...args: Parameters<JxSprite['render']>) => {
-      if (this.inView) return jx.render(...args);
+      if (this.inView) {
+        return jx.render(args[0], args[1], args[2], args[3], args[4], args[5], args[6], {
+          hideShadow: this.lod.hideShadow,
+          hideMantle: this.lod.hideMantle,
+        });
+      }
       // Keep the virtual pose/frame current, including a later freeze while off screen.
       const n = jx.framesOf(args[3]) || 1;
       jx.frames = n;
@@ -537,7 +543,8 @@ export class ActorView {
     }
     if (s.hp > 0 || s.kind === 'npc') {
       // Under-foot pictures stay on the ground during a jump, the others rise with the body.
-      this.decor.update([...(s.states ?? []), ...(s.passiveFx ?? [])], Math.round(this.x), Math.round(this.y), this.headHeight - 8 + this.lift, s.ctl ?? 0);
+      const fxList = this.lod.hideDecor ? [] : [...(s.states ?? []), ...(s.passiveFx ?? [])];
+      this.decor.update(fxList, Math.round(this.x), Math.round(this.y), this.headHeight - 8 + this.lift, s.ctl ?? 0);
     } else this.decor.update([], 0, 0, 0);
 
     const viewerCamp = (typeof tkState !== 'undefined' ? tkState.get()?.me?.camp : '') || '';
@@ -592,6 +599,22 @@ export class ActorView {
 
   get isStealthHidden(): boolean {
     return this.stealth === 'hidden';
+  }
+
+  get isInView(): boolean {
+    return this.inView;
+  }
+
+  setCrowdLod(lod: { hideShadow: boolean; hideMantle: boolean; hideDecor: boolean }): void {
+    if (this.isSelf || Number(this.state.boss) >= 2 || (this.state.tkTower ?? 0) > 0) {
+      this.lod.hideShadow = false;
+      this.lod.hideMantle = false;
+      this.lod.hideDecor = false;
+      return;
+    }
+    this.lod.hideShadow = lod.hideShadow;
+    this.lod.hideMantle = lod.hideMantle;
+    this.lod.hideDecor = lod.hideDecor;
   }
 
   setStealth(mode: 'visible' | 'translucent' | 'hidden'): void {

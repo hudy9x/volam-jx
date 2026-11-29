@@ -3,6 +3,7 @@ import { getSkill, type FxEvent } from '@vltk/shared';
 import { ui, uiPx, textResolution, zoomPlate } from '../display';
 import type { ActorView } from '../actors/ActorView';
 import { SkillFx } from './SkillFx';
+import type { CrowdLodState } from '../crowdLod';
 import { fxSound } from '../audio/fxSounds';
 
 const STATE_COLORS = { buff: '#7dffa0', debuff: '#d99cff' } as const;
@@ -81,9 +82,12 @@ function ensureDamageFont(scene: Phaser.Scene): boolean {
   return true;
 }
 
+type FloatCategory = 'dmg' | 'state' | 'other';
+
 interface ActiveFloat {
   obj: Phaser.GameObjects.BitmapText | Phaser.GameObjects.Text;
   isBitmap: boolean;
+  category: FloatCategory;
   startY: number;
   rise: number;
   elapsed: number;
@@ -95,6 +99,8 @@ export class Effects {
   private activeFloats: ActiveFloat[] = [];
   private bitmapPool: Phaser.GameObjects.BitmapText[] = [];
   private textPool: Phaser.GameObjects.Text[] = [];
+  private showDamageNumbers = true;
+  private showStateNames = true;
 
   constructor(
     private scene: Phaser.Scene,
@@ -104,6 +110,30 @@ export class Effects {
   ) {
     this.skills = new SkillFx(scene, id => views.get(id), selfId);
     ensureDamageFont(scene);
+  }
+
+  setCrowdLod(lod: CrowdLodState): void {
+    this.skills.setCrowdLod(lod);
+  }
+
+  private clearFloatsByCategory(category: FloatCategory): void {
+    let write = 0;
+    for (let i = 0; i < this.activeFloats.length; i++) {
+      const f = this.activeFloats[i];
+      if (f.category === category) this.recycleFloat(f);
+      else this.activeFloats[write++] = f;
+    }
+    this.activeFloats.length = write;
+  }
+
+  setShowDamageNumbers(on: boolean): void {
+    this.showDamageNumbers = on;
+    if (!on && this.activeFloats.length > 0) this.clearFloatsByCategory('dmg');
+  }
+
+  setShowStateNames(on: boolean): void {
+    this.showStateNames = on;
+    if (!on && this.activeFloats.length > 0) this.clearFloatsByCategory('state');
   }
 
   handle(events: FxEvent[]): void {
@@ -120,11 +150,12 @@ export class Effects {
       if (this.skills.handle(e)) continue;
       switch (e.t) {
         case 'hit': {
+          if (!this.showDamageNumbers) break;
           const view = this.views.get(e.id);
           if (!view) break;
           const isSelf = view.id === this.selfId;
-          if (e.miss) { this.floatText(view, 'Trượt', '#c8c8c8', 14, 0, isSelf); break; }
-          if (e.fatal) this.floatText(view, 'Chí tử!', '#ff3df0', 16, -22, true);
+          if (e.miss) { this.floatText(view, 'Trượt', '#c8c8c8', 14, 0, isSelf, 'dmg'); break; }
+          if (e.fatal) this.floatText(view, 'Chí tử!', '#ff3df0', 16, -22, true, 'dmg');
           const shownDmg = Math.floor(e.dmg);
           this.floatText(
             view,
@@ -133,6 +164,7 @@ export class Effects {
             e.crit ? 22 : 16,
             0,
             isSelf || !!e.crit,
+            'dmg',
           );
           break;
         }
@@ -143,14 +175,16 @@ export class Effects {
           break;
         }
         case 'heal': {
+          if (!this.showDamageNumbers) break;
           const view = this.views.get(e.id);
-          if (view) this.floatText(view, `+${e.v}`, '#5dff7a', 16, 0, view.id === this.selfId);
+          if (view) this.floatText(view, `+${e.v}`, '#5dff7a', 16, 0, view.id === this.selfId, 'dmg');
           break;
         }
         case 'st': { // a bùa lợi / bùa hại started (recorded only)
+          if (!this.showStateNames) break;
           const view = this.views.get(e.id);
           const name = getSkill(e.skill)?.name;
-          if (view && name) this.floatText(view, name, STATE_COLORS[e.kind], 12, -20, view.id === this.selfId);
+          if (view && name) this.floatText(view, name, STATE_COLORS[e.kind], 12, -20, view.id === this.selfId, 'state');
           break;
         }
         case 'die': break; // the die animation comes from the actor state
@@ -200,7 +234,7 @@ export class Effects {
     }
   }
 
-  private floatText(view: ActorView, value: string, color: string, size: number, dy = 0, priority = false): void {
+  private floatText(view: ActorView, value: string, color: string, size: number, dy = 0, priority = false, category: FloatCategory = 'other'): void {
     if (!shouldSpawnFloatText(this.activeFloats.length, priority)) return;
     if (this.activeFloats.length >= MAX_ACTIVE_FLOATS) {
       const evictIdx = this.activeFloats.findIndex(f => !f.priority);
@@ -225,7 +259,7 @@ export class Effects {
         bmp.setPosition(x, startY).setText(value);
       }
       bmp.setFontSize(Math.round(ui(size) * 1.15 * s)).setTint(parseHexColor(color)).setAlpha(1).setVisible(true);
-      this.activeFloats.push({ obj: bmp, isBitmap: true, startY, rise: FLOAT_RISE_PX * s, elapsed: 0, priority });
+      this.activeFloats.push({ obj: bmp, isBitmap: true, category, startY, rise: FLOAT_RISE_PX * s, elapsed: 0, priority });
       return;
     }
 
@@ -244,7 +278,7 @@ export class Effects {
       txt.setPosition(x, startY).setText(value).setFontSize(uiPx(size)).setColor(color);
     }
     txt.setScale(s).setAlpha(1).setVisible(true);
-    this.activeFloats.push({ obj: txt, isBitmap: false, startY, rise: FLOAT_RISE_PX * s, elapsed: 0, priority });
+    this.activeFloats.push({ obj: txt, isBitmap: false, category, startY, rise: FLOAT_RISE_PX * s, elapsed: 0, priority });
   }
 
   destroy(): void {
