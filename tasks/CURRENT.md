@@ -1,3 +1,11 @@
+## 2026-11-30 · Cài đặt Hiện tên người chơi (`showPlayerNames`) & Chỉ hiện thanh máu của địch (`enemyHpBarsOnly`)
+
+- **Cài đặt (`apps/client/src/state/settings.ts`, `apps/client/src/ui/windows/settings.ts`):** thêm checkbox **Hiện tên người chơi** (`showPlayerNames`, mặc định `true`) và **Chỉ hiện thanh máu của địch** (`enemyHpBarsOnly`, mặc định `false`) trong **Tùy chỉnh → Giao diện**, lưu chung cấu hình thiết bị (Web/Desktop/Mobile).
+- **Render (`apps/client/src/game/actors/ActorView.ts`, `apps/client/src/game/WorldScene.ts`):**
+  - `setShowPlayerName(on)`: ẩn `label` và `rankLabel` cho `kind === 'player'` khi bỏ tick (bỏ qua cập nhật text/style/position), giữ nguyên thanh máu/cờ đội trưởng/sạp hàng/tên quái/NPC.
+  - `setShowHpBar(on)` + `isEnemyForHpBar()`: khi bật `enemyHpBarsOnly`, chỉ vẽ thanh máu (`bar`) cho quái/boss, người chơi/bot/lính/trụ phe đối địch trong Tống Kim, và người chơi đối địch PK/cừu sát; ẩn thanh máu của bản thân và đồng minh.
+- **Kiểm chứng:** `node --import tsx --test tests/render-perf.test.ts tests/control-effects-render.test.cjs` (**14/14 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` đạt. Chưa commit/push phần này (đã commit phần Crowd LOD & tùy chỉnh sát thương/buff tại `36721e7`).
+
 ## 2026-11-29 · Crowd LOD & Cài đặt Hiệu ứng đông người (giảm tải GPU)
 
 - **Crowd LOD (`apps/client/src/game/crowdLod.ts`):** thêm `CrowdFxMode` (`'auto' | 'full' | 'minimal'`), ngưỡng `CROWD_LOD_MEDIUM = 15` và `CROWD_LOD_HEAVY = 25`, `resolveCrowdLod()`.

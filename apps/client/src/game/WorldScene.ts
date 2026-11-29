@@ -702,6 +702,16 @@ export class WorldScene extends Phaser.Scene {
       { camp: (view.state.camp || 'new') as Camp, team: view.state.team ?? '' });
   }
 
+  private isEnemyForHpBar(view: ActorView): boolean {
+    if (view.isSelf || view.state.kind === 'npc' || view.state.hp <= 0) return false;
+    const me = this.self?.state;
+    if (me?.battleCamp || view.state.battleCamp) {
+      return !!me?.battleCamp && !!view.state.battleCamp && me.battleCamp !== view.state.battleCamp;
+    }
+    if (view.state.kind === 'monster') return true;
+    return this.isHostile(view);
+  }
+
   // ======================= frame =======================
 
   update(_time: number, deltaMs: number): void {
@@ -711,11 +721,14 @@ export class WorldScene extends Phaser.Scene {
     for (const view of this.views.values()) {
       if (view.isInView && !view.isStealthHidden) inViewCount++;
     }
-    const lod = resolveCrowdLod(settings.get().crowdFx, inViewCount);
+    const { crowdFx, showPlayerNames, enemyHpBarsOnly } = settings.get();
+    const lod = resolveCrowdLod(crowdFx, inViewCount);
     this.effects.setCrowdLod(lod);
     for (const view of this.views.values()) {
       view.setPeaceful(combatRulesAt(this.meta, view.state).safe);
       view.setStealth(this.stealthModeFor(view));
+      view.setShowPlayerName(showPlayerNames);
+      view.setShowHpBar(!enemyHpBarsOnly || this.isEnemyForHpBar(view));
       view.setCrowdLod({ hideShadow: lod.hideOtherShadow, hideMantle: lod.hideOtherMantle, hideDecor: lod.hideOtherDecor });
       view.update(dt);
     }

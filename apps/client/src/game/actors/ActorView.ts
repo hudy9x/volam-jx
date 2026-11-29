@@ -55,6 +55,8 @@ export class ActorView {
   cullingEnabled = true;
   private inView = true;
   private lod = { hideShadow: false, hideMantle: false, hideDecor: false };
+  private showPlayerName = true;
+  private showHpBar = true;
   private diedAt: number | null = null;
   x: number;
   y: number;
@@ -188,7 +190,7 @@ export class ActorView {
     } else this.shown = !!this.jx && this.renderSprite();
     if (this.inView) {
       this.label.setVisible(true);
-      this.bar.setVisible(true);
+      this.bar.setVisible(this.showHpBar);
       this.drawPlate();
     } else {
       this.jx?.hide();
@@ -393,7 +395,8 @@ export class ActorView {
 
   private drawPlate(): void {
     const s = this.state;
-    this.label.setVisible(s.kind === 'npc' || s.hp > 0);
+    const hidePlayerLabel = s.kind === 'player' && !this.showPlayerName;
+    this.label.setVisible(!hidePlayerLabel && (s.kind === 'npc' || s.hp > 0));
     const plate = zoomPlate();
     if (this.shown && this.jx!.height > 0) this.headHeight = this.jx!.height + 8;
     const top = Math.round(this.y - this.lift - this.headHeight);
@@ -421,12 +424,6 @@ export class ActorView {
       : s.kind === 'monster' ? (Number(s.boss) >= 2 || s.boss === true ? '#ffd700' : s.boss === 1 ? '#5cb8ff' : '#ffffff')
       : CAMP_COLORS[(s.camp || 'new') as Camp] ?? '#ffffff';
     const tkTag = tkCamp && s.kind === 'player' && (s.battleRank ?? 0) > 0 && s.hp > 0 ? tkTitleOf(tkCamp, s.battleRank!) : '';
-    const text = s.kind === 'monster'
-      ? (tkCamp ? s.name : `${s.name} (${s.level})`)
-      : `${s.name}${!tkCamp && s.pk === 2 ? ' [Đồ sát]' : !tkCamp && s.pk === 1 ? ' [Chiến đấu]' : ''}`;
-    if (this.label.text !== text) this.label.setText(text);
-    if (this.label.style.color !== color) this.label.setColor(color);
-    if (this.label.scaleX !== plate.textScale) this.label.setScale(plate.textScale);
     const series = s.kind === 'monster' && s.hp > 0 && isElement(s.series) ? s.series : null;
     const badgeKey = series ? ensureElementBadgeTexture(this.scene, series) : null;
     const hasBadge = !!badgeKey && typeof this.scene.add?.image === 'function';
@@ -434,12 +431,20 @@ export class ActorView {
     const badgeGap = Math.max(2, ui(4) * plate.textScale);
     const labelX = hasBadge ? Math.round(this.x + (badgeSize + badgeGap) / 2) : Math.round(this.x);
     const labelY = top - Math.max(2, ui(plate.gapY));
-    this.label.setPosition(labelX, labelY);
+    if (!hidePlayerLabel) {
+      const text = s.kind === 'monster'
+        ? (tkCamp ? s.name : `${s.name} (${s.level})`)
+        : `${s.name}${!tkCamp && s.pk === 2 ? ' [Đồ sát]' : !tkCamp && s.pk === 1 ? ' [Chiến đấu]' : ''}`;
+      if (this.label.text !== text) this.label.setText(text);
+      if (this.label.style.color !== color) this.label.setColor(color);
+      if (this.label.scaleX !== plate.textScale) this.label.setScale(plate.textScale);
+      this.label.setPosition(labelX, labelY);
+    }
     const enmityRemain = !tkTag && s.kind === 'player' && s.hp > 0 && s.enmityTarget && (s.enmityAt ?? 0) > 0
       ? Math.max(0, Math.ceil((s.enmityAt! - Date.now()) / 1000))
       : -1;
     const towerTag = s.tkTower && s.tkTower >= 1 && s.tkTower <= 3 && s.hp > 0 && s.tkInvuln ? '🛡 Bất tử' : '';
-    const overheadTag = towerTag || tkTag || (enmityRemain >= 0 ? (enmityRemain > 0 ? `⚔ Cừu sát (${enmityRemain}s)` : '⚔ Cừu sát') : '');
+    const overheadTag = hidePlayerLabel ? '' : (towerTag || tkTag || (enmityRemain >= 0 ? (enmityRemain > 0 ? `⚔ Cừu sát (${enmityRemain}s)` : '⚔ Cừu sát') : ''));
     const overheadColor = towerTag ? '#ffd700' : tkTag ? color : '#ff4d4d';
     if (overheadTag) {
       if (!this.rankLabel) {
@@ -566,6 +571,14 @@ export class ActorView {
       this.towerRing.setVisible(false);
     }
 
+    if (!this.showHpBar) {
+      if (this.lastBarKey !== 'hidden') {
+        this.lastBarKey = 'hidden';
+        this.bar.clear().setVisible(false);
+      }
+      return;
+    }
+    this.bar.setVisible(true);
     const w = Math.max(10, ui(s.boss ? plate.barBossW : plate.barW)), bh = Math.max(2, ui(plate.barH));
     const ratio = s.maxHp ? Math.max(0, s.hp / s.maxHp) : 0;
     const barKey = `${Math.round(this.x)},${top},${ratio.toFixed(3)},${s.pk},${s.battleCamp ?? ''},${viewerCamp},${plate.zoom}`;
@@ -603,6 +616,14 @@ export class ActorView {
 
   get isInView(): boolean {
     return this.inView;
+  }
+
+  setShowPlayerName(on: boolean): void {
+    this.showPlayerName = on;
+  }
+
+  setShowHpBar(on: boolean): void {
+    this.showHpBar = on;
   }
 
   setCrowdLod(lod: { hideShadow: boolean; hideMantle: boolean; hideDecor: boolean }): void {

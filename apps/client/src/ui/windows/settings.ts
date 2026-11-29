@@ -22,6 +22,8 @@ const HTML = `
   <label>Hiệu ứng đông người <select data-set="crowdFx"><option value="auto">Tự động (khuyên dùng)</option><option value="full">Đầy đủ</option><option value="minimal">Tối giản (máy yếu / Mobile)</option></select></label>
   <label class="check"><input type="checkbox" data-set="showDamageNumbers" /> Hiện số điểm sát thương</label>
   <label class="check"><input type="checkbox" data-set="showStateNames" /> Hiện tên kỹ năng phụ trợ</label>
+  <label class="check"><input type="checkbox" data-set="showPlayerNames" /> Hiện tên người chơi</label>
+  <label class="check"><input type="checkbox" data-set="enemyHpBarsOnly" /> Chỉ hiện thanh máu của địch</label>
   <h4>Bộ nhớ đệm</h4>
   <div class="row spread"><span id="settings-cache">—</span><button type="button" class="btn" id="settings-cache-clear">Xóa bộ nhớ đệm</button></div>
   <h4>Phím tắt</h4>

@@ -26,13 +26,17 @@ export interface Settings extends AutoSettings {
   showDamageNumbers: boolean;
   /** Hiện tên kỹ năng phụ trợ / bùa lợi-hại bay lên. */
   showStateNames: boolean;
+  /** Hiện tên người chơi (vẫn giữ thanh máu). */
+  showPlayerNames: boolean;
+  /** Chỉ hiện thanh máu của địch (quái, boss, phe đối địch). */
+  enemyHpBarsOnly: boolean;
   /** Tổ đội: tự từ chối mọi lời mời. */
   teamRefuse: boolean;
 }
 
 const KEY = 'vltk.settings';
 export const DEFAULT_SETTINGS: Settings = {
-  ...DEFAULT_AUTO, mute: false, master: 80, sfx: 80, music: 50, minimap: true, zoom: 100, viewport: 'auto', crowdFx: 'auto', showDamageNumbers: true, showStateNames: true, teamRefuse: false,
+  ...DEFAULT_AUTO, mute: false, master: 80, sfx: 80, music: 50, minimap: true, zoom: 100, viewport: 'auto', crowdFx: 'auto', showDamageNumbers: true, showStateNames: true, showPlayerNames: true, enemyHpBarsOnly: false, teamRefuse: false,
 };
 
 type Listener = (s: Settings) => void;
