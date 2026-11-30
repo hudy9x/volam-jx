@@ -339,7 +339,7 @@ export class AutoPlay {
     }
     this.diedAt = 0;
     const learned = [...this.host.learnedSkills()];
-    this.host.aura(opts.autoBuff ? autoAuraSkill(learned, id => this.host.usable(id)) : null);
+    this.host.aura(opts.autoBuff ? autoAuraSkill(learned, id => this.skillAllowed(id, opts) && this.host.usable(id)) : null);
     if (this.host.safe()) { this.town(now, opts); return; }
     this.townStep = 0;
 
@@ -349,7 +349,7 @@ export class AutoPlay {
       this.level = self.state.level;
       if (leveledUp && opts.autoMap && now >= this.nextTravel) { this.nextTravel = now + TRAVEL_GAP_MS; this.host.train(true); return; }
     }
-    const main = this.mainSkill();
+    const main = this.mainSkill(opts);
     const resource = this.host.resourceCost?.(main);
     const hpNeed = resource?.resource === 'hp' && opts.autoHp > 0
       ? skillHpReserve(resource, self.state.maxHp) + resource.amount : 0;
@@ -396,13 +396,13 @@ export class AutoPlay {
     if (this.focus !== (target?.id ?? null)) this.engaged = null;
     this.focus = target?.id ?? null;
     if (this.waitForUtility(now, self)) return;
-    if (opts.autoBuff && this.buff(now, self, learned)) return;
+    if (opts.autoBuff && this.buff(now, self, learned, opts)) return;
     if (opts.autoBuff && this.tactical(now, self, target ?? null, learned, opts)) return;
     if (target) {
       if (opts.autoSeek) this.anchor = { x: target.x, y: target.y };
       if (this.stuck(now, self, target, opts)) return;
       const dist = isoDistance(self.x, self.y, target.x, target.y);
-      const planned = this.plannedAttackSkill();
+      const planned = this.plannedAttackSkill(opts);
       const plannedDef = getSkill(planned);
       const plannedReach = this.reachOf(planned, opts);
       if (dist > Math.max(AUTO_MOUNT_TRAVEL_DIST, plannedReach + 120)) {
@@ -415,7 +415,7 @@ export class AutoPlay {
         this.walkTo(now, target);
         return;
       }
-      if (opts.autoCurse && this.curse(now, self, target)) return;
+      if (opts.autoCurse && this.curse(now, self, target, opts)) return;
       this.attack(now, target, opts);
       return;
     }
@@ -559,28 +559,32 @@ export class AutoPlay {
     return true;
   }
 
+  private skillAllowed(id: number, opts: Settings): boolean {
+    return opts.autoSkill120 !== false || (getSkill(id)?.reqLevel ?? 0) !== 120;
+  }
+
   /** Preferred attack skill ignoring mount state, so mounted players/bots know to dismount for an on-foot skill. */
-  private plannedAttackSkill(): number {
+  private plannedAttackSkill(opts: Settings): number {
     const s = this.host.skillAt('left') ?? BASIC_ATTACK;
     const primary = getSkill(s);
-    if (primary && this.canUseIgnoringMount(s) && skillCategory(primary) === 'attack' && !primary.aura) return s;
+    if (primary && this.skillAllowed(s, opts) && this.canUseIgnoringMount(s) && skillCategory(primary) === 'attack' && !primary.aura) return s;
     for (let key = 0; key < 9; key++) {
       const id = this.host.skillAt(key);
       const skill = id !== null ? getSkill(id) : undefined;
-      if (skill && isCastable(skill) && skillCategory(skill) === 'attack' && this.canUseIgnoringMount(skill.id)) return skill.id;
+      if (skill && this.skillAllowed(skill.id, opts) && isCastable(skill) && skillCategory(skill) === 'attack' && this.canUseIgnoringMount(skill.id)) return skill.id;
     }
     return BASIC_ATTACK;
   }
 
-  private mainSkill(): number {
+  private mainSkill(opts: Settings): number {
     const s = this.host.skillAt('left') ?? BASIC_ATTACK;
     // A hào quang on the left hand is on by itself (C2S.aura), it is not the attack.
     const primary = getSkill(s);
-    if (primary && this.host.usable(s) && skillCategory(primary) === 'attack' && !primary.aura) return s;
+    if (primary && this.skillAllowed(s, opts) && this.host.usable(s) && skillCategory(primary) === 'attack' && !primary.aura) return s;
     for (let key = 0; key < 9; key++) {
       const id = this.host.skillAt(key);
       const skill = id !== null ? getSkill(id) : undefined;
-      if (skill && isCastable(skill) && skillCategory(skill) === 'attack' && this.host.usable(skill.id)) return skill.id;
+      if (skill && this.skillAllowed(skill.id, opts) && isCastable(skill) && skillCategory(skill) === 'attack' && this.host.usable(skill.id)) return skill.id;
     }
     return BASIC_ATTACK;
   }
@@ -590,12 +594,12 @@ export class AutoPlay {
   }
 
   /** Attack skills of keys 1–9 + the left one, usable with the worn weapon (rotation list). */
-  private attackSkills(): number[] {
-    const out = new Set<number>([this.mainSkill()]);
+  private attackSkills(opts: Settings): number[] {
+    const out = new Set<number>([this.mainSkill(opts)]);
     for (let key = 0; key < 9; key++) {
       const id = this.host.skillAt(key);
       const s = id !== null ? getSkill(id) : undefined;
-      if (s && isCastable(s) && skillCategory(s) === 'attack' && this.host.usable(s.id)) out.add(s.id);
+      if (s && this.skillAllowed(s.id, opts) && isCastable(s) && skillCategory(s) === 'attack' && this.host.usable(s.id)) out.add(s.id);
     }
     return [...out].filter(id => id !== BASIC_ATTACK || out.size === 1);
   }
@@ -603,16 +607,16 @@ export class AutoPlay {
   /** Lock the target with the main skill, or (rotation, including bosses) the next ready attack skill of the bar. */
   private attack(now: number, target: AutoActor, opts: Settings): void {
     const self = this.host.self();
-    const planned = this.plannedAttackSkill();
+    const planned = this.plannedAttackSkill(opts);
     if (getSkill(planned)?.noHorse && self?.state.mounted) {
       if (this.ensureMount(now, self, false)) return;
     }
-    let skill = this.mainSkill();
+    let skill = this.mainSkill(opts);
     const cost = this.host.resourceCost?.(skill);
     // Wait for recovery rather than evade a life-cost reserve with free basic attacks.
     if (cost?.resource === 'hp' && self && !canPaySkillCost(cost, self.state)) return;
     if (opts.autoRotate) {
-      const list = this.attackSkills().filter(id => this.host.ready(id));
+      const list = this.attackSkills(opts).filter(id => this.host.ready(id));
       if (list.length > 1 && target.id === this.target && now - this.lockedAt > ROTATE_MS) {
         const curIdx = list.indexOf(this.skillUsed);
         this.rotateIdx = ((curIdx >= 0 ? curIdx : this.rotateIdx) + 1) % list.length;
@@ -621,7 +625,7 @@ export class AutoPlay {
         this.rotateIdx = 0;
         skill = target.id === this.target && list.includes(this.skillUsed) ? this.skillUsed : list[0];
       }
-      if (!this.host.ready(skill)) skill = this.attackSkills().find(id => id !== BASIC_ATTACK && this.host.ready(id)) ?? BASIC_ATTACK;
+      if (!this.host.ready(skill)) skill = this.attackSkills(opts).find(id => id !== BASIC_ATTACK && this.host.ready(id)) ?? BASIC_ATTACK;
     } else if (!this.host.ready(skill)) {
       // With rotation off: strictly wait for the main skill's cooldown / resource (e.g. [Âm Luật]) rather than switching skills.
       return;
@@ -667,7 +671,7 @@ export class AutoPlay {
       this.pursuit = { id: target.id, at: now };
       this.moved = { x: self.x, y: self.y, at: now };
     }
-    const skill = this.skillUsed || this.mainSkill();
+    const skill = (this.skillUsed && this.skillAllowed(this.skillUsed, opts)) ? this.skillUsed : this.mainSkill(opts);
     const busy = !!((self.state.ctl ?? 0) & 1) || ['attack', 'attack2', 'cast', 'hurt', 'jump'].includes(self.state.anim ?? '');
     const near = isoDistance(self.x, self.y, target.x, target.y) <= this.reachOf(skill, opts) + CLOSE_REACH;
     // Standing still to cast, wait for mana/cooldown or suffer control is not a failed path.
@@ -702,7 +706,7 @@ export class AutoPlay {
   }
 
   /** Maintain learned beneficial states; aura upkeep uses its own server path. */
-  private buff(now: number, self: AutoActor, learned: number[]): boolean {
+  private buff(now: number, self: AutoActor, learned: number[], opts: Settings): boolean {
     const active = new Set(self.state.states ?? []);
     // An acknowledged buff may expire sooner than the retry guard. Reapply when it actually ends.
     for (const id of this.buffTried.keys()) {
@@ -711,6 +715,7 @@ export class AutoPlay {
     }
     if (now - this.lastBuff < BUFF_GAP_MS) return false;
     for (const id of autoBuffSkills(learned)) {
+      if (!this.skillAllowed(id, opts)) continue;
       const s = getSkill(id)!;
       if (!this.canUseIgnoringMount(id)) continue;
       const carriers = [s.id, s.events?.start, s.child].filter((k): k is number => !!k);
@@ -771,7 +776,7 @@ export class AutoPlay {
       target: tacticalTarget,
       enemies,
       retreatAnchor: this.anchor,
-      readyIgnoreMount: id => learnedSet.has(id) && this.readyIgnoreMount(now, self, id),
+      readyIgnoreMount: id => learnedSet.has(id) && this.skillAllowed(id, opts) && this.readyIgnoreMount(now, self, id),
     });
     if (!action) return false;
     if (action.needDismount && this.ensureMount(now, self, false)) return true;
@@ -787,7 +792,7 @@ export class AutoPlay {
   }
 
   /** A bùa hại from keys 1–9 on the target when it is a player, a boss, or many monsters are around (jx-web-main A6). */
-  private curse(now: number, self: AutoActor, target: AutoActor): boolean {
+  private curse(now: number, self: AutoActor, target: AutoActor, opts: Settings): boolean {
     if (isoDistance(self.x, self.y, target.x, target.y) > CURSE_RANGE) return false;
     if (!target.state.boss && target.state.kind !== 'player') {
       let crowd = 0;
@@ -798,7 +803,7 @@ export class AutoPlay {
     for (let key = 0; key < 9; key++) {
       const id = this.host.skillAt(key);
       const s = id !== null ? getSkill(id) : undefined;
-      if (!s || s.aura || !isCastable(s) || skillCategory(s) !== 'debuff' || !this.canUseIgnoringMount(s.id)) continue;
+      if (!s || s.aura || !this.skillAllowed(s.id, opts) || !isCastable(s) || skillCategory(s) !== 'debuff' || !this.canUseIgnoringMount(s.id)) continue;
       if (on.has(s.id) || (s.child && on.has(s.child))) continue;
       const k = `${s.id}|${target.id}`;
       if (now - (this.curseTried.get(k) ?? -Infinity) < CURSE_RETRY_MS) continue;

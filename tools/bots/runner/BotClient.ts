@@ -247,7 +247,8 @@ export class BotClient {
   prepareCombat(now: number): boolean {
     const me = this.me();
     if (!me?.mounted || me.hp <= 0 || this.host.safe()) return false;
-    const learned = this.learnedDefs();
+    const allow120 = this.autoSettings.autoSkill120 !== false;
+    const learned = this.learnedDefs().filter(s => allow120 || s.reqLevel !== 120);
     const preferred = learned.find(s => s.pack !== 'common' && !s.aura && skillCategory(s) === 'attack');
     const nearEnemy = this.actors().some(a => !a.isSelf && a.state.kind === 'monster' && a.state.hp > 0
       && isoDistance(me.x, me.y, a.x, a.y) <= 600);
@@ -322,8 +323,9 @@ export class BotClient {
 
   /** Attack skills of the bar the bot can use now, strongest first (cấp >= 150 luôn ưu tiên skill 150). */
   attacks(): number[] {
+    const allow120 = this.autoSettings.autoSkill120 !== false;
     const all = [...new Set([this.left, ...this.keys].filter((id): id is number => id !== null))]
-      .filter(id => { const s = getSkill(id); return !!s && skillCategory(s) === 'attack' && this.usable(id); });
+      .filter(id => { const s = getSkill(id); return !!s && (allow120 || s.reqLevel !== 120) && skillCategory(s) === 'attack' && this.usable(id); });
     if ((this.me()?.level ?? 0) >= 150) {
       const tier150 = all.filter(id => (getSkill(id)?.reqLevel ?? 0) >= 150);
       if (tier150.length) return tier150;
@@ -350,7 +352,8 @@ export class BotClient {
 
   private maintainAura(override: number | null): void {
     this.autoAura = override;
-    const aura = override ?? (this.autoSettings.autoBuff ? autoAuraSkill(Object.keys(this.levels).map(Number).filter(id => this.levelOf(id) > 0), id => this.usable(id)) : 0);
+    const allow120 = this.autoSettings.autoSkill120 !== false;
+    const aura = override ?? (this.autoSettings.autoBuff ? autoAuraSkill(Object.keys(this.levels).map(Number).filter(id => this.levelOf(id) > 0), id => (allow120 || getSkill(id)?.reqLevel !== 120) && this.usable(id)) : 0);
     if (aura !== this.aura) { this.aura = aura; this.send(C2S.aura, { skill: aura }); }
   }
 

@@ -1,3 +1,18 @@
+## 2026-11-30 · Hào quang Top 3 Chiến trường Tống Kim (`tkTopAura`)
+
+- **Assets & Generator (`apps/client/tools/gen-tk-auras.ts`, `apps/client/package.json`):** thêm script `gen:tk-auras`, trích xuất 3 hào quang xếp hạng Tống Kim từ `Client_VLTK_SHXT` (`title_new_dg.spr` Top 1 `145×128`/15f, `title_new_ab.spr` Top 2 `179×148`/15f, `title_new_bj.spr` Top 3 `128×128`/20f) ra `apps/client/public/assets/fx/tk-top{1,2,3}.webp` và `apps/client/src/game/fx/tk-auras.gen.ts`.
+- **Shared (`packages/shared/src/battle/tongkim.ts`):** thêm `TK_TOP_AURA_POST_MATCH_MS` (1 giờ), `TkTopAuraRank`, `tkHalfwayReached()` và `tkTop3Ranks()`.
+- **Server (`apps/server/src/net/schema.ts`, `apps/server/src/world/tongkim.ts`, `apps/server/src/net/MapRoom.ts`, `apps/server/src/index.ts`):** thêm `Actor.tkTopAura`; trong trận Tống Kim chỉ bật và cập nhật hào quang Top 3 sau khi trôi qua 1/2 thời gian giao chiến (`fightingStartedAt + durationSec/2`); kết thúc trận giữ lại cho Top 3 trong 1 giờ kể cả khi rời map chiến trường/đăng nhập lại; khi bắt đầu trận mới (`startMatch`) hoặc hết 1 giờ (`tickTopAuras`) lập tức xóa hào quang cũ trên mọi `World`.
+- **Client (`apps/client/src/state/actor.ts`, `apps/client/src/game/fx/SkillFx.ts`, `apps/client/src/game/fx/StateDecor.ts`, `apps/client/src/game/actors/ActorView.ts`):** nối `TK_TOP_AURA_FX` vào `fxMeta` và vẽ hào quang dưới chân (`UNDER_FEET`, `y - FOOT_LIFT`) khi `tkTopAura` là `1..3` và nhân vật còn sống.
+- **Kiểm chứng (`tests/tongkim-top3-aura.test.ts`):** `node --import tsx --test tests/tongkim-top3-aura.test.ts tests/control-effects-render.test.cjs tests/render-perf.test.ts` (**16/16 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` đạt. Chưa commit/push.
+
+## 2026-11-30 · Cài đặt Auto: Tự động sử dụng chiêu 120 (`autoSkill120`)
+
+- **Shared (`packages/shared/src/auto/settings.ts`, `packages/shared/src/auto/AutoPlay.ts`):** hoàn tác `autoSkill150`, thay bằng `autoSkill120: boolean` (mặc định `true`) trong `AutoSettings` / `DEFAULT_AUTO`; `AutoPlay.skillAllowed()` lọc kỹ năng `reqLevel === 120` khỏi `tactical()` (Mê Ảnh Tung `#710`, Ngự Tuyết Ẩn `#713`, Ma Âm Phệ Phách `#715`, Xuất Ứ Bất Nhiễm `#716`), `autoAuraSkill` (`#712`), `plannedAttackSkill`, `mainSkill`, `attackSkills`, `stuck`, `buff` và `curse`.
+- **Client UI (`apps/client/src/ui/windows/auto.ts`):** thêm checkbox **Tự động sử dụng chiêu 120 (Mê Ảnh Tung, Ngự Tuyết Ẩn, Ma Âm Phệ Phách…)** (`data-set="autoSkill120"`) trong tab **Chiến đấu**, lưu chung theo nhân vật qua `characterAuto.ts` & `MapRoom.ts` (Web/Desktop/Mobile).
+- **Bot (`tools/bots/ui/BotPanel.ts`, `tools/bots/runner/BotClient.ts`, `tools/bots/runner/TongKimBehavior.ts`):** bổ sung nhãn `autoSkill120` và lọc chiêu 120 trong `BotClient.prepareCombat`, `BotClient.attacks`, `BotClient.maintainAura`, `TongKimBehavior.upkeepBuffs` và `TongKimBehavior.tryTacticalSkill`.
+- **Kiểm chứng & Tài liệu (`tests/auto-behavior.test.ts`, `docs/auto.md`):** bổ sung test cho `normalizeAuto`, `#710` Mê Ảnh Tung, `#715` Ma Âm Phệ Phách (vẫn giữ `#40`), `#712`→`#86` và `#1232`→`#355`.
+
 ## 2026-11-30 · Cài đặt Hiện tên người chơi (`showPlayerNames`) & Chỉ hiện thanh máu của địch (`enemyHpBarsOnly`)
 
 - **Cài đặt (`apps/client/src/state/settings.ts`, `apps/client/src/ui/windows/settings.ts`):** thêm checkbox **Hiện tên người chơi** (`showPlayerNames`, mặc định `true`) và **Chỉ hiện thanh máu của địch** (`enemyHpBarsOnly`, mặc định `false`) trong **Tùy chỉnh → Giao diện**, lưu chung cấu hình thiết bị (Web/Desktop/Mobile).

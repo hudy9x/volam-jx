@@ -173,7 +173,7 @@ export class ActorView {
       this.stallMid?.setVisible(false);
       this.stallRight?.setVisible(false);
       this.stallText.setVisible(false);
-      this.decor.update([], this.x, this.y, this.headHeight, 0, false);
+      this.decor.update([], this.x, this.y, this.headHeight, 0, false, 0);
       return;
     }
     // Làm mờ 40% (alpha = 0.6) cho chế độ Tàng hình kiểm thử; 0.45 cho Ngự Tuyết Ẩn (713).
@@ -201,7 +201,7 @@ export class ActorView {
       this.bar.setVisible(false);
       const s = this.state;
       const alive = s.hp > 0 || s.kind === 'npc';
-      this.decor.update(alive ? [...(s.states ?? []), ...(s.passiveFx ?? [])] : [], this.x, this.y, this.headHeight, alive ? s.ctl ?? 0 : 0, false);
+      this.decor.update(alive ? [...(s.states ?? []), ...(s.passiveFx ?? [])] : [], this.x, this.y, this.headHeight, alive ? s.ctl ?? 0 : 0, false, alive ? (s.tkTopAura ?? 0) : 0);
     }
   }
 
@@ -549,8 +549,9 @@ export class ActorView {
     if (s.hp > 0 || s.kind === 'npc') {
       // Under-foot pictures stay on the ground during a jump, the others rise with the body.
       const fxList = this.lod.hideDecor ? [] : [...(s.states ?? []), ...(s.passiveFx ?? [])];
-      this.decor.update(fxList, Math.round(this.x), Math.round(this.y), this.headHeight - 8 + this.lift, s.ctl ?? 0);
-    } else this.decor.update([], 0, 0, 0);
+      const tkAura = s.kind === 'player' && s.hp > 0 ? (s.tkTopAura ?? 0) : 0;
+      this.decor.update(fxList, Math.round(this.x), Math.round(this.y), this.headHeight - 8 + this.lift, s.ctl ?? 0, true, tkAura);
+    } else this.decor.update([], 0, 0, 0, 0, false, 0);
 
     const viewerCamp = (typeof tkState !== 'undefined' ? tkState.get()?.me?.camp : '') || '';
     const showTowerRing = !!s.tkTower && s.tkTower >= 1 && s.tkTower <= 3 && s.hp > 0 && this.stealth !== 'hidden' && this.inView;

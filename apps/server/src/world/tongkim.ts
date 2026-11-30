@@ -23,6 +23,7 @@ import {
   TK_SIGNUP_FEE,
   TK_SIGNUP_MAP_ID,
   TK_TOWER_SKILLS,
+  TK_TOP_AURA_POST_MATCH_MS,
   addToBag,
   createItem,
   getSkill,
@@ -32,12 +33,14 @@ import {
   nearestWalkable,
   tkBattleMapOptions,
   tkBotRewardMultiplier,
+  tkHalfwayReached,
   tkHomeCampAt,
   tkKillPlayerPoints,
   tkMapLayout,
   tkRankForPoints,
   tkRespawnDelayMs,
   tkTitleOf,
+  tkTop3Ranks,
   tkTowerDamageScale,
   tkTowerHpScale,
   tkTowerKillDamageMul,
@@ -60,6 +63,7 @@ import {
   type TkPhase,
   type TkRank,
   type TkStateMsg,
+  type TkTopAuraRank,
   type TkTowerSpec,
   type TkTowerStatus,
 } from '@vltk/shared';
@@ -239,6 +243,62 @@ class TongKimManager {
   private siegeNextWaveAt = 0;
   private siegeWaveNo = 0;
   private siegeTowers = new Map<string, { spec: TkTowerSpec; camp: TkCamp; simId: string; hp: number; maxHp: number; alive: boolean; invuln: boolean }>();
+  private fightingStartedAt = 0;
+  private halfwayAnnounced = false;
+  private activeTopAuras = new Map<string, 1 | 2 | 3>();
+  private postMatchTopAuras = new Map<string, 1 | 2 | 3>();
+  private postMatchAuraEndsAt = 0;
+  private worldProvider: () => Iterable<World> = () => [];
+
+  setWorldProvider(fn: () => Iterable<World>): void {
+    this.worldProvider = fn;
+  }
+
+  getTopAura(charId?: string, now = Date.now()): TkTopAuraRank {
+    if (!charId) return 0;
+    if (this.phase === 'fighting') return this.activeTopAuras.get(charId) ?? 0;
+    if (this.postMatchAuraEndsAt > 0 && now < this.postMatchAuraEndsAt) {
+      return this.postMatchTopAuras.get(charId) ?? 0;
+    }
+    return 0;
+  }
+
+  private syncLiveTopAuras(now = Date.now(), extraWorld?: World): void {
+    const worlds = new Set<World>(this.worldProvider());
+    if (extraWorld) worlds.add(extraWorld);
+    for (const world of worlds) {
+      for (const sim of world.sims.values()) {
+        if (sim.kind !== 'player' || !sim.charId) continue;
+        const next = this.getTopAura(sim.charId, now);
+        if (sim.a.tkTopAura !== next) sim.a.tkTopAura = next;
+      }
+    }
+  }
+
+  private refreshActiveTopAuras(w: World | undefined, now: number): void {
+    if (this.phase !== 'fighting') return;
+    if (!tkHalfwayReached(this.fightingStartedAt, this.timing.durationSec, now)) {
+      if (this.activeTopAuras.size) {
+        this.activeTopAuras.clear();
+        this.syncLiveTopAuras(now, w);
+      }
+      return;
+    }
+    if (!this.halfwayAnnounced) {
+      this.halfwayAnnounced = true;
+      w?.hooks.announce('Trận Tống Kim đã qua nửa thời gian! Top 3 bảng xếp hạng nhận Hào Quang Chiến Trường!');
+    }
+    this.activeTopAuras = tkTop3Ranks([...this.entries.values()]);
+    this.syncLiveTopAuras(now, w);
+  }
+
+  tickTopAuras(now = Date.now()): void {
+    if (this.postMatchAuraEndsAt > 0 && now >= this.postMatchAuraEndsAt) {
+      this.postMatchTopAuras.clear();
+      this.postMatchAuraEndsAt = 0;
+      this.syncLiveTopAuras(now);
+    }
+  }
 
   isDevStealth(charId?: string): boolean {
     return !!charId && this.devStealthChars.has(charId);
@@ -338,6 +398,12 @@ class TongKimManager {
     this.siegeNextWaveAt = 0;
     this.siegeWaveNo = 0;
     this.siegeTowers.clear();
+    this.fightingStartedAt = 0;
+    this.halfwayAnnounced = false;
+    this.activeTopAuras.clear();
+    this.postMatchTopAuras.clear();
+    this.postMatchAuraEndsAt = 0;
+    this.syncLiveTopAuras(now);
     return {
       ok: true,
       matchId: this.matchId,
@@ -358,6 +424,10 @@ class TongKimManager {
     this.npcsSpawned = false;
     this.tongMarshalId = null;
     this.kimMarshalId = null;
+    this.fightingStartedAt = 0;
+    this.halfwayAnnounced = false;
+    this.activeTopAuras.clear();
+    this.syncLiveTopAuras(Date.now(), w);
     return { ok: true, message: `Đã đóng chiến trường Tống Kim #${this.matchId}.` };
   }
 
@@ -457,6 +527,7 @@ class TongKimManager {
     entry.enteredCampAt = w.now;
     sim.a.battleCamp = entry.camp;
     sim.a.battleRank = entry.rank;
+    sim.a.tkTopAura = this.getTopAura(sim.charId, w.now);
     sim.a.pk = this.phase === 'fighting' ? 1 : 0;
     const [sx, sy] = this.safeCampSpawn(w, entry.camp);
     sim.a.x = sx;
@@ -483,6 +554,7 @@ class TongKimManager {
       sim.a.battleRank = 0;
       if (sim.progress) refreshStats(sim, false);
     }
+    if (sim.charId) sim.a.tkTopAura = this.getTopAura(sim.charId, Date.now());
   }
 
   /** Bước qua cổng hoặc portal trên map chiến trường (xuất trận ngẫu nhiên quanh điểm đích, hoặc về Hậu doanh). */
@@ -644,6 +716,9 @@ class TongKimManager {
         return;
       }
       this.phase = 'fighting';
+      this.fightingStartedAt = now;
+      this.halfwayAnnounced = false;
+      this.activeTopAuras.clear();
       this.phaseEndsAt = now + this.timing.durationSec * 1000;
       this.marshalSpawnAt = now + this.timing.marshalDelaySec * 1000;
       if (w) {
@@ -663,6 +738,7 @@ class TongKimManager {
         w.hooks.announce(`Chiến trường Tống Kim (${TK_MODE_NAMES[this.mode]}) đã KHAI CHIẾN! Hãy xuất trận!`);
       }
     } else if (this.phase === 'fighting') {
+      this.refreshActiveTopAuras(w, now);
       if (w && this.mode === 1 && !this.npcsSpawned) this.spawnBattleNpcs(w);
       if (w && this.mode === 1 && !this.marshalSpawned && now >= this.marshalSpawnAt) {
         this.spawnMarshals(w);
@@ -1044,6 +1120,7 @@ class TongKimManager {
       w.hooks.notify(sim, `Chúc mừng! Bạn đã thăng quân hàm lên ${title}!`);
       w.hooks.announce(`${entry.name} lập đại công, thăng hàm ${title}!`);
     }
+    this.refreshActiveTopAuras(w, w.now);
   }
 
   private finishMatch(w: World | undefined, winner: 'tong' | 'kim' | 'draw', reason: string, now: number): void {
@@ -1057,6 +1134,10 @@ class TongKimManager {
     this.npcsSpawned = false;
     this.tongMarshalId = null;
     this.kimMarshalId = null;
+    this.postMatchTopAuras = tkTop3Ranks([...this.entries.values()]);
+    this.postMatchAuraEndsAt = this.postMatchTopAuras.size > 0 ? now + TK_TOP_AURA_POST_MATCH_MS : 0;
+    this.activeTopAuras.clear();
+    this.syncLiveTopAuras(now, w);
     if (w) {
       this.clearBattleNpcs(w);
       for (const sim of w.sims.values()) {
@@ -1114,7 +1195,8 @@ class TongKimManager {
           if (!addToBag(sim.bag, item)) (sim.bagSpill ??= []).push(item);
           w.hooks.inventory(sim);
         }
-        w.hooks.notify(sim, `Hạng ${i + 1} Tống Kim! Nhận +${expReward.toLocaleString('vi-VN')} EXP và ${elixirCount} Tiên Thảo Lộ đặc biệt!`);
+        const auraNote = i < 3 ? ` và Hào Quang Top ${i + 1} (duy trì 1 giờ hoặc đến trận mới)` : '';
+        w.hooks.notify(sim, `Hạng ${i + 1} Tống Kim! Nhận +${expReward.toLocaleString('vi-VN')} EXP, ${elixirCount} Tiên Thảo Lộ đặc biệt${auraNote}!`);
       }
     }
 

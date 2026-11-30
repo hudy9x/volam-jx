@@ -24,6 +24,8 @@ export interface AutoSettings {
    */
   autoPriority: 'near' | 'boss' | 'blue';
   autoRotate: boolean;
+  /** Tự động sử dụng kỹ năng cấp 120 (Mê Ảnh Tung, Ngự Tuyết Ẩn, Ma Âm Phệ Phách, Xuất Ứ Bất Nhiễm, hào quang / chiêu đánh 120). */
+  autoSkill120: boolean;
   autoCurse: boolean;
   autoMap: boolean;
   /** Return from town to the saved field position, independently of level-based travel. */
@@ -53,7 +55,7 @@ export interface AutoSettings {
 
 export const DEFAULT_AUTO: AutoSettings = {
   autoRadius: 500, autoMonster: true, autoMount: true, autoSkipBoss: false, autoPk: false, autoBuff: true, autoReturn: true, autoSeek: true, autoPickup: true, autoSort: true,
-  autoPriority: 'boss', autoRotate: true, autoCurse: true, autoMap: true, autoReturnTraining: true, autoRevive: true, autoBuyPotion: true, autoJunk: true,
+  autoPriority: 'boss', autoRotate: true, autoSkill120: true, autoCurse: true, autoMap: true, autoReturnTraining: true, autoRevive: true, autoBuyPotion: true, autoJunk: true,
   autoMoney: true, autoLootPriority: false, autoSellBlue: false, autoSellAllBlue: false, autoKeepValuable: true,
   autoLoot: 'all', autoHp: 50, autoMp: 20, autoReachPct: 60, autoMeleeClose: true,
   autoManualPauseMs: 150,

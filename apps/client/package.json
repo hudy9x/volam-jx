@@ -24,6 +24,7 @@
     "gen:kimo-sprites": "tsx tools/gen-kimo-sprites.ts",
     "gen:mantles": "tsx tools/gen-mantles.ts",
     "gen:ground-objs": "tsx tools/gen-ground-objs.ts",
+    "gen:tk-auras": "tsx tools/gen-tk-auras.ts",
     "gen:manifest": "tsx tools/gen-manifest.ts"
   },
   "dependencies": {

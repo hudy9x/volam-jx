@@ -24,6 +24,26 @@ export const TK_CAMP_KICK_SEC = 60;
 export const TK_GATE_WAIT_SEC = 5;
 export const TK_RESPAWN_DELAY_MS = 5000;
 export const TK_EXP_PER_ACCUM = 100;
+export const TK_TOP_AURA_POST_MATCH_MS = 60 * 60 * 1000;
+export type TkTopAuraRank = 0 | 1 | 2 | 3;
+
+export function tkHalfwayReached(fightingStartedAt: number, durationSec: number, now: number): boolean {
+  if (!(fightingStartedAt > 0) || !(durationSec > 0)) return false;
+  return now >= fightingStartedAt + (durationSec * 1000) / 2;
+}
+
+export function tkTop3Ranks(
+  entries: readonly { charId: string; points: number; kills: number; deaths: number }[],
+): Map<string, 1 | 2 | 3> {
+  const ranked = entries
+    .filter(e => e.points > 0)
+    .sort((a, b) => b.points - a.points || b.kills - a.kills || a.deaths - b.deaths || a.charId.localeCompare(b.charId));
+  const out = new Map<string, 1 | 2 | 3>();
+  for (let i = 0; i < Math.min(3, ranked.length); i++) {
+    out.set(ranked[i].charId, (i + 1) as 1 | 2 | 3);
+  }
+  return out;
+}
 
 /** Khung giờ tự động mở trận trong ngày (HH:MM, theo volam-3005 TONGKIM_TIMER). */
 export const TK_SCHEDULE: readonly { hour: number; minute: number; mode: TkMode }[] = [

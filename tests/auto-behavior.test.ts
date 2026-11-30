@@ -831,3 +831,55 @@ test('autoMount=false prevents auto-mounting on long travel and horse-allowed sk
   r.auto.update(1000, noMountOpts);
   assert.deepEqual(mounts, [], 'does not mount automatically when autoMount is false');
 });
+
+test('autoSkill120 controls automatic use of level-120 tactical, aura and attack skills', () => {
+  assert.equal(normalizeAuto({}).autoSkill120, true);
+  assert.equal(normalizeAuto({ autoSkill120: false }).autoSkill120, false);
+
+  // 1. Đường Môn Mê Ảnh Tung (#710, 120) với autoBuff=true, autoRotate=false, địch ở 120 px:
+  //    tắt autoSkill120 -> không tự cast #710; bật autoSkill120 -> tự cast #710.
+  const r1 = rig();
+  r1.actors.splice(0, 2);
+  r1.actors[0].x = 120;
+  r1.actors[0].state.hp = 10000;
+  r1.host.learnedSkills = () => [710];
+  r1.host.skillAt = (slot: 'left' | number) => (slot === 'left' ? 339 : null);
+  r1.host.usable = r1.host.ready = (id: number) => id === 710 || id === 339;
+  r1.auto.start();
+  r1.auto.update(1000, { ...r1.opts, autoBuff: true, autoRotate: false, autoSkill120: false });
+  assert.ok(!r1.casts.includes(710), 'does not trigger #710 Mê Ảnh Tung when autoSkill120 is false');
+
+  r1.auto.update(2000, { ...r1.opts, autoBuff: true, autoRotate: false, autoSkill120: true });
+  assert.ok(r1.casts.includes(710), 'triggers #710 Mê Ảnh Tung when autoSkill120 is true');
+
+  // 2. Thiên Nhẫn Ma Âm Phệ Phách (#715, 120) bị chặn khi autoSkill120=false, trong khi Đoạn Hồn Thích (#40, cấp 40) vẫn kích hoạt
+  const r2 = rig();
+  r2.actors.splice(0, 2);
+  r2.actors[0].x = 140;
+  r2.host.learnedSkills = () => [715, 40];
+  r2.host.skillAt = (slot: 'left' | number) => (slot === 'left' ? 362 : null);
+  r2.host.usable = r2.host.ready = (id: number) => id === 715 || id === 40 || id === 362;
+  r2.auto.start();
+  r2.auto.update(1000, { ...r2.opts, autoBuff: true, autoRotate: false, autoSkill120: false });
+  assert.ok(!r2.casts.includes(715), 'does not trigger #715 when autoSkill120 is false');
+  assert.ok(r2.casts.includes(40), 'still triggers non-120 tactical skill #40');
+
+  // 3. Nga My học hào quang 120 (#712 Bế Nguyệt Phất Trần) và Lưu Thủy (#86): tắt autoSkill120 -> chọn #86 thay vì #712
+  const r3 = rig();
+  r3.actors.length = 0;
+  const auras: (number | null)[] = [];
+  r3.host.aura = id => auras.push(id);
+  r3.host.learnedSkills = () => [86, 712];
+  r3.host.usable = r3.host.ready = () => true;
+  r3.auto.start();
+  r3.auto.update(1000, { ...r3.opts, autoBuff: true, autoSkill120: false });
+  assert.equal(auras.at(-1), 86);
+
+  // 4. Ngũ Độc Hồn Ảnh Tùng Sanh (#1232, đánh 120) bị bỏ qua khỏi mainSkill khi autoSkill120=false, fallback sang chiêu 90 (#355)
+  const r4 = rig();
+  r4.host.skillAt = (slot: 'left' | number) => (slot === 'left' ? 1232 : slot === 0 ? 355 : null);
+  r4.host.usable = r4.host.ready = (id: number) => id === 1232 || id === 355;
+  r4.auto.start();
+  r4.auto.update(1000, { ...r4.opts, autoSkill120: false, autoRotate: false });
+  assert.deepEqual(r4.casts, [355]);
+});

@@ -11,6 +11,7 @@ import {
   TK_SIGNUP_MAP_ID,
   autoAuraSkill,
   autoBuffSkills,
+  getSkill,
   isInTkSafeCamp,
   isTkBattleMap,
   isoDistance,
@@ -698,11 +699,13 @@ export class TongKimBehavior implements Behavior {
 
   private upkeepBuffs(me: any, now: number): void {
     if (!this.bot.autoSettings.autoBuff || now < this.nextBuffAt) return;
+    const allow120 = this.bot.autoSettings.autoSkill120 !== false;
     const learned = Object.keys(this.bot.levels).map(Number).filter(id => this.bot.levelOf(id) > 0);
-    const aura = autoAuraSkill(learned, id => this.bot.usable(id));
+    const aura = autoAuraSkill(learned, id => (allow120 || getSkill(id)?.reqLevel !== 120) && this.bot.usable(id));
     this.bot.host.aura(aura);
     const active = new Set<number>([...(me.states ?? [])]);
     for (const id of autoBuffSkills(learned)) {
+      if (!allow120 && getSkill(id)?.reqLevel === 120) continue;
       if (active.has(id) || !this.bot.ready(id, now)) continue;
       this.nextBuffAt = now + 900;
       this.bot.cast(id, undefined, me.x, me.y, false);
@@ -758,7 +761,8 @@ export class TongKimBehavior implements Behavior {
       target: tacticalTarget,
       enemies,
       retreatAnchor: cfg?.[myCamp]?.spawn ?? null,
-      readyIgnoreMount: id => now >= (this.tacticalCooldowns.get(id) ?? 0)
+      readyIgnoreMount: id => (this.bot.autoSettings.autoSkill120 !== false || getSkill(id)?.reqLevel !== 120)
+        && now >= (this.tacticalCooldowns.get(id) ?? 0)
         && (typeof this.bot.readyIgnoreMount === 'function' ? this.bot.readyIgnoreMount(id, now) : this.bot.ready(id, now)),
     });
     if (!action) return false;

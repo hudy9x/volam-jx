@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { JX_TICK_MS, getSkill, stateFxOf } from '@vltk/shared';
 import { CONTROL_FX } from './fx.gen';
+import { TK_TOP_AURA_KEYS } from './tk-auras.gen';
 import { CONTROL_VISUALS } from './controlEffects';
 import { fxMeta, fxReady, showFx } from './SkillFx';
 
@@ -22,6 +23,7 @@ const FOOT_LIFT = 10;
 export class StateDecor {
   private shown = new Map<number, Shown>();
   private stun: Shown | null = null;
+  private tkAura: { rank: 1 | 2 | 3; start: number; fx?: Phaser.GameObjects.Image } | null = null;
 
   constructor(private scene: Phaser.Scene) {
     // Load before a short stun starts, rather than spending its duration waiting for the sheet.
@@ -29,8 +31,28 @@ export class StateDecor {
   }
 
   /** `ids` = state skill ids; (x, y) feet; `height` of the body. */
-  update(ids: Iterable<number>, x: number, y: number, height: number, ctl = 0, visible = true): void {
+  update(ids: Iterable<number>, x: number, y: number, height: number, ctl = 0, visible = true, tkTopAura = 0): void {
     const now = this.scene.time.now;
+    if (tkTopAura === 1 || tkTopAura === 2 || tkTopAura === 3) {
+      if (!this.tkAura) this.tkAura = { rank: tkTopAura, start: now };
+      else if (this.tkAura.rank !== tkTopAura) {
+        this.tkAura.rank = tkTopAura;
+        this.tkAura.start = now;
+      }
+      const key = TK_TOP_AURA_KEYS[tkTopAura];
+      this.tkAura.fx?.setVisible(visible);
+      if (visible && fxReady(this.scene, key)) {
+        const m = fxMeta(key)!;
+        const ms = m[8] >= 20 ? m[8] : JX_TICK_MS;
+        const col = Math.floor((now - this.tkAura.start) / ms) % m[4];
+        this.tkAura.fx ??= this.scene.add.image(0, 0, '__DEFAULT').setOrigin(0, 0);
+        showFx(this.tkAura.fx, key, 0, col, x, y - FOOT_LIFT);
+        this.tkAura.fx.setDepth(y + UNDER_FEET).setVisible(true);
+      }
+    } else if (this.tkAura) {
+      this.tkAura.fx?.destroy();
+      this.tkAura = null;
+    }
     if (ctl & 1) {
       this.stun ??= { start: now };
       const key = CONTROL_FX.stun.key;
@@ -76,6 +98,8 @@ export class StateDecor {
   }
 
   destroy(): void {
+    this.tkAura?.fx?.destroy();
+    this.tkAura = null;
     this.stun?.fx?.destroy();
     this.stun = null;
     for (const v of this.shown.values()) v.fx?.destroy();

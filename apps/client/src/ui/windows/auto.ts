@@ -25,6 +25,7 @@ const HTML = `
   <label class="check"><input type="checkbox" data-set="autoSkipBoss" /> Bỏ qua boss</label>
   <label class="check"><input type="checkbox" data-set="autoRotate" /> Xoay chiêu: dùng lần lượt chiêu tấn công trên phím 1 – 9 (cả khi đánh boss)</label>
   <label class="check"><input type="checkbox" data-set="autoBuff" /> Tự dùng bùa lợi đã học và duy trì hào quang</label>
+  <label class="check"><input type="checkbox" data-set="autoSkill120" /> Tự động sử dụng chiêu 120 (Mê Ảnh Tung, Ngự Tuyết Ẩn, Ma Âm Phệ Phách…)</label>
   <label class="check"><input type="checkbox" data-set="autoCurse" /> Tự dùng bùa hại trên phím 1 – 9 (lên người chơi, boss hoặc khi có từ 3 quái)</label>
   <div class="auto-h">Tiếp cận quái</div>
   <label class="slider">Chiêu tầm xa: đứng cách quái (% tầm chiêu) <input type="range" min="30" max="100" step="5" data-set="autoReachPct" /><span></span></label>

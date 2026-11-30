@@ -87,9 +87,13 @@ const server = new Server({
   },
 });
 
-// Đồng hồ Tống Kim chạy nền ngay cả khi map 378 chưa có phòng mở.
+tongKim.setWorldProvider(() => LIVE_WORLDS.values());
+
+// Đồng hồ Tống Kim chạy nền ngay cả khi map 378 chưa có phòng mở, và kiểm tra hết hạn hào quang Top 3.
 setInterval(() => {
-  if (!LIVE_WORLDS.has(tongKim.battleMapId)) tongKim.tickBattleWorld(undefined, Date.now());
+  const now = Date.now();
+  if (!LIVE_WORLDS.has(tongKim.battleMapId)) tongKim.tickBattleWorld(undefined, now);
+  tongKim.tickTopAuras(now);
 }, 1000).unref();
 
 // One room per map: clients join with { mapId } and Colyseus routes them to that map's instance.

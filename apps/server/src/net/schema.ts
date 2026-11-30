@@ -31,6 +31,7 @@ export const Actor = schema({
   camp: t.string(),          // players: camp shown by the name colour (own, or the team leader's); '' monsters
   battleCamp: t.string(),    // Tống Kim battle camp: '' | 'tong' | 'kim'
   battleRank: t.uint8(),     // Tống Kim rank: 0 (none) | 1..5 (Binh sĩ -> Đại tướng)
+  tkTopAura: t.uint8(),      // Tống Kim Top 3 aura: 0 (none) | 1..3 (Top 1..3)
   teamLeader: t.boolean(), // authoritative captain marker visible to nearby players
   team: t.string(),          // players: team id ('' = none; world/teams.ts)
   stallTitle: t.string(),    // players: non-empty while player stall is open (world/stalls.ts)
