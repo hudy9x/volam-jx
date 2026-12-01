@@ -1,3 +1,23 @@
+## 2026-12-01 · Bot Tống Kim tự động dùng điểm tích lũy mua & mặc full bộ Vân Lộc → Huyền Viên → Kim Ô
+
+- **Mục tiêu:** Sau mỗi trận Tống Kim, bot quay về Điểm báo danh (`323`) dùng điểm tích lũy (`tkAccum`) mua Lệnh bài và ghép/đổi/mặc tuần tự từ **Vân Lộc** → **Huyền Viên** → **Kim Ô** cho đến khi đủ 10/10 món đúng môn phái & tuyến kỹ năng.
+- **Thay đổi:**
+  - `tools/bots/runner/TkGoldGear.ts`: tạo module thuần lập kế hoạch nâng cấp (`GOLD_SLOT_PRIORITY`, `suiteSlotPlan`, `isFullSuiteWorn`, `pickSuiteForBot`, `selectTargetGoldTier`, `planNextGoldGearAction`); gán chính xác `ring1` / `ring2` cho 2 chiếc nhẫn (kể cả Vũ Hồn cùng `type: 0`), ưu tiên giữ bộ đang mặc dở, tôn trọng `equipError` (`requirelevel`), và gộp mua Lệnh bài trong 1 gói `C2S.buy`.
+  - `tools/bots/runner/BotClient.ts`: thêm `invVersion` và `tkStateVersion` tăng khi nhận `S2C.inventory` / `S2C.tkState`.
+  - `tools/bots/runner/TongKimBehavior.ts`: thêm `upgradeTkGoldGear()` trên map `323`, chờ đồng bộ dữ liệu mới sau khi rời chiến trường, giãn nhịp gửi lệnh (`500–850 ms`) và chỉ báo danh trận kế tiếp sau khi hoàn tất nâng cấp (giới hạn chờ 15s để không kẹt).
+  - `tests/bot-tk-gold-gear.test.ts`: kiểm chứng chọn bộ đa tuyến (`wudang`, `huashan`, `shaolin`, `tangmen`, `vuhontang`, `xiaoyao`), tiến trình `vanloc -> huyenvien -> kimo` qua `handleVanLoc` & `equipItem`, giới hạn cấp (`100`, `130`), và giãn nhịp dưới 30 gói/giây trên map `323`.
+- **Kiểm chứng:** `node --import tsx --test tests/bot-tk-gold-gear.test.ts tests/vanloc.test.ts tests/huyenvien-kimo.test.ts tests/bot-tactical-skills.test.ts` (**23/23 pass**), `npm run typecheck` (0 lỗi), `git diff --check` đạt. Chưa commit/push.
+
+## 2026-12-01 · Tối ưu giải mã & upload texture GPU (`ImageBitmap`, vá `setTextureFilter`, time-slice `4 ms/frame`)
+
+- **Phát hiện từ trace (`/Users/hudy/Downloads/Trace-20261201T001944.json`):** đoạn `7–11s` tụt còn `6 FPS` (task dài nhất `433,1 ms`) do `gl.texImage2D` chiếm `6.183,5 ms` toàn trace (`3.712,5 ms` ở `7–12s`): (1) `img.decode()` trên `HTMLImageElement` vẫn khiến Chromium chạy `Decode Image` đồng bộ trên Main Thread (`746` lần = `3.749,6 ms`); (2) Phaser 4 với `antialias: false` gọi `setTextureFilter(1)` → `texture.update()` → `texImage2D` lần 2 cho mỗi texture; (3) `drainTextureUploads` bị gọi 2 lần/frame không có time-budget và `MapView` upload trực tiếp không qua hàng đợi.
+- **Thay đổi:**
+  - `apps/client/src/game/textureQueue.ts`: chuyển loader sang `fetch` + `createImageBitmap(blob)` (kèm `{ imageOrientation: 'flipY', premultiplyAlpha: 'premultiply' }` khi chạy WebGL vì `gl.texImage2D` bỏ qua `UNPACK_FLIP_Y_WEBGL` trên `ImageBitmap`, fallback `Image` khi không hỗ trợ) và `closeIfBitmap()`; thêm `timeBudgetMs = 4` cho `TextureUploadBudget.drain()` / `drainTextureUploads()`; thêm `patchPhaserSetTextureFilter()` chỉ cập nhật `gl.texParameteri` thay vì gọi `texture.update()`.
+  - `apps/client/src/game/index.ts`: gọi `patchPhaserSetTextureFilter(game.renderer)` khi khởi tạo / `BOOT`.
+  - `apps/client/src/game/fx/SkillFx.ts`: bỏ lời gọi trùng `drainTextureUploads(this.scene)` (chỉ giữ 1 lần/frame ở `WorldScene.ts`).
+  - `apps/client/src/game/map/MapView.ts`: dùng `createImageBitmap` (kèm `flipY` + `premultiply` cho WebGL, fallback `Image` cho môi trường test) và xếp hàng upload theo `UPLOAD_BUDGET_MS = 4` khi streaming sau `ready()`, đóng `ImageBitmap` khi `dropRegion`/`dropChunk`/`destroy`.
+- **Kiểm chứng (`tests/render-perf.test.ts`):** `node --import tsx --test tests/render-perf.test.ts tests/map-streaming.test.cjs tests/culling.test.cjs tests/control-effects-render.test.cjs` (**23/23 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` đạt. Đã commit trên `main`, chưa push.
+
 ## 2026-11-30 · Hào quang Top 3 Chiến trường Tống Kim (`tkTopAura`)
 
 - **Assets & Generator (`apps/client/tools/gen-tk-auras.ts`, `apps/client/package.json`):** thêm script `gen:tk-auras`, trích xuất 3 hào quang xếp hạng Tống Kim từ `Client_VLTK_SHXT` (`title_new_dg.spr` Top 1 `145×128`/15f, `title_new_ab.spr` Top 2 `179×148`/15f, `title_new_bj.spr` Top 3 `128×128`/20f) ra `apps/client/public/assets/fx/tk-top{1,2,3}.webp` và `apps/client/src/game/fx/tk-auras.gen.ts`.

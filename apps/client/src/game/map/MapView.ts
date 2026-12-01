@@ -30,6 +30,9 @@ const GROUND_LOAD = 384, GROUND_KEEP = 1400;
 /** Objects are indexed by the region file that owns them but can stick out by their own size (tall buildings). */
 const OBJECT_LOAD = 900, OBJECT_KEEP = 2000;
 const MAX_PARALLEL = 6;
+const UPLOAD_BUDGET_MS = 4;
+
+type MapImageSource = HTMLImageElement | ImageBitmap;
 
 /**
  * Streams an original-client map around the camera: 512x512 ground regions (flat) and per-chunk object
@@ -43,6 +46,8 @@ export class MapView {
   private chunks = new Map<string, ChunkState>();
   private pending = 0;
   private queue: (() => void)[] = [];
+  private pendingUploads: Array<{ run: () => void; discard: () => void }> = [];
+  private isReady = false;
   private destroyed = false;
   private readonly prefix: string;
   private readonly base: string;
@@ -75,11 +80,13 @@ export class MapView {
     if (this.destroyed) return;
     const jobs = this.ensure(new Phaser.Geom.Rectangle(x - w / 2, y - h / 2, w, h));
     if (!this.preview) await Promise.all(jobs);
+    if (!this.destroyed) this.isReady = true;
   }
 
   /** Call every frame with the camera's world view. */
   update(view: Phaser.Geom.Rectangle): void {
     if (!this.json || this.destroyed) return;
+    this.drainUploads();
     void this.ensure(view);
     this.evict(view);
     this.cull(view, false);
@@ -117,6 +124,8 @@ export class MapView {
     if (this.scene.textures.exists(`${this.prefix}-preview`)) this.scene.textures.remove(`${this.prefix}-preview`);
     for (const r of this.regions.values()) this.dropRegion(r);
     for (const c of this.chunks.values()) this.dropChunk(c);
+    for (const u of this.pendingUploads) u.discard();
+    this.pendingUploads = [];
     this.regions.clear();
     this.chunks.clear();
     this.queue = [];
@@ -126,9 +135,11 @@ export class MapView {
 
   private async loadPreview(): Promise<void> {
     const image = await this.image(assetUrl(`${this.base}/minimap.webp`));
-    if (!image || this.destroyed || !this.json) return;
+    if (!image) return;
+    if (this.destroyed || !this.json) { this.closeBitmap(image); return; }
     const key = `${this.prefix}-preview`;
-    if (!this.scene.textures.exists(key)) this.scene.textures.addImage(key, image);
+    if (!this.scene.textures.exists(key)) this.scene.textures.addImage(key, image as unknown as HTMLImageElement);
+    else this.closeBitmap(image);
     this.preview = this.scene.add.image(0, 0, key).setOrigin(0).setDepth(GROUND_DEPTH - 1)
       .setDisplaySize(this.json.width, this.json.height);
   }
@@ -185,11 +196,22 @@ export class MapView {
     const state: RegionState = { key: `${this.prefix}-g-${key}` };
     this.regions.set(key, state);
     const img = await this.image(assetUrl(`${this.base}/ground/${key}.webp`));
-    if (!img || state.dead || this.destroyed) return;
-    if (!this.scene.textures.exists(state.key)) this.scene.textures.addImage(state.key, img);
-    const rs = this.json!.regionSize;
-    this.lastCull.x = NaN; // a retained region must receive the current visibility on completion
-    state.image = this.scene.add.image(gx * rs, gy * rs, state.key).setOrigin(0).setDepth(GROUND_DEPTH);
+    if (!img) return;
+    if (state.dead || this.destroyed) { this.closeBitmap(img); return; }
+    this.scheduleUpload(
+      () => {
+        if (state.dead || this.destroyed) { this.closeBitmap(img); return; }
+        if (!this.scene.textures.exists(state.key)) {
+          this.scene.textures.addImage(state.key, img as unknown as HTMLImageElement);
+        } else {
+          this.closeBitmap(img);
+        }
+        const rs = this.json!.regionSize;
+        this.lastCull.x = NaN; // a retained region must receive the current visibility on completion
+        state.image = this.scene.add.image(gx * rs, gy * rs, state.key).setOrigin(0).setDepth(GROUND_DEPTH);
+      },
+      () => this.closeBitmap(img),
+    );
   }
 
   private async loadChunk(key: string): Promise<void> {
@@ -201,55 +223,114 @@ export class MapView {
       data = (await res.json()) as ChunkJson;
     } catch { return; }
     const pages = await Promise.all(data.pages.map(p => this.image(assetUrl(`${this.base}/objects/${p}`))));
-    if (state.dead || this.destroyed) return;
-    const textures = this.scene.textures;
-    const pageKeys = pages.map((img, i) => {
-      const tk = `${this.prefix}-o-${key}-${i}`;
-      if (img && !textures.exists(tk)) textures.addImage(tk, img);
-      state.textures.push(tk);
-      return img ? tk : null;
-    });
-    for (const [frame, wx, wy, sx, sw, depth] of data.pieces) {
-      const [page, fx, fy, , fh] = data.frames[frame];
-      const tk = pageKeys[page];
-      if (!tk) continue;
-      const tex = textures.get(tk);
-      const name = `${frame}:${sx}:${sw}`;
-      if (!tex.has(name)) tex.add(name, 0, fx + sx, fy, sw, fh);
-      state.images.push(this.scene.add.image(wx, wy, tk, name).setOrigin(0).setDepth(depth));
+    if (state.dead || this.destroyed) {
+      for (const img of pages) this.closeBitmap(img);
+      return;
     }
-    this.lastCull.x = NaN; // new pieces: re-cull on the next update
+    this.scheduleUpload(
+      () => {
+        if (state.dead || this.destroyed) {
+          for (const img of pages) this.closeBitmap(img);
+          return;
+        }
+        const textures = this.scene.textures;
+        const pageKeys = pages.map((img, i) => {
+          const tk = `${this.prefix}-o-${key}-${i}`;
+          if (img) {
+            if (!textures.exists(tk)) textures.addImage(tk, img as unknown as HTMLImageElement);
+            else this.closeBitmap(img);
+          }
+          state.textures.push(tk);
+          return img ? tk : null;
+        });
+        for (const [frame, wx, wy, sx, sw, depth] of data.pieces) {
+          const [page, fx, fy, , fh] = data.frames[frame];
+          const tk = pageKeys[page];
+          if (!tk) continue;
+          const tex = textures.get(tk);
+          const name = `${frame}:${sx}:${sw}`;
+          if (!tex.has(name)) tex.add(name, 0, fx + sx, fy, sw, fh);
+          state.images.push(this.scene.add.image(wx, wy, tk, name).setOrigin(0).setDepth(depth));
+        }
+        this.lastCull.x = NaN; // new pieces: re-cull on the next update
+      },
+      () => { for (const img of pages) this.closeBitmap(img); },
+    );
+  }
+
+  private scheduleUpload(run: () => void, discard: () => void): void {
+    if (!this.isReady) { run(); return; }
+    this.pendingUploads.push({ run, discard });
+  }
+
+  private drainUploads(): void {
+    if (this.pendingUploads.length === 0) return;
+    const now = typeof performance !== 'undefined' ? () => performance.now() : () => Date.now();
+    const start = now();
+    let ran = 0;
+    while (this.pendingUploads.length > 0) {
+      if (ran > 0 && now() - start >= UPLOAD_BUDGET_MS) break;
+      this.pendingUploads.shift()!.run();
+      ran++;
+    }
+  }
+
+  private closeBitmap(src: unknown): void {
+    if (src && typeof src === 'object' && typeof (src as { close?: unknown }).close === 'function') {
+      try { (src as { close: () => void }).close(); } catch { /* already closed */ }
+    }
+  }
+
+  private removeTexture(key: string): void {
+    const textures = this.scene.textures;
+    if (!textures.exists(key)) return;
+    if (typeof textures.get === 'function') {
+      const tex = textures.get(key) as { source?: Array<{ source?: unknown }> } | undefined;
+      if (tex?.source) for (const s of tex.source) this.closeBitmap(s?.source);
+    }
+    textures.remove(key);
   }
 
   private dropRegion(r: RegionState): void {
     r.dead = true;
     r.image?.destroy();
-    if (this.scene.textures.exists(r.key)) this.scene.textures.remove(r.key);
+    this.removeTexture(r.key);
   }
 
   private dropChunk(c: ChunkState): void {
     c.dead = true;
     for (const img of c.images) img.destroy();
-    for (const tk of c.textures) if (this.scene.textures.exists(tk)) this.scene.textures.remove(tk);
+    for (const tk of c.textures) this.removeTexture(tk);
   }
 
-  /** HTMLImageElement loader with a small concurrency cap (independent of the scene's Phaser loader). */
-  private image(url: string): Promise<HTMLImageElement | null> {
+  /** Off-thread ImageBitmap loader (with HTMLImageElement fallback) and a small concurrency cap. */
+  private image(url: string): Promise<MapImageSource | null> {
     return new Promise(resolve => {
       const run = () => {
         this.pending++;
-        const img = new Image();
         let settled = false;
-        const done = (ok: boolean) => {
+        const done = (img: MapImageSource | null) => {
           if (settled) return;
           settled = true;
           this.pending--;
           this.queue.shift()?.();
-          resolve(ok ? img : null);
+          resolve(img);
         };
+        if (typeof createImageBitmap === 'function' && typeof fetch === 'function') {
+          const isWebGL = Boolean((this.scene.game?.renderer as { gl?: unknown } | undefined)?.gl);
+          fetch(url)
+            .then(res => (res.ok ? res.blob() : Promise.reject(new Error(`HTTP ${res.status}`))))
+            .then(blob => (isWebGL
+              ? createImageBitmap(blob, { imageOrientation: 'flipY', premultiplyAlpha: 'premultiply' })
+              : createImageBitmap(blob)))
+            .then(bitmap => done(bitmap))
+            .catch(() => { console.warn('map image failed', url); done(null); });
+          return;
+        }
+        const img = new Image();
         // Complete decoding before addImage uploads to the GPU, rather than doing it during a render frame.
-        img.onload = () => { void img.decode().then(() => done(true), () => done(false)); };
-        img.onerror = () => { console.warn('map image failed', url); done(false); };
+        img.onload = () => { void img.decode().then(() => done(img), () => done(null)); };
+        img.onerror = () => { console.warn('map image failed', url); done(null); };
         img.src = url;
       };
       if (this.pending < MAX_PARALLEL) run(); else this.queue.push(run);

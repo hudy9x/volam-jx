@@ -6,7 +6,7 @@ import { VUHON_SKILL_FX } from './vuhon-fx.gen';
 import { TK_TOP_AURA_FX } from './tk-auras.gen';
 import { assetUrl } from '../../art/assets';
 import { resolveCrowdLod, type CrowdLodState } from '../crowdLod';
-import { drainTextureUploads, isFxInView, queueDecodedTexture } from '../textureQueue';
+import { isFxInView, queueDecodedTexture } from '../textureQueue';
 
 export { isFxInView };
 
@@ -240,7 +240,6 @@ export class SkillFx {
   }
 
   update(): void {
-    drainTextureUploads(this.scene);
     const now = this.scene.time.now;
     const view = this.scene.cameras?.main?.worldView;
     for (const [id, f] of this.flying) {

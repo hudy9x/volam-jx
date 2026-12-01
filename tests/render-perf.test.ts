@@ -1,11 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  BITMAP_WEBGL_OPTIONS,
   BURST_UPLOADS_PER_FRAME,
   DEFAULT_UPLOADS_PER_FRAME,
   MAX_PARALLEL_DECODE,
   TextureUploadBudget,
+  bitmapOptionsForScene,
   isFxInView,
+  patchPhaserSetTextureFilter,
 } from '../apps/client/src/game/textureQueue.js';
 import {
   CROWD_LOD_HEAVY,
@@ -106,4 +109,96 @@ test('crowdLod resolves auto/full/minimal tiers accurately', () => {
   assert.equal(min.level, 2);
   assert.equal(min.hideOtherFxAll, true);
   assert.equal(min.maxOtherFlyingFx, 0);
+});
+
+test('TextureUploadBudget.drain enforces timeBudgetMs and clear() closes bitmaps', () => {
+  let perfNow = 0;
+  const inflight: Array<{ key: string; done: (img: { close: () => void } | null) => void }> = [];
+  const closed: string[] = [];
+  const budget = new TextureUploadBudget<{ close: () => void }>(
+    (key, _url, done) => { inflight.push({ key, done }); },
+    () => 1000,
+    MAX_PARALLEL_DECODE,
+    () => perfNow,
+  );
+
+  for (let i = 1; i <= 5; i++) budget.enqueue(`t${i}`, `u${i}`, false);
+  while (inflight.length > 0) {
+    const job = inflight.shift()!;
+    job.done({ close: () => closed.push(job.key) });
+  }
+  assert.equal(budget.readyCount, 5);
+
+  // When 1st upload takes 5 ms (> budget 4 ms), drain stops after 1st upload
+  const uploaded: string[] = [];
+  const n1 = budget.drain(DEFAULT_UPLOADS_PER_FRAME, key => {
+    uploaded.push(key);
+    perfNow += 5;
+  }, 4);
+  assert.equal(n1, 1);
+  assert.deepEqual(uploaded, ['t1']);
+  assert.equal(budget.readyCount, 4);
+
+  // When each upload takes 1 ms, drain uploads up to DEFAULT_UPLOADS_PER_FRAME (3)
+  const n2 = budget.drain(DEFAULT_UPLOADS_PER_FRAME, key => {
+    uploaded.push(key);
+    perfNow += 1;
+  }, 4);
+  assert.equal(n2, 3);
+  assert.deepEqual(uploaded, ['t1', 't2', 't3', 't4']);
+  assert.equal(budget.readyCount, 1);
+
+  // clear() closes remaining queued ImageBitmaps
+  budget.clear();
+  assert.equal(budget.readyCount, 0);
+  assert.deepEqual(closed, ['t5']);
+});
+
+test('patchPhaserSetTextureFilter updates texParameteri without calling texture.update()', () => {
+  const texParams: Array<[number, number, number]> = [];
+  const bound: Array<[unknown, number]> = [];
+  const prevTex = { id: 'prev' };
+  const targetTex = {
+    id: 'target',
+    minFilter: 0x2601,
+    magFilter: 0x2601,
+    update() { throw new Error('must not re-upload pixels via texture.update()'); },
+  };
+  const renderer = {
+    gl: {
+      TEXTURE_2D: 0x0de1,
+      TEXTURE_MIN_FILTER: 0x2801,
+      TEXTURE_MAG_FILTER: 0x2800,
+      LINEAR: 0x2601,
+      NEAREST: 0x2600,
+      texParameteri: (t: number, p: number, v: number) => texParams.push([t, p, v]),
+    },
+    glTextureUnits: {
+      units: [prevTex],
+      bind: (tex: unknown, unit: number) => bound.push([tex, unit]),
+    },
+    setTextureFilter() { throw new Error('original setTextureFilter should be replaced'); },
+  };
+
+  assert.equal(patchPhaserSetTextureFilter(renderer), true);
+  assert.equal(patchPhaserSetTextureFilter(renderer), false); // idempotent
+
+  (renderer.setTextureFilter as unknown as (t: unknown, f: number) => void)(targetTex, 1);
+  assert.equal(targetTex.minFilter, 0x2600);
+  assert.equal(targetTex.magFilter, 0x2600);
+  assert.deepEqual(texParams, [
+    [0x0de1, 0x2801, 0x2600],
+    [0x0de1, 0x2800, 0x2600],
+  ]);
+  assert.deepEqual(bound, [
+    [targetTex, 0],
+    [prevTex, 0],
+  ]);
+});
+
+test('bitmapOptionsForScene enables flipY and premultiplyAlpha only for WebGL scenes', () => {
+  assert.deepEqual(bitmapOptionsForScene({ game: { renderer: { gl: {} } } }), BITMAP_WEBGL_OPTIONS);
+  assert.deepEqual(BITMAP_WEBGL_OPTIONS, { imageOrientation: 'flipY', premultiplyAlpha: 'premultiply' });
+  assert.equal(bitmapOptionsForScene({ game: { renderer: {} } }), undefined);
+  assert.equal(bitmapOptionsForScene(undefined), undefined);
 });

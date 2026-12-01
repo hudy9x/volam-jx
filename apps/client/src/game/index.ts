@@ -3,6 +3,7 @@ import { WorldScene, type WorldData } from './WorldScene';
 import { DPR } from './display';
 import { computeViewport, publishViewport, RENDER_SCALE } from '../platform/viewport';
 import { settings } from '../state/settings';
+import { patchPhaserSetTextureFilter } from './textureQueue';
 
 // The Phaser game: one canvas for the whole session, the world scene restarted for every map.
 
@@ -49,6 +50,9 @@ export function bootGame(onProgress: (p: number) => void, fixedViewport = true):
       },
       scene: [new BootScene(onProgress, resolve), WorldScene],
     });
+    if (!patchPhaserSetTextureFilter(game.renderer)) {
+      game.events.once(Phaser.Core.Events.BOOT, () => patchPhaserSetTextureFilter(game?.renderer));
+    }
     const resize = () => {
       if (!game?.isBooted) return;
       const v = placeHost();
