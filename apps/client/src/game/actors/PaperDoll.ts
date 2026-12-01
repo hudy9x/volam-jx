@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import {
-  FOOT_X, FOOT_Y, drawOrder, horsePose, npcPose, poseFor, spriteRow,
+  FOOT_X, FOOT_Y, drawOrder, horsePose, npcPose, poseFor, resolveLayerFrame,
   type AssocKey, type Layer, type Look, type NpcAction, type Pose,
 } from '../../art/jx';
 import { jxTextureKey, requestSheets, sheetReady } from './sheets';
@@ -134,9 +134,9 @@ export class JxSprite {
 
   private place(img: Phaser.GameObjects.Image, layer: Layer, x: number, y: number, depth: number,
     dir: number, frame: number, bodyFrames: number): void {
-    const [, , bx, by, perDir, dirs] = layer.meta;
-    const col = perDir === bodyFrames ? frame : Math.min(perDir - 1, Math.floor((frame * perDir) / bodyFrames));
-    const key = jxTextureKey(layer.key), name = `${spriteRow(dir, dirs)}_${col}`;
+    const [, , bx, by] = layer.meta;
+    const { row, col } = resolveLayerFrame(layer.key, layer.meta, dir, frame, bodyFrames);
+    const key = jxTextureKey(layer.key), name = `${row}_${col}`;
     if (img.texture.key !== key || img.frame.name !== name) img.setTexture(key, name);
     img.setPosition(x + bx - FOOT_X, y + by - FOOT_Y).setDepth(depth).setVisible(true).setAlpha(this.alpha);
   }

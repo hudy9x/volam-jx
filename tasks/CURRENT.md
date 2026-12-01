@@ -1,3 +1,12 @@
+## 2026-12-01 · Sửa lỗi vũ khí Kim Ô / Vũ Hồn / ngựa quay tròn do SPR `directions = 1` chứa 8 hướng
+
+- **Nguyên nhân:** Một số file `.spr` nguồn (43 sheet `KIMO_SHEETS` gồm Kim Ô Long Huyết Trượng `ma_rw_038_*`/`fm_rw_037_*`, 128 sheet `VUHON_SHEETS` `ma_lw_162_*`, và 3 sheet ngựa `JX_SHEETS` `ma_h*_017_rd02`) ghi `directions = 1` trong header nhưng đóng gói đủ 8 hướng nối tiếp nhau, khiến `PaperDoll.place()` nội suy qua cả 8 hướng trong 1 chu kỳ animation.
+- **Thay đổi:**
+  - `apps/client/src/art/jx/frame.ts` (re-export qua `apps/client/src/art/jx/index.ts`): tách `spriteRow()` và thêm `resolveLayerFrame()` tự nhận diện `char/*` có `dirs === 1 && perDir >= 16 && perDir % 8 === 0` để tách thành 8 hướng (`row = 0, col = realRow * (perDir / 8) + f`).
+  - `apps/client/src/game/actors/PaperDoll.ts`: gọi `resolveLayerFrame()` trong `place()`.
+  - `tests/sprite-packed-dirs.test.ts`: kiểm chứng Kim Ô (`88` frame), Vũ Hồn (`120` frame), sheet chuẩn 8 hướng và sheet NPC 1 hướng.
+- **Kiểm chứng:** `node --import tsx --test tests/sprite-packed-dirs.test.ts tests/render-perf.test.ts` (**9/9 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` đạt. Đã commit trên `main`, chưa push.
+
 ## 2026-12-01 · Công cụ phân tích Chrome Performance Trace (`tools/trace-analyzer`)
 
 - **Mục tiêu:** Xây dựng bộ phân tích `Trace-*.json` dùng chung (hỗ trợ file lớn 70–100+ MB), CLI (`npm run trace:analyze`), Web UI (`npm run trace:ui`, `:4571` tuân thủ `docs/tools-ui-ux-guidelines.md`) và chế độ so sánh A/B.
@@ -6,11 +15,11 @@
     - `types.ts`, `streamParser.ts`: parser JSON streaming O(N) (`TraceJsonStreamParser`, `parseTraceStream`, `parseTraceFile`) đọc từng sự kiện trong `traceEvents` và `metadata` không giữ toàn bộ file/mảng trong RAM, có yield hợp tác theo chunk.
     - `analyzer.ts` (`TraceAccumulator`, `analyzeTraceFile`, `analyzeTraceStream`, `analyzeTraceString`, `analyzeTraceEvents`): phân tích từng giây (`FPS (RAF/s)`, `Main Thread bận (ms)`, `MaxTask (ms)`, `Long Tasks >= 50 ms`, `GPU Thread bận (ms)`, `GC (ms)` gộp khoảng, `Network gửi/xong`), ghép `Profile` + `ProfileChunk` theo `pid + id` (kể cả khi `ProfileChunk` trên `v8:ProfEvntProc`), loại nhiễu `CpuProfiler::StartProfiling`, trích xuất Top Hotspots toàn trace / hàm `src/` / tổng hợp file `src/` / Call Stack, và chẩn đoán 3 lỗi game (`Decode Image` đồng bộ trên Main Thread, cặp `texImage2D` lặp đôi từ `setTextureFilter` + cặp `Decode Image`, asset > 500 KB tải đồng thời qua sweep-line).
     - `diff.ts`, `format.ts`, `cli.ts`: so sánh A/B (`compareTraces`), xuất terminal/Markdown/JSON (`--markdown`, `--json`).
-    - `LocalTraces.ts`, `server.ts`, `ui/{main.ts,TracePanel.ts,charts.ts,tableSort.ts,traceAnalyzer.css,style.d.ts}`, `README.md`: Web UI độc lập ở `127.0.0.1:4571`, kéo-thả 1 hoặc 2 file, chọn file/thư mục (`webkitdirectory`), chọn file cục bộ (`traces/` + `~/Downloads/Trace-*.json`), upload stream qua `POST /api/analyze` có thanh `<progress>`, biểu đồ SVG timeline, bảng sortable, Call Stack inspector, waterfall asset nặng và xuất Markdown/JSON.
+    - `LocalTraces.ts`, `server.ts`, `ui/{main.ts,TracePanel.ts,charts.ts,tableSort.ts,traceAnalyzer.css,style.d.ts}`, `README.md`: Web UI độc lập ở `127.0.0.1:4571`, kéo-thả 1 hoặc 2 file, chọn file/thư mục (`webkitdirectory`), chọn file cục bộ (`traces/` + `~/Downloads/Trace-*.json`), upload stream qua `POST /api/analyze` có thanh `<progress>`, biểu đồ SVG timeline, tab **Replay màn hình** (`Screenshot` filmstrip phát lại `0.25×`–`2×`, nhảy thẳng `Long Task trước`/`sau` kèm `Decode Image`, hàm `src/` và Call Stack tại khoảnh khắc đó, xem song song A/B qua `GET /api/sessions/:id/frame/:index`), bảng sortable, Call Stack inspector, waterfall asset nặng và xuất Markdown/JSON.
   - `package.json`, `.gitignore`, `tests/trace-analyzer.test.ts`: thêm `trace:analyze`, `trace:ui`, `test:trace`, nối `tsc -p tools/trace-analyzer` vào `typecheck`, bỏ qua `tools/trace-analyzer/traces/*` (giữ `.gitkeep`).
 - **Kiểm chứng:**
-  - `npm run test:trace`: **5/5 pass**.
-  - CLI & HTTP stream (`POST /api/analyze`, `POST /api/analyze-local`) trên `/Users/hudy/Downloads/Trace-20261201T001944.json` (77.01 MB, 284.369 sự kiện): `avg 39.7 FPS`, `min 6 FPS`, `MaxTask 433.1 ms`, `41 Long Tasks`, `Decode Image Main 746 lần (3749.6 ms)`, `setTextureFilter texImage2D 2905.8 ms`, `14 asset > 500 KB` (đồng thời tối đa 5).
+  - `npm run test:trace`: **6/6 pass** (bao gồm test `filmstrip` và `LongTaskDetail`).
+  - CLI & HTTP stream (`POST /api/analyze`, `POST /api/analyze-local`, `GET /api/sessions/:id/frame/:index`) trên `/Users/hudy/Downloads/Trace-20261201T001944.json` (77.01 MB, 284.369 sự kiện): `avg 39.7 FPS`, `min 6 FPS`, `MaxTask 433.1 ms` (`Decode Image` 4 lần / `325.9 ms`, `texImage2D`, `src/game/textureQueue.ts`), `41 Long Tasks`, `450` khung hình `Screenshot` (`image/jpeg`), `Decode Image Main 746 lần (3749.6 ms)`, `setTextureFilter texImage2D 2905.8 ms`, `14 asset > 500 KB` (đồng thời tối đa 5).
   - `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` đạt. Chưa kiểm tra trực tiếp trên trình duyệt thật (Playwright chưa cài trong workspace). Đã commit trên `main` cùng tính năng Bot mua trang bị Tống Kim, chưa push.
 
 ## 2026-12-01 · Bot Tống Kim tự động dùng điểm tích lũy mua & mặc full bộ Vân Lộc → Huyền Viên → Kim Ô

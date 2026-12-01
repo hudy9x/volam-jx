@@ -797,12 +797,189 @@ body {
   color: var(--tool-muted);
 }
 
+#trace-page .ta-chart-detail-bar {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #1a211c;
+  border: 1px solid var(--tool-border);
+  font-size: 12px;
+  color: var(--tool-label);
+  font-variant-numeric: tabular-nums;
+}
+
+#trace-page .ta-replay-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--tool-border);
+  border-radius: 8px;
+  background: #141815;
+}
+
+#trace-page .ta-replay-speed {
+  width: auto !important;
+  min-width: 84px;
+}
+
+#trace-page .ta-replay-scrubber {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+}
+
+#trace-page input[type="range"].ta-range {
+  width: 100%;
+  min-height: 36px;
+  accent-color: var(--tool-accent);
+  cursor: pointer;
+}
+
+#trace-page .ta-replay-time {
+  font-size: 12px;
+  color: var(--tool-label);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+#trace-page .ta-replay-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+#trace-page .ta-replay-stage {
+  border: 1px solid var(--tool-border);
+  border-radius: 8px;
+  padding: 12px;
+  background: #0c0e0d;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+#trace-page .ta-replay-ab {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+#trace-page .ta-replay-fig {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+#trace-page .ta-replay-fig figcaption {
+  font-size: 12px;
+  color: var(--tool-label);
+  font-variant-numeric: tabular-nums;
+}
+
+#trace-page .ta-replay-img {
+  display: block;
+  width: 100%;
+  max-height: 460px;
+  object-fit: contain;
+  border-radius: 6px;
+  border: 1px solid #262e28;
+  background: #080a09;
+}
+
+#trace-page .ta-replay-aside {
+  border: 1px solid var(--tool-border);
+  border-radius: 8px;
+  padding: 14px;
+  background: #141815;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+#trace-page .ta-moment-box {
+  border: 1px solid #28312b;
+  border-radius: 6px;
+  padding: 10px 12px;
+  background: #111613;
+  font-size: 12px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+
+#trace-page .ta-moment-box.is-lt {
+  border-color: #7d473d;
+  background: #1c1413;
+}
+
+#trace-page .ta-filmstrip {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--tool-border);
+  border-radius: 8px;
+  background: #121613;
+}
+
+#trace-page .ta-thumb {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  min-width: 96px;
+  min-height: 44px;
+  border: 2px solid var(--tool-border);
+  border-radius: 6px;
+  background: #181c19;
+  color: var(--tool-label);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+#trace-page .ta-thumb.has-lt {
+  border-color: #8b4c41;
+}
+
+#trace-page .ta-thumb.active {
+  border-color: var(--tool-accent);
+  background: var(--tool-selected);
+  color: #f1f4f1;
+}
+
+#trace-page .ta-thumb img {
+  display: block;
+  width: 96px;
+  height: 54px;
+  object-fit: cover;
+  border-radius: 4px;
+  background: #080a09;
+}
+
 @media (max-width: 960px) {
   #trace-page .ta-diag-grid {
     grid-template-columns: minmax(0, 1fr);
   }
   #trace-page .ta-adv-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #trace-page .ta-replay-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -823,6 +1000,12 @@ body {
     grid-template-columns: minmax(0, 1fr);
   }
   #trace-page .ta-adv-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #trace-page .ta-replay-ab {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #trace-page .ta-replay-scrubber {
     grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -11,6 +11,10 @@ description: >-
 
 ## 1. Cách đọc Chrome DevTools `Trace-*.json`
 
+- **Ưu tiên dùng tool có sẵn (`tools/trace-analyzer`):** khi người dùng gửi/upload file `Trace-*.json`, chạy ngay CLI thay vì viết script phân tích rời:
+  - Phân tích 1 file: `npm run trace:analyze -- <trace.json>` (thêm `--markdown` hoặc `--json` khi cần tổng hợp/lọc số liệu).
+  - So sánh A/B (Trước vs Sau): `npm run trace:analyze -- <before.json> <after.json>`.
+  - Mở Web UI trực quan (biểu đồ theo giây, waterfall asset, **Replay màn hình `Screenshot`** đồng bộ từng Long Task & Call Stack): `npm run trace:ui` tại `http://localhost:4571/` (chi tiết xem `tools/trace-analyzer/README.md`).
 - **Xác định đúng luồng:** lọc `CrRendererMain` (Main Thread) và `CrGpuMain` (GPU Process) qua sự kiện `M` (`thread_name`).
 - **Đọc CPU Profile đúng cách:** sự kiện `Profile` nằm trên `CrRendererMain`, nhưng các `ProfileChunk` có thể nằm trên luồng `v8:ProfEvntProc` khác `tid` — **khớp theo `pid` + `id` (ví dụ `'0x1'`)**, không lọc cứng theo `tid` của `CrRendererMain`.
 - **Loại nhiễu khởi động profiler:** bỏ qua `CpuProfiler::StartProfiling` (~300–350 ms) ở giây `0s` vì đó là chi phí bật DevTools, không phải lỗi game.

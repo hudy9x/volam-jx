@@ -5,8 +5,10 @@ import type {
   ConcurrentBurst,
   CpuProfileNode,
   DiagnosticsReport,
+  FilmstripFrameMeta,
   HeavyAsset,
   HotspotEntry,
+  LongTaskDetail,
   PairedDecodeSample,
   RawTraceEvent,
   RawTraceMetadata,
@@ -241,10 +243,16 @@ export class TraceAccumulator {
   private readonly gpuTasksByThread = new Map<string, number[]>();
   private readonly gcByThread = new Map<string, number[]>();
   private readonly decodeImages: DecodeImageRecord[] = [];
+  private readonly screenshots: { ts: number; base64?: string }[] = [];
   private readonly startProfilingEvents: { pid: number; tid: number; ts: number; dur: number }[] = [];
   private readonly profiles = new Map<string, ProfileCollector>();
   private readonly network = new Map<string, NetworkCollector>();
+  private readonly captureScreenshots: boolean;
   private chunkSeq = 0;
+
+  constructor(opts: { captureScreenshots?: boolean } = {}) {
+    this.captureScreenshots = Boolean(opts.captureScreenshots);
+  }
 
   onMetadata(meta: RawTraceMetadata): void {
     this.metadata = meta;
@@ -332,6 +340,14 @@ export class TraceAccumulator {
     if (name === 'Decode Image' && ph === 'X') {
       const imageType = String((e.args as { imageType?: unknown } | undefined)?.imageType ?? '');
       this.decodeImages.push({ pid, tid, ts, dur, imageType });
+      return;
+    }
+
+    if (name === 'Screenshot' && ts > 0) {
+      const snap = (e.args as { snapshot?: unknown } | undefined)?.snapshot;
+      if (typeof snap === 'string' && snap.length > 0) {
+        this.screenshots.push(this.captureScreenshots ? { ts, base64: snap } : { ts });
+      }
       return;
     }
 
@@ -696,6 +712,61 @@ export class TraceAccumulator {
     heavyAssets.sort((a, b) => a.startMs - b.startMs || b.sizeBytes - a.sizeBytes);
     const { maxConcurrent, bursts } = detectConcurrentHeavyBursts(heavyAssets);
 
+    // 6b. Build Long Tasks list (cap at 200 heaviest, sorted chronologically) & attach Decode Image stats
+    const rawLongTasks = mainTasks.filter(t => t.end - t.start >= longTaskThresholdUs);
+    const cappedLongTasks =
+      rawLongTasks.length > 200
+        ? rawLongTasks
+            .slice()
+            .sort((a, b) => (b.end - b.start) - (a.end - a.start))
+            .slice(0, 200)
+            .sort((a, b) => a.start - b.start)
+        : rawLongTasks;
+
+    interface LongTaskAcc {
+      start: number;
+      end: number;
+      detail: LongTaskDetail;
+      fnUs: Map<string, number>;
+      srcFnUs: Map<string, number>;
+      stackUs: Map<string, { stack: string[]; us: number }>;
+    }
+    const longTaskAccs: LongTaskAcc[] = cappedLongTasks.map((t, index) => ({
+      start: t.start,
+      end: t.end,
+      detail: {
+        index,
+        sec: Math.max(0, Math.min(durationSec - 1, Math.floor((t.start - t0) / 1_000_000))),
+        startMs: round1(Math.max(0, t.start - t0) / 1000),
+        endMs: round1(Math.max(0, t.end - t0) / 1000),
+        durMs: round1((t.end - t.start) / 1000),
+        decodeCount: 0,
+        decodeMs: 0,
+      },
+      fnUs: new Map(),
+      srcFnUs: new Map(),
+      stackUs: new Map(),
+    }));
+
+    // 2-pointer match mainDecodes -> longTaskAccs
+    let decPtr = 0;
+    for (const lt of longTaskAccs) {
+      while (decPtr < mainDecodes.length && mainDecodes[decPtr]!.ts + mainDecodes[decPtr]!.dur < lt.start) {
+        decPtr++;
+      }
+      let k = decPtr;
+      let decUs = 0;
+      while (k < mainDecodes.length && mainDecodes[k]!.ts <= lt.end) {
+        const d = mainDecodes[k]!;
+        if (d.ts >= lt.start || d.ts + d.dur >= lt.start) {
+          lt.detail.decodeCount++;
+          decUs += d.dur;
+        }
+        k++;
+      }
+      lt.detail.decodeMs = round1(decUs / 1000);
+    }
+
     // 7. CPU Profile stitching & hotspot analysis
     const cpuResult = this.analyzeCpuProfiles(
       main.pid,
@@ -704,10 +775,37 @@ export class TraceAccumulator {
       buckets,
       noiseIntervals,
       topLimit,
+      longTaskAccs,
     );
     if (cpuResult.noiseSamplesRemovedUs > 0 && profilerNoiseRemovedUs === 0) {
       profilerNoiseRemovedUs = cpuResult.noiseSamplesRemovedUs;
     }
+
+    for (const lt of longTaskAccs) {
+      let bestFn: [string, number] | undefined;
+      for (const kv of lt.fnUs) if (!bestFn || kv[1] > bestFn[1]) bestFn = kv;
+      let bestSrc: [string, number] | undefined;
+      for (const kv of lt.srcFnUs) if (!bestSrc || kv[1] > bestSrc[1]) bestSrc = kv;
+      let bestStack: { stack: string[]; us: number } | undefined;
+      for (const st of lt.stackUs.values()) if (!bestStack || st.us > bestStack.us) bestStack = st;
+      if (bestFn) lt.detail.topFunction = bestFn[0];
+      if (bestSrc) lt.detail.topSrcFunction = bestSrc[0];
+      if (bestStack) lt.detail.topStack = bestStack.stack;
+    }
+    const longTasks: LongTaskDetail[] = longTaskAccs.map(lt => lt.detail);
+
+    // 7b. Sort screenshots chronologically and emit optional base64 callback
+    const sortedShots = this.screenshots.slice().sort((a, b) => a.ts - b.ts);
+    const filmstripFrames: FilmstripFrameMeta[] = sortedShots.map((s, index) => {
+      if (s.base64 && options.onScreenshot) {
+        options.onScreenshot(index, s.ts, s.base64);
+      }
+      return {
+        index,
+        tsMs: round1(Math.max(0, s.ts - t0) / 1000),
+        sec: Math.max(0, Math.min(durationSec - 1, Math.floor((s.ts - t0) / 1_000_000))),
+      };
+    });
 
     // 8. Finalize bucket rounding & FPS stats
     const fullSecFps: number[] = [];
@@ -871,6 +969,11 @@ export class TraceAccumulator {
         },
       },
       timeline: buckets,
+      filmstrip: {
+        count: filmstripFrames.length,
+        frames: filmstripFrames,
+      },
+      longTasks,
       hotspots: {
         overall: cpuResult.overall,
         srcFunctions: cpuResult.srcFunctions,
@@ -893,6 +996,13 @@ export class TraceAccumulator {
     buckets: SecondBucket[],
     noiseIntervals: Interval[],
     topLimit: number,
+    longTaskAccs: {
+      start: number;
+      end: number;
+      fnUs: Map<string, number>;
+      srcFnUs: Map<string, number>;
+      stackUs: Map<string, { stack: string[]; us: number }>;
+    }[],
   ): {
     profileCount: number;
     activeUs: number;
@@ -956,6 +1066,7 @@ export class TraceAccumulator {
       const nodes = new Map<number, CpuProfileNode>();
       const chunks = profile.chunks.slice().sort((a, b) => a.ts - b.ts || a.seq - b.seq);
       let curTs = profile.startTime ?? chunks[0]?.ts ?? t0;
+      let ltPtr = 0;
 
       for (const chunk of chunks) {
         for (const n of chunk.nodes) nodes.set(n.id, n);
@@ -1038,6 +1149,29 @@ export class TraceAccumulator {
 
           // Leaf self-time
           const leafMeta = normalizeSourceFile(leaf.callFrame?.url);
+
+          // Attribute sample to overlapping LongTask (2-pointer O(1) amortized)
+          while (ltPtr < longTaskAccs.length && longTaskAccs[ltPtr]!.end < curTs) {
+            ltPtr++;
+          }
+          const activeLt = longTaskAccs[ltPtr];
+          if (activeLt && curTs >= activeLt.start && curTs <= activeLt.end) {
+            const fnLabel = leafMeta.file === '[native]' ? leafName : `${leafName} (${leafMeta.file.split('/').pop()})`;
+            activeLt.fnUs.set(fnLabel, (activeLt.fnUs.get(fnLabel) ?? 0) + dt);
+            const stKey = stackLabels.slice(0, 8).join(' <- ');
+            const prevSt = activeLt.stackUs.get(stKey);
+            if (prevSt) prevSt.us += dt;
+            else if (activeLt.stackUs.size < 25) activeLt.stackUs.set(stKey, { stack: stackLabels.slice(0, 8), us: dt });
+
+            for (const node of chain) {
+              const m = normalizeSourceFile(node.callFrame?.url);
+              if (m.isSrc) {
+                const sFn = `${node.callFrame?.functionName || '(anonymous)'}@${m.file}`;
+                activeLt.srcFnUs.set(sFn, (activeLt.srcFnUs.get(sFn) ?? 0) + dt);
+                break;
+              }
+            }
+          }
           const leafLine = leaf.callFrame?.lineNumber;
           const leafKey = `${leafName}|${leafMeta.file}|${leafLine ?? ''}`;
           let leafEntry = hotspots.get(leafKey);
@@ -1311,7 +1445,7 @@ export async function analyzeTraceStream(
   stream: AsyncIterable<Buffer | string>,
   options: AnalyzeOptions = {},
 ): Promise<TraceReport> {
-  const acc = new TraceAccumulator();
+  const acc = new TraceAccumulator({ captureScreenshots: Boolean(options.onScreenshot) });
   await parseTraceStream(stream, {
     onMetadata: meta => acc.onMetadata(meta),
     onEvent: ev => acc.onEvent(ev),
@@ -1324,7 +1458,7 @@ export async function analyzeTraceFile(
   filePath: string,
   options: AnalyzeOptions = {},
 ): Promise<TraceReport> {
-  const acc = new TraceAccumulator();
+  const acc = new TraceAccumulator({ captureScreenshots: Boolean(options.onScreenshot) });
   const { fileSizeBytes } = await parseTraceFile(filePath, {
     onMetadata: meta => acc.onMetadata(meta),
     onEvent: ev => acc.onEvent(ev),
@@ -1341,7 +1475,7 @@ export function analyzeTraceString(
   jsonText: string,
   options: AnalyzeOptions = {},
 ): TraceReport {
-  const acc = new TraceAccumulator();
+  const acc = new TraceAccumulator({ captureScreenshots: Boolean(options.onScreenshot) });
   const parser = new TraceJsonStreamParser({
     onMetadata: meta => acc.onMetadata(meta),
     onEvent: ev => acc.onEvent(ev),
@@ -1359,7 +1493,7 @@ export function analyzeTraceEvents(
   metadata: RawTraceMetadata = {},
   options: AnalyzeOptions = {},
 ): TraceReport {
-  const acc = new TraceAccumulator();
+  const acc = new TraceAccumulator({ captureScreenshots: Boolean(options.onScreenshot) });
   acc.onMetadata(metadata);
   for (const ev of events) acc.onEvent(ev);
   return acc.finalize(options);

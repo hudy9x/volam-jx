@@ -15,7 +15,7 @@ interface LocalTraceItem {
 
 type SlotId = 'a' | 'b';
 type Mode = 'single' | 'ab';
-type TabId = 'timeline' | 'hotspots' | 'assets' | 'export';
+type TabId = 'timeline' | 'replay' | 'hotspots' | 'assets' | 'export';
 type HotspotScope = 'overall' | 'src' | 'srcFiles';
 
 function esc(v: string): string {
@@ -184,6 +184,7 @@ const PAGE = `
     <h2 id="ta-sec-detail">4. Phân tích chi tiết</h2>
     <div class="ta-tablist" role="tablist" aria-label="Các mục phân tích chi tiết">
       <button type="button" id="ta-tab-timeline" role="tab" aria-selected="true" tabindex="0" data-tab="timeline">Timeline theo giây</button>
+      <button type="button" id="ta-tab-replay" role="tab" aria-selected="false" tabindex="-1" data-tab="replay">Replay màn hình</button>
       <button type="button" id="ta-tab-hotspots" role="tab" aria-selected="false" tabindex="-1" data-tab="hotspots">Top Hotspots &amp; src/</button>
       <button type="button" id="ta-tab-assets" role="tab" aria-selected="false" tabindex="-1" data-tab="assets">Asset nặng &amp; Mạng</button>
       <button type="button" id="ta-tab-export" role="tab" aria-selected="false" tabindex="-1" data-tab="export">Báo cáo Markdown / JSON</button>
@@ -195,10 +196,17 @@ const PAGE = `
         <div class="ta-chart-box">
           <div id="ta-chart-legend" class="ta-chart-legend"></div>
           <div id="ta-chart-svg-wrap"></div>
-          <div id="ta-chart-detail" class="ta-chart-detail">Chọn một cột giây trên biểu đồ hoặc trong bảng để xem chi tiết.</div>
+          <div class="ta-chart-detail-bar">
+            <span id="ta-chart-detail">Chọn một cột giây trên biểu đồ hoặc trong bảng để xem chi tiết.</span>
+            <button type="button" id="ta-jump-replay" hidden>Xem ảnh màn hình tại giây này</button>
+          </div>
         </div>
         <div id="ta-timeline-table-wrap"></div>
       </div>
+    </div>
+
+    <div id="ta-panel-replay" role="tabpanel" aria-labelledby="ta-tab-replay" hidden>
+      <div class="ta-tabpanel-inner" id="ta-replay-wrap"></div>
     </div>
 
     <div id="ta-panel-hotspots" role="tabpanel" aria-labelledby="ta-tab-hotspots" hidden>
@@ -262,10 +270,15 @@ class TracePanel {
   private localFiles: LocalTraceItem[] = [];
   private folderFiles: Record<SlotId, File[]> = { a: [], b: [] };
   private reports: Record<SlotId, TraceReport | null> = { a: null, b: null };
+  private sessionIds: Record<SlotId, string | null> = { a: null, b: null };
   private diff: DiffReport | null = null;
   private activeXhr: Record<SlotId, XMLHttpRequest | null> = { a: null, b: null };
   private selectedSec = 0;
   private selectedHotspotKey = '';
+  private replayFrameIdx = 0;
+  private replayPlaying = false;
+  private replaySpeed = 1;
+  private replayTimer: number | null = null;
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -386,6 +399,7 @@ class TracePanel {
     this.el('ta-dl-json').addEventListener('click', () => this.downloadJson());
     this.el('ta-json-dl-btn').addEventListener('click', () => this.downloadJson());
     this.el('ta-reset').addEventListener('click', () => this.resetAll());
+    this.el('ta-jump-replay').addEventListener('click', () => this.jumpToSecInReplay(this.selectedSec));
   }
 
   private bindSlotEvents(slot: SlotId): void {
@@ -493,6 +507,7 @@ class TracePanel {
   }
 
   private selectTab(tab: TabId, focusTab: boolean): void {
+    if (tab !== 'replay') this.stopReplay();
     const tabs = Array.from(this.root.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
     for (const btn of tabs) {
       const selected = btn.dataset.tab === tab;
@@ -503,7 +518,7 @@ class TracePanel {
         btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       }
     }
-    for (const id of ['timeline', 'hotspots', 'assets', 'export'] as const) {
+    for (const id of ['timeline', 'replay', 'hotspots', 'assets', 'export'] as const) {
       this.el(`ta-panel-${id}`).hidden = id !== tab;
     }
   }
@@ -569,11 +584,11 @@ class TracePanel {
 
       xhr.onload = () => {
         try {
-          const payload = JSON.parse(xhr.responseText) as { report?: TraceReport; error?: string };
+          const payload = JSON.parse(xhr.responseText) as { report?: TraceReport; sessionId?: string | null; error?: string };
           if (xhr.status < 200 || xhr.status >= 300 || !payload.report) {
             throw new Error(payload.error || `Lỗi server (${xhr.status}).`);
           }
-          this.onSlotReport(slot, payload.report);
+          this.onSlotReport(slot, payload.report, payload.sessionId ?? null);
         } catch (err) {
           this.setSlotStatus(slot, (err as Error).message, 'bad');
           this.setGlobalStatus((err as Error).message, true);
@@ -600,9 +615,9 @@ class TracePanel {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, ...opts }),
       });
-      const payload = (await res.json()) as { report?: TraceReport; error?: string };
+      const payload = (await res.json()) as { report?: TraceReport; sessionId?: string | null; error?: string };
       if (!res.ok || !payload.report) throw new Error(payload.error || `Lỗi server (${res.status}).`);
-      this.onSlotReport(slot, payload.report);
+      this.onSlotReport(slot, payload.report, payload.sessionId ?? null);
     } catch (err) {
       this.setSlotStatus(slot, (err as Error).message, 'bad');
       this.setGlobalStatus((err as Error).message, true);
@@ -612,20 +627,26 @@ class TracePanel {
     }
   }
 
-  private onSlotReport(slot: SlotId, report: TraceReport): void {
+  private onSlotReport(slot: SlotId, report: TraceReport, sessionId: string | null): void {
     this.reports[slot] = report;
+    this.sessionIds[slot] = sessionId;
     const s = report.summary;
+    const shotNote = report.filmstrip.count > 0 ? ` · ${report.filmstrip.count} ảnh màn hình` : '';
     this.setSlotStatus(
       slot,
-      `Đã phân tích: ${s.fileName} · ${(s.durationMs / 1000).toFixed(2)}s · avg ${s.avgFps} FPS · ${s.threads.totalEvents.toLocaleString('en-US')} sự kiện`,
+      `Đã phân tích: ${s.fileName} · ${(s.durationMs / 1000).toFixed(2)}s · avg ${s.avgFps} FPS · ${s.threads.totalEvents.toLocaleString('en-US')} sự kiện${shotNote}`,
       'ok',
     );
-    this.selectedSec = report.diagnostics.worstWindow?.startSec ?? 0;
-    this.selectedHotspotKey = report.hotspots.overall[0]?.key ?? '';
+    if (slot === 'a') {
+      this.selectedSec = report.diagnostics.worstWindow?.startSec ?? 0;
+      this.selectedHotspotKey = report.hotspots.overall[0]?.key ?? '';
+      this.replayFrameIdx = this.findNearestFrameBySec(report, this.selectedSec);
+    }
     this.recomputeAndRender();
   }
 
   private recomputeAndRender(): void {
+    this.stopReplay();
     const a = this.reports.a;
     const b = this.mode === 'ab' ? this.reports.b : null;
     this.diff = a && b ? compareTraces(a, b) : null;
@@ -641,6 +662,9 @@ class TracePanel {
 
     if (!a) return;
 
+    this.el('ta-tab-replay').textContent =
+      a.filmstrip.count > 0 ? `Replay màn hình (${a.filmstrip.count})` : 'Replay màn hình';
+
     if (this.diff) {
       this.setGlobalStatus(`Đã hoàn tất so sánh A/B: ${a.summary.fileName} → ${b!.summary.fileName}`);
     } else if (this.mode === 'ab') {
@@ -652,6 +676,7 @@ class TracePanel {
     this.renderSummary();
     this.renderDiagnostics();
     this.renderTimelineTab();
+    this.renderReplayTab();
     this.renderHotspotsTab();
     this.renderAssetsTab();
     this.renderExportTab();
@@ -892,6 +917,10 @@ class TracePanel {
 
   private updateChartDetail(before?: SecondBucket, after?: SecondBucket): void {
     const el = this.el('ta-chart-detail');
+    const jumpBtn = this.el<HTMLButtonElement>('ta-jump-replay');
+    const hasReplay = Boolean(this.sessionIds.a && (this.reports.a?.filmstrip.count ?? 0) > 0);
+    jumpBtn.hidden = !hasReplay;
+
     if (after && before) {
       el.textContent =
         `Giây ${this.selectedSec}s · Trước (A): ${before.fps} FPS, Main ${before.mainBusyMs} ms, MaxTask ${before.maxTaskMs} ms, Long ${before.longTasks}` +
@@ -906,6 +935,295 @@ class TracePanel {
       return;
     }
     el.textContent = `Giây ${this.selectedSec}s · Không có dữ liệu.`;
+  }
+
+  private findNearestFrameBySec(report: TraceReport, sec: number): number {
+    return this.findNearestFrameByTs(report, sec * 1000 + 500);
+  }
+
+  private findNearestFrameByTs(report: TraceReport, targetTsMs: number): number {
+    const frames = report.filmstrip.frames;
+    if (frames.length === 0) return 0;
+    let lo = 0;
+    let hi = frames.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (frames[mid]!.tsMs < targetTsMs) lo = mid + 1;
+      else hi = mid;
+    }
+    if (lo > 0 && Math.abs(frames[lo - 1]!.tsMs - targetTsMs) < Math.abs(frames[lo]!.tsMs - targetTsMs)) {
+      return lo - 1;
+    }
+    return lo;
+  }
+
+  private jumpToSecInReplay(sec: number): void {
+    const a = this.reports.a;
+    if (!a || !this.sessionIds.a || a.filmstrip.count === 0) return;
+    this.replayFrameIdx = this.findNearestFrameBySec(a, sec);
+    this.selectTab('replay', true);
+    this.updateReplayView();
+  }
+
+  private renderReplayTab(): void {
+    const wrap = this.el('ta-replay-wrap');
+    const a = this.reports.a;
+    const sidA = this.sessionIds.a;
+    if (!a || !sidA || a.filmstrip.count === 0) {
+      wrap.innerHTML = `<div class="ta-empty">
+        <strong>Trace này không có ảnh chụp màn hình (Screenshot).</strong>
+        <p style="margin:8px 0 0">Khi ghi Performance Trace trong Chrome DevTools, hãy tích chọn ô <strong>Screenshots</strong> để tool có thể phát lại hình ảnh đồng bộ với Long Task và Call Stack.</p>
+      </div>`;
+      return;
+    }
+
+    const totalFrames = a.filmstrip.frames.length;
+    this.replayFrameIdx = Math.max(0, Math.min(totalFrames - 1, this.replayFrameIdx));
+
+    const b = this.diff ? this.reports.b : null;
+    const sidB = this.diff ? this.sessionIds.b : null;
+    const showAb = Boolean(b && sidB && b.filmstrip.count > 0);
+
+    // Sample up to ~100 thumbnails plus any frame close to a Long Task
+    const sampled = new Set<number>();
+    const step = Math.max(1, Math.floor(totalFrames / 90));
+    for (let i = 0; i < totalFrames; i += step) sampled.add(i);
+    sampled.add(totalFrames - 1);
+    for (const lt of a.longTasks) {
+      sampled.add(this.findNearestFrameByTs(a, lt.startMs));
+    }
+    const thumbIndices = [...sampled].sort((x, y) => x - y);
+
+    const frameHasLt = (tsMs: number) =>
+      a.longTasks.some(lt => tsMs >= lt.startMs - 120 && tsMs <= lt.endMs + 120);
+
+    const thumbsHtml = thumbIndices
+      .map(idx => {
+        const f = a.filmstrip.frames[idx]!;
+        const hasLt = frameHasLt(f.tsMs);
+        return `<button type="button" class="ta-thumb${hasLt ? ' has-lt' : ''}${idx === this.replayFrameIdx ? ' active' : ''}" data-fidx="${idx}" title="Khung ${idx + 1} · ${(f.tsMs / 1000).toFixed(2)}s">
+          <img src="/api/sessions/${esc(sidA)}/frame/${idx}" loading="lazy" alt="Khung ${idx + 1}">
+          <span>${(f.tsMs / 1000).toFixed(2)}s</span>
+        </button>`;
+      })
+      .join('');
+
+    const stageHtml = showAb
+      ? `<div class="ta-replay-ab">
+          <figure class="ta-replay-fig">
+            <figcaption id="ta-rp-cap-a">Trước (A)</figcaption>
+            <img id="ta-rp-img-a" class="ta-replay-img" alt="Ảnh màn hình Trace A">
+          </figure>
+          <figure class="ta-replay-fig">
+            <figcaption id="ta-rp-cap-b">Sau (B)</figcaption>
+            <img id="ta-rp-img-b" class="ta-replay-img" alt="Ảnh màn hình Trace B">
+          </figure>
+        </div>`
+      : `<figure class="ta-replay-fig">
+          <figcaption id="ta-rp-cap-a">Khung hình</figcaption>
+          <img id="ta-rp-img-a" class="ta-replay-img" alt="Ảnh màn hình tại mốc thời gian đang chọn">
+        </figure>`;
+
+    wrap.innerHTML = `
+      <div class="ta-replay-controls">
+        <button type="button" id="ta-rp-play" class="ta-main">Phát</button>
+        <select id="ta-rp-speed" class="ta-replay-speed" aria-label="Tốc độ phát lại">
+          <option value="0.25">0.25×</option>
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option>
+        </select>
+        <button type="button" id="ta-rp-prev">Khung trước</button>
+        <button type="button" id="ta-rp-next">Khung sau</button>
+        <button type="button" id="ta-rp-lt-prev" ${a.longTasks.length === 0 ? 'disabled' : ''}>Long Task trước</button>
+        <button type="button" id="ta-rp-lt-next" ${a.longTasks.length === 0 ? 'disabled' : ''}>Long Task sau</button>
+      </div>
+      <div class="ta-replay-scrubber">
+        <input id="ta-rp-range" class="ta-range" type="range" min="0" max="${totalFrames - 1}" value="${this.replayFrameIdx}" aria-label="Thanh tua khung hình">
+        <span id="ta-rp-time" class="ta-replay-time"></span>
+      </div>
+      <div class="ta-replay-grid">
+        <div class="ta-replay-stage">${stageHtml}</div>
+        <aside class="ta-replay-aside" id="ta-rp-aside" aria-label="Chẩn đoán tại khoảnh khắc đang xem"></aside>
+      </div>
+      <div class="ta-filmstrip" id="ta-rp-strip" role="region" aria-label="Dải ảnh thu nhỏ theo thời gian">${thumbsHtml}</div>
+    `;
+
+    wrap.querySelector('#ta-rp-play')?.addEventListener('click', () => this.toggleReplayPlay());
+    wrap.querySelector<HTMLSelectElement>('#ta-rp-speed')?.addEventListener('change', e => {
+      this.replaySpeed = Number((e.target as HTMLSelectElement).value) || 1;
+    });
+    wrap.querySelector('#ta-rp-prev')?.addEventListener('click', () => {
+      this.stopReplay();
+      this.setReplayFrame(this.replayFrameIdx - 1);
+    });
+    wrap.querySelector('#ta-rp-next')?.addEventListener('click', () => {
+      this.stopReplay();
+      this.setReplayFrame(this.replayFrameIdx + 1);
+    });
+    wrap.querySelector('#ta-rp-lt-prev')?.addEventListener('click', () => this.jumpLongTask(-1));
+    wrap.querySelector('#ta-rp-lt-next')?.addEventListener('click', () => this.jumpLongTask(1));
+    wrap.querySelector<HTMLInputElement>('#ta-rp-range')?.addEventListener('input', e => {
+      this.stopReplay();
+      this.setReplayFrame(Number((e.target as HTMLInputElement).value));
+    });
+    wrap.querySelector('#ta-rp-strip')?.addEventListener('click', ev => {
+      const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('button[data-fidx]');
+      if (!btn) return;
+      this.stopReplay();
+      this.setReplayFrame(Number(btn.dataset.fidx ?? 0));
+    });
+
+    this.updateReplayView();
+  }
+
+  private setReplayFrame(idx: number): void {
+    const a = this.reports.a;
+    if (!a || a.filmstrip.frames.length === 0) return;
+    this.replayFrameIdx = Math.max(0, Math.min(a.filmstrip.frames.length - 1, idx));
+    this.updateReplayView();
+  }
+
+  private updateReplayView(): void {
+    const a = this.reports.a;
+    const sidA = this.sessionIds.a;
+    if (!a || !sidA || a.filmstrip.frames.length === 0) return;
+
+    const frames = a.filmstrip.frames;
+    const frame = frames[this.replayFrameIdx]!;
+    const imgA = this.root.querySelector<HTMLImageElement>('#ta-rp-img-a');
+    const capA = this.root.querySelector('#ta-rp-cap-a');
+    if (imgA) imgA.src = `/api/sessions/${encodeURIComponent(sidA)}/frame/${frame.index}`;
+    if (capA) {
+      capA.textContent = `${this.diff ? 'Trước (A) · ' : ''}${(frame.tsMs / 1000).toFixed(2)}s · Khung ${frame.index + 1}/${frames.length}`;
+    }
+
+    const b = this.diff ? this.reports.b : null;
+    const sidB = this.diff ? this.sessionIds.b : null;
+    if (b && sidB && b.filmstrip.count > 0) {
+      const idxB = this.findNearestFrameByTs(b, frame.tsMs);
+      const frameB = b.filmstrip.frames[idxB]!;
+      const imgB = this.root.querySelector<HTMLImageElement>('#ta-rp-img-b');
+      const capB = this.root.querySelector('#ta-rp-cap-b');
+      if (imgB) imgB.src = `/api/sessions/${encodeURIComponent(sidB)}/frame/${frameB.index}`;
+      if (capB) capB.textContent = `Sau (B) · ${(frameB.tsMs / 1000).toFixed(2)}s · Khung ${frameB.index + 1}/${b.filmstrip.count}`;
+    }
+
+    const range = this.root.querySelector<HTMLInputElement>('#ta-rp-range');
+    if (range) range.value = String(frame.index);
+    const timeEl = this.root.querySelector('#ta-rp-time');
+    if (timeEl) {
+      timeEl.textContent = `${(frame.tsMs / 1000).toFixed(2)}s / ${(a.summary.durationMs / 1000).toFixed(2)}s · Khung ${frame.index + 1}/${frames.length}`;
+    }
+
+    // Highlight active thumbnail
+    const strip = this.root.querySelector('#ta-rp-strip');
+    if (strip) {
+      for (const btn of Array.from(strip.querySelectorAll<HTMLButtonElement>('button[data-fidx]'))) {
+        const isActive = Number(btn.dataset.fidx) === frame.index;
+        btn.classList.toggle('active', isActive);
+        if (isActive) btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
+    }
+
+    // Populate Moment Diagnostics
+    const aside = this.root.querySelector('#ta-rp-aside');
+    if (!aside) return;
+
+    const bucket = a.timeline[frame.sec];
+    const secInfo = bucket
+      ? `<div><strong>Giây ${bucket.sec}s:</strong> FPS <strong>${bucket.fps}</strong> · Main ${bucket.mainBusyMs} ms · MaxTask ${bucket.maxTaskMs} ms · Long ${bucket.longTasks} · GPU ${bucket.gpuBusyMs} ms · texImage2D ${bucket.texImage2DMs} ms</div>`
+      : '';
+
+    const activeLt =
+      a.longTasks.find(lt => frame.tsMs >= lt.startMs - 150 && frame.tsMs <= lt.endMs + 150) ??
+      a.longTasks.find(lt => lt.sec === frame.sec);
+
+    const ltHtml = activeLt
+      ? `<div class="ta-moment-box is-lt">
+          <strong>Long Task #${activeLt.index + 1} (${activeLt.durMs} ms)</strong>
+          <div>Mốc: ${(activeLt.startMs / 1000).toFixed(2)}s → ${(activeLt.endMs / 1000).toFixed(2)}s · Decode Image: ${activeLt.decodeCount} lần (${activeLt.decodeMs} ms)</div>
+          ${activeLt.topFunction ? `<div class="mono" style="margin-top:4px">Hàm chính: ${esc(activeLt.topFunction)}</div>` : ''}
+          ${activeLt.topSrcFunction ? `<div class="mono">Mã src/: ${esc(activeLt.topSrcFunction)}</div>` : ''}
+          ${activeLt.topStack?.length ? `<div class="ta-stack-frames">${esc(activeLt.topStack.slice(0, 6).join(' ← '))}</div>` : ''}
+        </div>`
+      : `<div class="ta-moment-box">Không có Long Task (&ge; ${a.summary.longTaskThresholdMs} ms) tại khung hình này.</div>`;
+
+    const activeAssets = a.diagnostics.concurrentHeavyAssets.assets.filter(
+      as => frame.tsMs >= as.startMs - 50 && frame.tsMs <= as.endMs + 50,
+    );
+    const assetsHtml =
+      activeAssets.length > 0
+        ? `<div class="ta-moment-box">
+            <strong>Asset &gt; ${Math.round(a.diagnostics.concurrentHeavyAssets.thresholdBytes / 1024)} KB đang tải (${activeAssets.length}):</strong>
+            <ul style="margin:6px 0 0;padding-left:16px">
+              ${activeAssets.slice(0, 5).map(as => `<li class="mono">${esc(as.shortName)} (${Math.round(as.sizeBytes / 1024)} KB)</li>`).join('')}
+            </ul>
+          </div>`
+        : '';
+
+    aside.innerHTML = `
+      <h3 style="margin:0">Chẩn đoán tại khoảnh khắc ${(frame.tsMs / 1000).toFixed(2)}s</h3>
+      <div class="ta-moment-box">${secInfo}</div>
+      ${ltHtml}
+      ${assetsHtml}
+    `;
+  }
+
+  private jumpLongTask(dir: -1 | 1): void {
+    const a = this.reports.a;
+    if (!a || a.longTasks.length === 0 || a.filmstrip.frames.length === 0) return;
+    this.stopReplay();
+    const curMs = a.filmstrip.frames[this.replayFrameIdx]?.tsMs ?? 0;
+    let target = dir > 0
+      ? a.longTasks.find(lt => lt.startMs > curMs + 150)
+      : [...a.longTasks].reverse().find(lt => lt.startMs < curMs - 150);
+    if (!target) target = dir > 0 ? a.longTasks[0]! : a.longTasks[a.longTasks.length - 1]!;
+    this.setReplayFrame(this.findNearestFrameByTs(a, target.startMs));
+  }
+
+  private toggleReplayPlay(): void {
+    if (this.replayPlaying) {
+      this.stopReplay();
+      return;
+    }
+    const a = this.reports.a;
+    if (!a || a.filmstrip.frames.length <= 1) return;
+    if (this.replayFrameIdx >= a.filmstrip.frames.length - 1) {
+      this.replayFrameIdx = 0;
+    }
+    this.replayPlaying = true;
+    const btn = this.root.querySelector('#ta-rp-play');
+    if (btn) btn.textContent = 'Tạm dừng';
+    this.scheduleNextReplayFrame();
+  }
+
+  private scheduleNextReplayFrame(): void {
+    if (!this.replayPlaying) return;
+    const a = this.reports.a;
+    if (!a || this.replayFrameIdx >= a.filmstrip.frames.length - 1) {
+      this.stopReplay();
+      return;
+    }
+    const cur = a.filmstrip.frames[this.replayFrameIdx]!;
+    const next = a.filmstrip.frames[this.replayFrameIdx + 1]!;
+    const realDeltaMs = Math.max(16, Math.min(800, next.tsMs - cur.tsMs));
+    const delayMs = Math.max(20, Math.round(realDeltaMs / this.replaySpeed));
+    this.replayTimer = window.setTimeout(() => {
+      if (!this.replayPlaying) return;
+      this.setReplayFrame(this.replayFrameIdx + 1);
+      this.scheduleNextReplayFrame();
+    }, delayMs);
+  }
+
+  private stopReplay(): void {
+    if (this.replayTimer !== null) {
+      clearTimeout(this.replayTimer);
+      this.replayTimer = null;
+    }
+    this.replayPlaying = false;
+    const btn = this.root.querySelector('#ta-rp-play');
+    if (btn) btn.textContent = 'Phát';
   }
 
   private renderHotspotsTab(): void {
@@ -1152,9 +1470,11 @@ class TracePanel {
   }
 
   private resetAll(): void {
+    this.stopReplay();
     this.activeXhr.a?.abort();
     this.activeXhr.b?.abort();
     this.reports = { a: null, b: null };
+    this.sessionIds = { a: null, b: null };
     this.diff = null;
     this.setSlotStatus('a', 'Chưa chọn file.');
     this.setSlotStatus('b', 'Chưa chọn file.');

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,6 +44,50 @@ const PAGE = `<!doctype html>
 </html>`;
 
 let activeAnalyses = 0;
+
+interface StoredFrame {
+  mime: string;
+  data: Buffer;
+}
+
+class ScreenshotStore {
+  private readonly maxSessions = 4;
+  private readonly sessions = new Map<string, StoredFrame[]>();
+
+  createCollector(): { onScreenshot: (index: number, tsUs: number, base64: string) => void; commit: () => string | null } {
+    const frames: StoredFrame[] = [];
+    return {
+      onScreenshot: (index, _tsUs, base64) => {
+        const clean = base64.startsWith('data:') ? base64.slice(base64.indexOf(',') + 1) : base64;
+        const mime = clean.startsWith('iVBOR') ? 'image/png' : 'image/jpeg';
+        frames[index] = { mime, data: Buffer.from(clean, 'base64') };
+      },
+      commit: () => {
+        if (frames.length === 0) return null;
+        const id = randomUUID();
+        this.sessions.set(id, frames);
+        while (this.sessions.size > this.maxSessions) {
+          const oldest = this.sessions.keys().next().value;
+          if (oldest) this.sessions.delete(oldest);
+          else break;
+        }
+        return id;
+      },
+    };
+  }
+
+  getFrame(sessionId: string, index: number): StoredFrame | null {
+    const frames = this.sessions.get(sessionId);
+    if (!frames) return null;
+    // Touch LRU order
+    this.sessions.delete(sessionId);
+    this.sessions.set(sessionId, frames);
+    if (!Number.isInteger(index) || index < 0 || index >= frames.length) return null;
+    return frames[index] ?? null;
+  }
+}
+
+const screenshotStore = new ScreenshotStore();
 
 function sendJson(res: http.ServerResponse, data: unknown, status = 200): void {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -133,6 +178,26 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if ((req.method === 'GET' || req.method === 'HEAD') && url.pathname.startsWith('/api/sessions/')) {
+      const m = /^\/api\/sessions\/([a-f0-9-]{8,64})\/frame\/(\d+)$/.exec(url.pathname);
+      if (!m) {
+        sendJson(res, { error: 'Đường dẫn khung hình không hợp lệ.' }, 400);
+        return;
+      }
+      const frame = screenshotStore.getFrame(m[1]!, Number(m[2]));
+      if (!frame) {
+        sendJson(res, { error: 'Không tìm thấy khung hình hoặc phiên đã hết hạn.' }, 404);
+        return;
+      }
+      res.writeHead(200, {
+        'Content-Type': frame.mime,
+        'Content-Length': frame.data.length,
+        'Cache-Control': 'public, max-age=3600, immutable',
+      });
+      res.end(req.method === 'HEAD' ? undefined : frame.data);
+      return;
+    }
+
     if (req.method === 'POST' && url.pathname === '/api/analyze') {
       if (activeAnalyses >= MAX_ACTIVE_ANALYSES) {
         sendJson(res, { error: 'Đang có quá nhiều lượt phân tích chạy song song. Vui lòng chờ giây lát.' }, 429);
@@ -145,11 +210,14 @@ const server = http.createServer(async (req, res) => {
       }
       activeAnalyses++;
       try {
+        const collector = screenshotStore.createCollector();
         const opts = parseAnalyzeOptions(url.searchParams, url.searchParams.get('name') ?? undefined);
+        opts.onScreenshot = collector.onScreenshot;
         if (Number.isFinite(declared) && declared > 0) opts.fileSizeBytes = declared;
         const report = await analyzeTraceStream(boundedStream(req, MAX_UPLOAD_BYTES), opts);
+        const sessionId = collector.commit();
         const markdown = formatMarkdownReport(report);
-        sendJson(res, { report, markdown });
+        sendJson(res, { report, markdown, sessionId });
       } finally {
         activeAnalyses--;
       }
@@ -176,9 +244,13 @@ const server = http.createServer(async (req, res) => {
       if (body.filterNoise !== undefined) params.set('filterNoise', body.filterNoise ? '1' : '0');
       activeAnalyses++;
       try {
-        const report = await analyzeTraceFile(filePath, parseAnalyzeOptions(params, name));
+        const collector = screenshotStore.createCollector();
+        const opts = parseAnalyzeOptions(params, name);
+        opts.onScreenshot = collector.onScreenshot;
+        const report = await analyzeTraceFile(filePath, opts);
+        const sessionId = collector.commit();
         const markdown = formatMarkdownReport(report);
-        sendJson(res, { report, markdown });
+        sendJson(res, { report, markdown, sessionId });
       } finally {
         activeAnalyses--;
       }

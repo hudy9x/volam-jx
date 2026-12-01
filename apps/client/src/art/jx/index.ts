@@ -7,6 +7,8 @@ import { VUHON_ASSOC, VUHON_PARTS, VUHON_SHADOWS, VUHON_SHEETS, VUHON_SORT } fro
 import { KIMO_ASSOC, KIMO_PARTS, KIMO_SHEETS } from './kimo.gen';
 import { MANTLE_PARTS, MANTLE_SHEETS } from './mantles.gen';
 import { assetUrl } from '../assets';
+import { resolveLayerFrame, spriteRow } from './frame';
+export { resolveLayerFrame, spriteRow };
 
 /**
  * Original JX1 art catalog (tools/gen-assets.ts): which sheet to draw for a look / action / facing. Pure lookups,
@@ -131,12 +133,6 @@ export function drawOrder(sx: Sx, pose: Pose, dir: number, frame: number): numbe
   const [, , , , perDir, dirs] = pose.body.meta;
   const row = spriteRow(dir, dirs);
   return table?.lines[row * perDir + frame] ?? table?.dirs[row] ?? def.dirs[row] ?? def.dirs[0] ?? [];
-}
-
-/** Sprite row for one of our 8 facings (0 = south, clockwise: SW, W, NW, N, NE, E, SE). */
-export function spriteRow(dir: number, dirs: number): number {
-  if (dirs >= 8) return Math.round((dir * dirs) / 8) % dirs;
-  return Math.floor((dir * dirs) / 8);
 }
 
 // ======================= monsters / NPCs =======================

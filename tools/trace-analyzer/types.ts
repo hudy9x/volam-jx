@@ -56,6 +56,27 @@ export interface AnalyzeOptions {
   filterProfilerNoise?: boolean;
   /** Optional progress callback (bytesRead). */
   onProgress?: (bytesRead: number) => void;
+  /** Optional callback receiving sorted Screenshot base64 frames (only retained when provided). */
+  onScreenshot?: (index: number, tsUs: number, base64: string) => void;
+}
+
+export interface FilmstripFrameMeta {
+  index: number;
+  tsMs: number;
+  sec: number;
+}
+
+export interface LongTaskDetail {
+  index: number;
+  sec: number;
+  startMs: number;
+  endMs: number;
+  durMs: number;
+  decodeCount: number;
+  decodeMs: number;
+  topFunction?: string;
+  topSrcFunction?: string;
+  topStack?: string[];
 }
 
 export interface TraceMetadata {
@@ -272,6 +293,11 @@ export interface TraceReport {
   metadata: TraceMetadata;
   summary: TraceSummary;
   timeline: SecondBucket[];
+  filmstrip: {
+    count: number;
+    frames: FilmstripFrameMeta[];
+  };
+  longTasks: LongTaskDetail[];
   hotspots: {
     overall: HotspotEntry[];
     srcFunctions: HotspotEntry[];

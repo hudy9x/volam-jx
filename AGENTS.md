@@ -10,6 +10,7 @@
 - **Auto / AUTO / tự động đánh** (game hoặc bot) → [docs/auto.md](docs/auto.md).
 - **Rao bán / Mua bán / Bày bán / Sạp hàng / KNB** → [docs/rao-ban.md](docs/rao-ban.md).
 - **UI/UX tool** (`tools/`) → [docs/tools-ui-ux-guidelines.md](docs/tools-ui-ux-guidelines.md) và [tools/AGENTS.md](tools/AGENTS.md).
+- **Phân tích Chrome Performance Trace (`Trace-*.json`) / giật lag client** → đọc [.agents/skills/phaser-webgl-texture-perf/SKILL.md](.agents/skills/phaser-webgl-texture-perf/SKILL.md) và chạy sẵn `npm run trace:analyze -- <trace.json> [after.json]` (hoặc mở Web UI `npm run trace:ui` tại `:4571`, chi tiết [tools/trace-analyzer/README.md](tools/trace-analyzer/README.md)).
 
 ## 0. Đầu phiên, cách làm việc & kết thúc phiên
 
@@ -40,6 +41,7 @@ Prototype MMORPG 2D kiểu **Võ Lâm Truyền Kỳ 1 (JX1)**: **Phaser 4 + Vite
 | `npm run test:market` · `test:auto` · `test:speed` | chạy bộ test theo chủ đề (`tests/`) |
 | `npm run bots -- <kịch bản>` · `npm run bots:ui` | chạy bot / mở UI bot (`localhost:4568`, `docs/bots-guide.md`) |
 | `npm run map:manager` · `npm run boss` | Map Manager (`:4570`, tự reload) · Tool Boss (`:4567`) |
+| `npm run trace:analyze -- <a.json> [b.json]` · `npm run trace:ui` | Phân tích Chrome Trace CLI / Web UI (`:4571`, replay Screenshot) |
 | `npm run gen:assets\|skills\|ui\|sounds\|gold\|magic\|spawns\|player\|drops -w @vltk/client` | trích xuất asset & sinh `*.gen.ts` từ `JX_CLIENT` (`docs/regenerate-assets.md`) |
 | `npm run gen:maps -w @vltk/client -- <id...>` | sinh bản đồ (bỏ id = tất cả ~300 map, rất nặng) |
 

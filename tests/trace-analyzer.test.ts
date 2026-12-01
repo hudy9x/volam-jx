@@ -296,3 +296,74 @@ test('LocalTraces: rejects path traversal, symlinks, and non-Trace downloads', a
 
   await fs.rm(tmp, { recursive: true, force: true });
 });
+
+test('analyzer: extracts Screenshot filmstrip in ts order and enriches LongTaskDetail with decode & CPU stack', () => {
+  const t0 = 2_000_000;
+  const events: RawTraceEvent[] = [
+    { ph: 'M', name: 'thread_name', pid: 5, tid: 10, args: { name: 'CrRendererMain' } },
+    { ph: 'M', name: 'thread_name', pid: 5, tid: 11, args: { name: 'v8:ProfEvntProc' } },
+    // Out-of-order Screenshot events
+    { ph: 'I', name: 'Screenshot', pid: 5, tid: 10, ts: t0 + 800_000, args: { snapshot: 'AAAA' } },
+    { ph: 'I', name: 'Screenshot', pid: 5, tid: 10, ts: t0 + 200_000, args: { snapshot: 'BBBB' } },
+    // Long task 200ms with 2 Decode Image events inside
+    { ph: 'X', name: 'RunTask', pid: 5, tid: 10, ts: t0 + 300_000, dur: 200_000 },
+    { ph: 'X', name: 'Decode Image', pid: 5, tid: 10, ts: t0 + 320_000, dur: 25_000, args: { imageType: 'webp' } },
+    { ph: 'X', name: 'Decode Image', pid: 5, tid: 10, ts: t0 + 350_000, dur: 15_000, args: { imageType: 'webp' } },
+    // CPU profile sample inside that Long Task
+    { ph: 'P', name: 'Profile', pid: 5, tid: 10, id: '0x1', ts: t0, args: { data: { startTime: t0 } } },
+    {
+      ph: 'P',
+      name: 'ProfileChunk',
+      pid: 5,
+      tid: 11,
+      id: '0x1',
+      ts: t0 + 600_000,
+      args: {
+        data: {
+          cpuProfile: {
+            nodes: [
+              { id: 1, callFrame: { functionName: '(root)', scriptId: 0 } },
+              { id: 2, parent: 1, callFrame: { functionName: 'update', url: 'http://localhost:5173/src/game/WorldScene.ts', lineNumber: 10 } },
+              { id: 3, parent: 2, callFrame: { functionName: 'texImage2D', codeType: 'JS', scriptId: 0 } },
+            ],
+            samples: [3],
+          },
+          timeDeltas: [400_000],
+        },
+      },
+    },
+  ];
+
+  // Without onScreenshot: metadata count/frames present, no callback fired
+  const metaOnly = analyzeTraceEvents(events, {
+    modifications: { initialBreadcrumb: { window: { min: t0, max: t0 + 1_000_000 } } },
+  });
+  assert.equal(metaOnly.filmstrip.count, 2);
+  assert.equal(metaOnly.filmstrip.frames[0]!.tsMs, 200);
+  assert.equal(metaOnly.filmstrip.frames[1]!.tsMs, 800);
+
+  // With onScreenshot: sorted indices match ts order (BBBB first, AAAA second)
+  const captured: { index: number; tsUs: number; base64: string }[] = [];
+  const full = analyzeTraceEvents(
+    events,
+    { modifications: { initialBreadcrumb: { window: { min: t0, max: t0 + 1_000_000 } } } },
+    {
+      onScreenshot: (index, tsUs, base64) => captured.push({ index, tsUs, base64 }),
+    },
+  );
+  assert.deepEqual(
+    captured.map(c => [c.index, c.base64]),
+    [
+      [0, 'BBBB'],
+      [1, 'AAAA'],
+    ],
+  );
+  assert.equal(full.longTasks.length, 1);
+  const lt = full.longTasks[0]!;
+  assert.equal(lt.durMs, 200);
+  assert.equal(lt.decodeCount, 2);
+  assert.equal(lt.decodeMs, 40);
+  assert.equal(lt.topFunction, 'texImage2D');
+  assert.equal(lt.topSrcFunction, 'update@src/game/WorldScene.ts');
+  assert.ok(lt.topStack?.includes('texImage2D'));
+});
