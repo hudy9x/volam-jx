@@ -9,9 +9,10 @@ export function poisonFromHit(poison: HitOutcome['poison'], tb: AttrBag): HitEff
   if (!poison) return null;
   const frames = poison.frames * ((100 - Math.min(EFFECTS.poisonReduceMax, attrOf(tb, 'poisontimereduce_p'))) / 100);
   const tick = Math.max(0, poison.tick - attrOf(tb, 'poisondamagereduce_v'));
-  return tick > 0 && frames > 0
-    ? { tick, periodMs: Math.round(poison.period * FRAME_MS), totalMs: Math.round(frames * FRAME_MS) }
-    : null;
+  if (tick <= 0 || frames <= 0) return null;
+  const periodMs = Math.round(poison.period * FRAME_MS);
+  const totalMs = Math.max(periodMs, Math.round(frames * FRAME_MS));
+  return { tick, periodMs, totalMs };
 }
 
 /**

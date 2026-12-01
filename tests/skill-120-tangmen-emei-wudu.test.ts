@@ -159,9 +159,9 @@ test('Ngũ Độc Kỳ Kinh (75, Trấn phái max 30): tốc đánh ngoại côn
   assert.equal(attr1(s75, 'attackspeed_v', 31), 20);
   assert.equal(attr1(s75, 'castspeed_v', 30), 20);
   assert.equal(attr1(s75, 'castspeed_v', 31), 20);
-  // Các dòng cũ vẫn được giữ nguyên
-  assert.equal(attr1(s75, 'addpoisondamage_v', 30), 100);
-  assert.equal(attr1(s75, 'addpoisonmagic_v', 30), 100);
+  // Các dòng buff theo volam-3005
+  assert.equal(attr1(s75, 'addpoisondamage_v', 30), 201);
+  assert.equal(attr1(s75, 'addpoisonmagic_v', 30), 201);
   assert.equal(attr1(s75, 'deadlystrikeenhance_p', 30), 45);
 });
 

@@ -65,11 +65,28 @@ export const SKILL_OVERRIDES: Record<number, SkillOverride> = {
   1097: { wait: 0 },
   1098: { wait: 0 },
 
-  // Ngũ Độc: Ngũ Độc Kỳ Kinh (#75, Trấn phái max 30) — tốc độ đánh ngoại công & nội công đạt +20% ở cấp 30 (giữ nguyên các dòng khác)
+  // Ngũ Độc: cập nhật theo volam-3005 — Vạn Độc Thực Tâm (#73), Ngũ Độc Kỳ Kinh (#75, giữ tốc đánh/ra chiêu +20% ở cấp 30),
+  // và Hình Tiêu Cốt Lập (#1066, giữ P2 = 60f, P3 = 10f).
+  73: {
+    attrs: {
+      poisontimereduce_p: [[[1, -105], [20, -300], [21, -300]], [[1, 810], [20, 2160]], null],
+    },
+  },
   75: {
     attrs: {
+      addpoisondamage_v: [[[1, 5], [30, 201], [31, 221]], [[1, -1], [20, -1]], [[1, 11], [2, 11]]],
+      addpoisonmagic_v: [[[1, 5], [30, 201], [31, 221]], [[1, -1], [20, -1]], [[1, 11], [2, 11]]],
+      anti_block_rate: [[[1, 1], [30, 30], [31, 30]], [[1, -1], [2, -1]], null],
+      anti_poisonres_p: [[[1, 1], [30, 30], [31, 30]], [[1, -1], [2, -1]], null],
+      me2earthdamage_p: [[[1, 1], [30, 20], [31, 20]], [[1, -1], [2, -1]], null],
+      earth2medamage_p: [[[1, 1], [30, 20], [31, 20]], [[1, -1], [2, -1]], null],
       castspeed_v: [[[1, 1], [30, 20], [31, 20]], [[1, -1], [30, -1]], null],
       attackspeed_v: [[[1, 1], [30, 20], [31, 20]], [[1, -1], [30, -1]], null],
+    },
+  },
+  1066: {
+    attrs: {
+      poisondamage_v: [[[1, 35], [10, 350], [20, 700], [26, 910]], [[1, 60], [20, 60]], [[1, 10], [20, 10]]],
     },
   },
 

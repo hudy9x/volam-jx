@@ -157,6 +157,7 @@ export class Effects {
           if (e.miss) { this.floatText(view, 'Trượt', '#c8c8c8', 14, 0, isSelf, 'dmg'); break; }
           if (e.fatal) this.floatText(view, 'Chí tử!', '#ff3df0', 16, -22, true, 'dmg');
           const shownDmg = Math.floor(e.dmg);
+          if (shownDmg <= 0) break;
           this.floatText(
             view,
             e.crit ? `${shownDmg}!` : `${shownDmg}`,

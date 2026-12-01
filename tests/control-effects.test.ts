@@ -259,3 +259,62 @@ test('staticmagicshield_p scales by STATIC_SHIELD, caps at 100% MaxHP, and does 
   addState(w, sim, {skill: 2134, kind: 'buff', ms: 5000, by: sim.id, level: 20});
   assert.equal(sim.shieldHp, 4500);
 });
+
+test('poison still ticks at least once at poisonReduceMax=95 (Kim O 140% reduction)', async () => {
+  const {EFFECTS, hitEffects, getSkill, monsterCombat} = await import('../packages/shared/src/index.js');
+  assert.equal(EFFECTS.poisonReduceMax, 95);
+  const skill = getSkill(1066)!; // Hình Tiêu Cốt Lập: 60 frames, period 10 frames
+  const attacker = monsterCombat(150, 'moc', 0, 0, {});
+  const hit = {miss: false, dmg: 0, crit: false, fatal: false, parts: {phys: 0, cold: 0, fire: 0, light: 0}, poison: {tick: 200, frames: 60, period: 10}};
+  for (const reduce of [95, 140] as const) {
+    const target = monsterCombat(150, 'tho', 0, 0, {poisontimereduce_p: [reduce, 0, 0]});
+    const fx = hitEffects(skill, 20, attacker, target, hit, () => 0.5);
+    assert.ok(fx.poison);
+    assert.equal(fx.poison.totalMs, fx.poison.periodMs);
+    const a = new Actor(); a.hp = 5000; a.maxHp = 5000;
+    const sim = makeSim('wd', 'player', a, 'tho', 5000);
+    const w = {now: 1000, events: [], sims: new Map([['wd', sim]]), engine: {interrupt() {}}} as unknown as World;
+    applyHitEffects(w, sim, sim, fx, 1066);
+    let total = 0;
+    w.now = 1000 + fx.poison.totalMs + 10;
+    updateEffects(w, sim, (_, dmg) => { total += dmg; });
+    assert.equal(total, 200);
+  }
+});
+
+test('Wudu 75/73/1066 vs Wudang full Kim O bypasses block_rate, ticks once uncursed, and stacks under 73', async () => {
+  const {getSkill, attr, skillDamage, resolveHit, hitEffects, mergePoison, passiveBag, monsterCombat, attrOf} = await import('../packages/shared/src/index.js');
+  const s1066 = getSkill(1066)!;
+  const s73 = getSkill(73)!;
+  assert.ok(s1066 && s73);
+  const curseReduce = attr(s73, 'poisontimereduce_p', 20)?.[0] ?? 0;
+  assert.equal(curseReduce, -300);
+
+  const wuduBag = passiveBag([[75, 30]], -1);
+  assert.equal(attrOf(wuduBag, 'anti_block_rate'), 30);
+  assert.equal(attrOf(wuduBag, 'anti_poisonres_p'), 30);
+  assert.equal(attrOf(wuduBag, 'me2earthdamage_p'), 20);
+  const wudu = monsterCombat(150, 'moc', 0, 0, wuduBag);
+
+  const mkWudang = (withCurse73: boolean) => monsterCombat(150, 'tho', 75, 0, {
+    block_rate: [20, 0, 0],
+    poisontimereduce_p: [140 + (withCurse73 ? curseReduce : 0), 0, 0],
+  });
+
+  // Without #73: block_rate=20 is negated by anti_block_rate=30 even at rng=0, and 1 tick still lands.
+  const wdNoCurse = mkWudang(false);
+  const hitNoCurse = resolveHit(skillDamage(s1066, 20, 1066, wudu), {skill: s1066, level: 20, attacker: wudu, target: wdNoCurse, targetLife: 10000, pvp: true}, () => 0);
+  assert.equal(hitNoCurse.miss, false);
+  assert.ok(hitNoCurse.poison && hitNoCurse.poison.tick > 0);
+  const fxNoCurse = hitEffects(s1066, 20, wudu, wdNoCurse, hitNoCurse, () => 0);
+  assert.ok(fxNoCurse.poison && fxNoCurse.poison.totalMs === fxNoCurse.poison.periodMs);
+
+  // With #73 lv20 (-300%): net poisontimereduce_p = -160%, so poison lasts 2.6x longer (many ticks).
+  const wdCursed = mkWudang(true);
+  const hitCursed = resolveHit(skillDamage(s1066, 20, 1066, wudu), {skill: s1066, level: 20, attacker: wudu, target: wdCursed, targetLife: 10000, pvp: true}, () => 0);
+  const fxCursed = hitEffects(s1066, 20, wudu, wdCursed, hitCursed, () => 0);
+  assert.ok(fxCursed.poison);
+  assert.ok(fxCursed.poison.totalMs > fxCursed.poison.periodMs * 10);
+  const run = mergePoison(null, fxCursed.poison, 1000, true);
+  assert.equal(run.tick, Math.min(600, fxCursed.poison.tick));
+});

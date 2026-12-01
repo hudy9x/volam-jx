@@ -214,12 +214,28 @@ export function resolveHit(parts: DamageParts, ctx: HitContext, rng: () => numbe
     const fromMetal = attrOf(t.bag, 'metal2medamage_p');
     if (fromMetal > 0) dmg *= Math.max(0.2, 1 - fromMetal / 100);
   }
+  if (t.series === 'tho') {
+    const vsEarth = attrOf(a.bag, 'me2earthdamage_p');
+    if (vsEarth !== 0) dmg *= Math.max(0.1, 1 + vsEarth / 100);
+  }
+  if (a.series === 'tho') {
+    const fromEarth = attrOf(t.bag, 'earth2medamage_p');
+    if (fromEarth > 0) dmg *= Math.max(0.2, 1 - fromEarth / 100);
+  }
   if (ctx.pvp) dmg *= pvpScale;
   const sorb = Math.max(0, attrOf(t.bag, 'sorbdamage_p') + attrOf(t.bag, 'sorbdamage_yan_p') - attrOf(a.bag, 'anti_sorbdamage_yan_p'));
   if (dmg > 0 && sorb > 0) dmg = Math.max(1, dmg - sorb);
   out.dmg = dmg > 0 ? Math.max(1, Math.floor(dmg)) : 0;
   if (parts.poison && parts.poison.tick > 0) {
-    const tick = (parts.poison.tick * (100 - effectiveResist('poison', ctx))) / 100 * pvpScale;
+    let tick = (parts.poison.tick * (100 - effectiveResist('poison', ctx))) / 100 * pvpScale;
+    if (t.series === 'tho') {
+      const vsEarth = attrOf(a.bag, 'me2earthdamage_p');
+      if (vsEarth !== 0) tick *= Math.max(0.1, 1 + vsEarth / 100);
+    }
+    if (a.series === 'tho') {
+      const fromEarth = attrOf(t.bag, 'earth2medamage_p');
+      if (fromEarth > 0) tick *= Math.max(0.2, 1 - fromEarth / 100);
+    }
     if (tick > 0) out.poison = { ...parts.poison, tick: Math.max(1, Math.floor(tick)) };
   }
   return out;
