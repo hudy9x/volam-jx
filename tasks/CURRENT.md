@@ -1,3 +1,21 @@
+## 2026-12-02 · Sửa lỗi 0 sát thương độc khi giảm thời gian độc 95%, ẩn số 0 thuần độc & nâng Ngũ Độc theo `volam-3005`
+
+- **Nguyên nhân:** Khi mục tiêu mặc đủ bộ Kim Ô (tổng `poisontimereduce_p = 120–140%`, kẹp trần `95%`), thời gian độc 60 frame (`3333 ms`) bị rút còn `167 ms < 556 ms` (`periodMs`), khiến `updateEffects()` không chạy nhịp độc nào (`0 tick`). Ngoài ra `block_rate` (10–20%) và chỉ số Ngũ Độc vẫn đang ở mức SHXT cũ.
+- **Thay đổi:**
+  - `packages/shared/src/formulas/effects/poison.ts` (`poisonFromHit`) & `docs/formulas/effects.md`: giữ nguyên trần `EFFECTS.poisonReduceMax = 95`, kẹp `totalMs = Math.max(periodMs, Math.round(frames * FRAME_MS))` để luôn nhảy tối thiểu 1 nhịp độc.
+  - `packages/shared/src/formulas/damage.ts` (`resolveHit`): hỗ trợ `me2earthdamage_p` và `earth2medamage_p` cho cả sát thương trực tiếp và `parts.poison.tick`.
+  - `packages/shared/src/skills/common/skill-overrides.ts`: cập nhật theo `volam-3005` cho **Vạn Độc Thực Tâm (`#73`)** (`poisontimereduce_p` `-105% → -300%`), **Ngũ Độc Kỳ Kinh (`#75`)** (`addpoisondamage_v` / `addpoisonmagic_v` `+5 → +201`, `anti_block_rate` `+30%`, `anti_poisonres_p` `+30%`, `me2earthdamage_p` / `earth2medamage_p` `+20%`, giữ tốc đánh/ra chiêu `+20%`), và **Hình Tiêu Cốt Lập (`#1066`)** (`poisondamage_v` `35 → 700 (lv20) → 910 (lv26)`, giữ `60/10` frame).
+  - `apps/client/src/game/fx/Effects.ts`: bỏ qua vẽ số `0` nổi khi đòn thuần độc chạm mục tiêu (`shownDmg <= 0`).
+  - `tests/control-effects.test.ts`: thêm 2 test kiểm chứng 1 nhịp độc tối thiểu ở trần `95%` / `140%` và bộ `#75/#73/#1066` đánh Võ Đang full Kim Ô.
+- **Kiểm chứng:** `npm run test:effects` (**24/25 pass**; 1 lỗi có sẵn ở `tests/control-effects.test.ts:192` do `PVP.counterDamageScale` là `0.6` thay vì `0.4`, cả 2 test mới đều pass), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi). Chưa commit/push.
+
+## 2026-12-02 · Cập nhật bảng Trang bị và Thuộc tính (`CharacterWindow`)
+
+- **Thay đổi (`apps/client/src/ui/windows/character.ts`, `apps/client/src/ui/windows/character.css`):**
+  - Chuyển ô thuộc tính ngũ hành (`#ca-series`, `hệ ...`) sang bên phải ô Tên (`#ca-name`) trong `.ca-name-row`.
+  - Bỏ 3 hàng Sinh lực (`#ca-hp`), Nội lực (`#ca-mp`), Thể lực (`#ca-sta`) và thay 4 hàng cạnh chân dung bằng: `T.Gian làm chậm` (`freezetimereduce_p`, trần `EFFECTS.freezeReduceMax`), `T.Gian choáng` (`stuntimereduce_p`, trần `EFFECTS.stunReduceMax`), `T.Gian trúng độc` (`poisontimereduce_p`, trần `EFFECTS.poisonReduceMax`) và `T.Gian phục hồi` (`p.combat.hitRecover`); mở rộng cột nhãn `.ca-vit` lên `102px 1fr`.
+- **Kiểm chứng:** `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` đạt.
+
 ## 2026-12-01 · Tích hợp 4 bậc Hoàng Kim (Xích Lân, Minh Phượng, Đằng Long, Tinh Sương) & Trang Bị Lệnh / Trang Bị Thạch dùng chung
 
 - **Mục tiêu:** Chuyển toàn bộ 4 bậc trang bị Hoàng Kim từ `/Users/hudy/ws/volam-3005` sang `jx-system-online`, bổ sung **Trang Bị Lệnh** / **Trang Bị Thạch** dùng chung cho cả 7 bậc (`Vân Lộc → Tinh Sương`), giữ nguyên Lệnh/Thạch riêng từng bậc, và cập nhật menu Lệnh bài chỉ còn nút nhận **Trang Bị Thạch**.

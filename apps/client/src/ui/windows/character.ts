@@ -1,4 +1,4 @@
-import { PK_MODE_NAMES,
+import { EFFECTS, PK_MODE_NAMES, attrOf,
   ELEMENT_NAMES, SLOT_NAMES, wornActiveCount, canWear, getSkill, itemDef, portraitFaction, speedPoints, attackSpeedPct, castSpeedPct, totalSpeedPercents, resolveSpeed, seriesOf, skillDamage, tuningOf,
   type EquipSlot, type Gender, type InventoryMsg, type Item, type Potential,
 } from '@vltk/shared';
@@ -39,7 +39,11 @@ const HTML = `
   <div class="char-body">
     <div class="char-attr">
       <div class="ca-grid ca-top">
-        ${cell('Tên', 'ca-name', 'ca-name')}
+        <span class="ca-l">Tên</span>
+        <div class="ca-name-row">
+          <span class="ca-v ca-name" id="ca-name"></span>
+          <span class="ca-v green ca-series" id="ca-series" title="Thuộc tính ngũ hành"></span>
+        </div>
         ${cell('Xưng hiệu', 'ca-title', 'ca-title')}
       </div>
       <div class="ca-grid ca-pair">
@@ -49,8 +53,10 @@ const HTML = `
       <div class="ca-mid">
         <img class="ca-face" id="ca-face" alt="" />
         <div class="ca-grid ca-vit">
-          ${cell('Sinh lực', 'ca-hp', 'green')}${cell('Nội lực', 'ca-mp', 'green')}
-          ${cell('Thể lực', 'ca-sta', 'green')}${cell('Thuộc tính', 'ca-series', 'green')}
+          ${cell('T.Gian làm chậm', 'ca-red-cold', 'green')}
+          ${cell('T.Gian choáng', 'ca-red-stun', 'green')}
+          ${cell('T.Gian trúng độc', 'ca-red-poison', 'green')}
+          ${cell('T.Gian phục hồi', 'ca-hit-recover', 'green')}
         </div>
       </div>
       <div class="ca-grid ca-top">${cell('Kinh nghiệm', 'ca-exp')}${cell('Tài phú', 'ca-fortune', 'green')}</div>
@@ -105,7 +111,7 @@ const HTML = `
   </form>
 </dialog>`;
 
-/** Shown for values the prototype does not have yet (danh hiệu, danh vọng, xếp hạng, thể lực). */
+/** Shown for values the prototype does not have yet (danh hiệu, phúc duyên, danh vọng, xếp hạng). */
 const NA = '—';
 const NA_TIP = 'Chưa có trong bản thử nghiệm';
 
@@ -139,7 +145,7 @@ export class CharacterWindow {
     });
     $('char-items').addEventListener('click', () => this.ctx.toggleBag());
     $('char-close').addEventListener('click', () => dialogs.close(ID));
-    for (const id of ['ca-title', 'ca-luck', 'ca-fame', 'ca-rank', 'ca-sta']) {
+    for (const id of ['ca-title', 'ca-luck', 'ca-fame', 'ca-rank']) {
       const el = $(id);
       el.textContent = NA;
       el.title = NA_TIP;
@@ -187,10 +193,30 @@ export class CharacterWindow {
       set('ca-aspd', `${attackSpeedPct(p.combat.bag)}/${castSpeedPct(p.combat.bag)}`);
       $('ca-run').title = `Điểm chạy (nền 10% = 1 điểm). Tổng ${totals.run}% → mốc ${run.phasePercent}% · ${Math.round(run.cycleMs)} ms/vòng. Dùng Thử tốc độ để chuyển đúng chỉ số sang ?skills.`;
       $('ca-aspd').title = `Ngoại / nội công: % cộng thêm (nền 10%). Tổng ${totals.attack}/${totals.cast}% → mốc ${attack.phasePercent}/${cast.phasePercent}% · ${Math.round(attack.cycleMs)}/${Math.round(cast.cycleMs)} ms/đòn. ?skills nhập tổng %, không phải số cộng thêm.`;
+
+      const rawCold = attrOf(p.combat.bag, 'freezetimereduce_p');
+      const effCold = Math.min(EFFECTS.freezeReduceMax, rawCold);
+      set('ca-red-cold', `${Math.round(effCold)}%`);
+      $('ca-red-cold').title = `Giảm thời gian làm chậm (trần ${EFFECTS.freezeReduceMax}%). Tổng từ trang bị/bùa: ${Math.round(rawCold)}%.`;
+
+      const rawStun = attrOf(p.combat.bag, 'stuntimereduce_p');
+      const effStun = Math.min(EFFECTS.stunReduceMax, rawStun);
+      set('ca-red-stun', `${Math.round(effStun)}%`);
+      $('ca-red-stun').title = `Giảm thời gian choáng (trần ${EFFECTS.stunReduceMax}%). Tổng từ trang bị/bùa: ${Math.round(rawStun)}%.`;
+
+      const rawPoison = attrOf(p.combat.bag, 'poisontimereduce_p');
+      const effPoison = Math.min(EFFECTS.poisonReduceMax, rawPoison);
+      set('ca-red-poison', `${Math.round(effPoison)}%`);
+      $('ca-red-poison').title = `Giảm thời gian trúng độc (trần ${EFFECTS.poisonReduceMax}%). Tổng từ trang bị/bùa: ${Math.round(rawPoison)}%.`;
+
+      const hitRecover = p.combat.hitRecover;
+      set('ca-hit-recover', `${Math.round(hitRecover)}%`);
+      $('ca-hit-recover').title = `Phục hồi giảm co giật/thọ thương (nền ${EFFECTS.playerHitRecover}% + trang bị/bùa; ≥ 100% miễn co giật).`;
     }
     set('ca-res-phy', `${st.resist.phys}%`); set('ca-res-cold', `${st.resist.cold}%`); set('ca-res-light', `${st.resist.light}%`);
     set('ca-res-fire', `${st.resist.fire}%`); set('ca-res-poison', `${st.resist.poison}%`);
     set('ca-series', `hệ ${ELEMENT_NAMES[p.series]}`);
+    $('ca-series').title = 'Thuộc tính ngũ hành';
     for (const id of ['ca-add-str', 'ca-add-dex', 'ca-add-vit', 'ca-add-ene']) ($(id) as HTMLButtonElement).disabled = pr.potentialPoints <= 0;
     const potDlg = $('ca-pot-dlg') as HTMLDialogElement;
     if (potDlg.open && this.potStat) {
@@ -272,12 +298,10 @@ export class CharacterWindow {
   /** Values from the own character (called every frame by the HUD; writes only what changed, only while open). */
   update(self: ActorState | null = this.ctx.self()): void {
     if (!self || !dialogs.isOpen(ID)) return;
-    const key = `${self.name}|${self.level}|${self.hp}|${self.maxHp}|${self.mp}|${self.maxMp}|${self.pk}|${self.faction}|${self.ctl}|${self.moveScale}|${self.actionMs}`;
+    const key = `${self.name}|${self.level}|${self.pk}|${self.faction}|${self.ctl}|${self.moveScale}|${self.actionMs}`;
     if (key === this.shown) return;
     this.shown = key;
     $('ca-name').textContent = self.name;
-    $('ca-hp').textContent = `${Math.max(0, Math.round(self.hp))}/${self.maxHp}`;
-    $('ca-mp').textContent = `${Math.max(0, Math.round(self.mp))}/${self.maxMp}`;
     $('ce-pk').textContent = PK_MODE_NAMES[self.pk] ?? PK_MODE_NAMES[0];
     this.renderStats();
   }

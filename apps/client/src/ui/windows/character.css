@@ -4,6 +4,8 @@
 .char-attr { width: 310px; display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
 .ca-grid { display: grid; gap: 2px 6px; align-items: center; }
 .ca-top { grid-template-columns: 76px 1fr; }
+.ca-name-row { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center; min-width: 0; }
+.ca-series { padding: 0 8px; }
 .ca-pair { grid-template-columns: 68px 1fr 68px 1fr; }
 .ca-points { grid-template-columns: 58px 1fr 16px 58px 1fr 16px; }
 .ca-l { color: #a9d3be; white-space: nowrap; }
@@ -15,7 +17,7 @@
 .ca-v.na { color: #56645c; }
 .ca-mid { display: flex; gap: 6px; align-items: center; margin: 2px 0; }
 .ca-face { width: 72px; height: 72px; flex: none; object-fit: cover; border: 1px solid var(--teal); background: #050706; }
-.ca-vit { flex: 1; grid-template-columns: 62px 1fr; }
+.ca-vit { flex: 1; grid-template-columns: 102px 1fr; }
 .ca-plus { width: 14px; height: 14px; padding: 0; border: 1px solid var(--teal); background: #0b0d0c; color: var(--gold); font-size: 11px; line-height: 12px; }
 .ca-plus:disabled { opacity: 0.35; }
 /* worn items: slot sizes of ui3/玩家装备与人物状态_装备.ini */
