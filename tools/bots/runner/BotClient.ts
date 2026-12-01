@@ -51,6 +51,8 @@ export class BotClient {
   money = 0;
   stats: StatsMsg | null = null;
   tkState: TkStateMsg | null = null;
+  invVersion = 0;
+  tkStateVersion = 0;
   /** Skill bar: left hand + keys 1–9 (skill ids); the hào quang held by the hand slot. */
   left = BASIC_ATTACK;
   keys: (number | null)[] = Array(9).fill(null);
@@ -128,12 +130,13 @@ export class BotClient {
     room.onMessage(S2C.tradePost, () => {});
     room.onMessage(S2C.inventory, (msg: InventoryMsg) => {
       this.bag = msg.bag; this.equip = msg.equip; this.money = msg.money;
+      this.invVersion++;
       this.layoutBar();
       if (msg.pickedUp) this.announcer.pickedUp(msg.pickedUp);
     });
     room.onMessage(S2C.skills, (msg: SkillsMsg) => { this.levels = msg.levels; this.bonus = msg.bonus ?? {}; this.layoutBar(); });
     room.onMessage(S2C.stats, (msg: StatsMsg) => { this.stats = msg; });
-    room.onMessage(S2C.tkState, (msg: TkStateMsg) => { this.tkState = msg; });
+    room.onMessage(S2C.tkState, (msg: TkStateMsg) => { this.tkState = msg; this.tkStateVersion++; });
     room.onMessage(S2C.fx, (events: { t: string; id?: string }[]) => {
       for (const e of events) if (e.t === 'die' && e.id === room.sessionId) this.run.deaths++;
     });

@@ -34,6 +34,7 @@ import {
   type TkStateMsg,
 } from '@vltk/shared';
 import type { Behavior, BotClient } from './BotClient.js';
+import { planNextGoldGearAction } from './TkGoldGear.js';
 import {
   KIM_LANES_378,
   MARSHAL_SQUAD_COHESION_RADIUS,
@@ -144,6 +145,12 @@ export class TongKimBehavior implements Behavior {
   private lastOwnMarshalHp = new Map<string, number>();
   private liveTacticAll: BotTongKimTactic | null = null;
   private liveTacticByCamp: Partial<Record<TkCamp, BotTongKimTactic>> = {};
+  private enteredMapAt = 0;
+  private mapEntryInvVer = 0;
+  private mapEntryTkVer = 0;
+  private nextGearActionAt = 0;
+  private gearActionPending: { sentAt: number; invVer: number; tkVer: number; waitTk: boolean } | null = null;
+  private gearFailStreak = 0;
 
   constructor(
     private bot: BotClient,
@@ -185,6 +192,12 @@ export class TongKimBehavior implements Behavior {
     this.lastHp = -1;
     this.dmgStreakStartAt = 0;
     this.lastHpDropAt = 0;
+    this.enteredMapAt = now;
+    this.mapEntryInvVer = this.bot.invVersion;
+    this.mapEntryTkVer = this.bot.tkStateVersion;
+    this.gearActionPending = null;
+    this.gearFailStreak = 0;
+    this.nextGearActionAt = now + 400 + this.bot.rand() * 800;
     this.rollJitter();
   }
 
@@ -213,8 +226,10 @@ export class TongKimBehavior implements Behavior {
     // 2. Ở điểm báo danh (323): chờ trận mở -> tự cân bằng phe và báo danh vào 378.
     if (this.bot.mapId === TK_SIGNUP_MAP_ID) {
       this.restockPotionsInCamp(now);
+      const upgrading = this.upgradeTkGoldGear(now);
       const st = this.bot.tkState;
       if (!st || (st.phase !== 'signup' && st.phase !== 'fighting')) return;
+      if (upgrading && now - this.enteredMapAt < 15_000) return;
       if (now >= this.nextRegisterAt) {
         this.nextRegisterAt = now + 2500 + this.bot.rand() * 1000;
         const pref = this.sc.tongkim?.campPreference ?? DEFAULT_BOT_TONGKIM.campPreference;
@@ -1379,5 +1394,66 @@ export class TongKimBehavior implements Behavior {
         return;
       }
     }
+  }
+
+  private upgradeTkGoldGear(now: number): boolean {
+    if (
+      this.bot.invVersion <= this.mapEntryInvVer
+      || this.bot.tkStateVersion <= this.mapEntryTkVer
+      || !this.bot.stats
+      || !this.bot.tkState?.me
+    ) {
+      return false;
+    }
+
+    if (this.gearActionPending) {
+      const p = this.gearActionPending;
+      const invOk = this.bot.invVersion > p.invVer;
+      const tkOk = !p.waitTk || this.bot.tkStateVersion > p.tkVer;
+      if (invOk && tkOk) {
+        this.gearActionPending = null;
+        this.gearFailStreak = 0;
+      } else if (now - p.sentAt < 3000) {
+        return true;
+      } else {
+        this.gearActionPending = null;
+        this.gearFailStreak++;
+        this.nextGearActionAt = now + (this.gearFailStreak >= 3 ? 15_000 : 1500);
+        return false;
+      }
+    }
+
+    const me = this.bot.me();
+    if (!me) return false;
+
+    const action = planNextGoldGearAction({
+      faction: me.faction || this.bot.stats.faction,
+      gender: me.gender,
+      level: this.bot.stats.progress.level,
+      series: this.bot.stats.series,
+      levels: this.bot.levels,
+      equip: this.bot.equip,
+      bag: this.bot.bag,
+      tkAccum: this.bot.tkState.me.accum,
+      money: this.bot.money,
+    });
+    if (!action) return false;
+    if (now < this.nextGearActionAt) return true;
+
+    const invVer = this.bot.invVersion;
+    const tkVer = this.bot.tkStateVersion;
+    if (action.type === 'buyToken') {
+      this.bot.send(C2S.buy, { item: action.itemId, count: action.count });
+    } else if (action.type === 'craftToken') {
+      this.bot.send(C2S.vanloc, { op: 'craftToken', tier: action.tier });
+    } else if (action.type === 'exchange') {
+      this.bot.send(C2S.vanloc, { op: 'exchange', tier: action.tier, itemId: action.itemId });
+    } else {
+      this.bot.send(C2S.equip, { index: action.bagIndex, slot: action.slot });
+    }
+
+    this.gearActionPending = { sentAt: now, invVer, tkVer, waitTk: action.type === 'buyToken' };
+    this.nextGearActionAt = now + 500 + this.bot.rand() * 350;
+    return true;
   }
 }

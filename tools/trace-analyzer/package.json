@@ -1,0 +1,5 @@
+{
+  "name": "@vltk/trace-analyzer-tool",
+  "private": true,
+  "type": "module"
+}

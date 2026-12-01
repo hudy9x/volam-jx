@@ -31,3 +31,6 @@ apps/client/zip
 tools/map-creator/imports/*
 !tools/map-creator/imports/.gitkeep
 tools/map-assets
+# Local trace files for Trace Analyzer
+tools/trace-analyzer/traces/*
+!tools/trace-analyzer/traces/.gitkeep
