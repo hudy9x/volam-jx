@@ -102,6 +102,11 @@
   color: #9aa3b2;
   margin-bottom: 5px;
 }
+.vl-craft-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
 .vl-craft-box {
   padding: 14px;
   background: rgba(20, 24, 32, 0.8);

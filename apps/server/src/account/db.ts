@@ -72,6 +72,8 @@ export interface CharacterRecord {
   bot?: BotRecord;
   /** Điểm tích lũy Tống Kim (lưu bền, dùng đổi EXP / mua Quân Nhu). */
   tkAccum?: number;
+  /** Điểm Tài phú tùy chỉnh từ Lệnh bài (undefined = tính theo trang bị). */
+  fortuneOverride?: number;
   /** Phe Tống Kim gần nhất (để reset công trạng khi đổi phe). */
   tkCampLast?: 'tong' | 'kim';
 }

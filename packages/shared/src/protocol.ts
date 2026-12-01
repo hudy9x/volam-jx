@@ -227,8 +227,8 @@ export interface TeamOrderMsg { op: 'invite' | 'accept' | 'decline' | 'leave' | 
 export const MAX_TEAM = 8;
 /** Gợi ý cộng điểm (characters/suggest.ts): spend the free skill / potential points like the preview of route `route`. */
 export interface SuggestMsg { kind: 'skills' | 'potential'; route?: string }
-/** Lệnh bài option (items/token.ts): `suite` for 'gold', `faction` for 'faction'. */
-export interface TokenMsg { op: TokenOp; suite?: number; faction?: string }
+/** Lệnh bài option (items/token.ts): `suite` for 'gold', `faction` for 'faction', `fortune` for 'fortune'. */
+export interface TokenMsg { op: TokenOp; suite?: number; faction?: string; fortune?: number | null }
 /** Dev (server DEV_TOOLS on): add money until earning it exists (drops, VT7–VT9). */
 export interface DevMoneyMsg { amount: number }
 /** Dev (server DEV_TOOLS on): gain `levels` levels (exactly the exp they need). */
@@ -260,10 +260,11 @@ export interface InspectResultMsg {
 export interface EnmityMsg { targetId?: string }
 /** Theo sau (follow): targetId = session id of player to follow; empty/omitted = stop. */
 export interface FollowMsg { targetId?: string }
-/** Đổi / ghép / trùng luyện trang bị Vân Lộc / Huyền Viên / Kim Ô tại Thợ Rèn. */
+/** Đổi / ghép / trùng luyện trang bị Hoàng Kim 10 món (Vân Lộc → Tinh Sương) tại Thợ Rèn. */
 export type VanLocMsg =
   | { op: 'exchange'; itemId: string; tier?: import('./items/gold.js').GoldTier }
-  | { op: 'craftToken'; tier?: import('./items/gold.js').GoldTier }
+  | { op: 'exchangeSuite'; suite: number; tier?: import('./items/gold.js').GoldTier }
+  | { op: 'craftToken'; tier?: import('./items/gold.js').GoldTier; universal?: boolean }
   | { op: 'reforge'; bagIndex: number; tier?: import('./items/gold.js').GoldTier };
 
 export const C2S = {

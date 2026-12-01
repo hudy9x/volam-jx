@@ -452,7 +452,14 @@ export class MapRoom extends Room<{ state: MapState }> {
       if (!sim || typeof msg?.op !== 'string') return;
       if (isTkBattleMap(this.state.mapId)) { this.notify(sim, 'Không thể dùng Lệnh bài trong chiến trường Tống Kim.'); return; }
       const gender = sim.a.gender;
-      const changed = useToken(this.world, sim, msg.op, Number(msg.suite), typeof msg.faction === 'string' ? msg.faction : undefined);
+      const changed = useToken(
+        this.world,
+        sim,
+        msg.op,
+        Number(msg.suite),
+        typeof msg.faction === 'string' ? msg.faction : undefined,
+        msg.fortune === null ? null : (typeof msg.fortune === 'number' ? msg.fortune : undefined),
+      );
       if (changed) this.sendInventory(client, sim);
       if (msg.op === 'tkAccum' && sim.charId) {
         client.send(S2C.tkState, tongKim.snapshotFor(sim.charId));
@@ -835,6 +842,7 @@ export class MapRoom extends Room<{ state: MapState }> {
         lockedSkills: sim.lockedSkills?.size ? [...sim.lockedSkills] : undefined,
         money: sim.money ?? 0, knb: sim.knb ?? 0,
         expBuff: sim.expBuff && sim.expBuff.until > Date.now() ? sim.expBuff : undefined,
+        fortuneOverride: sim.fortuneOverride,
         ...(sim.progress ? {
           faction: sim.a.faction, graduated: !!sim.graduated, series: sim.progress.series, level: sim.progress.prog.level, progress: sim.progress.prog,
           progressVersion: PROGRESS_VERSION, skillExp: Object.fromEntries(sim.progress.skillExp),

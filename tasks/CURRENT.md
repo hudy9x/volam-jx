@@ -1,3 +1,34 @@
+## 2026-12-01 · Tích hợp 4 bậc Hoàng Kim (Xích Lân, Minh Phượng, Đằng Long, Tinh Sương) & Trang Bị Lệnh / Trang Bị Thạch dùng chung
+
+- **Mục tiêu:** Chuyển toàn bộ 4 bậc trang bị Hoàng Kim từ `/Users/hudy/ws/volam-3005` sang `jx-system-online`, bổ sung **Trang Bị Lệnh** / **Trang Bị Thạch** dùng chung cho cả 7 bậc (`Vân Lộc → Tinh Sương`), giữ nguyên Lệnh/Thạch riêng từng bậc, và cập nhật menu Lệnh bài chỉ còn nút nhận **Trang Bị Thạch**.
+- **Thay đổi:**
+  - **Generator & Assets:**
+    - Thêm `apps/client/tools/gen-high-gold.ts` (`npm run gen:high-gold -w @vltk/client`): sinh `packages/shared/src/items/{xichlan,minhphuong,danglong,tinhsuong}.gen.ts` (mỗi bậc 290 món / 29 bộ / 13 môn phái gồm cả Hoa Sơn, Vũ Hồn, Tiêu Dao; `needToActive: [4, 7]`) và trích xuất 189 icon `.webp` lossless vào `apps/client/public/assets/items/`.
+    - Thêm `apps/client/tools/gen-high-gold-sprites.ts` (`npm run gen:high-gold-sprites -w @vltk/client`): trích xuất 9.000 spritesheet ngoại hình mặc nhân vật (mũ, áo, vũ khí) vào `apps/client/public/assets/char/{man,woman}/`, sinh `apps/client/src/art/jx/high-gold.gen.ts` và nối overlay vào `apps/client/src/art/jx/index.ts`.
+  - **Shared (`packages/shared`):**
+    - Mở rộng `GoldTier` trong `packages/shared/src/items/gold.ts` (`vanloc | huyenvien | kimo | xichlan | minhphuong | danglong | tinhsuong`).
+    - Cập nhật `packages/shared/src/items/vanloc.ts`, `items.ts`, `index.ts`, `packages/shared/src/bosses/types.ts`, `packages/shared/src/protocol.ts`, `packages/shared/src/items/token.ts`: thêm `TRANGBI_LENH_ID` (`trangbi-lenh`), `TRANGBI_THACH_ID` (`trangbi-thach`), `UNIVERSAL_GOLD_CRAFT`, Lệnh/Thạch riêng của 4 bậc mới (`maxStack: 500`), đăng ký vào Quân Nhu Quan (`tongkim`), `GOLDEN_BOSS_SPECIAL_ITEMS`, `VanLocMsg.universal`, và `TokenOp` `'trangbiThach'` (`TOKEN.trangbiThachQty = 100`).
+  - **Server (`apps/server`):**
+    - `apps/server/src/world/vanloc.ts` (`handleVanLoc`): hỗ trợ ghép `Trang Bị Lệnh` từ `10 Trang Bị Thạch` (`universal: true`), đổi trang bị của bất kỳ bậc nào bằng Lệnh riêng hoặc `Trang Bị Lệnh`, và trùng luyện bằng Thạch riêng (trừ trước) hoặc `Trang Bị Thạch`.
+    - `apps/server/src/world/token.ts` (`useToken`): thêm `case 'trangbiThach'` cấp `100 × Trang Bị Lệnh` và `100 × Trang Bị Thạch`.
+  - **Client UI (`apps/client`):**
+    - `apps/client/src/ui/windows/{vanloc.ts,vanloc.css}`: hiển thị đủ 7 bậc trên thanh chọn, hiển thị số lượng `Trang Bị Lệnh` / `Trang Bị Thạch`, thêm khối **Ghép Trang Bị Lệnh (Dùng chung mọi bậc)** trong tab Ghép Lệnh, và bật nút đổi/trùng luyện khi đủ tổng tài nguyên riêng + dùng chung.
+    - `apps/client/src/ui/windows/{token.ts,token.css}`: bỏ 3 nút `vanlocMaterials`, `huyenvienMaterials`, `kimoMaterials`; thêm nút **Nhận Trang Bị Lệnh & Thạch** (`trangbiThach`: `100` Lệnh + `100` Thạch) và nút **Chỉnh sửa điểm Tài phú** (`fortune`: nhập số tùy ý 0–10.000.000, mốc nhanh 10k–500k hoặc trả về mặc định); cập nhật nhãn màu cho 4 bậc mới.
+  - **Tài phú tùy chỉnh (`fortuneOverride`):**
+    - `packages/shared/src/formulas/fortune.ts` (`isMantleActive`), `packages/shared/src/items/token.ts` (`TokenOp 'fortune'`, `TOKEN.fortuneMax`), `packages/shared/src/protocol.ts` (`TokenMsg.fortune`).
+    - `apps/server/src/{account/db.ts,net/MapRoom.ts,world/entity.ts,world/players.ts,world/progress.ts,world/token.ts}`: lưu bền `fortuneOverride` theo nhân vật, áp dụng trực tiếp vào `sim.fortune` và điều kiện kích hoạt Phi phong (`isMantleActive`), đồng bộ ngay qua `progress`.
+  - **Trùng luyện Hoàng Kim (`MAX_GOLD_QUALITY = 10` & hiển thị `+gq`):**
+    - `packages/shared/src/items/gold.ts` (`MAX_GOLD_QUALITY = 10`), `packages/shared/src/items/describe.ts` (`itemDisplayName`, `describeItem`): tự động gắn `+1`..`+10` ở cuối tên trang bị Hoàng Kim có `gq > 0` trên mọi tooltip.
+    - `apps/server/src/world/vanloc.ts` (`handleVanLoc`): chặn trùng luyện khi `(cur.gq ?? 0) >= MAX_GOLD_QUALITY` (không trừ Thạch/lượng, giữ nguyên `+10`).
+    - `apps/client/src/ui/windows/vanloc.ts` (`renderReforge`): hiển thị tên kèm `+gq`, nhãn `Trùng luyện: +gq/10` và khóa nút (`Đã đạt tối đa (+10)`) khi đã max.
+  - **Nhận cả bộ Hoàng Kim tại Thợ Rèn (`exchangeSuite`):**
+    - `packages/shared/src/protocol.ts` (`VanLocMsg`): thêm `op: 'exchangeSuite'`.
+    - `apps/server/src/world/vanloc.ts` (`handleVanLoc`): đổi cả bộ 10 món trong 1 lệnh, ưu tiên trừ Lệnh riêng trước rồi bù bằng `Trang Bị Lệnh`, kiểm tra atomic đủ chỗ cho cả 10 món mới trừ lệnh và thêm vào túi.
+    - `apps/client/src/ui/windows/vanloc.ts` (`renderExchange`): thêm nút **Nhận cả bộ (10 Lệnh)** ngay cạnh selectbox chọn bộ trang bị.
+- **Kiểm chứng (`tests/high-gold-tiers.test.ts`, `tests/token-fortune.test.ts`):**
+  - `node --import tsx --test tests/high-gold-tiers.test.ts tests/vanloc.test.ts tests/huyenvien-kimo.test.ts` (**21/21 pass**); `tests/token-fortune.test.ts`, `tests/bot-tk-gold-gear.test.ts`, `tests/sprite-packed-dirs.test.ts` đều pass trước đó.
+  - `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` đạt. Đã commit trên `main`, chưa push.
+
 ## 2026-12-01 · Sửa lỗi vũ khí Kim Ô / Vũ Hồn / ngựa quay tròn do SPR `directions = 1` chứa 8 hướng
 
 - **Nguyên nhân:** Một số file `.spr` nguồn (43 sheet `KIMO_SHEETS` gồm Kim Ô Long Huyết Trượng `ma_rw_038_*`/`fm_rw_037_*`, 128 sheet `VUHON_SHEETS` `ma_lw_162_*`, và 3 sheet ngựa `JX_SHEETS` `ma_h*_017_rd02`) ghi `directions = 1` trong header nhưng đóng gói đủ 8 hướng nối tiếp nhau, khiến `PaperDoll.place()` nội suy qua cả 8 hướng trong 1 chu kỳ animation.

@@ -12,7 +12,7 @@ import type { Gender } from '../characters/factions.js';
 export { TOKEN_ITEM, TOKEN_ITEM_ID, TOWN_PORTAL_ITEM, TOWN_PORTAL_ID } from './books.js';
 
 /** Options; 'faction' / 'gender' reset potential + skill points to their defaults, keep items and level (USER 2026-11-12). */
-export type TokenOp = 'level' | 'exp' | 'skills' | 'money' | 'gold' | 'vanlocMaterials' | 'huyenvienMaterials' | 'kimoMaterials' | 'faction' | 'gender' | 'washPotential' | 'washSkills' | 'ring' | 'graduate' | 'tkAccum' | 'horse150' | 'potionMax';
+export type TokenOp = 'level' | 'exp' | 'skills' | 'money' | 'gold' | 'trangbiThach' | 'vanlocMaterials' | 'huyenvienMaterials' | 'kimoMaterials' | 'faction' | 'gender' | 'washPotential' | 'washSkills' | 'ring' | 'graduate' | 'tkAccum' | 'fortune' | 'horse150' | 'potionMax';
 
 export const TOKEN = {
   /** "Thăng cấp 150". */
@@ -24,6 +24,8 @@ export const TOKEN = {
   money: 100_000_000,
   /** "Nhận 100000 điểm tích lũy". */
   tkAccum: 100_000,
+  /** Giới hạn điểm Tài phú tùy chỉnh từ Lệnh bài. */
+  fortuneMax: 10_000_000,
   /** Skill tiers "Học kĩ năng 90, 120, 150". */
   tiers: [90, 120, 150] as const,
   /** Ngựa 150 ngẫu nhiên: Bôn Tiêu, Phiên Vũ, Dương Sa. */
@@ -31,7 +33,10 @@ export const TOKEN = {
   /** Ngũ Hoa Ngọc Lộ Hoàn tối đa 60 lọ. */
   potionId: 'potion-2-5',
   potionMax: 60,
-  /** Nguyên liệu Vân Lộc / Huyền Viên / Kim Ô nhận từ Lệnh bài. */
+  /** Trang Bị Lệnh & Trang Bị Thạch nhận từ Lệnh bài (dùng chung cho mọi bậc Hoàng Kim). */
+  trangbiLenhQty: 100,
+  trangbiThachQty: 100,
+  /** Nguyên liệu Vân Lộc / Huyền Viên / Kim Ô nhận từ Lệnh bài (tương thích ngược). */
   vanlocLenhQty: 100,
   vanlocThachQty: 100,
   huyenvienLenhQty: 100,

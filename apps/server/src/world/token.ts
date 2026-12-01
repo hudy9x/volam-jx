@@ -1,5 +1,5 @@
 import {
-  CAMP_NAMES, CANKHON_RING_ID, FACTIONS, GOLD_TIER_CONFIG, ITEMS, LEVEL, MAX_BAG_POTIONS, MAX_MONEY, TOKEN, TOKEN_ITEM, TOKEN_ITEM_ID, TOWN_PORTAL_ID, addToBag, bagPotionCount, campOf, createGold, createItem, expToNext, factionAllowsGender, factionSuites, findPlace, getSkill,
+  CAMP_NAMES, CANKHON_RING_ID, FACTIONS, GOLD_TIER_CONFIG, ITEMS, LEVEL, MAX_BAG_POTIONS, MAX_MONEY, TOKEN, TOKEN_ITEM, TOKEN_ITEM_ID, TOWN_PORTAL_ID, TRANGBI_LENH_ID, TRANGBI_THACH_ID, addToBag, bagPotionCount, campOf, createGold, createItem, expToNext, factionAllowsGender, factionSuites, findPlace, getSkill,
   learnTiers, levelCap, pointsAtLevel, roomFor, type Element, type GoldTier, type Item, type TokenOp,
 } from '@vltk/shared';
 import { db } from '../account/db.js';
@@ -23,7 +23,14 @@ export function ensureToken(sim: Sim): boolean {
 }
 
 /** One option of the lệnh bài menu (the character must carry it). Returns true when the inventory changed. */
-export function useToken(w: World, sim: Sim, op: TokenOp, suite?: number, faction?: string): boolean {
+export function useToken(
+  w: World,
+  sim: Sim,
+  op: TokenOp,
+  suite?: number,
+  faction?: string,
+  fortune?: number | null,
+): boolean {
   if (sim.dead || !sim.progress) return false;
   if (!sim.bag?.some(it => it?.def === TOKEN_ITEM_ID)) { w.hooks.notify(sim, 'Không có Lệnh bài trong hành trang.'); return false; }
   const p = sim.progress.prog;
@@ -58,8 +65,26 @@ export function useToken(w: World, sim: Sim, op: TokenOp, suite?: number, factio
       w.hooks.notify(sim, `Nhận được ${TOKEN.tkAccum.toLocaleString('vi-VN')} điểm tích lũy Tống Kim (hiện có ${next.toLocaleString('vi-VN')}).`);
       return false;
     }
+    case 'fortune': {
+      if (fortune === null || fortune === undefined || (typeof fortune === 'number' && fortune < 0)) {
+        sim.fortuneOverride = undefined;
+        refreshStats(sim);
+        w.hooks.progress(sim);
+        w.hooks.notify(sim, `Đã trả Tài phú về mặc định theo trang bị (hiện tại: ${(sim.fortune ?? 0).toLocaleString('vi-VN')}).`);
+        return false;
+      }
+      if (!Number.isFinite(fortune)) return false;
+      const next = Math.max(0, Math.min(TOKEN.fortuneMax, Math.floor(fortune)));
+      sim.fortuneOverride = next;
+      refreshStats(sim);
+      w.hooks.progress(sim);
+      w.hooks.notify(sim, `Đã đặt điểm Tài phú thành ${next.toLocaleString('vi-VN')}.`);
+      return false;
+    }
     case 'gold':
       return giveSuite(w, sim, Number(suite));
+    case 'trangbiThach':
+      return giveTrangBiMaterials(w, sim, TOKEN.trangbiLenhQty, TOKEN.trangbiThachQty);
     case 'vanlocMaterials':
       return giveTierMaterials(w, sim, 'vanloc', TOKEN.vanlocLenhQty, TOKEN.vanlocThachQty);
     case 'huyenvienMaterials':
@@ -109,6 +134,26 @@ export function useToken(w: World, sim: Sim, op: TokenOp, suite?: number, factio
       return toggleGraduate(w, sim);
   }
   return false;
+}
+
+/** Cấp Trang Bị Lệnh & Trang Bị Thạch (dùng chung cho mọi bậc Hoàng Kim) vào hành trang. */
+function giveTrangBiMaterials(w: World, sim: Sim, lenhQty: number, thachQty: number): boolean {
+  const lenhDef = ITEMS[TRANGBI_LENH_ID];
+  const thachDef = ITEMS[TRANGBI_THACH_ID];
+  if (!lenhDef || !thachDef) return false;
+  const copy = sim.bag!.map(it => (it ? { ...it } : null));
+  const lenhItem = createItem(lenhDef, newItemUid());
+  lenhItem.qty = lenhQty;
+  const thachItem = createItem(thachDef, newItemUid());
+  thachItem.qty = thachQty;
+  if (!addToBag(copy, lenhItem) || !addToBag(copy, thachItem)) {
+    w.hooks.notify(sim, 'Hành trang không đủ chỗ.');
+    return false;
+  }
+  addToBag(sim.bag!, { ...lenhItem, uid: newItemUid() });
+  addToBag(sim.bag!, { ...thachItem, uid: newItemUid() });
+  w.hooks.notify(sim, `Nhận được ${lenhQty} × ${lenhDef.name} và ${thachQty} × ${thachDef.name}.`);
+  return true;
 }
 
 /** Cấp Lệnh & Bảo Thạch của bậc Hoàng Kim tương ứng vào hành trang. */

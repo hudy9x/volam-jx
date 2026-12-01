@@ -36,6 +36,8 @@ export interface PlayerRecord {
   expBuff?: { until: number; tier: 'normal' | 'special' };
   /** Hệ (missing on old records: the faction's), progress, its format version, practice exp of skills. */
   series?: Element; progress?: Partial<Progress>; progressVersion?: number; skillExp?: Record<string, number>;
+  /** Điểm Tài phú tùy chỉnh từ Lệnh bài. */
+  fortuneOverride?: number;
 }
 
 /** A locked target with a `reach` (auto-fight) may step this far out of it before we walk after it again (no stutter). */
@@ -82,6 +84,9 @@ export function addPlayer(w: World, sessionId: string, char: PlayerRecord): Sim 
   const money = Number(char.money ?? START_MONEY);
   sim.money = Number.isFinite(money) ? Math.max(0, Math.min(MAX_MONEY, Math.floor(money))) : START_MONEY;
   sim.expBuff = char.expBuff && char.expBuff.until > Date.now() ? { ...char.expBuff } : undefined;
+  sim.fortuneOverride = typeof char.fortuneOverride === 'number' && Number.isFinite(char.fortuneOverride) && char.fortuneOverride >= 0
+    ? Math.floor(char.fortuneOverride)
+    : undefined;
   sim.equip = char.equip ? restoreEquipment(char.equip) : outfitItems(starterEquipment(faction, char.gender));
   // Older builds kept the horse outside the equipment.
   const legacy = char.horse ? (HORSES[char.horse] ? char.horse : LEGACY_HORSES[char.horse]) : undefined;

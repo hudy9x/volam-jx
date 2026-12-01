@@ -165,6 +165,7 @@ test('Server handleVanLoc: ghép Vân Lộc Lệnh, đổi trang bị Vân Lộc
   assert.ok(vlIdx >= 0);
 
   // 3. Trùng luyện 3 Vân Lộc Thạch + 10 vạn -> vẫn giữ uid, trừ đá và tiền
+  bag[vlIdx]!.gq = 5;
   const oldUid = bag[vlIdx]!.uid;
   assert.equal(handleVanLoc(w, sim, { op: 'reforge', bagIndex: vlIdx }), true);
   assert.equal(bag[vlIdx]!.uid, oldUid);
@@ -172,6 +173,7 @@ test('Server handleVanLoc: ghép Vân Lộc Lệnh, đổi trang bị Vân Lộc
   assert.equal(sim.money, 500_000 - VANLOC_CRAFT.craftMoney - VANLOC_CRAFT.reforgeMoney);
 
   // 4. Thiếu đá (còn 2 < 3) -> từ chối
+  bag[vlIdx]!.gq = 5;
   assert.equal(handleVanLoc(w, sim, { op: 'reforge', bagIndex: vlIdx }), false);
   assert.ok(notices.some(n => n.includes('Cần 3 Vân Lộc Thạch')));
 });

@@ -99,8 +99,60 @@
   background: rgba(255, 140, 80, 0.15);
   color: #ffb185;
 }
+#token-dlg .token-tag.xichlan {
+  border-color: rgba(255, 96, 96, 0.55);
+  background: rgba(255, 96, 96, 0.15);
+  color: #ff9c9c;
+}
+#token-dlg .token-tag.minhphuong {
+  border-color: rgba(210, 130, 255, 0.55);
+  background: rgba(210, 130, 255, 0.15);
+  color: #e3b2ff;
+}
+#token-dlg .token-tag.danglong {
+  border-color: rgba(96, 224, 180, 0.55);
+  background: rgba(96, 224, 180, 0.15);
+  color: #9af3d4;
+}
+#token-dlg .token-tag.tinhsuong {
+  border-color: rgba(130, 220, 255, 0.6);
+  background: rgba(130, 220, 255, 0.16);
+  color: #b2ebff;
+}
 #token-dlg #token-sub-list { max-height: min(58vh, 380px); overflow-y: auto; padding-right: 2px; }
 #token-dlg #token-back { align-self: flex-start; min-height: 32px; padding: 0 12px; }
+#token-dlg .token-fortune-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px 2px;
+}
+#token-dlg .token-fortune-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+#token-dlg .token-fortune-input {
+  flex: 1 1 160px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 4px 10px;
+  background: #0d1311;
+  color: var(--gold);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 700;
+}
+#token-dlg .token-fortune-row .btn,
+#token-dlg .token-fortune-presets .btn {
+  min-height: 36px;
+}
+#token-dlg .token-fortune-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
 @media (max-width: 520px) {
   #token-dlg .token-grid { grid-template-columns: 1fr; }
 }

@@ -101,6 +101,8 @@ export interface Sim {
   stats?: CharacterStats;
   /** Tài phú Binh giáp hiện tại tính từ trang bị đang mặc (formulas/fortune.ts). */
   fortune?: number;
+  /** Điểm Tài phú tùy chỉnh từ Lệnh bài (undefined = tính theo trang bị). */
+  fortuneOverride?: number;
   sessionId?: string;
   /** Hành trang (BAG_SIZE slots) and worn items; server-authoritative, sent to the owner only. */
   bag?: Bag;

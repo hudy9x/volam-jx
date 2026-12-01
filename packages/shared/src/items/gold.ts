@@ -9,7 +9,7 @@ import type { GoldData } from './gold.gen.js';
 import type { MagicLine } from './magic.js';
 
 /** Bậc trang bị Hoàng Kim 10 món mở rộng. */
-export type GoldTier = 'vanloc' | 'huyenvien' | 'kimo';
+export type GoldTier = 'vanloc' | 'huyenvien' | 'kimo' | 'xichlan' | 'minhphuong' | 'danglong' | 'tinhsuong';
 
 /** Extended hoàng kim set metadata supporting 10-piece sets and ExpandMagic1/2 activation. */
 export interface GoldDataExt extends GoldData {
@@ -18,6 +18,9 @@ export interface GoldDataExt extends GoldData {
   needToActive?: [number, number];
   expand?: [string, number[], number[]][];
 }
+
+/** Mức phẩm chất / trùng luyện tối đa của trang bị Hoàng Kim (0..10). */
+export const MAX_GOLD_QUALITY = 10;
 
 /** Pieces of a standard HKMP set. */
 export const SUITE_SIZE = 5;

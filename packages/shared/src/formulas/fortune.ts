@@ -98,12 +98,13 @@ export function fortuneRequirement(def: ItemDef | undefined): number {
 }
 
 /** Whether the worn mantle currently meets its Tài phú Binh giáp requirement. */
-export function isMantleActive(equip: Equipment, charSeries = -1): boolean {
+export function isMantleActive(equip: Equipment, charSeries = -1, fortuneOverride?: number): boolean {
   const m = equip.mantle;
   if (!m) return false;
   const def = itemDef(m);
   if (!def) return false;
   const req = fortuneRequirement(def);
   if (req <= 0) return true;
+  if (fortuneOverride !== undefined && Number.isFinite(fortuneOverride)) return fortuneOverride >= req;
   return equipmentFortune(equip, charSeries) >= req;
 }

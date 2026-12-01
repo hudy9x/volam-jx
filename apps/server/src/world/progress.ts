@@ -61,7 +61,13 @@ export function restoreProgress(stored: Partial<Progress> | undefined, fresh: bo
  * USER: blue pieces and hoàng kim môn phái (TB11) only — their magic lines: prefixes always, hidden lines when activated
  * (items/magic.ts activeHidden: ngũ hành tương sinh of the activating slots and of the character).
  */
-export function equipmentBag(equip: Equipment, charSeries = -1, mounted = true, weaponType = weaponTypeOf(itemDef(equip.weapon))): AttrBag {
+export function equipmentBag(
+  equip: Equipment,
+  charSeries = -1,
+  mounted = true,
+  weaponType = weaponTypeOf(itemDef(equip.weapon)),
+  fortuneOverride?: number,
+): AttrBag {
   const bag: AttrBag = {};
   for (const [slot, item] of Object.entries(equip) as [EquipSlot, Item | undefined][]) {
     const def = itemDef(item);
@@ -69,7 +75,7 @@ export function equipmentBag(equip: Equipment, charSeries = -1, mounted = true, 
     // The horse (its tốc độ chạy fastwalkrun_p…) counts only while riding it (USER 2026-11-13).
     if (slot === 'horse' && !mounted) continue;
     // Phi phong chỉ có hiệu lực khi nhân vật đang đủ mốc Tài phú Binh giáp (chống tài phú ảo).
-    if (slot === 'mantle' && !isMantleActive(equip, charSeries)) continue;
+    if (slot === 'mantle' && !isMantleActive(equip, charSeries, fortuneOverride)) continue;
     for (const [name] of def.base) {
       if (name === 'weapondamagemin_v' || name === 'weapondamagemax_v' || name === 'durability_v') continue;
       addAttr(bag, name, baseValue(def, item, name) ?? 0);
@@ -108,9 +114,9 @@ export function refreshStats(sim: Sim, fresh = false): void {
   const visuals = passiveVisualSkills(levels);
   if (visuals.join() !== [...sim.a.passiveFx].join()) sim.a.passiveFx.splice(0, sim.a.passiveFx.length, ...visuals);
   const seriesIdx = seriesOf(pp.series);
-  sim.fortune = equipmentFortune(equip, seriesIdx);
-  sim.a.mantle = isMantleActive(equip, seriesIdx) ? lookOf(equip).mantle : -1;
-  const rawBag = mergeBag(mergeBag(equipmentBag(equip, seriesIdx, sim.a.mounted, wtype), passiveBag(levels, wtype)), stateBag(sim.states, wtype));
+  sim.fortune = sim.fortuneOverride !== undefined ? sim.fortuneOverride : equipmentFortune(equip, seriesIdx);
+  sim.a.mantle = isMantleActive(equip, seriesIdx, sim.fortuneOverride) ? lookOf(equip).mantle : -1;
+  const rawBag = mergeBag(mergeBag(equipmentBag(equip, seriesIdx, sim.a.mounted, wtype, sim.fortuneOverride), passiveBag(levels, wtype)), stateBag(sim.states, wtype));
   // Tống Kim rank buff (SHXT skill 661): lifemax_p = 10 + 10*rank, allres_p = 5*(rank - 1).
   const bag = sim.a.battleCamp && sim.a.battleRank > 0
     ? mergeBag(rawBag, {

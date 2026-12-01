@@ -99,6 +99,15 @@ function potionLines(def: ItemDef): TipLine[] {
   return out;
 }
 
+/** Tên hiển thị của trang bị: kèm hậu tố `+1`..`+10` ở cuối cho đồ Hoàng Kim đã có cấp trùng luyện. */
+export function itemDisplayName(def: ItemDef, item?: Item): string {
+  const gq = item?.gq;
+  if (typeof gq === 'number' && gq > 0 && (def.gold || item?.q === QUALITY.gold)) {
+    return `${def.name} +${gq}`;
+  }
+  return def.name;
+}
+
 /** Tooltip of a piece (`item`) or of a bare table row (shops: min ~ max of rolled values). */
 export function describeItem(def: ItemDef, item?: Item, viewer?: ItemViewer, ctx: ItemTipContext = {}): ItemTooltip {
   const q = item?.q ?? (def.fixedMagic ? QUALITY.gold : 0);
@@ -173,7 +182,7 @@ export function describeItem(def: ItemDef, item?: Item, viewer?: ItemViewer, ctx
     { text: SERIES_NAMES[s], color: SERIES_COLORS[s] ?? TIP_COLORS.text },
   ]] : [];
   return {
-    name: [{ text: def.name, color: QUALITY_COLORS[q] }], sub, series, base, magic, req,
+    name: [{ text: itemDisplayName(def, item), color: QUALITY_COLORS[q] }], sub, series, base, magic, req,
     desc: def.desc ? richText(def.desc, TIP_COLORS.desc) : [], price: def.price, suite,
   };
 }

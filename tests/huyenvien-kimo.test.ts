@@ -130,6 +130,7 @@ test('Server handleVanLoc hỗ trợ ghép Lệnh, đổi trang bị và trùng 
     assert.equal(handleVanLoc(w, sim, { op: 'reforge', bagIndex: pieceIdx, tier: otherTier }), false);
 
     // 4. Trùng luyện đúng tier (3 Thạch + reforgeMoney) -> giữ uid, trừ đá & tiền
+    bag[pieceIdx]!.gq = 5;
     const oldUid = bag[pieceIdx]!.uid;
     assert.equal(handleVanLoc(w, sim, { op: 'reforge', bagIndex: pieceIdx, tier }), true);
     assert.equal(bag[pieceIdx]!.uid, oldUid);
@@ -137,6 +138,7 @@ test('Server handleVanLoc hỗ trợ ghép Lệnh, đổi trang bị và trùng 
     assert.equal(sim.money, startMoney - craft.craftMoney - craft.reforgeMoney);
 
     // 5. Thiếu đá (còn 2 < 3) -> từ chối
+    bag[pieceIdx]!.gq = 5;
     assert.equal(handleVanLoc(w, sim, { op: 'reforge', bagIndex: pieceIdx, tier }), false);
     assert.ok(notices.some(n => n.includes(`Cần 3 ${GOLD_TIER_CONFIG[tier].stoneName}`)));
   }

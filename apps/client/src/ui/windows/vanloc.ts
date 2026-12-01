@@ -3,9 +3,14 @@ import {
   GOLD_TIERS,
   GOLD_TIER_CONFIG,
   KIND_NAMES,
+  MAX_GOLD_QUALITY,
+  TRANGBI_LENH_ID,
+  TRANGBI_THACH_ID,
+  UNIVERSAL_GOLD_CRAFT,
   goldTierOf,
   goldTierSuites,
   itemDef,
+  itemDisplayName,
   itemQty,
   moneyText,
   type GoldTier,
@@ -100,20 +105,24 @@ export class VanLocWindow {
     const cfg = GOLD_TIER_CONFIG[this.tier];
     const inv = inventory.get();
     const tokens = countBag(inv.bag, cfg.tokenId);
+    const universalTokens = countBag(inv.bag, TRANGBI_LENH_ID);
     const stones = countBag(inv.bag, cfg.stoneId);
+    const universalStones = countBag(inv.bag, TRANGBI_THACH_ID);
 
     $('vl-tab-exchange').textContent = `Đổi ${cfg.label} (1 Lệnh)`;
-    $('vl-tab-craft').textContent = `Ghép ${cfg.tokenName}`;
+    $('vl-tab-craft').textContent = 'Ghép Lệnh';
     $('vl-tab-reforge').textContent = `Trùng Luyện (${cfg.reforgeStones} Thạch)`;
 
     $('vl-res').innerHTML = `
       <span class="vl-res-item">${cfg.tokenName}: <strong>${tokens}</strong></span>
+      <span class="vl-res-item">Trang Bị Lệnh: <strong>${universalTokens}</strong></span>
       <span class="vl-res-item">${cfg.stoneName}: <strong>${stones}</strong></span>
+      <span class="vl-res-item">Trang Bị Thạch: <strong>${universalStones}</strong></span>
       <span class="vl-res-item">Ngân lượng: <strong>${moneyText(inv.money)}</strong> lượng</span>
     `;
-    if (this.tab === 'exchange') this.renderExchange(tokens);
-    else if (this.tab === 'craft') this.renderCraft(stones, inv.money);
-    else this.renderReforge(stones, inv.money, inv.bag);
+    if (this.tab === 'exchange') this.renderExchange(tokens + universalTokens);
+    else if (this.tab === 'craft') this.renderCraft(stones, universalStones, inv.money);
+    else this.renderReforge(stones + universalStones, inv.money, inv.bag);
   }
 
   private renderExchange(tokens: number): void {
@@ -156,7 +165,18 @@ export class VanLocWindow {
       this.render();
     });
 
-    filters.append(fSel, sSel);
+    const needSuiteTokens = current?.pieces.length ?? 0;
+    const suiteBtn = document.createElement('button');
+    suiteBtn.type = 'button';
+    suiteBtn.className = 'btn sm vl-btn';
+    suiteBtn.textContent = needSuiteTokens > 0 ? `Nhận cả bộ (${needSuiteTokens} Lệnh)` : 'Nhận cả bộ';
+    suiteBtn.disabled = !current || needSuiteTokens <= 0 || tokens < needSuiteTokens;
+    suiteBtn.addEventListener('click', () => {
+      if (!current) return;
+      this.ctx.actions()?.vanloc({ op: 'exchangeSuite', suite: current.suite, tier: this.tier });
+    });
+
+    filters.append(fSel, sSel, suiteBtn);
 
     const grid = document.createElement('div');
     grid.className = 'vl-grid';
@@ -199,8 +219,26 @@ export class VanLocWindow {
     body.replaceChildren(filters, grid);
   }
 
-  private renderCraft(stones: number, money: number): void {
+  private renderCraft(stones: number, universalStones: number, money: number): void {
     const cfg = GOLD_TIER_CONFIG[this.tier];
+    const stack = document.createElement('div');
+    stack.className = 'vl-craft-stack';
+
+    const uniCan = universalStones >= UNIVERSAL_GOLD_CRAFT.stonesPerToken && money >= UNIVERSAL_GOLD_CRAFT.craftMoney;
+    const uniBox = document.createElement('div');
+    uniBox.className = 'vl-craft-box';
+    uniBox.innerHTML = `
+      <div><strong>Ghép Trang Bị Lệnh (Dùng chung mọi bậc)</strong></div>
+      <div class="muted">Nguyên liệu: <strong>${UNIVERSAL_GOLD_CRAFT.stonesPerToken} Trang Bị Thạch</strong> + <strong>${moneyText(UNIVERSAL_GOLD_CRAFT.craftMoney)} lượng</strong> → <strong>1 Trang Bị Lệnh</strong> (đổi được mọi trang bị từ Vân Lộc đến Tinh Sương).</div>
+    `;
+    const uniBtn = document.createElement('button');
+    uniBtn.type = 'button';
+    uniBtn.className = 'btn vl-btn';
+    uniBtn.textContent = 'Ghép 1 Trang Bị Lệnh';
+    uniBtn.disabled = !uniCan;
+    uniBtn.addEventListener('click', () => this.ctx.actions()?.vanloc({ op: 'craftToken', universal: true }));
+    uniBox.appendChild(uniBtn);
+
     const can = stones >= cfg.stonesPerToken && money >= cfg.craftMoney;
     const box = document.createElement('div');
     box.className = 'vl-craft-box';
@@ -215,7 +253,9 @@ export class VanLocWindow {
     btn.disabled = !can;
     btn.addEventListener('click', () => this.ctx.actions()?.vanloc({ op: 'craftToken', tier: this.tier }));
     box.appendChild(btn);
-    $('vl-body').replaceChildren(box);
+
+    stack.append(uniBox, box);
+    $('vl-body').replaceChildren(stack);
   }
 
   private renderReforge(stones: number, money: number, bag: (Item | null)[]): void {
@@ -253,16 +293,19 @@ export class VanLocWindow {
       info.className = 'vl-info';
       const nameEl = document.createElement('div');
       nameEl.className = 'vl-name';
-      nameEl.textContent = def.name;
+      nameEl.textContent = itemDisplayName(def, item);
       const metaEl = document.createElement('div');
       metaEl.className = 'vl-meta';
-      metaEl.textContent = `Phẩm chất: ${item.gq ?? 0}/10 · Ô #${idx + 1}`;
+      metaEl.textContent = `Trùng luyện: +${item.gq ?? 0}/${MAX_GOLD_QUALITY} · Ô #${idx + 1}`;
 
+      const isMax = (item.gq ?? 0) >= MAX_GOLD_QUALITY;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'btn sm vl-btn';
-      btn.textContent = `Trùng luyện (${cfg.reforgeStones} Thạch + ${moneyText(cfg.reforgeMoney)})`;
-      btn.disabled = !canPay;
+      btn.textContent = isMax
+        ? `Đã đạt tối đa (+${MAX_GOLD_QUALITY})`
+        : `Trùng luyện (${cfg.reforgeStones} Thạch + ${moneyText(cfg.reforgeMoney)})`;
+      btn.disabled = isMax || !canPay;
       btn.addEventListener('click', () => this.ctx.actions()?.vanloc({ op: 'reforge', bagIndex: idx, tier: this.tier }));
 
       info.append(nameEl, metaEl, btn);
