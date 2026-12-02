@@ -106,7 +106,7 @@ export interface ActivityActionMsg {
   boatIndex?: number;
 }
 
-export type PldPhase = 'closed' | 'boarding' | 'sailing';
+export type PldPhase = 'closed' | 'boarding' | 'sailing' | 'arriving';
 export type VuotAiPhase = 'closed' | 'signup' | 'running';
 
 export interface ActivityStateMsg {

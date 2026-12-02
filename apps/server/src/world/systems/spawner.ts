@@ -5,6 +5,7 @@ import {
   canStandAt,
   getGoldenBossConfig,
   getSkill,
+  getSpecialMapBonus,
   goldenBossesForMap,
   isoDistance,
   maxLevelOf,
@@ -116,7 +117,15 @@ export function updateSlots(w: World): void {
     const bossTier: 0 | 1 | 2 = def.wildHorse
       ? (slot.boss || bossTierOf(def.boss))
       : (slot.boss || (!slot.fixed && !def.dummy && Math.random() < DROPS.blueBossChance ? 1 : 0));
-    const stats = monsterAt(def, slot.level, bossTier);
+    const baseStats = monsterAt(def, slot.level, bossTier);
+    const mapBonus = getSpecialMapBonus(w.meta.id);
+    const stats = mapBonus && (mapBonus.hpMul !== 1 || mapBonus.dmgMul !== 1)
+      ? {
+          ...baseStats,
+          hp: Math.round(baseStats.hp * mapBonus.hpMul),
+          damage: [Math.round(baseStats.damage[0] * mapBonus.dmgMul), Math.round(baseStats.damage[1] * mapBonus.dmgMul)] as [number, number],
+        }
+      : baseStats;
     // Skills this build knows (others: the basic attack), at most their max level.
     const skills = stats.skills.filter(([sid]) => getSkill(sid)).map(([sid, lvl]) => [sid, Math.min(lvl, maxLevelOf(getSkill(sid)!))] as [number, number]);
     if (!skills.length && !def.dummy) skills.push([BASIC_ATTACK, 1]);

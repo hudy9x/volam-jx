@@ -11,8 +11,9 @@ function fmtTime(sec: number): string {
 }
 
 /**
- * HUD hiển thị thông tin + đếm ngược cỡ chữ lớn khi người chơi đang ở trên thuyền Phong Lăng Độ.
- * Dùng chung cho Web / Desktop / Mobile.
+ * HUD trên thuyền Phong Lăng Độ:
+ * - Pha chờ (boarding): hiện hộp thông báo + đếm ngược + nút Xuống thuyền về bến.
+ * - Pha vượt sông (sailing): ẩn hộp thông báo, chỉ hiện đồng hồ đếm ngược cỡ chữ lớn ở góc trái.
  */
 export class PhongLangDoHud {
   private readonly box: HTMLElement;
@@ -41,7 +42,7 @@ export class PhongLangDoHud {
   hide(): void {
     this.mapId = 0;
     this.lastHtml = '';
-    this.box.classList.add('hidden');
+    this.box.className = 'hidden';
   }
 
   destroy(): void {
@@ -51,60 +52,41 @@ export class PhongLangDoHud {
 
   private render(): void {
     if (!isPldBoatMap(this.mapId)) {
-      this.box.classList.add('hidden');
+      this.box.className = 'hidden';
       return;
     }
     const st = activityState.get()?.pld;
-    if (!st) {
-      this.box.classList.add('hidden');
+    if (!st || st.phase === 'closed') {
+      this.box.className = 'hidden';
       return;
     }
 
-    const isBoarding = st.phase === 'boarding';
-    const isSailing = st.phase === 'sailing';
-    const title = isBoarding
-      ? 'PHONG LĂNG ĐỘ · CHỜ RỜI BẾN'
-      : isSailing
-        ? 'PHONG LĂNG ĐỘ · ĐANG VƯỢT SÔNG'
-        : 'PHONG LĂNG ĐỘ · ĐANG CẬP BẾN';
-    const timerText = isBoarding
-      ? `Bắt đầu sau ${fmtTime(st.remainSec)}`
-      : isSailing
-        ? `Còn lại ${fmtTime(st.remainSec)}`
-        : 'Đang đưa về bến...';
+    if (st.phase === 'sailing' || st.phase === 'arriving') {
+      this.box.className = 'pld-sailing-corner';
+      const label = st.phase === 'arriving' ? `Cập bến ${Math.max(0, Math.ceil(st.remainSec))}s` : fmtTime(st.remainSec);
+      const html = `<div class="pld-corner-timer">${label}</div>`;
+      if (html !== this.lastHtml) {
+        this.lastHtml = html;
+        this.box.innerHTML = html;
+      }
+      return;
+    }
 
-    const bossStatus = st.bossAlive
-      ? 'Đang xuất hiện!'
-      : st.bossSpawned
-        ? 'Đã tiêu diệt'
-        : 'Chưa xuất hiện';
-
-    const bodyHtml = isSailing
-      ? `
-        <div class="pld-hud-info">
-          Thủy Tặc còn lại: <b>${st.aliveMobs}</b> · Boss Thủy Tặc Đầu Lĩnh: <b>${bossStatus}</b>
+    this.box.className = 'pld-boarding-center';
+    const html = `
+      <div class="pld-hud-card boarding">
+        <div class="pld-hud-head">
+          <span class="pld-hud-title">PHONG LĂNG ĐỘ · CHỜ RỜI BẾN</span>
+          <span class="pld-hud-timer">Bắt đầu sau ${fmtTime(st.remainSec)}</span>
         </div>
-        <div class="pld-hud-warn">
-          Đang trong hoạt động — không thể xuống thuyền hay chuyển bản đồ, chờ hết chuyến để cập bến.
-        </div>`
-      : `
         <div class="pld-hud-info">
           Đang chờ rời bến — bạn chỉ có thể xuống thuyền trong thời gian đếm ngược; khi bắt đầu vượt sông sẽ không thể rời thuyền hay chuyển bản đồ.
         </div>
         <div class="pld-hud-actions">
           <button type="button" class="btn2 pld-hud-leave" data-pld-leave="1">Xuống thuyền về bến</button>
-        </div>`;
-
-    const html = `
-      <div class="pld-hud-card ${isSailing ? 'sailing' : 'boarding'}">
-        <div class="pld-hud-head">
-          <span class="pld-hud-title">${title}</span>
-          <span class="pld-hud-timer">${timerText}</span>
         </div>
-        ${bodyHtml}
       </div>`;
 
-    this.box.classList.remove('hidden');
     if (html !== this.lastHtml) {
       this.lastHtml = html;
       this.box.innerHTML = html;

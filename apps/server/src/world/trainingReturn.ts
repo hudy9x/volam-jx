@@ -1,4 +1,4 @@
-import { MAPS, snapToMap, type TrainingReturnPoint } from '@vltk/shared';
+import { MAPS, isNoAutoReturnMap, snapToMap, type TrainingReturnPoint } from '@vltk/shared';
 import { db, type CharacterRecord } from '../account/db.js';
 import { mapAvailable } from '../mapRegistry.js';
 import type { Sim } from './entity.js';
@@ -6,7 +6,7 @@ import type { Sim } from './entity.js';
 /** Remember the departure point only on a valid field → town transfer, including revival. */
 export function rememberTrainingReturn(sim: Sim, fromMapId: number, toMapId: number): void {
   const fromMap = MAPS[fromMapId];
-  if (!sim.charId || !fromMap || fromMap.safe || fromMap.type === 'Battlefield' || !MAPS[toMapId]?.safe || !mapAvailable(fromMapId)) return;
+  if (!sim.charId || !fromMap || fromMap.safe || fromMap.type === 'Battlefield' || isNoAutoReturnMap(fromMapId) || !MAPS[toMapId]?.safe || !mapAvailable(fromMapId)) return;
   const { x, y } = sim.a;
   if (!Number.isFinite(x) || !Number.isFinite(y)) return;
   db.updateCharacter(sim.charId, { trainingReturn: { mapId: fromMapId, x, y } });
@@ -20,6 +20,10 @@ export function resolveSavedTrainingReturn(char: CharacterRecord, currentMapId: 
   if (MAPS[point.mapId]?.type === 'Battlefield') {
     db.updateCharacter(char.id, { trainingReturn: undefined });
     return {};
+  }
+  if (isNoAutoReturnMap(point.mapId)) {
+    db.updateCharacter(char.id, { trainingReturn: undefined });
+    return { error: 'Không thể tự động quay lại Phong Lăng độ hoặc Mạc Bắc Thảo Nguyên.' };
   }
   if (!Number.isInteger(point.mapId) || !Number.isFinite(point.x) || !Number.isFinite(point.y) || !mapAvailable(point.mapId, true) || MAPS[point.mapId]?.safe) {
     db.updateCharacter(char.id, { trainingReturn: undefined });

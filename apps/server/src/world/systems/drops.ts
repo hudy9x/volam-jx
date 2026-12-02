@@ -10,6 +10,7 @@ import {
   createItem,
   dropTableFor,
   getGoldenBossConfig,
+  getSpecialMapBonus,
   isStackablePotion,
   isoDistance,
   itemDef,
@@ -107,7 +108,18 @@ export function dropLoot(w: World, monster: Sim, killer: Sim | undefined): void 
   const luck = killer.stats?.luck ?? 5;
   const bossCfg = getGoldenBossConfig();
   const goldenEntry = tier >= 2 && monster.def ? bossCfg.bosses.find(b => b.id === monster.def!.id) : undefined;
-  const profile = resolveDropProfile(tier, monster.def?.id, goldenEntry?.tier, tier >= 2 ? bossCfg.settings : undefined);
+  const baseProfile = resolveDropProfile(tier, monster.def?.id, goldenEntry?.tier, tier >= 2 ? bossCfg.settings : undefined);
+  const mapBonus = getSpecialMapBonus(w.meta?.id ?? 0);
+  const profile: DropProfile = mapBonus
+    ? {
+        ...baseProfile,
+        rolls: baseProfile.rolls + mapBonus.extraRolls[tier],
+        specialRatePct: Math.max(baseProfile.specialRatePct, mapBonus.specialRatePct[tier]),
+        specialItems: [...mapBonus.specialItems, ...(baseProfile.specialItems ?? [])],
+        moneyMul: baseProfile.moneyMul * mapBonus.moneyMul,
+        luckBonus: baseProfile.luckBonus + mapBonus.luckBonus,
+      }
+    : baseProfile;
   const magicEnabled = Boolean(t.magic || levelTable?.magic || tier >= 2);
   const effectiveLuck = luck + profile.luckBonus;
   const out: { item: Item | null; money: number }[] = [];
@@ -116,6 +128,15 @@ export function dropLoot(w: World, monster: Sim, killer: Sim | undefined): void 
     const def = rollProfileItem(tier, monster.def?.id, level, t, profile, Math.random);
     if (!def) continue;
     out.push({ item: buildDroppedItem(def, magicEnabled, effectiveLuck, Math.random), money: 0 });
+  }
+  if (mapBonus && tier >= 2) {
+    for (let i = 0; i < 2; i++) {
+      if (Math.random() * 100 < mapBonus.specialRatePct[2]) {
+        const id = mapBonus.specialItems[Math.floor(Math.random() * mapBonus.specialItems.length)];
+        const def = id ? ITEMS[id] : undefined;
+        if (def) out.push({ item: buildDroppedItem(def, magicEnabled, effectiveLuck, Math.random), money: 0 });
+      }
+    }
   }
 
   // Bảo đảm số món tối thiểu (minItems) cho Boss Xanh / Boss Hoàng Kim nếu các lượt tung bị trượt.
@@ -144,7 +165,7 @@ export function dropLoot(w: World, monster: Sim, killer: Sim | undefined): void 
     }
   }
   const total = out.length;
-  out.forEach((d, i) => put(w, monster.a.x, monster.a.y, i, total, d.item, d.money, killer.id, killer.a.team ?? ''));
+  out.forEach((d, i) => put(w, monster.a.x, monster.a.y, i, total, d.item, d.money, killer.id, killer.a?.team ?? ''));
 }
 
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));

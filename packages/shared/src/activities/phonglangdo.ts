@@ -1,20 +1,97 @@
+import type { Element } from '../characters/factions.js';
 import { MAPS } from '../maps/index.js';
 
 export const PLD_DOCK_MAP_ID = 336;
+export const MACBAC_MAP_ID = 341;
 export const PLD_NORTH_BANK_POS = { x: 10112, y: 7792 } as const; // Bờ Bắc map 336 (volam-3005 task03.lua: 1340*32, 2855*32)
 export const PLD_CANDIDATE_BOAT_MAP_IDS = [337, 338, 339] as const;
+export const NO_AUTO_RETURN_MAP_IDS = new Set<number>([PLD_DOCK_MAP_ID, MACBAC_MAP_ID, ...PLD_CANDIDATE_BOAT_MAP_IDS]);
 export const PLD_SCHEDULE = ['00:01', '10:01', '14:01', '16:01', '20:01', '21:01', '21:20', '22:01'];
-export const PLD_BOARDING_SEC = 120; // 2 phút lên thuyền
+export const PLD_BOARDING_SEC = 30;  // 30 giây chờ lên thuyền
 export const PLD_SAILING_SEC = 300;  // 5 phút vượt sông đánh Thủy Tặc
+export const PLD_ARRIVING_SEC = 5;   // 5 giây sau khi hết giờ & xóa quái mới chuyển sang bờ Bắc
 
-export const PLD_MOB_COUNT = 26;
+export const PLD_MOB_COUNT = 52;
+export const PLD_WAVE_INTERVAL_MS = 25_000;
+export const PLD_WAVE_INITIAL_COUNT = 32;
+export const PLD_WAVE_ADD_COUNT = 20;
+export const PLD_MAX_ALIVE_MOBS = 72;
 export const PLD_MOB_HP = 50_000;
 export const PLD_MOB_EXP = 1_400;
 export const PLD_MOB_SPRITE = 'enemy205';
+export const PLD_MOB_BASE_DAMAGE: readonly [number, number] = [960, 1520];
+export const PLD_MOB_ATTACK_COOLDOWN = 0.6;
+export const PLD_MOB_ATTACK_CYCLE_MS = 450;
+export const PLD_MOB_CONTROL_REDUCTION = { hurt: 40, cold: 40, stun: 40, poison: 40 } as const;
 
-export const PLD_BOSS_HP = 1_000_000;
-export const PLD_BOSS_EXP = 150_000;
+export const PLD_BOSS_COUNT = 4;
+export const PLD_BOSS_HP = 1_500_000;
+export const PLD_BOSS_EXP = 250_000;
 export const PLD_BOSS_SPRITE = 'enemy205';
+export const PLD_BOSS_BASE_DAMAGE: readonly [number, number] = [2880, 4320];
+export const PLD_BOSS_ATTACK_COOLDOWN = 0.8;
+export const PLD_BOSS_ATTACK_CYCLE_MS = 500;
+export const PLD_BOSS_CONTROL_REDUCTION = { hurt: 60, cold: 60, stun: 60, poison: 60 } as const;
+
+export const PLD_ELEMENTS: readonly Element[] = ['kim', 'moc', 'thuy', 'hoa', 'tho'] as const;
+
+export const PLD_BOSS_9X_SKILLS: Record<Element, readonly number[]> = {
+  kim: [321, 318],
+  moc: [302, 353],
+  thuy: [336, 380],
+  hoa: [357, 362],
+  tho: [365, 375],
+};
+
+export interface SpecialMapBonus {
+  hpMul: number;
+  dmgMul: number;
+  expMul: number;
+  moneyMul: number;
+  luckBonus: number;
+  extraRolls: Record<0 | 1 | 2, number>;
+  specialRatePct: Record<0 | 1 | 2, number>;
+  specialItems: readonly string[];
+}
+
+const MACBAC_BONUS: SpecialMapBonus = {
+  hpMul: 2.2,
+  dmgMul: 1.6,
+  expMul: 3.0,
+  moneyMul: 3.5,
+  luckBonus: 45,
+  extraRolls: { 0: 1, 1: 3, 2: 5 },
+  specialRatePct: { 0: 6, 1: 35, 2: 75 },
+  specialItems: [
+    'book-learn-90',
+    'book-learn-120',
+    'book-learn-150',
+    'book-master-90',
+    'book-master-120',
+    'book-master-150',
+    'huyenvien-lenh',
+    'kimo-lenh',
+    'trangbi-lenh',
+    'xichlan-lenh',
+  ],
+};
+
+const PLD_BONUS: SpecialMapBonus = {
+  hpMul: 1,
+  dmgMul: 1,
+  expMul: 1.8,
+  moneyMul: 2.0,
+  luckBonus: 20,
+  extraRolls: { 0: 0, 1: 2, 2: 2 },
+  specialRatePct: { 0: 3, 1: 22, 2: 45 },
+  specialItems: [
+    'shxt-piece',
+    'book-learn-90',
+    'vanloc-lenh',
+    'huyenvien-lenh',
+    'trangbi-lenh',
+  ],
+};
 
 export function availablePldBoatMapIds(): number[] {
   const list = PLD_CANDIDATE_BOAT_MAP_IDS.filter(id => Boolean(MAPS[id]));
@@ -23,4 +100,23 @@ export function availablePldBoatMapIds(): number[] {
 
 export function isPldBoatMap(mapId: number): boolean {
   return (PLD_CANDIDATE_BOAT_MAP_IDS as readonly number[]).includes(mapId);
+}
+
+export function isNoAutoReturnMap(mapId: number): boolean {
+  return NO_AUTO_RETURN_MAP_IDS.has(mapId);
+}
+
+export function pldWaveScaling(progress01: number): { hpMul: number; dmgMul: number; expMul: number } {
+  const p = Math.max(0, Math.min(1, progress01));
+  return {
+    hpMul: 1 + 1.5 * p,
+    dmgMul: 1 + 0.8 * p,
+    expMul: 1 + 1.0 * p,
+  };
+}
+
+export function getSpecialMapBonus(mapId: number): SpecialMapBonus | null {
+  if (mapId === MACBAC_MAP_ID) return MACBAC_BONUS;
+  if (mapId === PLD_DOCK_MAP_ID || isPldBoatMap(mapId)) return PLD_BONUS;
+  return null;
 }

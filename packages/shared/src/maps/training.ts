@@ -2,6 +2,7 @@
 // activities-and-stash-06.js Ue / Wo): the training zone is the last one whose lowest monster level is ≤ the character's
 // level, and it changes on level up. Its zone table does not fit the monster levels of this game's spawn files (e.g. map 56
 // "60–70" holds level 39–50 monsters here), so the candidates come from the spawn files (non-boss monster levels).
+import { isNoAutoReturnMap } from '../activities/phonglangdo.js';
 import { MAPS } from './index.js';
 import { spawnsOf } from './spawns.js';
 
@@ -11,7 +12,7 @@ export interface TrainingMap { mapId: number; name: string; lo: number; hi: numb
 export function trainingMaps(available: (mapId: number) => boolean = () => true): TrainingMap[] {
   const out: TrainingMap[] = [];
   for (const m of Object.values(MAPS)) {
-    if (m.enabled === false || m.safe || !available(m.id)) continue;
+    if (m.enabled === false || m.safe || isNoAutoReturnMap(m.id) || !available(m.id)) continue;
     const file = spawnsOf(m.id);
     const levels = (file?.zones ?? []).filter(z => !z.boss).flatMap(z => z.monsters.map(([, lv]) => lv));
     if (levels.length < 3) continue;

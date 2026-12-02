@@ -1,5 +1,5 @@
 import { equipSkillBonus, equipmentFortune, isMantleActive, lookOf, wornActiveCount, itemNeeds, planPotential, planSkills, pointsAtLevel,
-  BASIC_SKILLS, FACTIONS, LEVEL, POTENTIALS, addAttr, addExp, getExpElixirMultiplier, mergeBag, moveFactor, passiveBag, playerCombat, resolveSpeed, skillBonuses, stateBag, baseValue, characterStats, expAfterGap, expShare,
+  BASIC_SKILLS, FACTIONS, LEVEL, POTENTIALS, addAttr, addExp, getExpElixirMultiplier, getSpecialMapBonus, mergeBag, moveFactor, passiveBag, playerCombat, resolveSpeed, skillBonuses, stateBag, baseValue, characterStats, expAfterGap, expShare,
   expToNext, getSkill, isoDistance, itemDef, joinFactionError, learnableSkills, levelCap, monsterExp, newProgress, practicePerHit,
   TIER_BOOKS, learnTiers, raiseError, skillExpToNext, skillGrowth, startLevel, tierOf, weaponBaseDamage, weaponTypeOf,
   QUALITY, activeLines, bossMultiplier, seriesOf, passiveVisualSkills, boostsWeapon, lineParam3,
@@ -217,9 +217,10 @@ export function recordDamage(target: Sim, attacker: Sim, dmg: number): void {
  * (USER 2026-11-13, hit or not); any other player who hurt it gets exp × damage ÷ max Sinh lực. All after the level gap.
  */
 export function shareKillExp(w: World, monster: Sim, killer?: Sim): void {
-  const total = monster.def?.expOverride !== undefined
+  const baseTotal = monster.def?.expOverride !== undefined
     ? monster.def.expOverride
     : monsterExp(monster.a.level, bossMultiplier(monster.a.boss));
+  const total = Math.round(baseTotal * (getSpecialMapBonus(w.meta?.id ?? 0)?.expMul ?? 1));
   const near = (p: Sim | undefined): p is Sim => !!p && !p.dead && p.kind === 'player' && !!p.progress
     && isoDistance(p.a.x, p.a.y, monster.a.x, monster.a.y) <= LEVEL.expShareRange;
   const tag = monster.a.boss >= 2 ? 'Boss Hoàng Kim ' : monster.a.boss === 1 ? 'Boss Xanh ' : '';
