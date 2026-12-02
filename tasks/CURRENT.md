@@ -1,3 +1,43 @@
+## 2026-12-02 · Đơn giản hóa Thần Tài (Con Số May Mắn): chọn 3 số (0–9), quay ngay trên giao diện card lớn, lưu bền & tự reset
+
+- **Thay đổi:**
+  - `packages/shared/src/activities/{luckyNumber.ts,types.ts}`, `packages/shared/src/items/activities.ts`, `packages/shared/src/npcs/towns.ts`: chuyển sang chọn đúng 3 số khác nhau (`0–9`), quay ngẫu nhiên 3 số (`drawLuckyNumbers`), 3 bậc quà tăng dần (`1 / 2 / 3` số trùng: `20k..1M` lượng, `50k..2M` EXP, `0 / 2 / 10` Mảnh SHXT), cooldown `1.200 ms`, thay op bằng `luckySpin`, lưu `spinsToday`/`totalSpins`/`totalWins`/`lastSpin` (tương thích dữ liệu cũ qua `normalizeCharacterActivities`).
+  - `apps/server/src/world/activities.ts` & `apps/server/src/net/MapRoom.ts`: bỏ lịch `16:45`, triển khai `luckySpin` (ưu tiên trừ 1 Phú Quý Cẩm Hạp rồi mới trừ `10.000` lượng qua `sim.money`, trao quà ngay, thông báo toàn server khi trúng 3/3) và gọi `saveCharacter(sim)` ngay khi `res.invChanged` để ghi nhận bền xuống DB.
+  - `apps/client/src/ui/windows/{activities.ts,activities.css}` & `apps/client/src/game/WorldScene.ts`: thiết kế màn hình quay số card lớn (3 card sân khấu có hiệu ứng quay, lưới 10 nút số lớn `0–9`, 3 card bậc thưởng, responsive Web/Desktop/Mobile), tự reset màn hình sau `2,5s` (hoặc khi chọn số mới / chuyển tab / đóng cửa sổ).
+  - `tests/activities.test.ts`: cập nhật test #3 kiểm chứng quay 3 số `0–9`, 3 bậc quà tăng dần, tương thích dữ liệu cũ, ưu tiên Cẩm Hạp, trừ lượng, cooldown và lưu ngay vào `db`.
+- **Kiểm chứng:** `node --import tsx --test tests/activities.test.ts` (**8/8 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi).
+
+## 2026-12-02 · Thoát khi đang trên thuyền Phong Lăng Độ tự reset về bờ Nam (map `336`)
+
+- **Thay đổi:**
+  - `apps/server/src/world/activities.ts`: thêm `pldParticipants`, `isOnActivePldBoat(charId)`, `onLeavePldBoat(charId)`; `evacuatePldBoat(w, toNorthBank = false)` chỉ đưa sang bờ Bắc (`PLD_NORTH_BANK_POS`) khi kết thúc chuyến (`endPhongLangDo`), còn khi dọn pha `closed` đẩy về bờ Nam (`dock.raw.entry`).
+  - `apps/server/src/net/MapRoom.ts`: trong `onLeave` và `onDispose`, nếu nhân vật đang ở trên map thuyền Phong Lăng Độ (`isPldBoatMap`) thì gọi `activities.onLeavePldBoat(sim.charId)` và reset DB về bờ Nam map `336` (`4080, 10448`).
+  - `apps/server/src/mapRegistry.ts`: trong `resolveCharacterMap()`, nếu nhân vật đang lưu ở map thuyền nhưng `!activities.isOnActivePldBoat(char.id)` (đã thoát giữa chừng / chuyến đã đóng / server khởi động lại) thì tự reset về bờ Nam map `336`.
+  - `tests/activities.test.ts`: bổ sung kiểm chứng `isOnActivePldBoat` / `onLeavePldBoat`, `resolveCharacterMap` reset về bờ Nam và `tickWorld` pha `closed` đẩy về bờ Nam.
+- **Kiểm chứng:** `node --import tsx --test tests/activities.test.ts tests/map-access.test.ts` (**9/9 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi). Chưa commit/push.
+
+## 2026-12-02 · Cập nhật thời gian Phong Lăng Độ (2 phút chờ, 5 phút vượt sông) & cập bến bờ Bắc
+
+- **Thay đổi:**
+  - `packages/shared/src/activities/phonglangdo.ts`: đổi `PLD_BOARDING_SEC = 120` (2 phút) và `PLD_SAILING_SEC = 300` (5 phút); thêm `PLD_NORTH_BANK_POS = { x: 10112, y: 7792 }` (bờ Bắc map `336` theo `volam-3005/Server/script/timertask/task03.lua`).
+  - `apps/server/src/world/activities.ts`: `evacuatePldBoat()` đưa người chơi sang `PLD_NORTH_BANK_POS` (bờ Bắc) khi kết thúc chuyến đò (`endPhongLangDo`), còn `pldLeave` trong lúc chờ 2 phút vẫn đưa về `dock.raw.entry` (bờ Nam `4080, 10448`).
+  - `tests/activities.test.ts`: cập nhật test #4 kiểm chứng `120s` chờ / `300s` vượt sông, `canStandAt(getGrid(336), 10112, 7792)` và tọa độ cập bến bờ Bắc khi kết thúc chuyến đò.
+- **Kiểm chứng:** `node --import tsx --test tests/activities.test.ts` (**8/8 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi). Chưa commit/push.
+
+## 2026-12-02 · HUD đếm ngược cỡ lớn & khóa rời thuyền / chuyển map trên thuyền Phong Lăng Độ
+
+- **Thay đổi:**
+  - **Shared (`packages/shared/src/activities/{phonglangdo.ts,types.ts}`, `packages/shared/src/npcs/towns.ts`):**
+    - Thêm `isPldBoatMap(mapId)` và `'pldDevSail'` trong `ActivityOp`; bổ sung `aliveMobs` và `bossSpawned` vào `ActivityStateMsg['pld']`.
+    - Đổi `npc-pld-ve` (*Thuyền viên*) trên map `337` sang `action: 'phonglangdo'` để đi qua `pldLeave` và tuân theo pha `boarding` / `sailing`.
+  - **Server (`apps/server/src/world/activities.ts`, `apps/server/src/net/MapRoom.ts`, `apps/server/src/world/inventory.ts`):**
+    - `ActivityManager`: đẩy `S2C.activityState` mỗi giây tới người chơi trên map thuyền (`pushPldBoatPlayers`) và khi spawn/diệt Thủy Tặc hoặc Boss; `pldLeave` chỉ cho xuống thuyền khi chưa vào `sailing`; chặn `pldEnterDock`, `pldBoard`, `satthuTeleport`, `vuotAiEnter` khi đang ở trên thuyền; thêm `pldDevSail` chuyển ngay sang pha `sailing` khi bật `DEV_TOOLS`.
+    - `MapRoom.ts` (`C2S.teleport`, `C2S.train`, `C2S.tkAction`) & `inventory.ts` (`useTownPortal` / Thổ Địa Phù): chặn chuyển map khi nhân vật đang ở trên map thuyền Phong Lăng Độ.
+  - **Client (`apps/client/src/ui/hud/{phongLangDo.ts,phongLangDo.css,Hud.ts}`, `apps/client/src/game/WorldScene.ts`, `apps/client/src/ui/windows/activities.ts`):**
+    - Thêm `PhongLangDoHud` nổi phía trên giữa màn hình với cỡ chữ lớn (`17px` tiêu đề, `24px` đồng hồ đếm ngược, `14–15px` thông tin/cảnh báo) hiển thị trạng thái **Chờ rời bến** (kèm nút **Xuống thuyền về bến**) hoặc **Đang vượt sông** (số Thủy Tặc còn lại, trạng thái Boss Thủy Tặc Đầu Lĩnh, ẩn nút xuống thuyền); tương thích Web / Desktop / Mobile.
+    - Cập nhật đối thoại Thuyền viên trên map thuyền (`WorldScene.ts`) và tab Phong Lăng Độ trong `ActivitiesWindow` (khóa nút rời bến khi `sailing`, thêm nút **Dev: Rời bến ngay** khi `boarding`).
+- **Kiểm chứng:** `node --import tsx --test tests/activities.test.ts tests/map-manager.test.ts` (**15/15 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi). Chưa commit/push; chưa test trực tiếp trên trình duyệt thật.
+
 ## 2026-12-02 · Tìm VPS từ lịch sử SSH — bị chặn bởi host key thay đổi
 
 - Theo USER, đã tra lịch sử SSH local; tìm được trong ~/.local/share/fish/fish_history. Đích gần nhất 2026-11-12: root@103.121.91.177, cổng 26266 (cũng có user dainh/dainh4).

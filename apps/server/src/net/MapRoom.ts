@@ -9,7 +9,7 @@ import { Room, ServerError, type Client } from 'colyseus';
 import { StateView } from '@colyseus/schema';
 import {
   bestTrainingMap, trainingMaps, type TrainingMap, type TrainMsg, type TeamOrderMsg, type SuggestMsg, type TokenMsg,
-  BAG_SIZE, STASH_SIZE, C2S, MAPS, PROGRESS_VERSION, S2C, TK_SIGNUP_MAP_ID, expToNext, TICK_MS, TOWN_MAP_ID, TOWN_NPCS, combatRulesAt, getExpElixirMultiplier, getGrid, isTkBattleMap, nearestWalkable,
+  BAG_SIZE, STASH_SIZE, C2S, MAPS, PLD_DOCK_MAP_ID, PROGRESS_VERSION, S2C, TK_SIGNUP_MAP_ID, expToNext, TICK_MS, TOWN_MAP_ID, TOWN_NPCS, combatRulesAt, getExpElixirMultiplier, getGrid, isPldBoatMap, isTkBattleMap, nearestWalkable,
   DEFAULT_SPEED, setActiveSpeedConfig,
   type BagMoveMsg, type BagSortMsg, type BagSplitMsg, type BagStashTransferMsg, type StashCurrencyMsg, type StashMoveMsg, type StashMsg,
   type BuyMsg, type CastMsg, type DevMoneyMsg, type DevLevelMsg, type DevSpeedMsg, type DiscardMsg, type EquipMsg, type ForgeMsg, type InventoryMsg, type MountMsg, type AuraMsg, type ChatMsg, type ChatMoreMsg, type ChatReactMsg, type MoveMsg,
@@ -377,6 +377,7 @@ export class MapRoom extends Room<{ state: MapState }> {
     this.onMessage(C2S.tkAction, (client, msg: TkActionMsg) => {
       const sim = this.simOf(client);
       if (!sim?.charId || typeof msg?.op !== 'string') return;
+      if (isPldBoatMap(this.state.mapId)) { this.notify(sim, 'Không thể rời thuyền Phong Lăng Độ bằng chức năng Tống Kim.'); return; }
       const res = tongKim.handleAction(this.world, sim, msg);
       if (res.sendInventory) this.sendInventory(client, sim);
       if (res.transfer) {
@@ -396,7 +397,10 @@ export class MapRoom extends Room<{ state: MapState }> {
       const sim = this.simOf(client);
       if (!sim?.charId || typeof msg?.op !== 'string') return;
       const res = activities.handleAction(this.world, sim, msg);
-      if (res.invChanged) this.sendInventory(client, sim);
+      if (res.invChanged) {
+        this.sendInventory(client, sim);
+        if (this.world.sims.has(sim.id)) this.saveCharacter(sim);
+      }
       client.send(S2C.activityState, activities.snapshotFor(sim, this.world.now));
     });
     // Bày bán trực tiếp trên hành trang (world/stalls.ts).
@@ -526,6 +530,8 @@ export class MapRoom extends Room<{ state: MapState }> {
       const sim = this.simOf(client);
       const mapId = Number(msg?.mapId);
       if (!sim || mapId === this.state.mapId) return;
+      if (isPldBoatMap(this.state.mapId)) { this.notify(sim, 'Đang ở trên thuyền Phong Lăng Độ, không thể chuyển bản đồ! Chỉ có thể xuống thuyền trong thời gian đếm ngược trước khi khởi hành.'); return; }
+      if (isPldBoatMap(mapId)) { this.notify(sim, 'Hãy đến bến Phong Lăng Độ (336) gặp Thuyền phu để lên thuyền.'); return; }
       if (isTkBattleMap(this.state.mapId)) { this.notify(sim, 'Hãy dùng nút Rời chiến trường để về Điểm báo danh.'); return; }
       if (isTkBattleMap(mapId)) { this.notify(sim, 'Hãy đến Điểm báo danh Tống Kim (323) và báo danh qua Mộ Binh Quan.'); return; }
       if (!mapAvailable(mapId, true)) { this.notify(sim, 'Map đã tắt hoặc không còn tồn tại.'); return; }
@@ -547,6 +553,10 @@ export class MapRoom extends Room<{ state: MapState }> {
     this.onMessage(C2S.train, (client, msg: TrainMsg) => {
       const sim = this.simOf(client);
       if (!sim || sim.dead || !sim.progress) return;
+      if (isPldBoatMap(this.state.mapId)) {
+        if (!msg?.quiet) this.notify(sim, 'Không thể chuyển bản đồ khi đang ở trên thuyền Phong Lăng Độ.');
+        return;
+      }
       if (isTkBattleMap(this.state.mapId)) {
         if (!msg?.quiet) this.notify(sim, 'Không thể tự đổi bãi luyện công trong chiến trường Tống Kim.');
         return;
@@ -722,6 +732,11 @@ export class MapRoom extends Room<{ state: MapState }> {
       activities.unregisterClient(sim.charId);
     }
     this.saveCharacter(sim);
+    if (isPldBoatMap(this.state.mapId) && sim.charId) {
+      activities.onLeavePldBoat(sim.charId);
+      const dock = MAPS[PLD_DOCK_MAP_ID]?.raw.entry;
+      if (dock) db.updateCharacter(sim.charId, { mapId: PLD_DOCK_MAP_ID, x: dock.x, y: dock.y });
+    }
     this.world.removeSim(client.sessionId);
     this.updatePlayerCount();
     teamOffline(sim.charId!, sim);
@@ -736,6 +751,11 @@ export class MapRoom extends Room<{ state: MapState }> {
         marketOffline(sim);
         stallOffline(sim.charId, sim, false);
         this.saveCharacter(sim);
+        if (isPldBoatMap(this.state.mapId)) {
+          activities.onLeavePldBoat(sim.charId);
+          const dock = MAPS[PLD_DOCK_MAP_ID]?.raw.entry;
+          if (dock) db.updateCharacter(sim.charId, { mapId: PLD_DOCK_MAP_ID, x: dock.x, y: dock.y });
+        }
       }
     }
     this.closeChat?.();

@@ -1,9 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { applyDisabledMaps, applyMapRegistry, applyNavOverrides, MAPS, mapAssetSuffix, isMapEnabled, isTkBattleMap, TK_SIGNUP_ENTRY, TK_SIGNUP_MAP_ID, TOWN_MAP_ID, type MapRegistry } from '@vltk/shared';
+import { applyDisabledMaps, applyMapRegistry, applyNavOverrides, MAPS, mapAssetSuffix, isMapEnabled, isPldBoatMap, isTkBattleMap, PLD_DOCK_MAP_ID, TK_SIGNUP_ENTRY, TK_SIGNUP_MAP_ID, TOWN_MAP_ID, type MapRegistry } from '@vltk/shared';
 import { MAPS_DIR } from './env.js';
 import { db, type CharacterRecord } from './account/db.js';
+import { activities } from './world/activities.js';
 import { tongKim } from './world/tongkim.js';
 export const MAP_REGISTRY_FILE = path.resolve(process.env.MAP_REGISTRY_FILE ?? path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../packages/shared/src/maps/custom-maps.json'));
 export const DISABLED_MAPS_FILE = path.resolve(process.env.MAP_DISABLED_FILE ?? path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../packages/shared/src/maps/disabled-maps.json'));
@@ -58,6 +59,12 @@ export function resolveCharacterMap(char: CharacterRecord): number {
     const entry = MAPS[fallbackId].raw.entry;
     db.updateCharacter(char.id, { mapId: fallbackId, x: entry.x, y: entry.y });
     return fallbackId;
+  }
+  if (isPldBoatMap(char.mapId) && !activities.isOnActivePldBoat(char.id)) {
+    const dockId = mapAvailable(PLD_DOCK_MAP_ID, true) ? PLD_DOCK_MAP_ID : TOWN_MAP_ID;
+    const entry = MAPS[dockId].raw.entry;
+    db.updateCharacter(char.id, { mapId: dockId, x: entry.x, y: entry.y });
+    return dockId;
   }
   if (!mapAvailable(char.mapId, true)) {
     const entry = MAPS[TOWN_MAP_ID].raw.entry;

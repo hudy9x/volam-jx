@@ -41,7 +41,7 @@ export const NPC_LINES: Record<NpcAction, { text: string; option: string }> = {
   tkGate: { text: 'Cổng doanh trại thông ra chiến trường Xung phong. Sau khi vào doanh trại 5 giây có thể xuất trận.', option: 'Xuất trận qua cổng' },
   satthu: { text: 'Ta là Nhiếp Thí Trần. Hiệp sĩ cấp 80+ có thể nhận Nhiệm vụ Sát Thủ (tối đa 20 lần/ngày) hoặc báo danh Vượt Ải (Thách Thức Thời Gian).', option: 'Mở bảng Sát Thủ / Vượt Ải' },
   datau: { text: 'Lão phu là Bạch Bào Tẩu. Hoàn thành chuỗi nhiệm vụ Dã Tẩu mỗi ngày để tích lũy kinh nghiệm, ngân lượng và các mốc thưởng quý hiếm.', option: 'Mở bảng Dã Tẩu' },
-  luckyNumber: { text: 'Mỗi ngày lúc 16:45 ta sẽ công bố 10 Con Số May Mắn (00–99). Có Phú Quý Cẩm Hạp hoặc 10.000 lượng là có thể dự đoán!', option: 'Dự đoán Con Số May Mắn' },
+  luckyNumber: { text: 'Chọn 3 con số may mắn (0–9) rồi quay ngay! Đúng 1 số có quà, đúng 2 số quà lớn, đúng 3 số trúng Độc Đắc!', option: 'Quay Số Thần Tài' },
   phonglangdo: { text: 'Thuyền vượt sông Phong Lăng Độ khởi hành theo khung giờ cố định. Lên thuyền đánh Thủy Tặc và Thủy Tặc Đầu Lĩnh để nhận thưởng lớn!', option: 'Xem lịch & lên thuyền' },
 };
 
@@ -90,13 +90,7 @@ export const DEFAULT_TOWN_NPCS: Record<number, TownNpc[]> = {
     { id: 'npc-thuyenphu', name: 'Thuyền phu Phong Lăng Độ', res: 'passerby043', action: 'phonglangdo', dx: -144, dy: -64, dir: 0 },
   ],
   337: [
-    {
-      id: 'npc-pld-ve', name: 'Thuyền viên (Về bến)', res: 'passerby043', action: 'travel', dx: -80, dy: 40, dir: 0,
-      talk: {
-        text: 'Hiệp sĩ muốn rời thuyền quay về bến Phong Lăng Độ ngay bây giờ không?',
-        options: [{ label: 'Quay về bến Phong Lăng Độ (map 336)', toMap: 336 }],
-      },
-    },
+    { id: 'npc-pld-ve', name: 'Thuyền viên (Về bến)', res: 'passerby043', action: 'phonglangdo', dx: -80, dy: 40, dir: 0 },
   ],
   140: [
     { id: 'npc-xaphu', name: 'Xa phu', res: 'passerby040_4', action: 'travel', dx: 120, dy: -40, dir: 0 },

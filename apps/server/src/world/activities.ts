@@ -5,11 +5,8 @@ import {
   DATAU_SHXT_CANCEL_COST,
   ITEMS,
   LUCKY_BET_MONEY,
-  LUCKY_DRAW_HOUR,
-  LUCKY_DRAW_MINUTE,
-  LUCKY_MAX_PICKS,
-  LUCKY_REWARD_EXP,
-  LUCKY_REWARD_MONEY,
+  LUCKY_PICK_COUNT,
+  LUCKY_SPIN_COOLDOWN_MS,
   MAPS,
   PHUQUY_CAMHAP_ID,
   PLD_BOARDING_SEC,
@@ -21,6 +18,7 @@ import {
   PLD_MOB_EXP,
   PLD_MOB_HP,
   PLD_MOB_SPRITE,
+  PLD_NORTH_BANK_POS,
   PLD_SAILING_SEC,
   PLD_SCHEDULE,
   SATTHU_BOSSES,
@@ -48,8 +46,11 @@ import {
   countLuckyMatches,
   drawLuckyNumbers,
   formatDayKey,
+  getLuckyReward,
+  isPldBoatMap,
   nearestWalkable,
   normalizeCharacterActivities,
+  normalizeLuckyPicks,
   rollDaTauQuest,
   vuotAiWaveSpec,
   type ActivityActionMsg,
@@ -57,7 +58,6 @@ import {
   type Bag,
   type CharacterActivities,
   type Element,
-  type LuckyNumberDbState,
   type MonsterDef,
   type NoticeTone,
   type PldPhase,
@@ -170,6 +170,7 @@ export class ActivityManager {
   private pldBoatSpawned = new Set<number>();
   private pldBossSpawned = new Set<number>();
   private pldBossAlive = false;
+  private pldParticipants = new Set<string>();
 
   // Vượt Ải
   private vuotAiPhase: VuotAiPhase = 'closed';
@@ -177,8 +178,8 @@ export class ActivityManager {
   private vuotAiLastSlot = '';
   private vuotAiRooms = new Map<number, VuotAiRoomState>();
 
-  // Lucky number auto-draw guard
-  private luckyLastDrawDay = '';
+  // Lucky number spin cooldown
+  private luckyLastSpinAt = new Map<string, number>();
 
   setWorldProvider(fn: () => Iterable<World>): void {
     this.worldsProvider = fn;
@@ -207,6 +208,23 @@ export class ActivityManager {
     this.statePusher?.(sim);
   }
 
+  isOnActivePldBoat(charId: string): boolean {
+    return this.pldPhase !== 'closed' && this.pldParticipants.has(charId);
+  }
+
+  onLeavePldBoat(charId: string): void {
+    this.pldParticipants.delete(charId);
+  }
+
+  private pushPldBoatPlayers(now = Date.now()): void {
+    for (const w of this.worldsProvider()) {
+      if (!isPldBoatMap(w.meta.id)) continue;
+      for (const s of w.sims.values()) {
+        if (s.kind === 'player') this.pushToSim(s, now);
+      }
+    }
+  }
+
   private announceAll(text: string, tone: NoticeTone = 'default'): void {
     for (const w of this.worldsProvider()) {
       w.hooks.announce(text, tone);
@@ -229,29 +247,6 @@ export class ActivityManager {
     this.pushToSim(sim);
   }
 
-  private getLuckyDb(now = Date.now()): LuckyNumberDbState {
-    const dayKey = formatDayKey(now);
-    const cur = db.getLuckyNumber();
-    if (!cur) {
-      const init: LuckyNumberDbState = { round: 1, dayKey, hasResult: false, results: [] };
-      db.setLuckyNumber(init);
-      return init;
-    }
-    if (cur.dayKey !== dayKey) {
-      const next: LuckyNumberDbState = {
-        round: cur.round,
-        dayKey,
-        hasResult: false,
-        results: [],
-        prevRound: cur.hasResult ? cur.round : cur.prevRound,
-        prevResults: cur.hasResult ? cur.results : cur.prevResults,
-      };
-      db.setLuckyNumber(next);
-      return next;
-    }
-    return cur;
-  }
-
   snapshotFor(sim: Sim, now = Date.now()): ActivityStateMsg {
     const me = this.getCharActivities(sim, now);
     if (me.daTau.active?.kind === 'exp') {
@@ -263,12 +258,15 @@ export class ActivityManager {
         };
       }
     }
-    const lucky = this.getLuckyDb(now);
     const boatIds = availablePldBoatMapIds();
     let playersOnBoats = 0;
+    let alivePldMobs = 0;
     for (const w of this.worldsProvider()) {
-      if (boatIds.includes(w.meta.id)) {
-        for (const s of w.sims.values()) if (s.kind === 'player') playersOnBoats++;
+      if (isPldBoatMap(w.meta.id)) {
+        for (const s of w.sims.values()) {
+          if (s.kind === 'player') playersOnBoats++;
+          else if (s.kind === 'monster' && s.activityTag?.kind === 'pld' && !s.activityTag.isBoss && !s.dead) alivePldMobs++;
+        }
       }
     }
     let inRoom = false;
@@ -296,19 +294,13 @@ export class ActivityManager {
       satThuTokens: countBagItem(sim.bag, SATTHU_GIAN_ID),
       shxtPieces: countBagItem(sim.bag, SHXT_PIECE_ID),
       luckyItems: countBagItem(sim.bag, PHUQUY_CAMHAP_ID),
-      lucky: {
-        round: lucky.round,
-        hasResult: lucky.hasResult,
-        results: lucky.results,
-        prevRound: lucky.prevRound,
-        prevResults: lucky.prevResults,
-        scheduleText: `${String(LUCKY_DRAW_HOUR).padStart(2, '0')}:${String(LUCKY_DRAW_MINUTE).padStart(2, '0')}`,
-      },
       pld: {
         phase: this.pldPhase,
         remainSec: pldRemainSec,
         boatMapIds: boatIds,
         playersOnBoats,
+        aliveMobs: alivePldMobs,
+        bossSpawned: this.pldBossSpawned.size > 0,
         bossAlive: this.pldBossAlive,
         schedule: PLD_SCHEDULE,
       },
@@ -326,19 +318,12 @@ export class ActivityManager {
     };
   }
 
-  /** Chạy mỗi giây trên server để kích hoạt lịch 24h (Số May Mắn, Phong Lăng Độ, Vượt Ải). */
+  /** Chạy mỗi giây trên server để kích hoạt lịch 24h (Phong Lăng Độ, Vượt Ải). */
   tick(now = Date.now()): void {
-    const d = new Date(now);
     const dayKey = formatDayKey(now);
     const slot = timeSlotKey(now);
 
-    // 1. Con Số May Mắn: 16:45 quay thưởng
-    if (d.getHours() === LUCKY_DRAW_HOUR && d.getMinutes() === LUCKY_DRAW_MINUTE && this.luckyLastDrawDay !== dayKey) {
-      this.luckyLastDrawDay = dayKey;
-      this.drawLuckyRound(now);
-    }
-
-    // 2. Phong Lăng Độ: chuyển pha & lịch 8 khung giờ
+    // 1. Phong Lăng Độ: chuyển pha & lịch 8 khung giờ
     if (this.pldPhase === 'closed' && PLD_SCHEDULE.includes(slot) && this.pldLastSlot !== `${dayKey}-${slot}`) {
       this.pldLastSlot = `${dayKey}-${slot}`;
       this.startPhongLangDo(now);
@@ -350,6 +335,9 @@ export class ActivityManager {
       this.announceAll('Thuyền Phong Lăng Độ đã rời bến, quý hiệp khách xin ổn định chỗ ngồi!', 'default');
     } else if (this.pldPhase === 'sailing' && now >= this.pldEndsAt) {
       this.endPhongLangDo();
+    }
+    if (this.pldPhase !== 'closed') {
+      this.pushPldBoatPlayers(now);
     }
 
     // 3. Vượt Ải: lịch 18 khung giờ
@@ -391,11 +379,13 @@ export class ActivityManager {
         if (!this.pldBoatSpawned.has(w.meta.id)) {
           this.pldBoatSpawned.add(w.meta.id);
           this.spawnPldWave(w);
+          this.pushPldBoatPlayers(now);
         }
         const elapsed = PLD_SAILING_SEC * 1000 - Math.max(0, this.pldEndsAt - now);
         if (!this.pldBossSpawned.has(w.meta.id) && elapsed >= (PLD_SAILING_SEC * 1000) / 3) {
           this.pldBossSpawned.add(w.meta.id);
           this.spawnPldBoss(w);
+          this.pushPldBoatPlayers(now);
         }
       } else if (this.pldPhase === 'closed') {
         this.evacuatePldBoat(w);
@@ -443,6 +433,7 @@ export class ActivityManager {
         } else if (killer?.kind === 'player') {
           gainExp(w, killer, PLD_MOB_EXP);
         }
+        this.pushPldBoatPlayers(w.now);
       } else if (tag.kind === 'vuotai') {
         const room = this.vuotAiRooms.get(w.meta.id);
         if (room) {
@@ -505,6 +496,16 @@ export class ActivityManager {
       case 'satthuAccept':
         return this.satthuAccept(w, sim, msg.bossId, now);
       case 'satthuTeleport':
+        if (isPldBoatMap(w.meta.id)) {
+          w.hooks.notify(
+            sim,
+            this.pldPhase === 'sailing'
+              ? 'Thuyền đang vượt sông, không thể rời thuyền hay chuyển bản đồ!'
+              : 'Đang ở trên thuyền Phong Lăng Độ. Chỉ có thể chọn Xuống thuyền trong thời gian đếm ngược.',
+            'danger',
+          );
+          return { ok: false };
+        }
         return this.satthuTeleport(w, sim, now);
       case 'satthuCancel':
         return this.satthuCancel(w, sim, now);
@@ -518,15 +519,19 @@ export class ActivityManager {
         return this.datauCancelShxt(w, sim, now);
       case 'datauClaimMilestone':
         return this.datauClaimMilestone(w, sim, Number(msg.milestone), now);
-      case 'luckyBet':
-        return this.luckyBet(w, sim, msg.numbers ?? [], now);
-      case 'luckyClaim':
-        return this.luckyClaim(w, sim, now);
-      case 'luckyDevDraw':
-        if (!devTools()) { w.hooks.notify(sim, 'Chỉ dùng được khi bật DEV_TOOLS.', 'danger'); return { ok: false }; }
-        this.drawLuckyRound(now);
-        return { ok: true };
+      case 'luckySpin':
+        return this.luckySpin(w, sim, msg.numbers ?? [], now);
       case 'pldEnterDock': {
+        if (isPldBoatMap(w.meta.id)) {
+          w.hooks.notify(
+            sim,
+            this.pldPhase === 'sailing'
+              ? 'Thuyền đang vượt sông, không thể rời thuyền hay chuyển bản đồ!'
+              : 'Đang ở trên thuyền Phong Lăng Độ. Chỉ có thể chọn Xuống thuyền trong thời gian đếm ngược.',
+            'danger',
+          );
+          return { ok: false };
+        }
         const dock = MAPS[PLD_DOCK_MAP_ID];
         if (!dock) return { ok: false };
         const [x, y] = [dock.raw.entry.x, dock.raw.entry.y];
@@ -534,10 +539,30 @@ export class ActivityManager {
         return { ok: true };
       }
       case 'pldBoard':
+        if (isPldBoatMap(w.meta.id)) {
+          w.hooks.notify(
+            sim,
+            this.pldPhase === 'sailing'
+              ? 'Thuyền đang vượt sông, không thể rời thuyền hay chuyển bản đồ!'
+              : 'Đang ở trên thuyền Phong Lăng Độ. Chỉ có thể chọn Xuống thuyền trong thời gian đếm ngược.',
+            'danger',
+          );
+          return { ok: false };
+        }
         return this.pldBoard(w, sim, msg.boatIndex ?? 0, now);
       case 'pldLeave': {
+        if (!isPldBoatMap(w.meta.id)) {
+          w.hooks.notify(sim, 'Bạn hiện không ở trên thuyền Phong Lăng Độ.', 'danger');
+          return { ok: false };
+        }
+        if (this.pldPhase === 'sailing') {
+          w.hooks.notify(sim, 'Thuyền đang vượt sông, không thể xuống thuyền lúc này! Hãy đợi hết chuyến.', 'danger');
+          return { ok: false };
+        }
         const dock = MAPS[PLD_DOCK_MAP_ID];
         if (!dock) return { ok: false };
+        if (sim.charId) this.pldParticipants.delete(sim.charId);
+        w.hooks.notify(sim, 'Đã xuống thuyền quay về bến Phong Lăng Độ.');
         w.hooks.transfer(sim, PLD_DOCK_MAP_ID, dock.raw.entry.x, dock.raw.entry.y);
         return { ok: true };
       }
@@ -545,7 +570,30 @@ export class ActivityManager {
         if (!devTools()) { w.hooks.notify(sim, 'Chỉ dùng được khi bật DEV_TOOLS.', 'danger'); return { ok: false }; }
         this.startPhongLangDo(now);
         return { ok: true };
+      case 'pldDevSail':
+        if (!devTools()) { w.hooks.notify(sim, 'Chỉ dùng được khi bật DEV_TOOLS.', 'danger'); return { ok: false }; }
+        if (this.pldPhase !== 'boarding') {
+          w.hooks.notify(sim, 'Chỉ có thể cho thuyền rời bến khi đang ở pha chờ lên thuyền.', 'danger');
+          return { ok: false };
+        }
+        this.pldPhase = 'sailing';
+        this.pldEndsAt = now + PLD_SAILING_SEC * 1000;
+        this.pldBoatSpawned.clear();
+        this.pldBossSpawned.clear();
+        this.announceAll('Thuyền Phong Lăng Độ đã rời bến, quý hiệp khách xin ổn định chỗ ngồi!', 'default');
+        this.pushPldBoatPlayers(now);
+        return { ok: true };
       case 'vuotAiEnter':
+        if (isPldBoatMap(w.meta.id)) {
+          w.hooks.notify(
+            sim,
+            this.pldPhase === 'sailing'
+              ? 'Thuyền đang vượt sông, không thể rời thuyền hay chuyển bản đồ!'
+              : 'Đang ở trên thuyền Phong Lăng Độ. Chỉ có thể chọn Xuống thuyền trong thời gian đếm ngược.',
+            'danger',
+          );
+          return { ok: false };
+        }
         return this.vuotAiEnter(w, sim, now);
       case 'vuotAiLeave': {
         const town = MAPS[TOWN_MAP_ID];
@@ -822,88 +870,71 @@ export class ActivityManager {
 
   // ==================== 3. CON SỐ MAY MẮN ====================
 
-  drawLuckyRound(now = Date.now()): LuckyNumberDbState {
-    const cur = this.getLuckyDb(now);
-    const results = drawLuckyNumbers();
-    const next: LuckyNumberDbState = {
-      round: cur.hasResult ? cur.round + 1 : cur.round,
-      dayKey: formatDayKey(now),
-      hasResult: true,
-      results,
-      prevRound: cur.hasResult ? cur.round : cur.prevRound,
-      prevResults: cur.hasResult ? cur.results : cur.prevResults,
-      drawnAt: now,
-    };
-    db.setLuckyNumber(next);
-    this.announceAll(
-      `Đã có kết quả Con Số May Mắn kỳ #${next.round}: [${results.map(n => String(n).padStart(2, '0')).join(', ')}]. Xem tại Thần Tài (Biện Kinh)!`,
-      'victory',
-    );
-    for (const w of this.worldsProvider()) {
-      for (const s of w.sims.values()) if (s.kind === 'player') this.pushToSim(s, now);
-    }
-    return next;
-  }
-
-  private luckyBet(w: World, sim: Sim, numbers: number[], now: number): { ok: boolean; invChanged?: boolean } {
-    const clean = [...new Set(numbers.map(n => Math.floor(Number(n))).filter(n => Number.isInteger(n) && n >= 0 && n <= 99))];
-    if (clean.length < 1 || clean.length > LUCKY_MAX_PICKS) {
-      w.hooks.notify(sim, `Vui lòng chọn từ 1 đến ${LUCKY_MAX_PICKS} số khác nhau (00–99).`, 'danger');
+  private luckySpin(w: World, sim: Sim, numbers: number[], now: number): { ok: boolean; invChanged?: boolean } {
+    const key = sim.charId || sim.id;
+    const lastAt = this.luckyLastSpinAt.get(key) ?? 0;
+    if (now - lastAt < LUCKY_SPIN_COOLDOWN_MS) {
+      w.hooks.notify(sim, 'Vui lòng chờ giây lát trước khi quay lượt tiếp theo.', 'danger');
       return { ok: false };
     }
-    const lucky = this.getLuckyDb(now);
-    const targetRound = lucky.hasResult ? lucky.round + 1 : lucky.round;
+
+    const picks = normalizeLuckyPicks(numbers);
+    if (numbers.length !== LUCKY_PICK_COUNT || picks.length !== LUCKY_PICK_COUNT) {
+      w.hooks.notify(sim, `Vui lòng chọn đúng ${LUCKY_PICK_COUNT} số khác nhau từ 0 đến 9.`, 'danger');
+      return { ok: false };
+    }
+
     const usedItem = consumeBagItem(sim.bag, PHUQUY_CAMHAP_ID, 1);
     if (!usedItem) {
       if ((sim.money ?? 0) < LUCKY_BET_MONEY) {
-        w.hooks.notify(sim, `Cần 1 Phú Quý Cẩm Hạp hoặc ${LUCKY_BET_MONEY.toLocaleString('vi-VN')} lượng để dự đoán.`, 'danger');
+        w.hooks.notify(sim, `Cần 1 Phú Quý Cẩm Hạp hoặc ${LUCKY_BET_MONEY.toLocaleString('vi-VN')} lượng để quay số.`, 'danger');
         return { ok: false };
       }
-      addMoney(sim, -LUCKY_BET_MONEY);
+      sim.money = (sim.money ?? 0) - LUCKY_BET_MONEY;
     }
-    const act = this.getCharActivities(sim, now);
-    act.luckyNumber = { round: targetRound, picks: clean.sort((a, b) => a - b), claimedRound: act.luckyNumber.claimedRound };
-    this.saveCharActivities(sim, act);
-    w.hooks.notify(
-      sim,
-      `Đã ghi bộ số [${act.luckyNumber.picks.map(n => String(n).padStart(2, '0')).join(', ')}] cho kỳ #${targetRound}.`,
-      'default',
-    );
-    return { ok: true, invChanged: true };
-  }
 
-  private luckyClaim(w: World, sim: Sim, now: number): { ok: boolean; invChanged?: boolean } {
-    const lucky = this.getLuckyDb(now);
+    this.luckyLastSpinAt.set(key, now);
+    const results = drawLuckyNumbers();
+    const hits = countLuckyMatches(picks, results);
+    const reward = getLuckyReward(hits);
+
+    if (reward.money > 0) addMoney(sim, reward.money);
+    if (reward.exp > 0) gainExp(w, sim, reward.exp);
+    if (reward.shxtPieces > 0) giveBagItem(sim, SHXT_PIECE_ID, reward.shxtPieces);
+
     const act = this.getCharActivities(sim, now);
-    if (!lucky.hasResult) {
-      w.hooks.notify(sim, 'Kỳ hiện tại chưa quay số.', 'danger');
-      return { ok: false };
-    }
-    if (act.luckyNumber.round !== lucky.round || !act.luckyNumber.picks.length) {
-      w.hooks.notify(sim, `Bạn chưa đặt số cho kỳ #${lucky.round}.`, 'danger');
-      return { ok: false };
-    }
-    if (act.luckyNumber.claimedRound === lucky.round) {
-      w.hooks.notify(sim, 'Bạn đã nhận thưởng kỳ này rồi.', 'danger');
-      return { ok: false };
-    }
-    const hits = countLuckyMatches(act.luckyNumber.picks, lucky.results);
-    act.luckyNumber.claimedRound = lucky.round;
+    const totalSpins = act.luckyNumber.totalSpins + 1;
+    act.luckyNumber = {
+      spinsToday: act.luckyNumber.spinsToday + 1,
+      totalSpins,
+      totalWins: act.luckyNumber.totalWins + (hits > 0 ? 1 : 0),
+      lastSpin: {
+        spinId: totalSpins,
+        spunAt: now,
+        picks,
+        results,
+        hits,
+        money: reward.money,
+        exp: reward.exp,
+        shxtPieces: reward.shxtPieces,
+        usedItem,
+      },
+    };
     this.saveCharActivities(sim, act);
+
     if (hits === 0) {
-      w.hooks.notify(sim, 'Rất tiếc, không có số nào trùng khớp trong kỳ này.', 'default');
-      return { ok: true };
+      w.hooks.notify(sim, `Kết quả [${results.join(' - ')}]: chưa trùng số nào, chúc bạn may mắn lần sau!`, 'default');
+    } else {
+      const parts: string[] = [];
+      if (reward.money > 0) parts.push(`${reward.money.toLocaleString('vi-VN')} lượng`);
+      if (reward.exp > 0) parts.push(`${reward.exp.toLocaleString('vi-VN')} EXP`);
+      if (reward.shxtPieces > 0) parts.push(`${reward.shxtPieces} Mảnh SHXT`);
+      w.hooks.notify(sim, `${reward.label}! Nhận ${parts.join(' + ')}.`, 'victory');
+      if (hits === LUCKY_PICK_COUNT) {
+        this.announceAll(`${sim.a.name} vừa trúng Độc Đắc 3/3 số Thần Tài [${results.join(' - ')}]!`, 'victory');
+      }
     }
-    const money = LUCKY_REWARD_MONEY[hits] ?? 0;
-    const exp = LUCKY_REWARD_EXP[hits] ?? 0;
-    if (money > 0) addMoney(sim, money);
-    if (exp > 0) gainExp(w, sim, exp);
-    w.hooks.notify(
-      sim,
-      `Chúc mừng trúng ${hits} số! Nhận ${money.toLocaleString('vi-VN')} lượng & ${exp.toLocaleString('vi-VN')} EXP.`,
-      'victory',
-    );
-    return { ok: true, invChanged: money > 0 };
+    return { ok: true, invChanged: true };
   }
 
   // ==================== 4. PHONG LĂNG ĐỘ ====================
@@ -914,7 +945,9 @@ export class ActivityManager {
     this.pldBoatSpawned.clear();
     this.pldBossSpawned.clear();
     this.pldBossAlive = false;
+    this.pldParticipants.clear();
     this.announceAll('Bến Phong Lăng Độ đã mở! Các hiệp sĩ hãy tới gặp Thuyền Phu (map 336) để lên thuyền.', 'victory');
+    this.pushPldBoatPlayers(now);
   }
 
   private endPhongLangDo(): void {
@@ -923,9 +956,10 @@ export class ActivityManager {
     this.pldBossAlive = false;
     for (const w of this.worldsProvider()) {
       if (availablePldBoatMapIds().includes(w.meta.id)) {
-        this.evacuatePldBoat(w);
+        this.evacuatePldBoat(w, true);
       }
     }
+    this.pldParticipants.clear();
     this.announceAll('Chuyến thuyền Phong Lăng Độ đã cập bến an toàn.', 'default');
   }
 
@@ -941,6 +975,7 @@ export class ActivityManager {
     const act = this.getCharActivities(sim, now);
     act.phongLangDo.runsToday++;
     this.saveCharActivities(sim, act);
+    if (sim.charId) this.pldParticipants.add(sim.charId);
     w.hooks.transfer(sim, mapId, meta.raw.entry.x, meta.raw.entry.y);
     return { ok: true };
   }
@@ -999,12 +1034,15 @@ export class ActivityManager {
     w.hooks.announce('Thủy Tặc Đầu Lĩnh đã xuất hiện trên thuyền Phong Lăng Độ!', 'danger');
   }
 
-  private evacuatePldBoat(w: World): void {
+  private evacuatePldBoat(w: World, toNorthBank = false): void {
     for (const sim of [...w.sims.values()]) {
       if (sim.activityTag?.kind === 'pld') w.removeSim(sim.id);
       else if (sim.kind === 'player') {
         const dock = MAPS[PLD_DOCK_MAP_ID];
-        if (dock) w.hooks.transfer(sim, PLD_DOCK_MAP_ID, dock.raw.entry.x, dock.raw.entry.y);
+        if (dock) {
+          const dest = toNorthBank ? PLD_NORTH_BANK_POS : dock.raw.entry;
+          w.hooks.transfer(sim, PLD_DOCK_MAP_ID, dest.x, dest.y);
+        }
       }
     }
   }

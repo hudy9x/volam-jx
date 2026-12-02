@@ -4,7 +4,10 @@ import {
   DATAU_MIN_LEVEL,
   DATAU_SHXT_CANCEL_COST,
   LUCKY_BET_MONEY,
-  LUCKY_MAX_PICKS,
+  LUCKY_MAX_NUMBER,
+  LUCKY_MIN_NUMBER,
+  LUCKY_PICK_COUNT,
+  LUCKY_REWARD_TIERS,
   MAPS,
   SATTHU_BY_ID,
   SATTHU_EXP,
@@ -13,10 +16,13 @@ import {
   VUOTAI_ENTRY_FEE,
   VUOTAI_MAX_PER_DAY,
   VUOTAI_MIN_LEVEL,
+  drawLuckyNumbers,
   getDaTauQuestKindLabel,
   getDaTauViewState,
+  isPldBoatMap,
   type ActivityStateMsg,
   type DaTauRewardChoice,
+  type LuckySpinResult,
 } from '@vltk/shared';
 import type { ActivityTab } from '../../game/ports';
 import type { HudContext } from '../hud/context';
@@ -47,6 +53,13 @@ const HTML = `
 export class ActivitiesWindow {
   private tab: ActivityTab = 'satthu';
   private luckyPicks = new Set<number>();
+  private luckySpinning = false;
+  private luckySpinTimer: number | null = null;
+  private luckySpinStartedAt = 0;
+  private luckyPendingSpinId: number | null = null;
+  private luckyDisplayNums: (number | null)[] = [null, null, null];
+  private luckyRevealSpin: LuckySpinResult | null = null;
+  private luckyResetTimer: number | null = null;
 
   constructor(parent: HTMLElement, private readonly ctx: HudContext) {
     mount(parent, HTML);
@@ -55,12 +68,16 @@ export class ActivitiesWindow {
         this.ctx.actions()?.activityAction({ op: 'sync' });
         this.render();
       },
+      onClose: () => {
+        this.stopLuckySpin();
+        this.resetLuckyScreen();
+      },
     });
     activityState.watch(() => {
       if (dialogs.isOpen(ID)) this.render();
     });
     inventory.watch(() => {
-      if (dialogs.isOpen(ID) && this.tab === 'datau') this.render();
+      if (dialogs.isOpen(ID) && (this.tab === 'datau' || this.tab === 'lucky')) this.render();
     });
   }
 
@@ -85,7 +102,14 @@ export class ActivitiesWindow {
       btn.type = 'button';
       btn.className = `act-tab${this.tab === t.id ? ' on' : ''}`;
       btn.textContent = t.label;
-      btn.addEventListener('click', () => { this.tab = t.id; this.render(); });
+      btn.addEventListener('click', () => {
+        if (this.tab === 'lucky' && t.id !== 'lucky') {
+          this.stopLuckySpin();
+          this.resetLuckyScreen();
+        }
+        this.tab = t.id;
+        this.render();
+      });
       return btn;
     }));
 
@@ -343,50 +367,230 @@ export class ActivitiesWindow {
     }
   }
 
+  private clearLuckyResetTimer(): void {
+    if (this.luckyResetTimer !== null) {
+      window.clearTimeout(this.luckyResetTimer);
+      this.luckyResetTimer = null;
+    }
+  }
+
+  private resetLuckyScreen(): void {
+    this.clearLuckyResetTimer();
+    this.luckyRevealSpin = null;
+    this.luckyPicks.clear();
+  }
+
+  private stopLuckySpin(): void {
+    if (this.luckySpinTimer !== null) {
+      window.clearInterval(this.luckySpinTimer);
+      this.luckySpinTimer = null;
+    }
+    this.luckySpinning = false;
+    this.luckyPendingSpinId = null;
+  }
+
+  private startLuckySpin(currentTotalSpins: number): void {
+    if (this.luckySpinning || this.luckyPicks.size !== LUCKY_PICK_COUNT) return;
+    this.stopLuckySpin();
+    this.clearLuckyResetTimer();
+    this.luckyRevealSpin = null;
+    this.luckySpinning = true;
+    this.luckySpinStartedAt = Date.now();
+    this.luckyPendingSpinId = currentTotalSpins;
+    this.luckyDisplayNums = [
+      Math.floor(Math.random() * 10),
+      Math.floor(Math.random() * 10),
+      Math.floor(Math.random() * 10),
+    ];
+    this.send({ op: 'luckySpin', numbers: [...this.luckyPicks] });
+    this.luckySpinTimer = window.setInterval(() => {
+      if (!dialogs.isOpen(ID) || this.tab !== 'lucky') {
+        this.stopLuckySpin();
+        this.resetLuckyScreen();
+        return;
+      }
+      const cur = activityState.get()?.me.luckyNumber;
+      const elapsed = Date.now() - this.luckySpinStartedAt;
+      const gotNewResult = Boolean(
+        cur?.lastSpin && this.luckyPendingSpinId !== null && cur.lastSpin.spinId > this.luckyPendingSpinId,
+      );
+      if ((gotNewResult && elapsed >= 650) || elapsed >= 2500) {
+        this.stopLuckySpin();
+        if (gotNewResult && cur?.lastSpin) {
+          this.luckyRevealSpin = cur.lastSpin;
+          this.luckyResetTimer = window.setTimeout(() => {
+            this.resetLuckyScreen();
+            if (dialogs.isOpen(ID) && this.tab === 'lucky') this.render();
+          }, 2500);
+        }
+        this.render();
+        return;
+      }
+      this.luckyDisplayNums = [
+        Math.floor(Math.random() * 10),
+        Math.floor(Math.random() * 10),
+        Math.floor(Math.random() * 10),
+      ];
+      const cards = document.querySelectorAll<HTMLElement>('#act-lk-stage .act-lk-card-num');
+      cards.forEach((el, idx) => {
+        el.textContent = String(this.luckyDisplayNums[idx] ?? '?');
+      });
+    }, 75);
+    this.render();
+  }
+
   private renderLucky(body: HTMLElement, st: ActivityStateMsg): void {
-    const resSet = new Set(st.lucky.results);
-    const myRound = st.me.luckyNumber.round;
-    const canClaim = st.lucky.hasResult && myRound === st.lucky.round && st.me.luckyNumber.claimedRound !== st.lucky.round && st.me.luckyNumber.picks.length > 0;
+    const lk = st.me.luckyNumber;
+    const shown = this.luckyRevealSpin;
+    const playerMoney = inventory.get().money ?? 0;
+    const camHapIcon = assetUrl('items/taskobj126.webp');
+    const moneyIcon = assetUrl('ui/money.webp');
+    const picksArr = [...this.luckyPicks];
+    const hasFee = st.luckyItems > 0 || playerMoney >= LUCKY_BET_MONEY;
+    const feeText = st.luckyItems > 0 ? '1 Phú Quý Cẩm Hạp' : `${LUCKY_BET_MONEY.toLocaleString('vi-VN')} lượng`;
+
+    const shownPickSet = new Set(shown?.picks ?? []);
+    const stageCardsHtml = [0, 1, 2].map(idx => {
+      if (this.luckySpinning) {
+        const val = this.luckyDisplayNums[idx] ?? Math.floor(Math.random() * 10);
+        return `
+          <div class="act-lk-card spinning">
+            <span class="act-lk-card-label">Số #${idx + 1}</span>
+            <strong class="act-lk-card-num">${val}</strong>
+            <span class="act-lk-card-tag">Đang quay...</span>
+          </div>`;
+      }
+      if (shown && shown.results[idx] !== undefined) {
+        const val = shown.results[idx];
+        const isHit = shownPickSet.has(val);
+        return `
+          <div class="act-lk-card ${isHit ? 'hit' : 'miss'}">
+            <span class="act-lk-card-label">Số #${idx + 1}</span>
+            <strong class="act-lk-card-num">${val}</strong>
+            <span class="act-lk-card-tag">${isHit ? 'TRÚNG!' : 'Không trùng'}</span>
+          </div>`;
+      }
+      return `
+        <div class="act-lk-card idle">
+          <span class="act-lk-card-label">Số #${idx + 1}</span>
+          <strong class="act-lk-card-num">?</strong>
+          <span class="act-lk-card-tag">Chờ quay</span>
+        </div>`;
+    }).join('');
+
+    let bannerHtml = '';
+    if (this.luckySpinning) {
+      bannerHtml = `<div class="act-lk-banner pending">Thần Tài đang quay thưởng bộ số [${picksArr.join(' - ')}]...</div>`;
+    } else if (shown) {
+      const rewardParts: string[] = [];
+      if (shown.money > 0) rewardParts.push(`${shown.money.toLocaleString('vi-VN')} lượng`);
+      if (shown.exp > 0) rewardParts.push(`${shown.exp.toLocaleString('vi-VN')} EXP`);
+      if (shown.shxtPieces > 0) rewardParts.push(`${shown.shxtPieces} Mảnh SHXT`);
+      const tier = LUCKY_REWARD_TIERS[Math.max(0, Math.min(3, shown.hits)) as 0 | 1 | 2 | 3];
+      bannerHtml = shown.hits > 0
+        ? `<div class="act-lk-banner win"><b>${tier.label} (${shown.hits}/3)!</b> Bạn chọn [${shown.picks.join(' - ')}] → Nhận <b>${rewardParts.join(' + ')}</b> · Tự làm mới sau giây lát...</div>`
+        : `<div class="act-lk-banner lose">Bạn chọn [${shown.picks.join(' - ')}] — Trùng <b>0/3</b> số. Chúc bạn may mắn lượt sau! · Tự làm mới sau giây lát...</div>`;
+    } else {
+      bannerHtml = `<div class="act-lk-banner idle">Chọn <b>3 số (0–9)</b> bên dưới rồi bấm <b>Quay Số Ngay</b> để thử vận may!</div>`;
+    }
+
+    const slotHtml = [0, 1, 2].map(idx => {
+      const v = picksArr[idx];
+      return `<span class="act-lk-slot${v !== undefined ? ' filled' : ''}">${v !== undefined ? v : '?'}</span>`;
+    }).join('');
+
+    const tierCardsHtml = ([1, 2, 3] as const).map(h => {
+      const t = LUCKY_REWARD_TIERS[h];
+      const active = !this.luckySpinning && shown?.hits === h;
+      return `
+        <div class="act-lk-tier tier-${h}${active ? ' active' : ''}">
+          <div class="act-lk-tier-head">
+            <span class="act-lk-tier-badge">Đúng ${h} số</span>
+            ${active ? '<span class="act-lk-tier-win">Vừa trúng!</span>' : ''}
+          </div>
+          <div class="act-lk-tier-title">${h === 1 ? 'Quà Khởi Lộc' : h === 2 ? 'Quà Đại Cát' : 'Độc Đắc Thần Tài'}</div>
+          <div class="act-lk-tier-rewards">
+            <span>+${t.money.toLocaleString('vi-VN')} lượng</span>
+            <span>+${t.exp.toLocaleString('vi-VN')} EXP</span>
+            ${t.shxtPieces > 0 ? `<span class="shxt">+${t.shxtPieces} Mảnh SHXT</span>` : ''}
+          </div>
+        </div>`;
+    }).join('');
+
     body.innerHTML = `
-      <div class="act-card">
+      <div class="act-card act-lk-header">
         <div class="act-title">
-          <span>Con Số May Mắn — Kỳ #${st.lucky.round}</span>
-          <span class="act-badge ${st.lucky.hasResult ? 'live' : ''}">${st.lucky.hasResult ? 'Đã có kết quả' : `Quay lúc ${st.lucky.scheduleText}`}</span>
+          <span>Quay Số Thần Tài (0–9)</span>
+          <span class="act-badge">Hôm nay: ${lk.spinsToday} lượt · Trúng: ${lk.totalWins}</span>
         </div>
-        <div class="act-muted">
-          • Chọn 1–${LUCKY_MAX_PICKS} số (00–99). Phí: 1 Phú Quý Cẩm Hạp (có <b>${st.luckyItems}</b>) hoặc <b>${LUCKY_BET_MONEY.toLocaleString('vi-VN')} lượng</b>.<br/>
-          • Bộ số bạn đã ghi (kỳ #${myRound || '-'}): <b>${st.me.luckyNumber.picks.length ? st.me.luckyNumber.picks.map(n => String(n).padStart(2, '0')).join(', ') : 'Chưa đặt'}</b>.<br/>
-          • Kết quả kỳ #${st.lucky.round}: <b>${st.lucky.hasResult ? st.lucky.results.map(n => String(n).padStart(2, '0')).join(', ') : 'Chưa quay'}</b>
+        <div class="act-lk-stats">
+          <div class="act-dt-stat">
+            <span class="k">Phú Quý Cẩm Hạp</span>
+            <strong class="v with-icon"><img src="${camHapIcon}" alt="Phú Quý Cẩm Hạp" />${st.luckyItems.toLocaleString('vi-VN')}</strong>
+          </div>
+          <div class="act-dt-stat">
+            <span class="k">Ngân lượng hiện có</span>
+            <strong class="v with-icon"><img src="${moneyIcon}" alt="Ngân lượng" />${playerMoney.toLocaleString('vi-VN')}</strong>
+          </div>
         </div>
-        <div class="act-row" id="act-lk-btns"></div>
+      </div>
+      <div class="act-card act-lk-stage-card">
+        <div class="act-lk-stage" id="act-lk-stage">${stageCardsHtml}</div>
+        ${bannerHtml}
+      </div>
+      <div class="act-card act-lk-pick-card">
+        <div class="act-title">
+          <span>Chọn ${LUCKY_PICK_COUNT} số may mắn (${this.luckyPicks.size}/${LUCKY_PICK_COUNT})</span>
+          <span class="act-lk-slots">${slotHtml}</span>
+        </div>
+        <div class="act-lk-picker" id="act-lk-picker"></div>
+        <div class="act-lk-actions" id="act-lk-btns"></div>
       </div>
       <div class="act-card">
-        <div class="act-title"><span>Chọn số dự đoán (${this.luckyPicks.size}/${LUCKY_MAX_PICKS})</span></div>
-        <div class="act-num-grid" id="act-lk-grid"></div>
+        <div class="act-title"><span>3 Bậc Quà Thưởng (Đúng càng nhiều quà càng lớn)</span></div>
+        <div class="act-lk-tiers">${tierCardsHtml}</div>
       </div>`;
 
-    const grid = $('act-lk-grid');
-    for (let i = 0; i < 100; i++) {
+    const picker = $('act-lk-picker');
+    for (let i = LUCKY_MIN_NUMBER; i <= LUCKY_MAX_NUMBER; i++) {
       const cell = document.createElement('button');
       cell.type = 'button';
-      cell.className = `act-num-cell${this.luckyPicks.has(i) ? ' sel' : ''}${resSet.has(i) ? ' hit' : ''}`;
-      cell.textContent = String(i).padStart(2, '0');
+      cell.className = `act-lk-num${this.luckyPicks.has(i) ? ' sel' : ''}`;
+      cell.textContent = String(i);
+      cell.disabled = this.luckySpinning;
       cell.addEventListener('click', () => {
+        if (this.luckyRevealSpin) {
+          this.clearLuckyResetTimer();
+          this.luckyRevealSpin = null;
+          this.luckyPicks.clear();
+        }
         if (this.luckyPicks.has(i)) this.luckyPicks.delete(i);
-        else if (this.luckyPicks.size < LUCKY_MAX_PICKS) this.luckyPicks.add(i);
+        else if (this.luckyPicks.size < LUCKY_PICK_COUNT) this.luckyPicks.add(i);
         this.render();
       });
-      grid.appendChild(cell);
+      picker.appendChild(cell);
     }
 
     const row = $('act-lk-btns');
+    const canSpin = !this.luckySpinning && this.luckyPicks.size === LUCKY_PICK_COUNT && hasFee;
+    const spinLabel = this.luckySpinning
+      ? 'Đang quay...'
+      : `Quay Số Ngay (${feeText})`;
     row.append(
-      this.btn('Đặt số đã chọn', () => this.send({ op: 'luckyBet', numbers: [...this.luckyPicks] }), this.luckyPicks.size === 0),
-      this.btn('Nhận thưởng', () => this.send({ op: 'luckyClaim' }), !canClaim),
+      this.btn(spinLabel, () => this.startLuckySpin(lk.totalSpins), !canSpin, 'primary lg act-lk-spin-btn'),
+      this.btn('Chọn ngẫu nhiên', () => {
+        this.clearLuckyResetTimer();
+        this.luckyRevealSpin = null;
+        this.luckyPicks = new Set(drawLuckyNumbers());
+        this.render();
+      }, this.luckySpinning),
+      this.btn('Xóa chọn', () => {
+        this.clearLuckyResetTimer();
+        this.luckyRevealSpin = null;
+        this.luckyPicks.clear();
+        this.render();
+      }, this.luckySpinning || (this.luckyPicks.size === 0 && !shown), 'danger'),
     );
-    if (st.devTools) {
-      row.append(this.btn('Dev: Quay số ngay', () => this.send({ op: 'luckyDevDraw' }), false, 'dev'));
-    }
   }
 
   private renderPld(body: HTMLElement, st: ActivityStateMsg): void {
@@ -409,15 +613,19 @@ export class ActivitiesWindow {
         <div class="act-row" id="act-pld-btns"></div>
       </div>`;
     const row = $('act-pld-btns');
+    const onBoat = isPldBoatMap(this.ctx.meta?.()?.id ?? 0);
     row.append(
-      this.btn('Tới bến Phong Lăng Độ', () => { dialogs.close(ID); this.send({ op: 'pldEnterDock' }); }),
+      this.btn('Tới bến Phong Lăng Độ', () => { dialogs.close(ID); this.send({ op: 'pldEnterDock' }); }, onBoat),
       ...st.pld.boatMapIds.map((mId, idx) =>
-        this.btn(`Lên Thuyền ${idx + 1} (${mId})`, () => { dialogs.close(ID); this.send({ op: 'pldBoard', boatIndex: idx }); }, st.pld.phase !== 'boarding'),
+        this.btn(`Lên Thuyền ${idx + 1} (${mId})`, () => { dialogs.close(ID); this.send({ op: 'pldBoard', boatIndex: idx }); }, onBoat || st.pld.phase !== 'boarding'),
       ),
-      this.btn('Rời thuyền về bến', () => { dialogs.close(ID); this.send({ op: 'pldLeave' }); }),
+      this.btn('Rời thuyền về bến', () => { dialogs.close(ID); this.send({ op: 'pldLeave' }); }, !onBoat || st.pld.phase === 'sailing'),
     );
     if (st.devTools) {
       row.append(this.btn('Dev: Mở chuyến ngay', () => this.send({ op: 'pldDevStart' }), false, 'dev'));
+      if (st.pld.phase === 'boarding') {
+        row.append(this.btn('Dev: Rời bến ngay', () => this.send({ op: 'pldDevSail' }), false, 'dev'));
+      }
     }
   }
 

@@ -46,6 +46,6 @@ export const ACTIVITY_ITEMS: ItemDef[] = [
     maxStack: 99,
     base: [],
     req: [],
-    desc: 'Dùng để ghi 1 kỳ dự đoán Con Số May Mắn tại Thần Tài (Biện Kinh) mà không tốn ngân lượng.',
+    desc: 'Dùng để quay 1 lượt Con Số May Mắn (chọn 3 số 0–9) tại Thần Tài mà không tốn ngân lượng.',
   },
 ];

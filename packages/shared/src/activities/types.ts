@@ -23,6 +23,18 @@ export interface VuotAiClearResult {
   isNewRecord: boolean;
 }
 
+export interface LuckySpinResult {
+  spinId: number;
+  spunAt: number;
+  picks: number[];
+  results: number[];
+  hits: number;
+  money: number;
+  exp: number;
+  shxtPieces: number;
+  usedItem: boolean;
+}
+
 export interface CharacterActivities {
   dayKey: string;
   satThu: {
@@ -38,9 +50,10 @@ export interface CharacterActivities {
     claimedMilestones: number[];
   };
   luckyNumber: {
-    round: number;
-    picks: number[];
-    claimedRound: number;
+    spinsToday: number;
+    totalSpins: number;
+    totalWins: number;
+    lastSpin?: LuckySpinResult;
   };
   phongLangDo: {
     runsToday: number;
@@ -74,13 +87,12 @@ export type ActivityOp =
   | 'datauCancel'
   | 'datauCancelShxt'
   | 'datauClaimMilestone'
-  | 'luckyBet'
-  | 'luckyClaim'
-  | 'luckyDevDraw'
+  | 'luckySpin'
   | 'pldEnterDock'
   | 'pldBoard'
   | 'pldLeave'
   | 'pldDevStart'
+  | 'pldDevSail'
   | 'vuotAiEnter'
   | 'vuotAiLeave'
   | 'vuotAiDevStart';
@@ -102,19 +114,13 @@ export interface ActivityStateMsg {
   satThuTokens: number;
   shxtPieces: number;
   luckyItems: number;
-  lucky: {
-    round: number;
-    hasResult: boolean;
-    results: number[];
-    prevRound?: number;
-    prevResults?: number[];
-    scheduleText: string;
-  };
   pld: {
     phase: PldPhase;
     remainSec: number;
     boatMapIds: number[];
     playersOnBoats: number;
+    aliveMobs: number;
+    bossSpawned: boolean;
     bossAlive: boolean;
     schedule: string[];
   };
@@ -144,7 +150,7 @@ export function createDefaultCharacterActivities(dayKey = formatDayKey()): Chara
     dayKey,
     satThu: { targetBossId: null, completedToday: 0, totalCompleted: 0 },
     daTau: { active: null, completedToday: 0, streak: 0, totalCompleted: 0, claimedMilestones: [] },
-    luckyNumber: { round: 0, picks: [], claimedRound: 0 },
+    luckyNumber: { spinsToday: 0, totalSpins: 0, totalWins: 0 },
     phongLangDo: { runsToday: 0, bossKills: 0 },
     vuotAi: { completedToday: 0, totalCleared: 0 },
   };
@@ -169,9 +175,22 @@ export function normalizeCharacterActivities(raw: Partial<CharacterActivities> |
       claimedMilestones: Array.isArray(raw.daTau?.claimedMilestones) ? [...raw.daTau.claimedMilestones] : [],
     },
     luckyNumber: {
-      round: Math.max(0, Math.floor(raw.luckyNumber?.round ?? 0)),
-      picks: Array.isArray(raw.luckyNumber?.picks) ? [...raw.luckyNumber.picks] : [],
-      claimedRound: Math.max(0, Math.floor(raw.luckyNumber?.claimedRound ?? 0)),
+      spinsToday: sameDay ? Math.max(0, Math.floor(raw.luckyNumber?.spinsToday ?? 0)) : 0,
+      totalSpins: Math.max(0, Math.floor(raw.luckyNumber?.totalSpins ?? 0)),
+      totalWins: Math.max(0, Math.floor(raw.luckyNumber?.totalWins ?? 0)),
+      lastSpin: raw.luckyNumber?.lastSpin && Array.isArray(raw.luckyNumber.lastSpin.results)
+        ? {
+            spinId: Math.max(0, Math.floor(raw.luckyNumber.lastSpin.spinId ?? 0)),
+            spunAt: Math.max(0, Math.floor(raw.luckyNumber.lastSpin.spunAt ?? 0)),
+            picks: [...(raw.luckyNumber.lastSpin.picks ?? [])],
+            results: [...raw.luckyNumber.lastSpin.results],
+            hits: Math.max(0, Math.floor(raw.luckyNumber.lastSpin.hits ?? 0)),
+            money: Math.max(0, Math.floor(raw.luckyNumber.lastSpin.money ?? 0)),
+            exp: Math.max(0, Math.floor(raw.luckyNumber.lastSpin.exp ?? 0)),
+            shxtPieces: Math.max(0, Math.floor(raw.luckyNumber.lastSpin.shxtPieces ?? 0)),
+            usedItem: Boolean(raw.luckyNumber.lastSpin.usedItem),
+          }
+        : undefined,
     },
     phongLangDo: {
       runsToday: sameDay ? Math.max(0, Math.floor(raw.phongLangDo?.runsToday ?? 0)) : 0,

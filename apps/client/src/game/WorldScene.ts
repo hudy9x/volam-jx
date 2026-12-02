@@ -3,10 +3,11 @@ import Phaser from 'phaser';
 import type { Room } from '@colyseus/sdk';
 import { Callbacks, CloseCode } from '@colyseus/sdk';
 import {
-  combatRulesAt, combatPairRules, AutoPlay, castRange, getSkill, isMelee, isoDistance, skillCategory, skillResourceCost, canPaySkillCost, equipError, SkillStyle, TOWN_MAP_ID, isTkBattleMap, isEnmityActive, pvpAllowed, type Camp,
+  combatRulesAt, combatPairRules, AutoPlay, castRange, getSkill, isMelee, isoDistance, skillCategory, skillResourceCost, canPaySkillCost, equipError, SkillStyle, TOWN_MAP_ID, isPldBoatMap, isTkBattleMap, isEnmityActive, pvpAllowed, type Camp,
   C2S, FACTIONS, ITEMS, MAPS, NPC_LINES, S2C, TOWN_NPCS, hasNav, registerNav,
   type FxEvent, type MapMarker, type MapMeta, type NavFile, type NoticeMsg, type TownNpc, type TransferMsg,
 } from '@vltk/shared';
+import { activityState } from '../state/activities';
 import { ActorView, type ActorState } from './actors/ActorView';
 import { npcState } from './actors/npcs';
 import { GroundView, type GroundState } from './actors/GroundView';
@@ -673,13 +674,33 @@ export class WorldScene extends Phaser.Scene {
       this.ui.talk({
         name: npc.name, res: npc.res, text: line.text,
         options: [
-          { label: 'Dự đoán & Xem kết quả Con Số May Mắn', run: () => this.ui.openActivities?.('lucky') },
-          { label: 'Nhận thưởng kỳ mới nhất', run: () => { this.actions.activityAction({ op: 'luckyClaim' }); this.ui.openActivities?.('lucky'); } },
+          { label: 'Mở màn hình Quay Số Thần Tài', run: () => this.ui.openActivities?.('lucky') },
         ],
       });
       return;
     }
     if (npc.action === 'phonglangdo') {
+      if (isPldBoatMap(this.meta.id)) {
+        const phase = activityState.get()?.pld.phase ?? 'closed';
+        if (phase === 'sailing') {
+          this.ui.talk({
+            name: npc.name,
+            res: npc.res,
+            text: 'Thuyền đang vượt sông, không thể xuống thuyền lúc này! Quý hiệp khách hãy tiêu diệt Thủy Tặc và đợi thuyền cập bến.',
+            options: [],
+          });
+        } else {
+          this.ui.talk({
+            name: npc.name,
+            res: npc.res,
+            text: 'Thuyền vẫn đang chờ rời bến. Hiệp sĩ muốn xuống thuyền quay về bến Phong Lăng Độ không?',
+            options: [
+              { label: 'Xuống thuyền quay về bến Phong Lăng Độ', run: () => this.actions.activityAction({ op: 'pldLeave' }) },
+            ],
+          });
+        }
+        return;
+      }
       this.ui.talk({
         name: npc.name, res: npc.res, text: line.text,
         options: [

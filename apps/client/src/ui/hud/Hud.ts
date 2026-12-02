@@ -47,6 +47,7 @@ import { ChatReactsWindow } from '../windows/chatReacts';
 import { Quickbar } from './quickbar';
 import { StatusIcons } from './status';
 import { TongKimHud } from './tongkim';
+import { PhongLangDoHud } from './phongLangDo';
 import { Vitals } from './vitals';
 import './hud.css';
 import { bindHudViewport } from '../kit/viewport';
@@ -75,6 +76,7 @@ export class Hud implements WorldUi {
   private readonly notices: Notices;
   private readonly playerMenu: PlayerContextMenu;
   private readonly tongKimHud: TongKimHud;
+  private readonly pldHud: PhongLangDoHud;
   private readonly bag: InventoryWindow;
   private readonly stash: StashWindow;
   private readonly team: TeamWindow;
@@ -147,6 +149,7 @@ export class Hud implements WorldUi {
     this.notices = new Notices(root);
     this.playerMenu = new PlayerContextMenu(root, ctx);
     this.tongKimHud = new TongKimHud(root);
+    this.pldHud = new PhongLangDoHud(root);
     const chatBox = new ChatBox(root, ctx);
     const chatReacts = new ChatReactsWindow(root, () => this.self?.name);
     chatBox.onShowReacts = (id, emoji) => chatReacts.open(id, emoji);
@@ -219,6 +222,7 @@ export class Hud implements WorldUi {
     this.last = { ...FRESH };
     this.travel.setMap(meta);
     this.tongKimHud.bind(meta.id, msg => actions.tkAction(msg));
+    this.pldHud.bind(meta.id, msg => actions.activityAction(msg));
     this.enteredMap = meta.name;
     this.logMap();
   }
@@ -411,6 +415,7 @@ export class Hud implements WorldUi {
     this.playerMenu.close();
     this.root.classList.add('hidden');
     this.tongKimHud.hide();
+    this.pldHud.hide();
     dialogs.closeAll(true);
     tooltip.hide();
   }
