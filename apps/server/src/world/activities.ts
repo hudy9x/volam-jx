@@ -475,6 +475,11 @@ export class ActivityManager {
 
   /** Xử lý khi quái hoặc người chơi chết. */
   onEntityDeath(w: World, target: Sim, killer?: Sim): void {
+    if (target.kind === 'player' && target.charId && this.vuotAiRooms.has(w.meta.id)) {
+      this.onLeaveVuotAi(target.charId, w, w.now);
+      this.pushToSim(target, w.now);
+      return;
+    }
     if (target.kind === 'monster' && target.activityTag) {
       const tag = target.activityTag;
       if (tag.kind === 'satthu' && tag.bossId) {
@@ -651,6 +656,8 @@ export class ActivityManager {
         }
         return this.vuotAiEnter(w, sim, now);
       case 'vuotAiLeave': {
+        if (sim.charId) this.onLeaveVuotAi(sim.charId, w, now);
+        this.pushToSim(sim, now);
         const town = MAPS[TOWN_MAP_ID];
         if (town) w.hooks.transfer(sim, TOWN_MAP_ID, town.raw.entry.x, town.raw.entry.y);
         return { ok: true };
@@ -1503,6 +1510,45 @@ export class ActivityManager {
       this.announceAll(`Tổ đội đã hoàn thành ${VUOTAI_TOTAL_WAVES} ải Thách Thức Thời Gian trong ${elapsedSec} giây!`, 'victory');
     } else {
       w.hooks.announce('Đã hết thời gian 30 phút Vượt Ải!', 'danger');
+    }
+  }
+
+  onLeaveVuotAi(charId: string, w?: World, now = Date.now()): void {
+    const roomsToCheck: VuotAiRoomState[] = [];
+    if (w && this.vuotAiRooms.has(w.meta.id)) {
+      roomsToCheck.push(this.vuotAiRooms.get(w.meta.id)!);
+    }
+    for (const room of this.vuotAiRooms.values()) {
+      if (!roomsToCheck.includes(room)) roomsToCheck.push(room);
+    }
+
+    for (const room of roomsToCheck) {
+      if (!room.participants.delete(charId)) continue;
+      if (room.participants.size === 0) {
+        let roomWorld = w?.meta.id === room.mapId ? w : undefined;
+        if (!roomWorld) {
+          for (const candidate of this.worldsProvider()) {
+            if (candidate.meta.id === room.mapId) { roomWorld = candidate; break; }
+          }
+        }
+        if (roomWorld) {
+          this.evacuateVuotAiRoom(roomWorld, room);
+        } else {
+          this.vuotAiRooms.delete(room.mapId);
+          if (this.vuotAiRooms.size === 0 && this.vuotAiPhase === 'running') {
+            this.vuotAiPhase = 'closed';
+          }
+        }
+      }
+      if (w) {
+        for (const s of w.sims.values()) {
+          if (s.kind === 'player' && s.charId === charId) {
+            this.pushToSim(s, now);
+            break;
+          }
+        }
+      }
+      break;
     }
   }
 

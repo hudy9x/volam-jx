@@ -1,3 +1,13 @@
+## 2026-12-02 · Sửa kẹt trạng thái "Đang trong ải" & tự động thoát tổ đội khi chết / thoát game / đổi nhân vật
+
+- **Thay đổi:**
+  - `apps/server/src/world/activities.ts` & `apps/server/src/net/MapRoom.ts`: thêm `ActivityManager.onLeaveVuotAi(charId, w, now)` xóa `charId` khỏi `room.participants`, đẩy snapshot mới cho client và dọn sạch phòng (`evacuateVuotAiRoom`) khi hết người; gọi khi người chơi bị giết trong ải (`onEntityDeath`), bấm `vuotAiLeave`, thoát phòng (`onLeave`) hoặc chuyển khỏi map Vượt Ải (`transfer`).
+  - `apps/server/src/world/teams.ts`, `apps/server/src/world/systems/combat.ts` & `apps/server/src/net/MapRoom.ts`:
+    - Thêm `teamLeaveOnDeath(charId, sim, mapId)` (gọi trong `combat.ts:kill()`) và tham số `immediate = true` cho `teamOffline()` khi rời game / đổi nhân vật (`MapRoom.onLeave()`); chuyển map (`transfer()`) vẫn giữ grace period `30s`.
+    - Thêm `pickNearestLeader()` trong `removeMember()`: nếu đội trưởng chết hoặc thoát, chuyển quyền đội trưởng cho thành viên cùng map ở gần nhất (hoặc người online kế tiếp nếu không cùng map).
+  - `tests/activities.test.ts`: bổ sung test #17 và #18 kiểm chứng xóa trạng thái `inRoom`/dọn phòng khi chết hoặc rời ải, và tự thoát tổ đội + chuyển đội trưởng cho người gần nhất.
+- **Kiểm chứng:** `node --import tsx --test tests/activities.test.ts` (**18/18 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` đạt. Chưa commit/push.
+
 ## 2026-12-02 · Vượt Ải đợt 2: EXP 5 dải level, ải 20+ dùng 3x–6x cân bằng 5 hệ, giảm khống chế 40%/80%, rơi Hoàng Kim & tổ đội tối đa 3 người
 
 - **Thay đổi:**

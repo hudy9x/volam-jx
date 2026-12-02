@@ -1169,3 +1169,83 @@ test('16. Tổ đội tối đa 3 người đi Vượt Ải & bất kỳ thành 
   teamOffline(p3.charId!, p3);
   teamOffline(p4.charId!, p4);
 });
+
+test('17. Vượt Ải: bị giết hoặc rời ải tự xóa trạng thái Đang trong ải & dọn phòng khi hết người', () => {
+  const mgr = new ActivityManager();
+  const { w } = createTestWorld(TOWN_MAP_ID);
+  const { w: vaWorld } = createTestWorld(464);
+  mgr.setWorldProvider(() => [w, vaWorld]);
+  const t0 = Date.now();
+  mgr.startVuotAiSignup(t0);
+
+  const p = createTestPlayer(w, 'va_die_p', 100, 100_000);
+  addToBag(p.bag!, createItem(ITEMS[SATTHU_GIAN_ID])!);
+  assert.equal(mgr.handleAction(w, p, { op: 'vuotAiEnter' }).ok, true);
+  vaWorld.add(p);
+  mgr.tickWorld(vaWorld, t0 + 2000);
+
+  assert.equal(mgr.snapshotFor(p).vuotAi.inRoom, true);
+  assert.ok([...vaWorld.sims.values()].some(s => s.activityTag?.kind === 'vuotai'));
+
+  // Người chơi bị giết trong ải -> inRoom phải về false ngay và phòng được dọn sạch
+  mgr.onEntityDeath(vaWorld, p);
+  assert.equal(mgr.snapshotFor(p).vuotAi.inRoom, false);
+  assert.equal(mgr.snapshotFor(p).vuotAi.phase, 'closed');
+  assert.equal([...vaWorld.sims.values()].filter(s => s.activityTag?.kind === 'vuotai').length, 0);
+
+  // Kiểm tra tương tự với vuotAiLeave
+  mgr.startVuotAiSignup(t0 + 5000);
+  addToBag(p.bag!, createItem(ITEMS[SATTHU_GIAN_ID])!);
+  assert.equal(mgr.handleAction(w, p, { op: 'vuotAiEnter' }).ok, true);
+  vaWorld.add(p);
+  mgr.tickWorld(vaWorld, t0 + 7000);
+  assert.equal(mgr.snapshotFor(p).vuotAi.inRoom, true);
+  assert.equal(mgr.handleAction(vaWorld, p, { op: 'vuotAiLeave' }).ok, true);
+  assert.equal(mgr.snapshotFor(p).vuotAi.inRoom, false);
+  assert.equal(mgr.snapshotFor(p).vuotAi.phase, 'closed');
+});
+
+test('18. Tổ đội: tự thoát khi chết / thoát game / đổi nhân vật & chuyển đội trưởng cho người gần nhất', async () => {
+  const { teamOnline, teamOffline, teamLeaveOnDeath, teamOrder, getTeamMemberIds } = await import('../apps/server/src/world/teams.ts');
+
+  const { w } = createTestWorld(TOWN_MAP_ID);
+  const p1 = createTestPlayer(w, 'tm_lead', 100, 10_000);
+  const p2 = createTestPlayer(w, 'tm_far', 100, 10_000);
+  const p3 = createTestPlayer(w, 'tm_near', 100, 10_000);
+  p1.a.x = 100; p1.a.y = 100;
+  p2.a.x = 500; p2.a.y = 500;
+  p3.a.x = 120; p3.a.y = 110;
+
+  const seatOf = (sim: typeof p1) => ({ sim, mapId: TOWN_MAP_ID, send: () => {}, notify: () => {} });
+  teamOnline(p1.charId!, seatOf(p1));
+  teamOnline(p2.charId!, seatOf(p2));
+  teamOnline(p3.charId!, seatOf(p3));
+
+  teamOrder(p1.charId!, 'invite', p2.a.name);
+  teamOrder(p2.charId!, 'accept', p1.a.name);
+  teamOrder(p1.charId!, 'invite', p3.a.name);
+  teamOrder(p3.charId!, 'accept', p1.a.name);
+  assert.equal(p1.a.teamLeader, true);
+
+  // p1 (đội trưởng) chết -> thoát đội ngay và chuyển quyền cho p3 (người gần nhất)
+  teamLeaveOnDeath(p1.charId!, p1, TOWN_MAP_ID);
+  assert.deepEqual(getTeamMemberIds(p1.charId!), [p1.charId!]);
+  assert.equal(p1.a.team, '');
+  assert.equal(p3.a.teamLeader, true);
+  assert.equal(p2.a.teamLeader, false);
+
+  // Kiểm tra chuyển map (immediate = false) vẫn giữ tổ đội khi teamOnline lại ngay
+  teamOffline(p2.charId!, p2, false);
+  assert.equal(getTeamMemberIds(p3.charId!).length, 2);
+  teamOnline(p2.charId!, seatOf(p2));
+  assert.equal(getTeamMemberIds(p2.charId!).length, 2);
+
+  // Thoát game / đổi nhân vật (immediate = true) -> rời ngay, đội còn 1 người tự giải tán
+  teamOffline(p3.charId!, p3, true);
+  assert.deepEqual(getTeamMemberIds(p3.charId!), [p3.charId!]);
+  assert.deepEqual(getTeamMemberIds(p2.charId!), [p2.charId!]);
+  assert.equal(p2.a.team, '');
+
+  teamOffline(p1.charId!, p1, true);
+  teamOffline(p2.charId!, p2, true);
+});

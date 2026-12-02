@@ -23,6 +23,7 @@ import {
 import { onMonsterKilled } from '../ai/boss.js';
 import { tongKim } from '../tongkim.js';
 import { activities } from '../activities.js';
+import { teamLeaveOnDeath } from '../teams.js';
 import type { Sim } from '../entity.js';
 import type { World } from '../World.js';
 import { playOnce, setAnim } from './anim.js';
@@ -280,6 +281,7 @@ export function kill(w: World, target: Sim, killer: Sim | undefined): void {
   if (target.kind === 'player') {
     clearFollow(w, target);
     clearEnmity(w, target, 'Trạng thái cừu sát đã kết thúc.', 'Trạng thái cừu sát đã kết thúc.');
+    if (target.charId) teamLeaveOnDeath(target.charId, target, w.meta.id);
   }
   target.castUntil = 0;
   endJump(target);

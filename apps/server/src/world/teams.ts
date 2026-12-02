@@ -43,15 +43,31 @@ export function teamOnline(charId: string, seat: TeamSeat): void {
   if (team) broadcast(team); else seat.send('team', null);
 }
 
-/** A character left a map: it stays in its team for OFFLINE_GRACE_MS (travel), then leaves. */
-export function teamOffline(charId: string, sim: Sim): void {
-  if (seats.get(charId)?.sim !== sim) return;
+/** A character left a map: it stays in its team for OFFLINE_GRACE_MS (travel), or leaves immediately on disconnect/switch. */
+export function teamOffline(charId: string, sim: Sim, immediate = false): void {
+  const seat = seats.get(charId);
+  if (seat?.sim !== sim) return;
+  const origin: TeamPos = { mapId: seat.mapId, x: sim.a.x, y: sim.a.y };
   seats.delete(charId);
   invites.delete(charId);
+  const existing = leaving.get(charId);
+  if (existing) { clearTimeout(existing); leaving.delete(charId); }
   const team = teamOf.get(charId);
   if (!team) return;
-  leaving.set(charId, setTimeout(() => { leaving.delete(charId); if (!seats.has(charId)) removeMember(charId, 'đã rời game'); }, OFFLINE_GRACE_MS));
+  if (immediate) {
+    removeMember(charId, 'đã thoát game', origin);
+    return;
+  }
+  leaving.set(charId, setTimeout(() => { leaving.delete(charId); if (!seats.has(charId)) removeMember(charId, 'đã rời game', origin); }, OFFLINE_GRACE_MS));
   broadcast(team);
+}
+
+/** A player died: immediately leave their team and pass leadership to the nearest teammate if needed. */
+export function teamLeaveOnDeath(charId: string, sim: Sim, mapId: number): void {
+  if (!teamOf.has(charId)) return;
+  const existing = leaving.get(charId);
+  if (existing) { clearTimeout(existing); leaving.delete(charId); }
+  removeMember(charId, 'đã tử vong', { mapId, x: sim.a.x, y: sim.a.y });
 }
 
 /** Camp and team id shown on the actor: the leader's camp while in a team (online or last known). */
@@ -160,12 +176,30 @@ export function teamOrder(charId: string, op: string, name = ''): void {
   }
 }
 
-function removeMember(charId: string, why: string): void {
+interface TeamPos { mapId: number; x: number; y: number }
+
+function pickNearestLeader(members: string[], origin?: TeamPos): string {
+  if (origin) {
+    let bestId = '';
+    let bestDist = Infinity;
+    for (const id of members) {
+      const s = seats.get(id);
+      if (!s || s.mapId !== origin.mapId) continue;
+      const d = Math.hypot(s.sim.a.x - origin.x, s.sim.a.y - origin.y);
+      if (d < bestDist) { bestDist = d; bestId = id; }
+    }
+    if (bestId) return bestId;
+  }
+  return members.find(id => seats.has(id)) ?? members[0];
+}
+
+function removeMember(charId: string, why: string, lastPos?: TeamPos): void {
   const team = teamOf.get(charId);
   if (!team) return;
+  const seat = seats.get(charId);
+  const origin = lastPos ?? (seat ? { mapId: seat.mapId, x: seat.sim.a.x, y: seat.sim.a.y } : undefined);
   teamOf.delete(charId);
   team.members = team.members.filter(id => id !== charId);
-  const seat = seats.get(charId);
   if (seat) { refreshCamp(seat.sim); seat.send('team', null); }
   const name = names.get(charId) ?? '';
   if (team.members.length <= 1) {
@@ -173,8 +207,10 @@ function removeMember(charId: string, why: string): void {
     for (const id of team.members) { teamOf.delete(id); const s = seats.get(id); if (s) { refreshCamp(s.sim); s.send('team', null); s.notify('Tổ đội đã giải tán.'); } }
     return;
   }
-  if (team.leader === charId) team.leader = team.members.find(id => seats.has(id)) ?? team.members[0];
-  for (const id of team.members) { const s = seats.get(id); if (s) { refreshCamp(s.sim); s.notify(`${name} ${why}.`); } }
+  const wasLeader = team.leader === charId;
+  if (wasLeader) team.leader = pickNearestLeader(team.members, origin);
+  const leadSuffix = wasLeader ? ` ${names.get(team.leader)} trở thành đội trưởng.` : '';
+  for (const id of team.members) { const s = seats.get(id); if (s) { refreshCamp(s.sim); s.notify(`${name} ${why}.${leadSuffix}`); } }
   broadcast(team);
 }
 

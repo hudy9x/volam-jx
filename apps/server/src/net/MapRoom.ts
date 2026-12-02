@@ -9,7 +9,7 @@ import { Room, ServerError, type Client } from 'colyseus';
 import { StateView } from '@colyseus/schema';
 import {
   bestTrainingMap, trainingMaps, type TrainingMap, type TrainMsg, type TeamOrderMsg, type SuggestMsg, type TokenMsg,
-  BAG_SIZE, STASH_SIZE, C2S, MAPS, PLD_DOCK_MAP_ID, PROGRESS_VERSION, S2C, TK_SIGNUP_MAP_ID, expToNext, TICK_MS, TOWN_MAP_ID, TOWN_NPCS, combatRulesAt, getExpElixirMultiplier, getGrid, isPldBoatMap, isTkBattleMap, nearestWalkable,
+  BAG_SIZE, STASH_SIZE, C2S, MAPS, PLD_DOCK_MAP_ID, PROGRESS_VERSION, S2C, TK_SIGNUP_MAP_ID, expToNext, TICK_MS, TOWN_MAP_ID, TOWN_NPCS, combatRulesAt, getExpElixirMultiplier, getGrid, isPldBoatMap, isTkBattleMap, isVuotAiMap, nearestWalkable,
   DEFAULT_SPEED, setActiveSpeedConfig,
   type BagMoveMsg, type BagSortMsg, type BagSplitMsg, type BagStashTransferMsg, type StashCurrencyMsg, type StashMoveMsg, type StashMsg,
   type BuyMsg, type CastMsg, type DevMoneyMsg, type DevLevelMsg, type DevSpeedMsg, type DiscardMsg, type EquipMsg, type ForgeMsg, type InventoryMsg, type MountMsg, type AuraMsg, type ChatMsg, type ChatMoreMsg, type ChatReactMsg, type MoveMsg,
@@ -737,9 +737,12 @@ export class MapRoom extends Room<{ state: MapState }> {
       const dock = MAPS[PLD_DOCK_MAP_ID]?.raw.entry;
       if (dock) db.updateCharacter(sim.charId, { mapId: PLD_DOCK_MAP_ID, x: dock.x, y: dock.y });
     }
+    if (isVuotAiMap(this.state.mapId) && sim.charId) {
+      activities.onLeaveVuotAi(sim.charId, this.world);
+    }
     this.world.removeSim(client.sessionId);
     this.updatePlayerCount();
-    teamOffline(sim.charId!, sim);
+    teamOffline(sim.charId!, sim, true);
     const owner = db.getCharacter(sim.charId!)?.owner;
     if (owner) chatOffline(owner);
     if (online.get(sim.charId!) === this.roomId) online.delete(sim.charId!);
@@ -892,6 +895,9 @@ export class MapRoom extends Room<{ state: MapState }> {
     rememberTrainingReturn(sim, this.state.mapId, mapId);
     const client = this.clients.find(c => c.sessionId === sim.sessionId);
     if (isTkBattleMap(this.state.mapId) && mapId !== this.state.mapId) tongKim.onLeaveBattleMap(sim);
+    if (isVuotAiMap(this.state.mapId) && mapId !== this.state.mapId && sim.charId) {
+      activities.onLeaveVuotAi(sim.charId, this.world);
+    }
     this.saveCharacter(sim, { mapId, x, y });
     marketOffline(sim);
     stallOffline(sim.charId!, sim, true);
