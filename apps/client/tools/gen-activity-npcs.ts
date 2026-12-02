@@ -112,7 +112,9 @@ async function encodeSheet(spr: Spr, out: string): Promise<Meta> {
   await sharp(px, { raw: { width: W, height: H, channels: 4 }, limitInputPixels: false })
     .webp({ lossless: true, effort: 4 })
     .toFile(out);
-  return [box.w, box.h, box.x, box.y, per, dirs, cols];
+  const bx = spr.centerX || spr.centerY ? box.x + (160 - spr.centerX) : box.x;
+  const by = spr.centerX || spr.centerY ? box.y + (192 - spr.centerY) : box.y;
+  return [box.w, box.h, bx, by, per, dirs, cols];
 }
 
 async function main() {

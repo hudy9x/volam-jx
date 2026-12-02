@@ -1,3 +1,48 @@
+## 2026-12-02 · Vượt Ải đợt 2: EXP 5 dải level, ải 20+ dùng 3x–6x cân bằng 5 hệ, giảm khống chế 40%/80%, rơi Hoàng Kim & tổ đội tối đa 3 người
+
+- **Thay đổi:**
+  - `packages/shared/src/activities/vuotai.ts`:
+    - Thêm `VUOTAI_MAX_TEAM_SIZE = 3`, `VUOTAI_SKILL_LEVEL_90_150 = 20`, `VUOTAI_ELEMENTS`, `VUOTAI_GENERATING_ELEMENT`, `VUOTAI_3X_SKILLS`, bổ sung skill 9x Thiên Vương (`322, 323`) vào `VUOTAI_9X_SKILLS.kim`, thêm `uses3x` vào `VuotAiWaveSpec` và `vuotAiWaveExp(wave, playerLevel)` chia 5 dải cấp (`1–79`, `80–99`, `100–119`, `120–149`, `150–200`; ải 28 cao nhất).
+    - Chuẩn hóa **ải 20–24** (`count: 10`, `uses3x: true`, `uses6x: true`, giảm khống chế/phục hồi `40%`) và **ải 25–28** (`count: 10` / hộ vệ 28 `count: 5`, giảm khống chế/phục hồi `80%` cho cả quái và boss).
+  - `apps/server/src/world/teams.ts`: thêm `getTeamMemberIds(charId)` để lấy danh sách thành viên trong tổ đội.
+  - `apps/server/src/world/activities.ts`:
+    - `vuotAiEnter()` giới hạn tổ đội tối đa 3 người và đưa toàn bộ thành viên tổ đội đang online (trên mọi map) vào Vượt Ải bất kể ai trong đội đăng ký.
+    - `spawnVuotAiWave()` & `addVuotAiSkills()`: từ ải 20+ chia đều `20%` mỗi hệ cho 5 hệ ngũ hành (`VUOTAI_ELEMENTS[i % 5]`); skill 9x và 150 đặt ở level `20`; Boss ải 25+ bật `multiSchool` dùng skill 9x của hệ bản thân và hệ tương sinh (`≥ 3` hệ phái).
+    - `onVuotAiWaveCleared()` & `finishVuotAiRoom()`: thưởng EXP theo `vuotAiWaveExp(wave, level)` của từng người chơi.
+    - `dropVuotAiRewards()`: từ ải 20+ rơi đá Hoàng Kim (`vanloc-thach`, `huyenvien-thach`, `kimo-thach`, `xichlan-thach`, `minhphuong-thach`, `trangbi-thach`) và trang bị Hoàng Kim (không rơi ngân lượng, không rơi đồ xanh); Boss ải 25+ rơi 2–3 trang bị Hoàng Kim phẩm chất cao (`gq` 8–10) + 3 đá bậc cao.
+  - `tests/activities.test.ts`: bổ sung test #14, #15, #16 kiểm chứng đầy đủ 8 yêu cầu.
+- **Kiểm chứng:** `node --import tsx --test tests/activities.test.ts` (**16/16 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` đạt. Chưa commit/push.
+
+## 2026-12-02 · Nâng giới hạn Vượt Ải lên 4 lần/ngày & thêm Reset Vượt Ải vào Lệnh bài
+
+- **Thay đổi:**
+  - `packages/shared/src/activities/vuotai.ts`: nâng `VUOTAI_MAX_PER_DAY` từ `2` lên `4`.
+  - `packages/shared/src/items/token.ts`, `apps/server/src/world/{activities.ts,token.ts}`, `apps/client/src/ui/windows/token.ts`: thêm `TokenOp = 'resetVuotAi'` (`ActivityManager.resetVuotAiDaily`), nút **Reset số lần Vượt Ải** trong Lệnh bài đặt lại `completedToday = 0` và đồng bộ ngay về client.
+  - `docs/activities-report.html`, `tests/activities.test.ts`: cập nhật báo cáo & thêm test #13.
+- **Kiểm chứng:** `node --import tsx --test tests/activities.test.ts` (**13/13 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` đạt. Chưa commit/push.
+
+## 2026-12-02 · Vượt Ải nâng cao: HUD hiển thị ải hiện tại, tăng độ khó từ ải 20, kháng khống chế ≥ 60% & skill 6x/9x/120/150
+
+- **Thay đổi:**
+  - `packages/shared/src/activities/vuotai.ts`: bổ sung bảng `VUOTAI_6X_SKILLS`, `VUOTAI_9X_SKILLS`, `VUOTAI_120_SKILLS`, `VUOTAI_150_SKILLS` và mở rộng `vuotAiWaveSpec()`:
+    - Từ **ải 20–24**: tăng mạnh HP, sát thương, kháng, tốc độ đánh (`attackCooldown`, `attackCycleMs`) và giảm khống chế (`25–45%`) theo từng ải.
+    - Từ **ải 25–27**: giảm thời gian làm chậm/choáng/độc/phục hồi `65–75%` (`≥ 60%`), toàn bộ quái dùng skill 6x, mỗi ải có thêm 1 Boss dùng skill 9x.
+    - **Ải 28**: Hộ vệ dùng skill 6x; Boss cuối (Hoàng Kim, `2.500.000` HP, kháng `85`, giảm khống chế `75%`) dùng cả skill 9x, 120 và 150.
+  - `apps/server/src/world/activities.ts`: cập nhật `spawnVuotAiWave()` áp dụng đầy đủ chỉ số/kháng khống chế/skill mới, đồng thời đẩy `S2C.activityState` realtime (`pushVuotAiRoomPlayers`) khi spawn, khi diệt quái và mỗi giây trong `tick()`.
+  - `apps/client/src/ui/hud/{vuotAi.ts,vuotAi.css}` & `Hud.ts`: thêm `VuotAiHud` ở góc trên bên trái khi vào map Vượt Ải (`ẢI X/28`, nhãn `BOSS` từ ải 25+, số quái còn lại & đếm ngược thời gian).
+  - `tests/activities.test.ts`: thêm test #12 kiểm chứng độ khó ải 20+, giảm khống chế `≥ 60%` & skill 6x/9x từ ải 25, và Boss ải 28 dùng cả skill 120 & 150.
+- **Kiểm chứng:** `node --import tsx --test tests/activities.test.ts` (**12/12 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` đạt. Chưa commit/push.
+- **Sửa offset chân NPC Nhiếp Thí Trần (`enemy154`):** cập nhật `encodeSheet()` trong `apps/client/tools/gen-activity-npcs.ts` quy đổi `spr.centerX/centerY` (`18, 66`) sang hệ quy chiếu `JX_FOOT [160, 192]` → tái sinh `activity-npcs.gen.ts` (`54, 69, 142, 126`) để hình NPC đứng đúng vị trí thay vì văng lên trên `(-160, -192)`.
+
+## 2026-12-02 · Ngăn Auto lưu/quay lại địa điểm Vượt Ải (`464`, `480..489`)
+
+- **Thay đổi:**
+  - `packages/shared/src/activities/vuotai.ts`: thêm `isVuotAiMap()`.
+  - `packages/shared/src/activities/phonglangdo.ts`: bổ sung `...VUOTAI_CANDIDATE_MAP_IDS` (`464`, `480..489`) vào `NO_AUTO_RETURN_MAP_IDS` để `isNoAutoReturnMap()` tự động chặn ở cả `trainingMaps()` và `rememberTrainingReturn()` / `resolveSavedTrainingReturn()`.
+  - `apps/server/src/world/trainingReturn.ts`: hiển thị thông báo rõ `'Không thể tự động quay lại khu vực Vượt Ải.'` và xóa `trainingReturn` cũ nếu có.
+  - `tests/activities.test.ts`: thêm test #11 kiểm chứng `isNoAutoReturnMap(464/480)`, `rememberTrainingReturn` bỏ qua map `464`, và `resolveSavedTrainingReturn` xóa điểm cũ.
+- **Kiểm chứng:** `node --import tsx --test tests/activities.test.ts` (**11/11 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` đạt. Chưa commit/push.
+
 ## 2026-12-02 · Tinh chỉnh Phong Lăng Độ trên thuyền (`337`): countdown gọn phía trên, quái ×2 mật độ/tốc đánh & ×4 sát thương, giảm khống chế -40%/-60%, chờ cập bến 5s & ẩn NPC khi chạy
 
 - **Thay đổi:**

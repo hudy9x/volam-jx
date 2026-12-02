@@ -882,3 +882,290 @@ test('10. Chặn Auto tự quay lại Phong Lăng Độ (336) & Mạc Bắc Th�
   assert.equal(mbMob.a.maxHp, Math.round(baseStats.hp * mbBonus.hpMul));
   assert.equal(mbMob.baseDamage[0], Math.round(baseStats.damage[0] * mbBonus.dmgMul));
 });
+
+test('11. Ngăn Auto lưu hoặc quay trở lại địa điểm Vượt Ải (464, 480..489)', async () => {
+  const sharedEsm = await import('@vltk/shared');
+  const { rememberTrainingReturn, resolveSavedTrainingReturn } = await import('../apps/server/src/world/trainingReturn.ts');
+  assert.equal(sharedEsm.isNoAutoReturnMap(464), true);
+  assert.equal(sharedEsm.isNoAutoReturnMap(480), true);
+  assert.equal(sharedEsm.isVuotAiMap(464), true);
+
+  const { w: w464 } = createTestWorld(464);
+  const p = createTestPlayer(w464, 'no_ret_va', 100, 100_000);
+  rememberTrainingReturn(p, 464, TOWN_MAP_ID);
+  assert.equal(db.getCharacter(p.charId!)!.trainingReturn, undefined);
+
+  db.updateCharacter(p.charId!, { trainingReturn: { mapId: 464, x: 2520, y: 1986 } });
+  const savedRes = resolveSavedTrainingReturn(db.getCharacter(p.charId!)!, TOWN_MAP_ID);
+  assert.equal(savedRes.point, undefined);
+  assert.equal(savedRes.error, 'Không thể tự động quay lại khu vực Vượt Ải.');
+  assert.equal(db.getCharacter(p.charId!)!.trainingReturn, undefined);
+});
+
+test('12. Vượt Ải nâng cao: độ khó tăng từ ải 20, ải 25+ giảm khống chế >= 60% & skill 6x/9x, ải 28 Boss dùng 120 + 150', async () => {
+  const { vuotAiWaveSpec, getSkill, attrOf, VUOTAI_6X_SKILLS, VUOTAI_9X_SKILLS, VUOTAI_120_SKILLS, VUOTAI_150_SKILLS } = await import('@vltk/shared');
+  const w19 = vuotAiWaveSpec(19);
+  const w20 = vuotAiWaveSpec(20);
+  const w24 = vuotAiWaveSpec(24);
+  assert.ok(w20.hp > w19.hp && w20.damage[0] > w19.damage[0] && w20.resist > w19.resist);
+  assert.ok(w20.attackCooldown < w19.attackCooldown && w20.attackCycleMs < w19.attackCycleMs);
+  assert.ok(w24.hp > w20.hp && w24.damage[0] > w20.damage[0]);
+
+  const vaMaps = availableVuotAiMapIds();
+  const mgr = new ActivityManager();
+  const city = createTestWorld(TOWN_MAP_ID);
+  const room = createTestWorld(vaMaps[0]);
+  mgr.setWorldProvider(() => [city.w, room.w]);
+  const p = createTestPlayer(city.w, 'va_hard', 120, VUOTAI_ENTRY_FEE + 10_000);
+  const t0 = Date.now();
+  mgr.startVuotAiSignup(t0);
+  addToBag(p.bag!, createItem(ITEMS[SATTHU_GIAN_ID])!);
+  assert.equal(mgr.handleAction(city.w, p, { op: 'vuotAiEnter' }).ok, true);
+  room.w.add(p);
+
+  // Tiến thẳng tới ải 25
+  for (let wv = 1; wv < 25; wv++) {
+    mgr.tickWorld(room.w, t0 + 2000 + wv * 3000);
+    for (const m of [...room.w.sims.values()].filter(s => !s.dead && s.activityTag?.kind === 'vuotai')) {
+      mgr.onEntityDeath(room.w, m, p);
+      m.dead = true;
+    }
+  }
+  mgr.tickWorld(room.w, t0 + 2000 + 25 * 3000);
+  assert.equal(mgr.snapshotFor(p, t0 + 80_000).vuotAi.wave, 25);
+  const mobs25 = [...room.w.sims.values()].filter(s => !s.dead && s.activityTag?.kind === 'vuotai' && !s.activityTag.isBoss);
+  const boss25 = [...room.w.sims.values()].filter(s => !s.dead && s.activityTag?.kind === 'vuotai' && s.activityTag.isBoss);
+  assert.ok(mobs25.length > 0 && boss25.length === 1);
+  for (const m of mobs25) {
+    assert.ok((m.def?.hitRecover ?? 0) >= 60);
+    assert.ok(attrOf(m.combat!.bag, 'freezetimereduce_p') >= 60);
+    assert.ok(attrOf(m.combat!.bag, 'stuntimereduce_p') >= 60);
+    assert.ok(attrOf(m.combat!.bag, 'poisontimereduce_p') >= 60);
+    assert.ok([...m.skills.keys()].some(id => VUOTAI_6X_SKILLS[m.a.series as keyof typeof VUOTAI_6X_SKILLS].includes(id)), 'Quái ải 25+ phải có skill 6x');
+  }
+  assert.ok([...boss25[0].skills.keys()].some(id => VUOTAI_9X_SKILLS[boss25[0].a.series as keyof typeof VUOTAI_9X_SKILLS].includes(id)), 'Boss ải 25+ phải có skill 9x');
+
+  // Tiến tới ải 28 kiểm tra Boss cuối có cả 120 và 150
+  for (let wv = 25; wv < 28; wv++) {
+    for (const m of [...room.w.sims.values()].filter(s => !s.dead && s.activityTag?.kind === 'vuotai')) {
+      mgr.onEntityDeath(room.w, m, p);
+      m.dead = true;
+    }
+    mgr.tickWorld(room.w, t0 + 2000 + (wv + 1) * 3000);
+  }
+  const boss28 = [...room.w.sims.values()].find(s => !s.dead && s.activityTag?.kind === 'vuotai' && s.activityTag.isBoss);
+  assert.ok(boss28);
+  assert.ok((boss28.def?.hitRecover ?? 0) >= 60);
+  assert.ok([...boss28.skills.keys()].some(id => VUOTAI_120_SKILLS.includes(id) && getSkill(id)?.reqLevel === 120), 'Boss ải 28 phải có skill 120');
+  assert.ok([...boss28.skills.keys()].some(id => VUOTAI_150_SKILLS.includes(id) && getSkill(id)?.reqLevel === 150), 'Boss ải 28 phải có skill 150');
+});
+
+test('13. Vượt Ải tối đa 4 lần/ngày & Lệnh bài Reset số lần Vượt Ải', async () => {
+  const { VUOTAI_MAX_PER_DAY, TOKEN_ITEM_ID } = await import('@vltk/shared');
+  const { useToken } = await import('../apps/server/src/world/token.ts');
+  const { activities } = await import('../apps/server/src/world/activities.ts');
+  assert.equal(VUOTAI_MAX_PER_DAY, 4);
+
+  const { w } = createTestWorld(TOWN_MAP_ID);
+  const p = createTestPlayer(w, 'va_reset_tok', 120, 100_000);
+  addToBag(p.bag!, createItem(ITEMS[TOKEN_ITEM_ID])!);
+
+  const act = db.getCharacter(p.charId!)!.activities ?? {
+    dayKey: formatDayKey(),
+    satThu: { targetBossId: null, completedToday: 0, totalCompleted: 0 },
+    daTau: { active: null, completedToday: 0, streak: 0, totalCompleted: 0, claimedMilestones: [] },
+    luckyNumber: { round: 0, picks: [], claimedRound: 0 },
+    phongLangDo: { runsToday: 0, bossKills: 0 },
+    vuotAi: { completedToday: 4, totalCleared: 4 },
+  };
+  act.vuotAi.completedToday = 4;
+  db.updateCharacter(p.charId!, { activities: act });
+  assert.equal(activities.snapshotFor(p).me.vuotAi.completedToday, 4);
+
+  useToken(w, p, 'resetVuotAi');
+  assert.equal(activities.snapshotFor(p).me.vuotAi.completedToday, 0);
+});
+
+test('14. Vượt Ải: EXP 5 dải level, ải 20+ 3x-6x cân bằng 5 hệ, giảm khống chế 40%/80%, Boss 25+ lv20 & đa phái', async () => {
+  const {
+    VUOTAI_3X_SKILLS,
+    VUOTAI_6X_SKILLS,
+    VUOTAI_9X_SKILLS,
+    VUOTAI_150_SKILLS,
+    VUOTAI_ELEMENTS,
+    VUOTAI_GENERATING_ELEMENT,
+    VUOTAI_SKILL_LEVEL_90_150,
+    vuotAiWaveExp,
+    vuotAiWaveSpec,
+  } = await import('@vltk/shared');
+
+  // 1. EXP theo 5 dải level, ải 28 cao nhất
+  const tiers = [50, 85, 105, 130, 175];
+  for (let i = 1; i < tiers.length; i++) {
+    assert.ok(vuotAiWaveExp(20, tiers[i]) > vuotAiWaveExp(20, tiers[i - 1]));
+    assert.ok(vuotAiWaveExp(28, tiers[i]) > vuotAiWaveExp(25, tiers[i]));
+  }
+  assert.ok(vuotAiWaveExp(28, 175) > vuotAiWaveExp(27, 175));
+
+  // 2. Wave 20..24: 40% giảm khống chế; Wave 25..28: 80% giảm khống chế
+  assert.equal(vuotAiWaveSpec(20).hitRecover, 40);
+  assert.equal(vuotAiWaveSpec(24).controlReduction.stun, 40);
+  assert.equal(vuotAiWaveSpec(25).hitRecover, 80);
+  assert.equal(vuotAiWaveSpec(25).boss?.controlReduction.cold, 80);
+  assert.equal(vuotAiWaveSpec(28).boss?.hitRecover, 80);
+
+  const mgr = new ActivityManager();
+  const { w } = createTestWorld(TOWN_MAP_ID);
+  const { w: vaWorld } = createTestWorld(464);
+  mgr.setWorldProvider(() => [w, vaWorld]);
+  const t0 = Date.now();
+  mgr.startVuotAiSignup(t0);
+  const p = createTestPlayer(w, 'va_enh_p1', 150, 100_000);
+  addToBag(p.bag!, createItem(ITEMS[SATTHU_GIAN_ID])!);
+  assert.equal(mgr.handleAction(w, p, { op: 'vuotAiEnter' }).ok, true);
+  vaWorld.add(p);
+
+  // Tiến tới ải 20: kiểm tra cân bằng 20% cho 5 hệ, 3x-6x, giảm khống chế 40%
+  for (let wv = 1; wv <= 20; wv++) {
+    mgr.tickWorld(vaWorld, t0 + 2000 + wv * 3000);
+    if (wv < 20) {
+      for (const m of [...vaWorld.sims.values()].filter(s => !s.dead && s.activityTag?.kind === 'vuotai')) {
+        mgr.onEntityDeath(vaWorld, m, p);
+        m.dead = true;
+      }
+    }
+  }
+  const mobs20 = [...vaWorld.sims.values()].filter(s => !s.dead && s.activityTag?.kind === 'vuotai');
+  assert.equal(mobs20.length, 10);
+  const elemCounts: Record<string, number> = { kim: 0, moc: 0, thuy: 0, hoa: 0, tho: 0 };
+  for (const m of mobs20) {
+    elemCounts[m.a.series]++;
+    const el = m.a.series as keyof typeof VUOTAI_3X_SKILLS;
+    assert.ok([...m.skills.keys()].some(id => VUOTAI_3X_SKILLS[el].includes(id)), 'Quái ải 20+ phải có skill 3x');
+    assert.ok([...m.skills.keys()].some(id => VUOTAI_6X_SKILLS[el].includes(id)), 'Quái ải 20+ phải có skill 6x');
+    assert.equal(attrOf(m.combat!.bag, 'freezetimereduce_p'), 40);
+  }
+  for (const el of VUOTAI_ELEMENTS) assert.equal(elemCounts[el], 2, `Hệ ${el} phải chiếm đúng 20% (2/10)`);
+
+  // Tiến tới ải 25: kiểm tra giảm khống chế 80%, Boss dùng skill 9x lv20 của hệ mình + hệ tương sinh (>= 3 hệ phái)
+  for (let wv = 20; wv < 25; wv++) {
+    for (const m of [...vaWorld.sims.values()].filter(s => !s.dead && s.activityTag?.kind === 'vuotai')) {
+      mgr.onEntityDeath(vaWorld, m, p);
+      m.dead = true;
+    }
+    mgr.tickWorld(vaWorld, t0 + 2000 + (wv + 1) * 3000);
+  }
+  const boss25 = [...vaWorld.sims.values()].find(s => !s.dead && s.activityTag?.kind === 'vuotai' && s.activityTag.isBoss);
+  assert.ok(boss25);
+  assert.equal(attrOf(boss25.combat!.bag, 'stuntimereduce_p'), 80);
+  const bossEl = boss25.a.series as keyof typeof VUOTAI_9X_SKILLS;
+  const genEl = VUOTAI_GENERATING_ELEMENT[bossEl];
+  for (const sid of [...VUOTAI_9X_SKILLS[bossEl], ...VUOTAI_9X_SKILLS[genEl]]) {
+    assert.equal(boss25.skills.get(sid), VUOTAI_SKILL_LEVEL_90_150, `Skill 9x ${sid} của boss phải ở level 20`);
+  }
+
+  // Tiến tới ải 28: skill 150 của boss phải ở level 20
+  for (let wv = 25; wv < 28; wv++) {
+    for (const m of [...vaWorld.sims.values()].filter(s => !s.dead && s.activityTag?.kind === 'vuotai')) {
+      mgr.onEntityDeath(vaWorld, m, p);
+      m.dead = true;
+    }
+    mgr.tickWorld(vaWorld, t0 + 2000 + (wv + 1) * 3000);
+  }
+  const boss28 = [...vaWorld.sims.values()].find(s => !s.dead && s.activityTag?.kind === 'vuotai' && s.activityTag.isBoss);
+  assert.ok(boss28);
+  const s150 = [...boss28.skills.entries()].filter(([id]) => VUOTAI_150_SKILLS.includes(id));
+  assert.ok(s150.length > 0);
+  for (const [, lv] of s150) assert.equal(lv, VUOTAI_SKILL_LEVEL_90_150);
+});
+
+test('15. Vượt Ải 20+ rơi đá/trang bị Hoàng Kim (không ngân lượng, không đồ xanh) & Boss 25+ rơi Hoàng Kim phẩm chất cao', () => {
+  const mgr = new ActivityManager();
+  const { w } = createTestWorld(TOWN_MAP_ID);
+  const { w: vaWorld } = createTestWorld(464);
+  mgr.setWorldProvider(() => [w, vaWorld]);
+  const t0 = Date.now();
+  mgr.startVuotAiSignup(t0);
+  const p = createTestPlayer(w, 'va_drop_p', 120, 100_000);
+  addToBag(p.bag!, createItem(ITEMS[SATTHU_GIAN_ID])!);
+  assert.equal(mgr.handleAction(w, p, { op: 'vuotAiEnter' }).ok, true);
+  vaWorld.add(p);
+
+  for (let wv = 1; wv <= 25; wv++) {
+    mgr.tickWorld(vaWorld, t0 + 2000 + wv * 3000);
+    if (wv < 25) {
+      for (const m of [...vaWorld.sims.values()].filter(s => !s.dead && s.activityTag?.kind === 'vuotai')) {
+        mgr.onEntityDeath(vaWorld, m, p);
+        m.dead = true;
+      }
+    }
+  }
+  vaWorld.ground.clear();
+  const boss25 = [...vaWorld.sims.values()].find(s => !s.dead && s.activityTag?.kind === 'vuotai' && s.activityTag.isBoss)!;
+  mgr.onEntityDeath(vaWorld, boss25, p);
+
+  const drops = [...vaWorld.ground.values()];
+  assert.ok(drops.length >= 4, 'Boss ải 25 phải rơi đá + trang bị Hoàng Kim');
+  for (const g of drops) {
+    assert.equal(g.money ?? 0, 0, 'Không rơi ngân lượng');
+    assert.ok(g.item, 'Chỉ rơi vật phẩm');
+    assert.notEqual(g.item!.q, 1, 'Không rơi đồ xanh');
+    if (ITEMS[g.item!.def]?.gold) {
+      assert.ok((g.item!.gq ?? 0) >= 8, 'Trang bị Hoàng Kim từ Boss ải 25+ phải có phẩm chất cao (gq >= 8)');
+    }
+  }
+});
+
+test('16. Tổ đội tối đa 3 người đi Vượt Ải & bất kỳ thành viên nào đăng ký đều đưa cả đội vào', async () => {
+  const { teamOnline, teamOffline, teamOrder } = await import('../apps/server/src/world/teams.ts');
+  const { VUOTAI_MAX_TEAM_SIZE } = await import('@vltk/shared');
+  assert.equal(VUOTAI_MAX_TEAM_SIZE, 3);
+
+  const mgr = new ActivityManager();
+  const { w } = createTestWorld(TOWN_MAP_ID);
+  const { w: vaWorld } = createTestWorld(464);
+  mgr.setWorldProvider(() => [w, vaWorld]);
+  const t0 = Date.now();
+  mgr.startVuotAiSignup(t0);
+
+  const p1 = createTestPlayer(w, 'va_tm1', 100, 100_000);
+  const p2 = createTestPlayer(w, 'va_tm2', 100, 100_000);
+  const p3 = createTestPlayer(w, 'va_tm3', 100, 100_000);
+  const p4 = createTestPlayer(w, 'va_tm4', 100, 100_000);
+  const transferCounts: Record<string, number> = {};
+  w.hooks.transfer = (sim) => { transferCounts[sim.id] = (transferCounts[sim.id] ?? 0) + 1; };
+
+  const seatOf = (sim: typeof p1) => ({ sim, mapId: TOWN_MAP_ID, send: () => {}, notify: () => {} });
+  teamOnline(p1.charId!, seatOf(p1));
+  teamOnline(p2.charId!, seatOf(p2));
+  teamOnline(p3.charId!, seatOf(p3));
+  teamOnline(p4.charId!, seatOf(p4));
+
+  // Tạo tổ đội 4 người -> bị từ chối
+  teamOrder(p1.charId!, 'invite', p2.a.name);
+  teamOrder(p2.charId!, 'accept', p1.a.name);
+  teamOrder(p1.charId!, 'invite', p3.a.name);
+  teamOrder(p3.charId!, 'accept', p1.a.name);
+  teamOrder(p1.charId!, 'invite', p4.a.name);
+  teamOrder(p4.charId!, 'accept', p1.a.name);
+
+  addToBag(p2.bag!, createItem(ITEMS[SATTHU_GIAN_ID])!);
+  assert.equal(mgr.handleAction(w, p2, { op: 'vuotAiEnter' }).ok, false);
+  assert.equal(Object.keys(transferCounts).length, 0, 'Đội 4 người phải bị từ chối');
+
+  // Rời đội xuống còn 3 người, thành viên p2 (không phải đội trưởng) đăng ký -> đưa cả p1, p2, p3 vào
+  teamOrder(p4.charId!, 'leave');
+  assert.equal(mgr.handleAction(w, p2, { op: 'vuotAiEnter' }).ok, true);
+  assert.equal(transferCounts[p1.id], 1);
+  assert.equal(transferCounts[p2.id], 1);
+  assert.equal(transferCounts[p3.id], 1);
+  assert.equal(transferCounts[p4.id], undefined);
+
+  teamOrder(p3.charId!, 'leave');
+  teamOrder(p2.charId!, 'leave');
+  teamOrder(p1.charId!, 'leave');
+  teamOffline(p1.charId!, p1);
+  teamOffline(p2.charId!, p2);
+  teamOffline(p3.charId!, p3);
+  teamOffline(p4.charId!, p4);
+});

@@ -1,11 +1,12 @@
 import type { Element } from '../characters/factions.js';
 import { MAPS } from '../maps/index.js';
+import { VUOTAI_CANDIDATE_MAP_IDS } from './vuotai.js';
 
 export const PLD_DOCK_MAP_ID = 336;
 export const MACBAC_MAP_ID = 341;
 export const PLD_NORTH_BANK_POS = { x: 10112, y: 7792 } as const; // Bờ Bắc map 336 (volam-3005 task03.lua: 1340*32, 2855*32)
 export const PLD_CANDIDATE_BOAT_MAP_IDS = [337, 338, 339] as const;
-export const NO_AUTO_RETURN_MAP_IDS = new Set<number>([PLD_DOCK_MAP_ID, MACBAC_MAP_ID, ...PLD_CANDIDATE_BOAT_MAP_IDS]);
+export const NO_AUTO_RETURN_MAP_IDS = new Set<number>([PLD_DOCK_MAP_ID, MACBAC_MAP_ID, ...PLD_CANDIDATE_BOAT_MAP_IDS, ...VUOTAI_CANDIDATE_MAP_IDS]);
 export const PLD_SCHEDULE = ['00:01', '10:01', '14:01', '16:01', '20:01', '21:01', '21:20', '22:01'];
 export const PLD_BOARDING_SEC = 30;  // 30 giây chờ lên thuyền
 export const PLD_SAILING_SEC = 300;  // 5 phút vượt sông đánh Thủy Tặc

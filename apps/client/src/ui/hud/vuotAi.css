@@ -1,0 +1,61 @@
+#vuotai-hud.hidden {
+  display: none;
+}
+
+#vuotai-hud.vuotai-corner {
+  position: absolute;
+  top: 52px;
+  left: 14px;
+  z-index: 19;
+  pointer-events: none;
+}
+
+.vuotai-wave {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 26px;
+  line-height: 1.1;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.6px;
+  color: #ffe48a;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95), 0 0 2px #000;
+}
+
+.vuotai-boss-tag {
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 800;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: rgba(156, 28, 28, 0.88);
+  border: 1px solid #ff8c7a;
+  color: #ffe8e2;
+  text-shadow: none;
+}
+
+.vuotai-sub {
+  margin-top: 3px;
+  font-size: 13px;
+  line-height: 1.2;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #eef2f6;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95), 0 0 2px #000;
+}
+
+@media (max-width: 640px) {
+  #vuotai-hud.vuotai-corner {
+    top: 48px;
+    left: 10px;
+  }
+
+  .vuotai-wave {
+    font-size: 21px;
+  }
+
+  .vuotai-sub {
+    font-size: 12px;
+  }
+}

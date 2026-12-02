@@ -12,7 +12,7 @@ import type { Gender } from '../characters/factions.js';
 export { TOKEN_ITEM, TOKEN_ITEM_ID, TOWN_PORTAL_ITEM, TOWN_PORTAL_ID } from './books.js';
 
 /** Options; 'faction' / 'gender' reset potential + skill points to their defaults, keep items and level (USER 2026-11-12). */
-export type TokenOp = 'level' | 'exp' | 'skills' | 'money' | 'gold' | 'trangbiThach' | 'vanlocMaterials' | 'huyenvienMaterials' | 'kimoMaterials' | 'faction' | 'gender' | 'washPotential' | 'washSkills' | 'ring' | 'graduate' | 'tkAccum' | 'fortune' | 'horse150' | 'potionMax';
+export type TokenOp = 'level' | 'exp' | 'skills' | 'money' | 'gold' | 'trangbiThach' | 'vanlocMaterials' | 'huyenvienMaterials' | 'kimoMaterials' | 'faction' | 'gender' | 'washPotential' | 'washSkills' | 'ring' | 'graduate' | 'tkAccum' | 'fortune' | 'horse150' | 'potionMax' | 'resetVuotAi';
 
 export const TOKEN = {
   /** "Thăng cấp 150". */

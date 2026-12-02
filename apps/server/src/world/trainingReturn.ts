@@ -1,4 +1,4 @@
-import { MAPS, isNoAutoReturnMap, snapToMap, type TrainingReturnPoint } from '@vltk/shared';
+import { MAPS, isNoAutoReturnMap, isVuotAiMap, snapToMap, type TrainingReturnPoint } from '@vltk/shared';
 import { db, type CharacterRecord } from '../account/db.js';
 import { mapAvailable } from '../mapRegistry.js';
 import type { Sim } from './entity.js';
@@ -23,7 +23,7 @@ export function resolveSavedTrainingReturn(char: CharacterRecord, currentMapId: 
   }
   if (isNoAutoReturnMap(point.mapId)) {
     db.updateCharacter(char.id, { trainingReturn: undefined });
-    return { error: 'Không thể tự động quay lại Phong Lăng độ hoặc Mạc Bắc Thảo Nguyên.' };
+    return { error: isVuotAiMap(point.mapId) ? 'Không thể tự động quay lại khu vực Vượt Ải.' : 'Không thể tự động quay lại Phong Lăng độ hoặc Mạc Bắc Thảo Nguyên.' };
   }
   if (!Number.isInteger(point.mapId) || !Number.isFinite(point.x) || !Number.isFinite(point.y) || !mapAvailable(point.mapId, true) || MAPS[point.mapId]?.safe) {
     db.updateCharacter(char.id, { trainingReturn: undefined });

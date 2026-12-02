@@ -27,6 +27,7 @@ const HTML = `
       ${itemBtn('skills', 'Học kỹ năng 90 / 120 / 150', 'Tăng cấp 150, mở cấp tối đa')}
       ${itemBtn('money', `Nhận ${TOKEN.money / 10_000} vạn lượng`)}
       ${itemBtn('tkAccum', `Nhận ${TOKEN.tkAccum.toLocaleString('vi-VN')} điểm tích lũy`)}
+      ${itemBtn('resetVuotAi', 'Reset số lần Vượt Ải', 'Đặt lại lượt Vượt Ải hôm nay về 0/4')}
       ${itemBtn('fortune', 'Chỉnh sửa điểm Tài phú', 'Đặt điểm Tài phú tùy ý hoặc về mặc định', true)}
     </div>
 

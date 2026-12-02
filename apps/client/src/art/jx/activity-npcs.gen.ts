@@ -30,8 +30,8 @@ export const ACTIVITY_SHEETS: Record<string, readonly number[]> = {
   "npc/enemy154_stand": [
     54,
     69,
-    0,
-    0,
+    142,
+    126,
     10,
     8,
     10
@@ -39,8 +39,8 @@ export const ACTIVITY_SHEETS: Record<string, readonly number[]> = {
   "npc/enemy154_idle": [
     54,
     69,
-    0,
-    0,
+    142,
+    126,
     10,
     8,
     10
@@ -66,8 +66,8 @@ export const ACTIVITY_SHEETS: Record<string, readonly number[]> = {
   "npc/passerby253_stand": [
     68,
     82,
-    139,
-    119,
+    137,
+    133,
     11,
     8,
     11
@@ -75,8 +75,8 @@ export const ACTIVITY_SHEETS: Record<string, readonly number[]> = {
   "npc/passerby253_idle": [
     68,
     82,
-    139,
-    119,
+    137,
+    133,
     11,
     8,
     11

@@ -78,6 +78,12 @@ export function refreshCamp(sim: Sim): void {
 }
 const lastCamp = new Map<string, Camp>();
 
+/** Trả về danh sách charId của tổ đội chứa `charId` (hoặc `[charId]` nếu đi một mình). */
+export function getTeamMemberIds(charId: string): string[] {
+  const team = teamOf.get(charId);
+  return team ? [...team.members] : [charId];
+}
+
 /** One order of the team window. Returns nothing; tells the players what happened. */
 export function teamOrder(charId: string, op: string, name = ''): void {
   const me = seats.get(charId);

@@ -3,6 +3,7 @@ import {
   learnTiers, levelCap, pointsAtLevel, roomFor, type Element, type GoldTier, type Item, type TokenOp,
 } from '@vltk/shared';
 import { db } from '../account/db.js';
+import { activities } from './activities.js';
 import type { Sim } from './entity.js';
 import { addMoney, makeItem, newItemUid } from './inventory.js';
 import { gainExp, refreshStats, unlockSkills, washPoints } from './progress.js';
@@ -65,6 +66,9 @@ export function useToken(
       w.hooks.notify(sim, `Nhận được ${TOKEN.tkAccum.toLocaleString('vi-VN')} điểm tích lũy Tống Kim (hiện có ${next.toLocaleString('vi-VN')}).`);
       return false;
     }
+    case 'resetVuotAi':
+      activities.resetVuotAiDaily(w, sim);
+      return false;
     case 'fortune': {
       if (fortune === null || fortune === undefined || (typeof fortune === 'number' && fortune < 0)) {
         sim.fortuneOverride = undefined;

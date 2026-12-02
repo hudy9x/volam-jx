@@ -4,11 +4,14 @@ import {
   DATAU_MIN_LEVEL,
   DATAU_NPC_RANGE,
   DATAU_SHXT_CANCEL_COST,
+  HUYENVIEN_THACH_ID,
   ITEMS,
+  KIMO_THACH_ID,
   LUCKY_BET_MONEY,
   LUCKY_PICK_COUNT,
   LUCKY_SPIN_COOLDOWN_MS,
   MAPS,
+  MINHPHUONG_THACH_ID,
   PHUQUY_CAMHAP_ID,
   PLD_ARRIVING_SEC,
   PLD_BOARDING_SEC,
@@ -50,17 +53,30 @@ import {
   SHXT_PIECE_ID,
   TOWN_MAP_ID,
   TOWN_NPCS,
+  TRANGBI_THACH_ID,
+  VANLOC_THACH_ID,
+  VUOTAI_120_SKILLS,
+  VUOTAI_150_SKILLS,
+  VUOTAI_3X_SKILLS,
+  VUOTAI_6X_SKILLS,
+  VUOTAI_9X_SKILLS,
   VUOTAI_DURATION_SEC,
+  VUOTAI_ELEMENTS,
   VUOTAI_ENTRY_FEE,
+  VUOTAI_GENERATING_ELEMENT,
   VUOTAI_MAX_PER_DAY,
+  VUOTAI_MAX_TEAM_SIZE,
   VUOTAI_MIN_LEVEL,
   VUOTAI_SCHEDULE,
   VUOTAI_SIGNUP_SEC,
+  VUOTAI_SKILL_LEVEL_90_150,
   VUOTAI_TOTAL_WAVES,
+  XICHLAN_THACH_ID,
   addToBag,
   availablePldBoatMapIds,
   availableVuotAiMapIds,
   countLuckyMatches,
+  createGold,
   drawLuckyNumbers,
   formatDayKey,
   getLuckyReward,
@@ -73,6 +89,7 @@ import {
   normalizeLuckyPicks,
   pldWaveScaling,
   rollDaTauQuest,
+  vuotAiWaveExp,
   vuotAiWaveSpec,
   type ActivityActionMsg,
   type ActivityStateMsg,
@@ -88,10 +105,11 @@ import { db } from '../account/db.js';
 import { devTools } from '../env.js';
 import { Actor } from '../net/schema.js';
 import { BASIC_ATTACK, makeSim, type Sim } from './entity.js';
-import { addMoney, makeItem } from './inventory.js';
+import { addMoney, makeItem, newItemUid } from './inventory.js';
 import { gainExp } from './progress.js';
-import { dropLoot } from './systems/drops.js';
+import { dropBattleItem, dropLoot } from './systems/drops.js';
 import { refreshMonsterCombat } from './systems/effects.js';
+import { getTeamMemberIds } from './teams.js';
 import type { World } from './World.js';
 
 interface VuotAiRoomState {
@@ -378,6 +396,9 @@ export class ActivityManager {
         this.announceAll('Đợt báo danh Vượt Ải (Thách Thức Thời Gian) đã khép lại.', 'default');
       }
     }
+    if (this.vuotAiRooms.size > 0) {
+      this.pushVuotAiRoomPlayers(now);
+    }
   }
 
   /** Chạy mỗi tick trong từng World: spawn Boss Sát Thủ, Thủy Tặc Phong Lăng Độ, đợt Vượt Ải. */
@@ -487,12 +508,17 @@ export class ActivityManager {
         }
         this.pushPldBoatPlayers(w.now);
       } else if (tag.kind === 'vuotai') {
+        const wave = tag.wave ?? 1;
+        if (wave >= 20) {
+          this.dropVuotAiRewards(w, target, wave, Boolean(tag.isBoss), killer?.id ?? '');
+        }
         const room = this.vuotAiRooms.get(w.meta.id);
         if (room) {
           room.aliveMobIds.delete(target.id);
           if (room.aliveMobIds.size === 0 && room.finishedAt === 0) {
             this.onVuotAiWaveCleared(w, room);
           }
+          this.pushVuotAiRoomPlayers(w.now);
         }
       }
     }
@@ -1174,6 +1200,14 @@ export class ActivityManager {
     this.announceAll('Báo danh Vượt Ải (Thách Thức Thời Gian) đã mở! Gặp Nhiếp Thí Trần để vào ải.', 'victory');
   }
 
+  resetVuotAiDaily(w: World, sim: Sim, now = w.now || Date.now()): boolean {
+    const act = this.getCharActivities(sim, now);
+    act.vuotAi.completedToday = 0;
+    this.saveCharActivities(sim, act);
+    w.hooks.notify(sim, `Đã đặt lại số lần Vượt Ải hôm nay về 0/${VUOTAI_MAX_PER_DAY}.`, 'victory');
+    return true;
+  }
+
   private vuotAiEnter(w: World, sim: Sim, now: number): { ok: boolean; invChanged?: boolean } {
     if (this.vuotAiPhase !== 'signup' && !devTools()) {
       w.hooks.notify(sim, 'Hiện chưa đến giờ báo danh Vượt Ải.', 'danger');
@@ -1187,6 +1221,11 @@ export class ActivityManager {
     const act = this.getCharActivities(sim, now);
     if (act.vuotAi.completedToday >= VUOTAI_MAX_PER_DAY) {
       w.hooks.notify(sim, `Hôm nay đã đạt tối đa ${VUOTAI_MAX_PER_DAY} lượt Vượt Ải.`, 'danger');
+      return { ok: false };
+    }
+    const memberIds = sim.charId ? getTeamMemberIds(sim.charId) : [];
+    if (memberIds.length > VUOTAI_MAX_TEAM_SIZE) {
+      w.hooks.notify(sim, `Tổ đội Vượt Ải tối đa ${VUOTAI_MAX_TEAM_SIZE} người.`, 'danger');
       return { ok: false };
     }
     if ((sim.money ?? 0) < VUOTAI_ENTRY_FEE) {
@@ -1209,9 +1248,12 @@ export class ActivityManager {
     addMoney(sim, -VUOTAI_ENTRY_FEE);
     const participants = new Set<string>();
     const playersToMove: Sim[] = [sim];
-    if (sim.a.team) {
-      for (const s of w.sims.values()) {
-        if (s.kind === 'player' && s.id !== sim.id && s.a.team === sim.a.team) playersToMove.push(s);
+    const memberSet = new Set(memberIds);
+    for (const world of this.worldsProvider()) {
+      for (const s of world.sims.values()) {
+        if (s.kind === 'player' && s.id !== sim.id && s.charId && memberSet.has(s.charId)) {
+          playersToMove.push(s);
+        }
       }
     }
     for (const p of playersToMove) {
@@ -1238,22 +1280,64 @@ export class ActivityManager {
     return { ok: true, invChanged: true };
   }
 
+  private pushVuotAiRoomPlayers(now = Date.now()): void {
+    for (const w of this.worldsProvider()) {
+      if (!this.vuotAiRooms.has(w.meta.id)) continue;
+      for (const s of w.sims.values()) {
+        if (s.kind === 'player') this.pushToSim(s, now);
+      }
+    }
+  }
+
+  private addVuotAiSkills(
+    skills: Map<number, number>,
+    element: Element,
+    opts: { uses3x?: boolean; uses6x: boolean; uses9x?: boolean; uses120?: boolean; uses150?: boolean; multiSchool?: boolean },
+  ): void {
+    const addList = (ids: readonly number[], cap: number) => {
+      for (const sid of ids) {
+        const sk = getSkill(sid);
+        if (sk) skills.set(sid, Math.min(cap, maxLevelOf(sk)));
+      }
+    };
+    if (opts.uses3x) addList(VUOTAI_3X_SKILLS[element], 20);
+    if (opts.uses6x) addList(VUOTAI_6X_SKILLS[element], 20);
+    if (opts.uses9x) {
+      addList(VUOTAI_9X_SKILLS[element], VUOTAI_SKILL_LEVEL_90_150);
+      if (opts.multiSchool) {
+        const genEl = VUOTAI_GENERATING_ELEMENT[element];
+        addList(VUOTAI_9X_SKILLS[genEl], VUOTAI_SKILL_LEVEL_90_150);
+      }
+    }
+    if (opts.uses120) addList(VUOTAI_120_SKILLS, 20);
+    if (opts.uses150) addList(VUOTAI_150_SKILLS.slice(0, 4), VUOTAI_SKILL_LEVEL_90_150);
+  }
+
   private spawnVuotAiWave(w: World, room: VuotAiRoomState): void {
     const spec = vuotAiWaveSpec(room.wave);
-    const def = makeActivityMonsterDef(
-      1000 + room.wave,
-      spec.name,
-      spec.sprite,
-      (['kim', 'moc', 'thuy', 'hoa', 'tho'] as const)[room.wave % 5],
-      spec.level,
-      spec.hp,
-      Math.round(spec.clearExp / Math.max(1, spec.count)),
-      [250 + room.wave * 8, 380 + room.wave * 10],
-      spec.isBoss ? 1 : 0,
-    );
+    const baseElement = VUOTAI_ELEMENTS[room.wave % VUOTAI_ELEMENTS.length];
     const cx = w.meta.raw.entry.x;
     const cy = w.meta.raw.entry.y;
     for (let i = 0; i < spec.count; i++) {
+      const mobEl = room.wave >= 20 ? VUOTAI_ELEMENTS[i % VUOTAI_ELEMENTS.length] : baseElement;
+      const def: MonsterDef = {
+        ...makeActivityMonsterDef(
+          1000 + room.wave,
+          spec.name,
+          spec.sprite,
+          mobEl,
+          spec.level,
+          spec.hp,
+          Math.round(spec.clearExp / Math.max(1, spec.count)),
+          spec.damage,
+          spec.isBoss && !spec.boss ? 1 : 0,
+        ),
+        resist: spec.resist,
+        attackCooldown: spec.attackCooldown,
+        attackCycleMs: spec.attackCycleMs,
+        hitRecover: spec.hitRecover,
+        controlReduction: { ...spec.controlReduction },
+      };
       const ang = (Math.PI * 2 * i) / Math.max(1, spec.count);
       const dist = 180 + (i % 3) * 70;
       const [x, y] = nearestWalkable(w.grid, cx + Math.cos(ang) * dist, cy + Math.sin(ang) * dist * 0.6);
@@ -1262,31 +1346,128 @@ export class ActivityManager {
       Object.assign(a, {
         kind: 'monster', name: def.name, sprite: def.sprite, faction: '', series: def.element, level: def.level,
         x: Math.round(x), y: Math.round(y), dir: 1, anim: 'idle', animSeq: 0, jumpMs: 0, moveScale: 1,
-        hp: def.hp, maxHp: def.hp, mp: 0, maxMp: 0, pk: 0, camp: '', team: '', boss: def.boss, scale: spec.isBoss ? 1.15 : 1, protectedUntil: 0, mantle: -1,
+        hp: def.hp, maxHp: def.hp, mp: 0, maxMp: 0, pk: 0, camp: '', team: '', boss: def.boss, scale: spec.isBoss && !spec.boss ? 1.15 : 1, protectedUntil: 0, mantle: -1,
       });
       const sim = makeSim(id, 'monster', a, def.element, def.speed);
       sim.hp = def.hp;
       sim.def = def;
-      sim.skills = new Map([[BASIC_ATTACK, 1]]);
+      const skills = new Map<number, number>([[BASIC_ATTACK, 1]]);
+      this.addVuotAiSkills(skills, mobEl, { uses3x: spec.uses3x, uses6x: spec.uses6x });
+      sim.skills = skills;
       sim.baseDamage = def.damage;
       sim.home = { x, y };
       sim.target = null;
       sim.nextAttack = 0;
       sim.wanderAt = w.now + 2000;
-      sim.activityTag = { kind: 'vuotai', wave: room.wave, isBoss: spec.isBoss };
+      sim.activityTag = { kind: 'vuotai', wave: room.wave, isBoss: Boolean(def.boss) };
       refreshMonsterCombat(sim);
       w.add(sim);
       room.aliveMobIds.add(id);
     }
-    w.hooks.announce(`Vượt Ải — Đợt ${room.wave}/${VUOTAI_TOTAL_WAVES}: ${spec.name} đã xuất hiện!`, 'default');
+
+    if (spec.boss) {
+      const b = spec.boss;
+      for (let i = 0; i < b.count; i++) {
+        const bossEl = VUOTAI_ELEMENTS[(room.wave + i) % VUOTAI_ELEMENTS.length];
+        const bossDef: MonsterDef = {
+          ...makeActivityMonsterDef(
+            1100 + room.wave,
+            b.name,
+            b.sprite,
+            bossEl,
+            b.level,
+            b.hp,
+            Math.round(spec.clearExp / 2),
+            b.damage,
+            b.bossTier,
+          ),
+          resist: b.resist,
+          vision: 520,
+          leash: 900,
+          attackCooldown: b.attackCooldown,
+          attackCycleMs: b.attackCycleMs,
+          hitRecover: b.hitRecover,
+          controlReduction: { ...b.controlReduction },
+        };
+        const [bx, by] = nearestWalkable(w.grid, cx + (i - (b.count - 1) / 2) * 140, cy - 120);
+        const bid = `va_boss_${room.wave}_${w.nextMonsterId++}`;
+        const ba = new Actor();
+        Object.assign(ba, {
+          kind: 'monster', name: bossDef.name, sprite: bossDef.sprite, faction: '', series: bossDef.element, level: bossDef.level,
+          x: Math.round(bx), y: Math.round(by), dir: 1, anim: 'idle', animSeq: 0, jumpMs: 0, moveScale: 1,
+          hp: bossDef.hp, maxHp: bossDef.hp, mp: 0, maxMp: 0, pk: 0, camp: '', team: '', boss: bossDef.boss, scale: b.bossTier >= 2 ? 1.25 : 1.15, protectedUntil: 0, mantle: -1,
+        });
+        const bSim = makeSim(bid, 'monster', ba, bossDef.element, bossDef.speed);
+        bSim.hp = bossDef.hp;
+        bSim.def = bossDef;
+        const bSkills = new Map<number, number>([[BASIC_ATTACK, 1]]);
+        this.addVuotAiSkills(bSkills, bossEl, {
+          uses3x: true,
+          uses6x: b.uses6x,
+          uses9x: b.uses9x,
+          uses120: b.uses120,
+          uses150: b.uses150,
+          multiSchool: room.wave >= 25,
+        });
+        bSim.skills = bSkills;
+        bSim.baseDamage = bossDef.damage;
+        bSim.home = { x: bx, y: by };
+        bSim.target = null;
+        bSim.nextAttack = 0;
+        bSim.wanderAt = w.now + 2000;
+        bSim.activityTag = { kind: 'vuotai', wave: room.wave, isBoss: true };
+        refreshMonsterCombat(bSim);
+        w.add(bSim);
+        room.aliveMobIds.add(bid);
+      }
+    }
+
+    w.hooks.announce(`Vượt Ải — Đợt ${room.wave}/${VUOTAI_TOTAL_WAVES}: ${spec.boss ? spec.boss.name : spec.name} đã xuất hiện!`, spec.boss ? 'danger' : 'default');
+    this.pushVuotAiRoomPlayers(w.now);
+  }
+
+  private dropVuotAiRewards(w: World, target: Sim, wave: number, isBoss: boolean, ownerId: string): void {
+    const stonePool = wave >= 25
+      ? [KIMO_THACH_ID, HUYENVIEN_THACH_ID, XICHLAN_THACH_ID, MINHPHUONG_THACH_ID]
+      : [VANLOC_THACH_ID, HUYENVIEN_THACH_ID, KIMO_THACH_ID, TRANGBI_THACH_ID];
+
+    const stoneCount = isBoss && wave >= 25 ? 3 : wave >= 25 ? 2 : 1;
+    for (let i = 0; i < stoneCount; i++) {
+      const stoneId = stonePool[Math.floor(Math.random() * stonePool.length)];
+      const stone = makeItem(stoneId);
+      if (stone) dropBattleItem(w, target.a.x, target.a.y, stone, ownerId);
+    }
+
+    const goldDefs = Object.values(ITEMS).filter(d => {
+      if (!d.gold) return false;
+      const tier = d.gold.tier;
+      if (isBoss && wave >= 25) return tier === 'kimo' || tier === 'xichlan' || tier === 'minhphuong' || tier === 'huyenvien';
+      return tier === 'vanloc' || tier === 'huyenvien' || tier === 'kimo';
+    });
+    const fallbackPool = goldDefs.length ? goldDefs : Object.values(ITEMS).filter(d => Boolean(d.gold));
+    if (!fallbackPool.length) return;
+
+    if (isBoss && wave >= 25) {
+      const equipCount = wave === VUOTAI_TOTAL_WAVES ? 3 : 2;
+      for (let i = 0; i < equipCount; i++) {
+        const def = fallbackPool[Math.floor(Math.random() * fallbackPool.length)];
+        // Boss ải 25+ rơi trang bị Hoàng Kim phẩm chất rất tốt (gq 8..10)
+        const item = createGold(def, newItemUid(), 1000, () => 0.8 + Math.random() * 0.2);
+        dropBattleItem(w, target.a.x, target.a.y, item, ownerId);
+      }
+    } else if (Math.random() < (wave >= 25 ? 0.45 : 0.25)) {
+      const def = fallbackPool[Math.floor(Math.random() * fallbackPool.length)];
+      const item = createGold(def, newItemUid(), wave >= 25 ? 300 : 100);
+      dropBattleItem(w, target.a.x, target.a.y, item, ownerId);
+    }
   }
 
   private onVuotAiWaveCleared(w: World, room: VuotAiRoomState): void {
-    const spec = vuotAiWaveSpec(room.wave);
     for (const sim of w.sims.values()) {
       if (sim.kind === 'player') {
-        gainExp(w, sim, spec.clearExp);
-        w.hooks.notify(sim, `Qua ải ${room.wave}/${VUOTAI_TOTAL_WAVES}! Nhận +${spec.clearExp.toLocaleString('vi-VN')} EXP.`, 'victory');
+        const exp = vuotAiWaveExp(room.wave, sim.progress?.prog.level ?? 80);
+        gainExp(w, sim, exp);
+        w.hooks.notify(sim, `Qua ải ${room.wave}/${VUOTAI_TOTAL_WAVES}! Nhận +${exp.toLocaleString('vi-VN')} EXP.`, 'victory');
       }
     }
     if (room.wave >= VUOTAI_TOTAL_WAVES) {
@@ -1302,9 +1483,9 @@ export class ActivityManager {
     room.finishedAt = w.now + 4000;
     if (cleared) {
       const elapsedSec = Math.max(1, Math.round((w.now - room.startedAt) / 1000));
-      const bonusExp = vuotAiWaveSpec(VUOTAI_TOTAL_WAVES).clearExp;
       for (const sim of w.sims.values()) {
         if (sim.kind !== 'player') continue;
+        const bonusExp = vuotAiWaveExp(VUOTAI_TOTAL_WAVES, sim.progress?.prog.level ?? 80);
         const act = this.getCharActivities(sim, w.now);
         const isNewRecord = !act.vuotAi.bestSec || elapsedSec < act.vuotAi.bestSec;
         act.vuotAi.completedToday++;
