@@ -506,6 +506,7 @@ export class WorldScene extends Phaser.Scene {
       stallClose: () => this.room.send(C2S.stallClose, {}),
       stallBuy: (sellerCharId, uid, price, currency) => this.room.send(C2S.stallBuy, { sellerCharId, uid, price, currency }),
       tkAction: msg => this.room.send(C2S.tkAction, msg),
+      activityAction: msg => this.room.send(C2S.activityAction, msg),
       inspect: targetId => this.room.send(C2S.inspect, { targetId }),
       enmity: targetId => this.room.send(C2S.enmity, { targetId: targetId ?? '' }),
       follow: targetId => {
@@ -643,6 +644,48 @@ export class WorldScene extends Phaser.Scene {
       this.ui.talk({
         name: npc.name, res: npc.res, text: line.text,
         options: [{ label: line.option, run: () => this.actions.tkAction({ op: 'exitGate' }) }],
+      });
+      return;
+    }
+    if (npc.action === 'satthu') {
+      this.ui.talk({
+        name: npc.name, res: npc.res, text: line.text,
+        options: [
+          { label: 'Nhận Nhiệm vụ Sát Thủ (9x)', run: () => { this.actions.activityAction({ op: 'satthuAccept' }); this.ui.openActivities?.('satthu'); } },
+          { label: 'Di chuyển nhanh tới Boss Sát Thủ', run: () => this.actions.activityAction({ op: 'satthuTeleport' }) },
+          { label: 'Báo danh Vượt Ải (Thách Thức Thời Gian)', run: () => { this.actions.activityAction({ op: 'vuotAiEnter' }); this.ui.openActivities?.('vuotai'); } },
+          { label: 'Mở bảng chi tiết Sát Thủ / Vượt Ải', run: () => this.ui.openActivities?.('satthu') },
+        ],
+      });
+      return;
+    }
+    if (npc.action === 'datau') {
+      this.ui.talk({
+        name: npc.name, res: npc.res, text: line.text,
+        options: [
+          { label: 'Nhận nhiệm vụ Dã Tẩu mới', run: () => { this.actions.activityAction({ op: 'datauAccept' }); this.ui.openActivities?.('datau'); } },
+          { label: 'Mở bảng Dã Tẩu & Mốc thưởng', run: () => this.ui.openActivities?.('datau') },
+        ],
+      });
+      return;
+    }
+    if (npc.action === 'luckyNumber') {
+      this.ui.talk({
+        name: npc.name, res: npc.res, text: line.text,
+        options: [
+          { label: 'Dự đoán & Xem kết quả Con Số May Mắn', run: () => this.ui.openActivities?.('lucky') },
+          { label: 'Nhận thưởng kỳ mới nhất', run: () => { this.actions.activityAction({ op: 'luckyClaim' }); this.ui.openActivities?.('lucky'); } },
+        ],
+      });
+      return;
+    }
+    if (npc.action === 'phonglangdo') {
+      this.ui.talk({
+        name: npc.name, res: npc.res, text: line.text,
+        options: [
+          { label: 'Lên thuyền Phong Lăng Độ (Thuyền 1)', run: () => this.actions.activityAction({ op: 'pldBoard', boatIndex: 0 }) },
+          { label: 'Xem lịch & trạng thái Phong Lăng Độ', run: () => this.ui.openActivities?.('pld') },
+        ],
       });
       return;
     }

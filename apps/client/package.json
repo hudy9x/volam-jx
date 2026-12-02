@@ -27,6 +27,7 @@
     "gen:mantles": "tsx tools/gen-mantles.ts",
     "gen:ground-objs": "tsx tools/gen-ground-objs.ts",
     "gen:tk-auras": "tsx tools/gen-tk-auras.ts",
+    "gen:activity-npcs": "tsx tools/gen-activity-npcs.ts",
     "gen:manifest": "tsx tools/gen-manifest.ts"
   },
   "dependencies": {

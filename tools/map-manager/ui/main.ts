@@ -104,7 +104,7 @@ function controls() {
   if (mode === 'spawns') { const z = spawns.current(); $('position').textContent = z ? z.x === undefined ? 'Auto · Server chọn vị trí khi khởi tạo map' : `${standable(z.x, z.y!) ? 'Đi được' : 'Vị trí bị chặn'} · ${z.x}, ${z.y}` : 'Chưa chọn khu sinh quái'; }
   if (mode === 'portals') { const p = portals.current(); $('position').textContent = p ? `${p.label} · ${p.x}, ${p.y}` : 'Chưa chọn điểm chuyển'; }
   $('stage').style.pointerEvents = busy ? 'none' : '';
-  $('summary').textContent = town ? `${town.name}${town.enabled === false ? ' (Đã tắt)' : ''} · ${mode === 'nav' ? `Vùng chặn · ${unsaved() ? 'Chưa lưu' : 'Đã nạp bản lưu'}` : mode === 'tongkim' ? `${tk.config ? 'Đã cấu hình Tống Kim' : 'Chưa cấu hình Tống Kim'} · ${unsaved() ? 'Chưa lưu' : 'Đã nạp bản lưu'}` : mode === 'spawns' ? `${spawns.file.zones.length} khu sinh · ${unsaved() ? 'Chưa lưu' : 'Đã nạp bản lưu'}` : mode === 'portals' ? `${portals.portals.length} điểm chuyển · ${unsaved() ? 'Có bản nháp chưa lưu' : 'Đã nạp bản lưu'}` : town.editable ? `${npcs.length} NPC · ${unsaved() ? 'Chưa lưu' : 'Đã nạp bản lưu'}` : 'Luyện công · Xem trước'}` : 'Chưa chọn bản đồ';
+  $('summary').textContent = town ? `${town.name}${town.enabled === false ? ' (Đã tắt)' : ''} · ${mode === 'nav' ? `Vùng chặn · ${unsaved() ? 'Chưa lưu' : 'Đã nạp bản lưu'}` : mode === 'tongkim' ? `${tk.config ? 'Đã cấu hình Tống Kim' : 'Chưa cấu hình Tống Kim'} · ${unsaved() ? 'Chưa lưu' : 'Đã nạp bản lưu'}` : mode === 'spawns' ? `${spawns.file.zones.length} khu sinh · ${unsaved() ? 'Chưa lưu' : 'Đã nạp bản lưu'}` : mode === 'portals' ? `${portals.portals.length} điểm chuyển · ${unsaved() ? 'Có bản nháp chưa lưu' : 'Đã nạp bản lưu'}` : town.npcEditable ? `${npcs.length} NPC · ${unsaved() ? 'Chưa lưu' : 'Đã nạp bản lưu'}` : 'Luyện công · Xem trước'}` : 'Chưa chọn bản đồ';
 }
 function loadImage(key: string, src: string): HTMLImageElement | null {
   if (images.has(key)) return images.get(key)!;
@@ -169,7 +169,7 @@ function positionStatus() {
 }
 function change(edit: () => void) {
   if (!town?.npcEditable || busy) return; const old = structuredClone(npcs); edit();
-  try { validatePlacements(npcs, { type: town.battlefield ? 'Battlefield' : 'City', raw: { size: town.size } } as MapMeta, new Set(looks.map(l => l.res))); }
+  try { validatePlacements(npcs, { id: town.id, type: town.battlefield ? 'Battlefield' : town.type, raw: { size: town.size } } as MapMeta, new Set(looks.map(l => l.res))); }
   catch (e) { npcs = old; inspector(); status((e as Error).message, true); return; }
   dirty = true; renderList(); inspector(); controls(); draw();
 }
@@ -198,7 +198,7 @@ async function openTown(id: number) {
   tk.setup(t.id, t.size, tkDoc);
   pen.load({ type: t.editable ? 'City' : 'Field', raw: { size: t.size, entry: t.entry } }, zoneDoc);
   images.clear(); pending.clear(); failed.clear(); chunks.clear();
-  $('empty').hidden = true; renderList(); inspector(); mapView = 'mini'; syncMapView(); fitMap(); renderMaps(); controls(); status(t.editable ? `Đã mở ${t.name}. Chọn NPC rồi click hoặc kéo trên map để đặt vị trí.` : `Đã mở ${t.name} để cấu hình. Chọn M để đặt quái / Boss Xanh.`);
+  $('empty').hidden = true; renderList(); inspector(); mapView = 'mini'; syncMapView(); fitMap(); renderMaps(); controls(); status(t.npcEditable ? `Đã mở ${t.name}. Chọn NPC rồi click hoặc kéo trên map để đặt vị trí.` : `Đã mở ${t.name} để cấu hình. Chọn M để đặt quái / Boss Xanh.`);
 }
 function fitScale() { return town ? Math.min((canvas.clientWidth - 24) / town.size.width, (canvas.clientHeight - 24) / town.size.height) : 1; }
 function fitMap() {

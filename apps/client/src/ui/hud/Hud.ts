@@ -1,6 +1,6 @@
 import { characterAuto, setCharacterAutoEnabled } from '../../state/characterAuto';
 import type { FactionDef, MapMarker, MapMeta, NoticeTone } from '@vltk/shared';
-import type { MapActor, MapLabel, NpcTalk, PlayerMenuTarget, ViewRect, WindowId, WorldActions, WorldUi } from '../../game/ports';
+import type { ActivityTab, MapActor, MapLabel, NpcTalk, PlayerMenuTarget, ViewRect, WindowId, WorldActions, WorldUi } from '../../game/ports';
 import type { ActorState } from '../../state/actor';
 import { FACTIONS, isoDistance } from '@vltk/shared';
 import { keyLabel } from '../../input/keymap';
@@ -27,6 +27,8 @@ import { TeamWindow } from '../windows/team';
 import { SuggestWindow } from '../windows/suggest';
 import { NpcTalkWindow } from '../windows/npcTalk';
 import { SettingsWindow } from '../windows/settings';
+import { ActivitiesWindow } from '../windows/activities';
+import { VuotAiVictoryDialog } from '../windows/vuotAiVictory';
 import { RankingsWindow } from '../windows/rankings';
 import { BazaarWindow } from '../windows/bazaar';
 import { GmToolWindow } from '../windows/gm';
@@ -86,6 +88,7 @@ export class Hud implements WorldUi {
   private readonly system: SystemWindow;
   private readonly settings: SettingsWindow;
   private readonly rankings: RankingsWindow;
+  private readonly activitiesWin: ActivitiesWindow;
   private readonly bazaar: BazaarWindow;
   private readonly gmTool: GmToolWindow;
   private readonly autoWin: AutoWindow;
@@ -135,6 +138,7 @@ export class Hud implements WorldUi {
       kytran: () => this.toggleWindow('kytran'),
       rankings: () => this.toggleWindow('rankings'),
       gm: () => this.toggleWindow('gm'),
+      activities: () => this.toggleWindow('activities'),
       team: () => this.toggleWindow('team'),
       notice: text => this.notice(text),
       useItem: defId => this.actions?.useItem(defId),
@@ -173,6 +177,8 @@ export class Hud implements WorldUi {
     });
     this.settings = new SettingsWindow(root);
     this.rankings = new RankingsWindow(root, ctx);
+    this.activitiesWin = new ActivitiesWindow(root, ctx);
+    new VuotAiVictoryDialog(root);
     this.bazaar = new BazaarWindow(root, ctx, trade);
     this.bag.onStallPrice = item => this.bazaar.openPriceDialog(item);
     this.bag.onStallOpen = () => this.bazaar.openTitleDialog();
@@ -347,8 +353,13 @@ export class Hud implements WorldUi {
       case 'system': this.system.toggle(open); break;
       case 'team': this.team.toggle(open); break;
       case 'rankings': this.rankings.toggle(open); break;
+      case 'activities': this.activitiesWin.toggle(open); break;
       case 'gm': this.gmTool.toggle(open); break;
     }
+  }
+
+  openActivities(tab?: ActivityTab): void {
+    this.activitiesWin.open(tab);
   }
 
   /** Lên / xuống ngựa (key M). */

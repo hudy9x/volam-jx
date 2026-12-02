@@ -22,6 +22,7 @@ import {
 } from '@vltk/shared';
 import { onMonsterKilled } from '../ai/boss.js';
 import { tongKim } from '../tongkim.js';
+import { activities } from '../activities.js';
 import type { Sim } from '../entity.js';
 import type { World } from '../World.js';
 import { playOnce, setAnim } from './anim.js';
@@ -298,6 +299,7 @@ export function kill(w: World, target: Sim, killer: Sim | undefined): void {
     if (target.kind === 'monster') target.removeAt = w.now + CORPSE_SECONDS * 1000;
     return;
   }
+  activities.onEntityDeath(w, target, killer);
   if (target.kind === 'monster') {
     target.removeAt = w.now + CORPSE_SECONDS * 1000;
     const slot = target.slot;

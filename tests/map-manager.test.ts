@@ -42,6 +42,26 @@ test('game adapter converts absolute placement to offsets and keeps unrelated/de
   assert.deepEqual(applyTownPlacements(defaults, { version: 1, maps: { '1': [] } }, maps)[1], []);
 });
 
+test('map 336 Phong Lăng độ supports saving Thuyền phu placement and applying to TOWN_NPCS', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'jx-pld-npc-')), file = path.join(root, 'config.json');
+  const pldMeta: MapMeta = { id: 336, name: 'Phong Lăng độ', type: 'Cave', region: 'Hoa Bắc', assets: '', safe: false, pvp: true, portals: [], raw: { entry: { x: 4080, y: 10448 }, size: { width: 19456, height: 14336 } } };
+  const pldNpc: NpcPlacement = { id: 'npc-thuyenphu', name: 'Thuyền phu Phong Lăng Độ', res: 'passerby043', action: 'phonglangdo', x: 3936, y: 10384, dir: 0 };
+  const pldMaps = { 336: pldMeta }, pldRes = new Set(['passerby043']);
+  const store = new NpcConfigStore(file, pldMaps, pldRes, () => [structuredClone(pldNpc)], () => true);
+  try {
+    const init = await store.read(336);
+    assert.deepEqual(init.npcs, [pldNpc]);
+    const moved = { ...pldNpc, x: 8256, y: 8592, dir: 2 };
+    await store.save(336, [moved], init.revision);
+    const saved = (await new NpcConfigStore(file, pldMaps, pldRes, () => [], () => true).read(336)).npcs;
+    const runtime = applyTownPlacements({}, { version: 1, maps: { '336': saved } }, pldMaps)[336];
+    assert.equal(runtime.length, 1);
+    assert.equal(pldMeta.raw.entry.x + runtime[0].dx, 8256);
+    assert.equal(pldMeta.raw.entry.y + runtime[0].dy, 8592);
+    assert.equal(runtime[0].dir, 2);
+  } finally { await fs.rm(root, { recursive: true, force: true }); }
+});
+
 test('all eight facings survive save/reopen and runtime adaptation without changing NPC service', async () => {
   const { NPC_WINDOWS } = await import('../apps/client/src/game/ports.js');
   const windows = { shop: 'shop', drug: 'drugstore', kytran: 'kytran', travel: 'travel', horse: 'horse-shop', stash: 'stash' };
@@ -49,7 +69,7 @@ test('all eight facings survive save/reopen and runtime adaptation without chang
   const { NPC_SHEETS, JX_SHEETS } = await import('../apps/client/src/art/jx/data.gen.js');
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'jx-npc-facing-'));
   const resources = new Set(DEFAULT_TOWN_NPCS[37].map(n => n.res));
-  const expected = { 'npc-thoren': 'shop', 'npc-duocdiem': 'drug', 'npc-kytran': 'kytran', 'npc-xaphu': 'travel', 'npc-banngua': 'horse', 'npc-ruong': 'stash' };
+  const expected = { 'npc-thoren': 'shop', 'npc-duocdiem': 'drug', 'npc-kytran': 'kytran', 'npc-xaphu': 'travel', 'npc-banngua': 'horse', 'npc-ruong': 'stash', 'npc-nhiepthitran': 'satthu', 'npc-datau': 'datau', 'npc-thantai': 'luckyNumber' };
   const file = path.join(root, 'placements.json');
   const makeStore = () => new NpcConfigStore(file, maps, resources, () => [], () => true);
   try {

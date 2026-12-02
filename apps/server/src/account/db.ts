@@ -76,11 +76,14 @@ export interface CharacterRecord {
   fortuneOverride?: number;
   /** Phe Tống Kim gần nhất (để reset công trạng khi đổi phe). */
   tkCampLast?: 'tong' | 'kim';
+  /** Tiến độ 5 Nhiệm vụ & Hoạt động (Sát Thủ, Dã Tẩu, Số May Mắn, Phong Lăng Độ, Vượt Ải). */
+  activities?: import('@vltk/shared').CharacterActivities;
 }
 
 interface DbShape {
   marketSales?: import('@vltk/shared').MarketSale[];
   expElixir?: import('@vltk/shared').ExpElixirConfig;
+  luckyNumber?: import('@vltk/shared').LuckyNumberDbState;
   users: Record<string, UserRecord>;
   characters: Record<string, CharacterRecord>;
   /** Kênh chat lines (with their reactions), newest last; accounts keep the ids they saw (UserRecord.chat). */
@@ -115,6 +118,12 @@ export const db = {
     data.expElixir ? { ...data.expElixir } : undefined,
   setExpElixir(cfg: import('@vltk/shared').ExpElixirConfig): void {
     data.expElixir = { ...cfg };
+    scheduleSave();
+  },
+  getLuckyNumber: (): import('@vltk/shared').LuckyNumberDbState | undefined =>
+    data.luckyNumber ? { ...data.luckyNumber, results: [...data.luckyNumber.results], prevResults: data.luckyNumber.prevResults ? [...data.luckyNumber.prevResults] : undefined } : undefined,
+  setLuckyNumber(state: import('@vltk/shared').LuckyNumberDbState): void {
+    data.luckyNumber = { ...state, results: [...state.results], prevResults: state.prevResults ? [...state.prevResults] : undefined };
     scheduleSave();
   },
   getUser: (username: string): UserRecord | undefined => data.users[username.toLowerCase()],

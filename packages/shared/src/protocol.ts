@@ -5,6 +5,8 @@ import type { CharacterStats, Potential } from './formulas/character.js';
 import type { CombatStats } from './formulas/combat.js';
 import type { Element } from './characters/factions.js';
 import type { TokenOp } from './items/token.js';
+import type { ActivityActionMsg, ActivityStateMsg } from './activities/types.js';
+export type { ActivityActionMsg, ActivityStateMsg };
 
 /** Server simulation rate. */
 export const TICK_RATE = 20;
@@ -316,6 +318,7 @@ export const C2S = {
   stallClose: 'stallClose',
   stallBuy: 'stallBuy',
   tkAction: 'tkAction',
+  activityAction: 'activityAction',
   inspect: 'inspect',
   enmity: 'enmity',
   follow: 'follow',
@@ -431,6 +434,8 @@ export const S2C = {
   stallClosed: 'stallClosed',
   /** Chiến trường Tống Kim state snapshot. */
   tkState: 'tkState',
+  /** Hoạt động & Nhiệm vụ state snapshot. */
+  activityState: 'activityState',
   /** InspectResultMsg: another player's profile & equipped gear. */
   inspect: 'inspect',
   /** MapMarker[]: low-cadence map-wide markers (teammates, golden bosses). */

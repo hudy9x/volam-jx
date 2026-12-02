@@ -14,6 +14,8 @@ import { registerRankingRoutes } from './account/rankingRoutes.js';
 import { LIVE_WORLDS } from './net/MapRoom.js';
 import { MapRoom } from './net/MapRoom.js';
 import { tongKim } from './world/tongkim.js';
+import { setExpGainHook } from './world/progress.js';
+import { activities } from './world/activities.js';
 
 // Training maps hold 100–300 monsters (packages/shared/spawns): the full state of a room is far above the
 // default 8 KB encode buffer.
@@ -88,12 +90,19 @@ const server = new Server({
 });
 
 tongKim.setWorldProvider(() => LIVE_WORLDS.values());
+activities.setWorldProvider(() => LIVE_WORLDS.values());
+activities.setStatePusher(sim => {
+  const w = [...LIVE_WORLDS.values()].find(world => world.sims.has(sim.id));
+  if (w) w.hooks.progress(sim);
+});
+setExpGainHook((w, sim, gain) => activities.onExpGain(w, sim, gain));
 
-// Đồng hồ Tống Kim chạy nền ngay cả khi map 378 chưa có phòng mở, và kiểm tra hết hạn hào quang Top 3.
+// Đồng hồ Tống Kim & Hoạt động chạy nền.
 setInterval(() => {
   const now = Date.now();
   if (!LIVE_WORLDS.has(tongKim.battleMapId)) tongKim.tickBattleWorld(undefined, now);
   tongKim.tickTopAuras(now);
+  activities.tick(now);
 }, 1000).unref();
 
 // One room per map: clients join with { mapId } and Colyseus routes them to that map's instance.

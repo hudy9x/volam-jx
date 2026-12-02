@@ -1,3 +1,44 @@
+## 2026-12-02 · Tìm VPS từ lịch sử SSH — bị chặn bởi host key thay đổi
+
+- Theo USER, đã tra lịch sử SSH local; tìm được trong ~/.local/share/fish/fish_history. Đích gần nhất 2026-11-12: root@103.121.91.177, cổng 26266 (cũng có user dainh/dainh4).
+- Đã thử SSH BatchMode, StrictHostKeyChecking=yes bằng khóa/agent hiện có. Máy chủ phản hồi nhưng host key khác known_hosts:25; SSH dừng trước bước xác thực tài khoản. ED25519 mới: SHA256:oyhlP/nwbgkhRCirrvkzTVZ78ZuWZMh12b4m7EhuPWo.
+- Chờ USER xác minh VPS/IP và fingerprint qua console nhà cung cấp hoặc giải thích cài lại VPS. Không xóa known_hosts, không bỏ kiểm tra host key, chưa đăng nhập hoặc đo tài nguyên; chưa kết luận deploy được. Không sửa mã/deploy/commit/push.
+
+## 2026-12-02 · Fix vị trí Thuyền phu Phong Lăng Độ sang bờ Nam (map `336`) & Map Manager
+
+- **Nguyên nhân:**
+  - `apps/client/tools/gen-maps.ts` chưa khai báo `ENTRIES[336]` / `EXTRA_REACHABLE[336]` nên `autoEntry()` chọn `{ x: 9744, y: 7176 }` ở **bờ Bắc** và lọc mất toàn bộ thành phần **bờ Nam** (`130.338` ô) trong `apps/client/public/assets/maps/336/nav.json`.
+  - `packages/shared/src/npcs/towns.ts` đặt `npc-thuyenphu` tại `dx: 60, dy: -40` quanh entry bờ Bắc.
+  - `packages/shared/src/npcs/placements.ts` (`applyTownPlacements`) chỉ nhận `['City', 'Capital', 'Battlefield']` thay vì `isNpcEditableMap(meta)`, khiến cấu hình lưu cho map `336` (`Cave`) từ Map Manager bị bỏ qua khi nạp `TOWN_NPCS`.
+- **Đối chiếu `volam-3005` (`phong-lang-do.md`, `Server/script/startgame/khac/othermap.lua`, `Server/script/feature/phonglangdo/thuyenphu.lua`):**
+  - 3 bến **bờ Nam** (`origin = { rx: 64, ry: 74 }`, `ox = 32768, oy = 37888`): Bến 1 `(36704, 96544)` → world `(3936, 10384)`, Bến 2 `(41024, 92960)` → world `(8256, 8592)`, Bến 3 `(49184, 89888)` → world `(16416, 7056)`.
+- **Thay đổi:**
+  - `apps/client/tools/gen-maps.ts`: thêm `ENTRIES[336] = [4080, 10448]` (bờ Nam ngay đầu Bến 1) và `EXTRA_REACHABLE[336] = [[9744, 7176]]` (giữ nguyên cả bờ Bắc), chạy `JX_CLIENT=/Users/hudy/ws/volam-shxt/Client_VLTK_SHXT npm run gen:maps -w @vltk/client -- --nav 336` cập nhật `apps/client/public/assets/maps/336/nav.json` (`308.111/544.768` ô đi được) và `packages/shared/src/maps/catalog.gen.ts`.
+  - `packages/shared/src/npcs/towns.ts`: cập nhật `DEFAULT_TOWN_NPCS[336]` `npc-thuyenphu` về `dx: -144, dy: -64` → world `(3936, 10384)` (Bến 1 bờ Nam).
+  - `packages/shared/src/npcs/placements.ts`: dùng `isNpcEditableMap(meta)` trong `applyTownPlacements` để bản lưu map `336` (và `337`, `Country`) trong `town-placements.json` từ `tools/map-manager` áp dụng đúng vào `TOWN_NPCS`.
+  - `tools/map-manager/ui/main.ts`: sửa thông báo trạng thái mở map dùng `t.npcEditable` để hiển thị đúng hướng dẫn kéo thả/chỉnh NPC trên map `336`.
+  - `tests/activities.test.ts`, `tests/map-manager.test.ts`, `tests/map-manager-routes.test.ts`: kiểm chứng entry bờ Nam `(4080, 10448)`, Thuyền phu `(3936, 10384)`, khả năng đi lại ở cả 3 bến bờ Nam + bờ Bắc, và lưu/nạp API `PUT /api/maps/336/npcs` qua Map Manager.
+- **Kiểm chứng:** `node --import tsx --test tests/activities.test.ts tests/map-manager.test.ts tests/map-manager-routes.test.ts tests/map-portals.test.ts` (**19/19 pass**), `npm run test:map-manager` (**12/12 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi). Chưa commit/push; chưa test kéo thả trực tiếp trên trình duyệt thật.
+
+## 2026-12-02 · Fix giao diện & luồng Nhiệm vụ Dã Tẩu (`ActivitiesWindow`)
+
+- **Thay đổi:**
+  - **Shared (`packages/shared/src/activities/datau.ts`):** thêm `getDaTauQuestKindLabel()`, `getDaTauProgress()` (tính tiến độ thống nhất cho cả `kill`, `map_find`, `exp`, `money`, `item`), và `getDaTauViewState()` (quyết định trạng thái `empty` / `in_progress` / `completed`, ẩn hoàn toàn phần thưởng khi chưa hoàn thành và chỉ mở khi đạt tiến độ).
+  - **Server (`apps/server/src/world/progress.ts`, `apps/server/src/world/activities.ts`, `apps/server/src/index.ts`):** thêm `setExpGainHook()` nối `gainExp()` → `ActivityManager.onExpGain()` để cộng dồn `q.progress` cho nhiệm vụ Dã Tẩu tích lũy EXP (không mất tiến độ khi thăng cấp), xóa `act.daTau.active` trước khi trao EXP thưởng trong `datauComplete()`, và bổ sung thông báo hoàn thành cho `map_find` / `exp`.
+  - **Client UI (`apps/client/src/ui/windows/activities.ts`, `apps/client/src/ui/windows/activities.css`):**
+    - Mở rộng và bố cục lại thẻ Dã Tẩu to, rõ ràng (lưới chỉ số Chuỗi / Hôm nay / Tổng tích lũy / Mảnh SHXT, tiêu đề & mô tả lớn, thanh tiến độ kèm phần trăm, hỗ trợ `--hud-w`/`--hud-h`, `@container`, `@media (pointer: coarse)` cho Web/Desktop/Mobile), đồng thời theo dõi `inventory` để cập nhật ngay khi tiền/vật phẩm thay đổi.
+    - **Khi chưa hoàn thành tiến độ:** ẩn toàn bộ nút nhận thưởng, hiển thị thông báo rõ còn thiếu bao nhiêu và 2 nút Đổi / Hủy nhiệm vụ (dùng `100` Mảnh SHXT giữ chuỗi hoặc hủy thường mất chuỗi về 0).
+    - **Khi đã hoàn thành tiến độ:** hiển thị 4 thẻ lựa chọn phần thưởng lớn có icon trực quan (`xiancaolu-sp.webp` EXP, `money.webp` Ngân lượng, `taskobj400.webp` Mảnh SHXT, `taskobj126.webp` Ngẫu nhiên) gửi `datauComplete`.
+  - **Tests (`tests/activities.test.ts`):** bổ sung test #8 kiểm chứng `getDaTauProgress` / `getDaTauViewState` và tiến độ `exp` qua mốc lên cấp + trả thưởng `random`.
+- **Kiểm chứng:** `node --import tsx --test tests/activities.test.ts` (**8/8 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi). Chưa commit/push; chưa test trực tiếp trên trình duyệt thật.
+
+## 2026-12-02 · Kiểm tra khả năng triển khai VPS — chờ thông tin SSH
+
+- USER yêu cầu SSH vào VPS và đánh giá có deploy game được không; chưa yêu cầu deploy.
+- Chưa kết nối VPS: máy có khóa SSH nhưng không có ~/.ssh/config, chưa xác định host/user/port. Đã hỏi USER thông tin kết nối, không yêu cầu gửi mật khẩu trong chat.
+- Đã đối chiếu kiến trúc, package scripts, env example và nguồn bootstrap/network: cần Node 22+, server Colyseus/WebSocket, client build, tài nguyên ngoài Git, lưu bền data và cấu hình public (DEV_TOOLS=0, HTTPS/WSS). Chưa xác minh tài nguyên VPS, cổng, dịch vụ đang chạy hoặc tải người chơi.
+- HEAD 55a38fe; CURRENT còn ghi thay đổi độc/UI chưa commit dù git log cho thấy đã commit; giữ nguyên các thay đổi hoạt động/Map Manager đang có. Không sửa mã hoặc cấu hình máy/VPS, không commit/push/deploy.
+
 ## 2026-12-02 · Sửa lỗi 0 sát thương độc khi giảm thời gian độc 95%, ẩn số 0 thuần độc & nâng Ngũ Độc theo `volam-3005`
 
 - **Nguyên nhân:** Khi mục tiêu mặc đủ bộ Kim Ô (tổng `poisontimereduce_p = 120–140%`, kẹp trần `95%`), thời gian độc 60 frame (`3333 ms`) bị rút còn `167 ms < 556 ms` (`periodMs`), khiến `updateEffects()` không chạy nhịp độc nào (`0 tick`). Ngoài ra `block_rate` (10–20%) và chỉ số Ngũ Độc vẫn đang ở mức SHXT cũ.
@@ -46,6 +87,30 @@
 - **Kiểm chứng (`tests/high-gold-tiers.test.ts`, `tests/token-fortune.test.ts`):**
   - `node --import tsx --test tests/high-gold-tiers.test.ts tests/vanloc.test.ts tests/huyenvien-kimo.test.ts` (**21/21 pass**); `tests/token-fortune.test.ts`, `tests/bot-tk-gold-gear.test.ts`, `tests/sprite-packed-dirs.test.ts` đều pass trước đó.
   - `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` đạt. Đã commit trên `main`, chưa push.
+
+## 2026-12-02 · Triển khai 5 Nhiệm vụ & Hoạt động (Sát Thủ, Dã Tẩu, Con Số May Mắn, Phong Lăng Độ, Vượt Ải)
+
+- **Bản đồ & Vật phẩm:**
+  - Chạy `gen:maps` sinh thêm map `337` (*Bến thuyền 1* cho Phong Lăng Độ) và `464` (*Thách thức thời gian Sơ cấp 1* cho Vượt Ải) vào `packages/shared/src/maps/catalog.gen.ts` (`178` maps).
+  - Thêm `packages/shared/src/items/activities.ts`: **Sát Thủ Giản** (`satthu-gian`), **Mảnh Sơn Hà Xã Tắc** (`shxt-piece`), **Phú Quý Cẩm Hạp** (`phuquy-camhap`, bán tại Kỳ Trân Các), đăng ký vào `items.ts` & `shops.ts`.
+- **Shared (`packages/shared/src/activities/`):** thêm `types.ts`, `satthu.ts` (20 Boss Sát Thủ tại 5 map `321, 225, 93, 75, 340`), `datau.ts` (roll nhiệm vụ theo cấp + 9 mốc tích lũy `500..10000`), `luckyNumber.ts` (quay 10 số `00..99`, tính trùng khớp 1–6 số), `phonglangdo.ts` (lịch 8 chuyến/ngày), `vuotai.ts` (lịch 18 khung giờ/ngày, 28 đợt quái/boss); mở rộng `protocol.ts` (`C2S.activityAction`, `S2C.activityState`) và `npcs/towns.ts` (Nhiếp Thí Trần, Bạch Bào Tẩu, Thần Tài, Thuyền phu Phong Lăng Độ).
+- **Server (`apps/server`):**
+  - Cập nhật `account/db.ts` (`CharacterRecord.activities`, `DbShape.luckyNumber`) và `world/entity.ts` (`Sim.activityTag`).
+  - Thêm `world/activities.ts` (`ActivityManager`) quản lý vòng đời cả 5 hoạt động, lịch giờ thực `tick()`, xử lý trong từng `World.ts` (`tickWorld`), `systems/combat.ts` (`onEntityDeath`), `net/MapRoom.ts` (`C2S.activityAction` & push `S2C.activityState`) và `index.ts`.
+- **Client UI (`apps/client`):**
+  - Thêm `state/activities.ts`, nối `S2C.activityState` trong `net/room.ts`, `activityAction` trong `game/ports.ts` & `WorldScene.ts` (kèm đối thoại 4 NPC mới).
+  - Thêm cửa sổ 5 tab `ui/windows/activities.ts` + `activities.css`, nối vào `Hud.ts` và thêm nút **HĐ** trên `ui/hud/quickbar.ts`.
+- **NPC chuẩn `volam-3005` & Sắp xếp trong Map Manager:**
+  - Thêm `apps/client/tools/gen-activity-npcs.ts` (`npm run gen:activity-npcs -w @vltk/client`) trích xuất 5 sprite gốc từ `/Users/hudy/ws/volam-3005/Client/data/*.pak`: `enemy154` (Nhiếp Thí Trần), `enemy081` (Bạch Bào Tẩu), `passerby253` (Thần Tài), `passerby043` (Thuyền phu Phong Lăng Độ), `enemy205` (Thủy Tặc / Thủy Tặc Đầu Lĩnh) → `apps/client/src/art/jx/activity-npcs.gen.ts` + `public/assets/npc/*.webp`, nối overlay vào `apps/client/src/art/jx/index.ts`.
+  - Cập nhật `packages/shared/src/npcs/towns.ts`, `town-placements.json` (7 đại thành thị) và `phonglangdo.ts` dùng đúng sprite `volam-3005`.
+  - Mở rộng `packages/shared/src/npcs/placements.ts` (`isNpcEditableMap`), `tools/map-manager/{ConfigStore.ts,server.ts,ui/main.ts}` để xem hình ảnh, thêm, kéo thả, đổi hướng và lưu các NPC hoạt động trên cả Thành thị, Thôn trấn (`20, 53, 121`), Chiến trường và Bến Phong Lăng Độ (`336, 337`).
+- **Vượt Ải — Tâm võ trường & Transparent Victory Dialog (2026-12-02):**
+  - Thêm `464: [2520, 1986]` vào `ENTRIES` trong `apps/client/tools/gen-maps.ts` và chạy lại `gen:maps -- 464` đưa điểm vào về đúng tâm sân gạch võ trường (`walkable = true`, `3649` ô).
+  - Dùng `codex exec` tạo icon chiến thắng `apps/client/public/assets/ui/vuotai-victory.webp` (`256×256`, WebP lossless nền trong suốt).
+  - Mở rộng `packages/shared/src/activities/types.ts` (`VuotAiClearResult`, `lastClear`), `apps/server/src/world/activities.ts` (`finishVuotAiRoom` ghi `lastClear` & push `S2C.activityState`), và thêm `apps/client/src/ui/windows/{vuotAiVictory.ts,vuotAiVictory.css}` nối vào `Hud.ts` để hiện thông báo dạng transparent dialog kèm icon lớn khi hoàn thành Vượt Ải.
+- **Báo cáo & Kiểm chứng:**
+  - Tạo file báo cáo HTML độc lập: `docs/activities-report.html`.
+  - `node --import tsx --test tests/activities.test.ts` (**7/7 pass**), `npm run typecheck` (0 lỗi ở cả 8 project), `npm run build` (thành công), `git diff --check` đạt. Đã commit trên `main`, chưa push.
 
 ## 2026-12-01 · Sửa lỗi vũ khí Kim Ô / Vũ Hồn / ngựa quay tròn do SPR `directions = 1` chứa 8 hướng
 

@@ -17,6 +17,7 @@ import {
   type UnequipMsg, type UseMsg,
   type StallBuyMsg, type StallInspectMsg, type StallOpenMsg, type StallPriceMsg,
   type TkActionMsg,
+  type ActivityActionMsg,
   type InspectMsg, type InspectResultMsg, type EnmityMsg, type FollowMsg, type VanLocMsg,
 } from '@vltk/shared';
 import { verifyToken } from '../account/auth.js';
@@ -38,6 +39,7 @@ import { applySuggestion, addPotential, expNext, gainExp, joinFaction, raiseSkil
 import { refreshMoveScale } from '../world/systems/effects.js';
 import { pickup } from '../world/systems/drops.js';
 import { tongKim, scatterTkPoint } from '../world/tongkim.js';
+import { activities } from '../world/activities.js';
 import { World } from '../world/World.js';
 import { AoiManager, AOI_SYNC_INTERVAL_MS, buildMapMarkersForClient, filterFxForClient } from '../world/systems/aoi.js';
 import { MapState } from './schema.js';
@@ -389,6 +391,14 @@ export class MapRoom extends Room<{ state: MapState }> {
         this.broadcastTkState();
       }
     });
+    // 5 Nhiệm vụ & Hoạt động (world/activities.ts).
+    this.onMessage(C2S.activityAction, (client, msg: ActivityActionMsg) => {
+      const sim = this.simOf(client);
+      if (!sim?.charId || typeof msg?.op !== 'string') return;
+      const res = activities.handleAction(this.world, sim, msg);
+      if (res.invChanged) this.sendInventory(client, sim);
+      client.send(S2C.activityState, activities.snapshotFor(sim, this.world.now));
+    });
     // Bày bán trực tiếp trên hành trang (world/stalls.ts).
     this.onMessage(C2S.stallInspect, (client, msg: StallInspectMsg) => {
       const sim = this.simOf(client);
@@ -665,6 +675,8 @@ export class MapRoom extends Room<{ state: MapState }> {
     if (this.state.mapId === TK_SIGNUP_MAP_ID || isTkBattleMap(this.state.mapId)) {
       client.send(S2C.tkState, tongKim.snapshotFor(char.id));
     }
+    activities.registerClient(char.id, msg => client.send(S2C.activityState, msg));
+    client.send(S2C.activityState, activities.snapshotFor(sim, this.world.now));
   }
 
   private sendInventory(client: Client, sim: Sim): void {
@@ -705,7 +717,10 @@ export class MapRoom extends Room<{ state: MapState }> {
     if (!sim) { this.updatePlayerCount(); return; } // already transferred
     if (isTkBattleMap(this.state.mapId)) tongKim.onLeaveBattleMap(sim);
     marketOffline(sim);
-    if (sim.charId) stallOffline(sim.charId, sim, false);
+    if (sim.charId) {
+      stallOffline(sim.charId, sim, false);
+      activities.unregisterClient(sim.charId);
+    }
     this.saveCharacter(sim);
     this.world.removeSim(client.sessionId);
     this.updatePlayerCount();

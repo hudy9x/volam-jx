@@ -7,8 +7,12 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import sharp from 'sharp';
 import { applyDisabledMaps, applyMapRegistry, applyNavOverrides, mapAssetSuffix, MAPS, DEFAULT_MAP_PORTALS, DEFAULT_TOWN_NPCS, setNavLoader, getGrid, nearestWalkable, canStandAt, type NavFile } from '../../packages/shared/src/index.js';
-import { NPC_ACTION_LABELS } from '../../packages/shared/src/npcs/placements.js';
+import { isNpcEditableMap, NPC_ACTION_LABELS } from '../../packages/shared/src/npcs/placements.js';
 import { JX_SHEETS, NPC_SHEETS, JX_FOOT } from '../../apps/client/src/art/jx/data.gen.js';
+import { ACTIVITY_NPC_SHEETS, ACTIVITY_SHEETS } from '../../apps/client/src/art/jx/activity-npcs.gen.js';
+
+const ALL_NPC_SHEETS = { ...NPC_SHEETS, ...ACTIVITY_NPC_SHEETS };
+const ALL_JX_SHEETS = { ...JX_SHEETS, ...ACTIVITY_SHEETS };
 import { SafeZoneStore } from './SafeZoneStore.js';
 import { PortalStore } from './PortalStore.js';
 import { TkMapStore } from './TkMapStore.js';
@@ -40,6 +44,7 @@ const templates = [
   { id: 'tk-quartermaster', name: 'Quân Nhu Quan', action: 'tkQuartermaster' as const, res: 'enemy029', dir: 0, dx: 0, dy: 0, label: NPC_ACTION_LABELS.tkQuartermaster },
   { id: 'tk-scout', name: 'Đặc thám tiền tuyến', action: 'tkScout' as const, res: 'enemy031', dir: 0, dx: 0, dy: 0, label: NPC_ACTION_LABELS.tkScout },
   { id: 'tk-gate', name: 'Cổng xuất trận', action: 'tkGate' as const, res: 'enemy031', dir: 0, dx: 0, dy: 0, label: NPC_ACTION_LABELS.tkGate },
+  { id: 'npc-thuyenphu', name: 'Thuyền phu Phong Lăng Độ', action: 'phonglangdo' as const, res: 'passerby043', dir: 0, dx: 0, dy: 0, label: NPC_ACTION_LABELS.phonglangdo },
 ];
 // Appearance is independent of action; retain old sprites for saved placements.
 const looks = [...templates.map(n => ({ res: n.res, name: n.name })),
@@ -105,7 +110,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && files.has(u.pathname)) { res.setHeader('Content-Type', u.pathname.endsWith('.css') ? 'text/css' : 'text/javascript'); res.end(files.get(u.pathname)); return; }
     if (req.method === 'GET' && u.pathname === '/api/bootstrap') {
       try { manifest = JSON.parse(fs.readFileSync(path.join(assets, 'manifest.json'), 'utf8')); } catch { /* keep existing versions */ }
-      const maps = Object.values(MAPS).filter(m => ['City', 'Capital', 'Field', 'Cave', 'Country', 'Tong', 'Battlefield', 'Others'].includes(m.type)).map(m => ({ id: m.id, name: m.name, type: m.type === 'Battlefield' && /^Đơn đấu/i.test(m.name) ? 'Duel' : m.type, size: m.raw.size, entry: m.raw.entry, enabled: m.enabled !== false, group: ['City', 'Capital'].includes(m.type) ? 'city' : 'training', editable: ['City', 'Capital'].includes(m.type), npcEditable: ['City', 'Capital', 'Battlefield'].includes(m.type), battlefield: m.type === 'Battlefield',
+      const maps = Object.values(MAPS).filter(m => ['City', 'Capital', 'Field', 'Cave', 'Country', 'Tong', 'Battlefield', 'Others'].includes(m.type)).map(m => ({ id: m.id, name: m.name, type: m.type === 'Battlefield' && /^Đơn đấu/i.test(m.name) ? 'Duel' : m.type, size: m.raw.size, entry: m.raw.entry, enabled: m.enabled !== false, group: ['City', 'Capital'].includes(m.type) ? 'city' : 'training', editable: ['City', 'Capital'].includes(m.type), npcEditable: isNpcEditableMap(m), battlefield: m.type === 'Battlefield',
         available: fs.existsSync(path.join(assets, 'maps', mapAssetSuffix(m.id), 'nav.json')) && fs.existsSync(path.join(assets, 'maps', mapAssetSuffix(m.id), 'map.json')) }));
       json({ monsters: Object.values(MONSTERS).filter(m => bossTierOf(m.boss) < 2 && !m.dummy).map(m => ({ id: m.id, name: m.name, level: m.level })), maps, templates, labels: NPC_ACTION_LABELS, versions: Object.fromEntries(maps.map(m => [m.id, manifest?.packs[`map/${m.id}`]?.v ?? ''])) }); return;
     }
@@ -186,7 +191,7 @@ const server = http.createServer(async (req, res) => {
     const match = /^\/api\/maps\/(\d+)\/(npcs|snap)$/.exec(u.pathname);
     if (match) {
       const id = Number(match[1]), meta = MAPS[id];
-      if (!meta || !['City', 'Capital', 'Battlefield'].includes(meta.type)) throw Error('Chỉ chỉnh NPC thành thị hoặc chiến trường.');
+      if (!isNpcEditableMap(meta)) throw Error('Chỉ chỉnh NPC thành thị, thôn trấn, chiến trường hoặc bến thuyền.');
       if (match[2] === 'npcs' && req.method === 'GET') { json(await store.read(id)); return; }
       if (match[2] === 'npcs' && req.method === 'PUT') { const b = await jsonBody(req); json(await store.save(id, b.npcs, b.revision)); return; }
       if (match[2] === 'snap' && req.method === 'POST') {
@@ -197,25 +202,25 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && u.pathname === '/api/monster-image') {
       const monster = MONSTERS[Number(u.searchParams.get('id'))];
       if (!monster) throw Error('Không có loại quái này.');
-      const sheet = NPC_SHEETS[monster.sprite]?.stand ?? NPC_SHEETS[monster.sprite]?.idle;
+      const sheet = ALL_NPC_SHEETS[monster.sprite]?.stand ?? ALL_NPC_SHEETS[monster.sprite]?.idle;
       if (!sheet) throw Error('Chưa có hình quái.');
       const key = `monster:${monster.id}`;
-      if (!imageCache.has(key)) { const [width, height] = JX_SHEETS[sheet]; imageCache.set(key, await sharp(path.join(assets, `${sheet}.webp`)).extract({ left: 0, top: 0, width, height }).trim().resize(64, 64, { fit: 'inside', withoutEnlargement: true }).png().toBuffer()); }
+      if (!imageCache.has(key)) { const [width, height] = ALL_JX_SHEETS[sheet]; imageCache.set(key, await sharp(path.join(assets, `${sheet}.webp`)).extract({ left: 0, top: 0, width, height }).trim().resize(64, 64, { fit: 'inside', withoutEnlargement: true }).png().toBuffer()); }
       res.setHeader('Content-Type', 'image/png'); res.end(imageCache.get(key)); return;
     }
     if (req.method === 'GET' && u.pathname === '/api/npc-image') {
       const npc = u.searchParams.get('res') ?? '', dir = Number(u.searchParams.get('dir') ?? 0);
       if (!allowedRes.has(npc) || !Number.isInteger(dir) || dir < 0 || dir > 7) throw Error('Hình NPC không hợp lệ.');
-      const key = `${npc}:${dir}`, sheet = NPC_SHEETS[npc]?.stand ?? NPC_SHEETS[npc]?.idle;
+      const key = `${npc}:${dir}`, sheet = ALL_NPC_SHEETS[npc]?.stand ?? ALL_NPC_SHEETS[npc]?.idle;
       if (!sheet) throw Error('Chưa có hình NPC. Chạy generator tài nguyên trước.');
-      const [w, h, bx, by, , dirs, columns] = JX_SHEETS[sheet];
+      const [w, h, bx, by, , dirs, columns] = ALL_JX_SHEETS[sheet];
       const row = dirs >= 8 ? Math.round(dir * dirs / 8) % dirs : Math.floor(dir * dirs / 8);
-      const index = row * JX_SHEETS[sheet][4];
+      const index = row * ALL_JX_SHEETS[sheet][4];
       if (!imageCache.has(key)) imageCache.set(key, await sharp(path.join(assets, `${sheet}.webp`)).extract({ left: index % columns * w, top: Math.floor(index / columns) * h, width: w, height: h }).png().toBuffer());
       res.setHeader('Content-Type', 'image/png'); res.setHeader('X-Anchor-X', JX_FOOT[0] - bx); res.setHeader('X-Anchor-Y', JX_FOOT[1] - by); res.end(imageCache.get(key)); return;
     }
     if (req.method === 'GET' && u.pathname === '/api/looks') {
-      json(looks.map(n => { const key = NPC_SHEETS[n.res]?.stand ?? NPC_SHEETS[n.res]?.idle; const m = key && JX_SHEETS[key]; return { res: n.res, label: `${n.name} · ${m ? m[5] : 0} hướng`, directions: m ? m[5] : 0, available: !!m && fs.existsSync(path.join(assets, `${key}.webp`)), width: m ? m[0] : 0, height: m ? m[1] : 0, anchorX: m ? JX_FOOT[0] - m[2] : 0, anchorY: m ? JX_FOOT[1] - m[3] : 0 }; })); return;
+      json(looks.map(n => { const key = ALL_NPC_SHEETS[n.res]?.stand ?? ALL_NPC_SHEETS[n.res]?.idle; const m = key && ALL_JX_SHEETS[key]; return { res: n.res, label: `${n.name} · ${m ? m[5] : 0} hướng`, directions: m ? m[5] : 0, available: !!m && fs.existsSync(path.join(assets, `${key}.webp`)), width: m ? m[0] : 0, height: m ? m[1] : 0, anchorX: m ? JX_FOOT[0] - m[2] : 0, anchorY: m ? JX_FOOT[1] - m[3] : 0 }; })); return;
     }
     if (req.method === 'GET' && u.pathname.startsWith('/assets/')) {
       const relative = decodeURIComponent(u.pathname.slice(8));

@@ -89,6 +89,8 @@ export interface WorldActions {
   stallBuy: (sellerCharId: string, uid: string, price: number, currency: import('@vltk/shared').TradeCurrency) => void;
   /** Chiến trường Tống Kim actions. */
   tkAction: (msg: import('@vltk/shared').TkActionMsg) => void;
+  /** 5 Nhiệm vụ & Hoạt động actions. */
+  activityAction: (msg: import('@vltk/shared').ActivityActionMsg) => void;
   /** Context menu: Xem thông tin (trang bị), Cừu sát, Theo sau. */
   inspect: (targetId: string) => void;
   enmity: (targetId?: string) => void;
@@ -109,7 +111,8 @@ export interface PlayerMenuTarget {
 }
 
 /** Windows the scene opens (keys, NPCs). */
-export type WindowId = 'bag' | 'char' | 'skills' | 'bigmap' | 'travel' | 'shop' | 'drugstore' | 'kytran' | 'tkshop' | 'horse-shop' | 'system' | 'team' | 'stash' | 'gm' | 'rankings';
+export type WindowId = 'bag' | 'char' | 'skills' | 'bigmap' | 'travel' | 'shop' | 'drugstore' | 'kytran' | 'tkshop' | 'horse-shop' | 'system' | 'team' | 'stash' | 'gm' | 'rankings' | 'activities';
+export type ActivityTab = 'satthu' | 'datau' | 'lucky' | 'pld' | 'vuotai';
 
 /** Which window each NPC action opens. */
 export const NPC_WINDOWS: Partial<Record<NpcAction, WindowId>> = { shop: 'shop', drug: 'drugstore', kytran: 'kytran', travel: 'travel', horse: 'horse-shop', stash: 'stash' };
@@ -155,6 +158,7 @@ export interface WorldUi {
   /** Update low-cadence map-wide markers (teammates, golden bosses). */
   setMapMarkers?(markers: MapMarker[]): void;
   toggleWindow(id: WindowId, open?: boolean): void;
+  openActivities?(tab?: ActivityTab): void;
   /** Lên / xuống ngựa (explains when there is no horse). */
   toggleMount(): void;
   talk(npc: NpcTalk): void;

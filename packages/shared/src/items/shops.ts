@@ -8,6 +8,7 @@ import { ELIXIR_ITEMS } from './elixirs.js';
 import { MANTLE_ITEMS } from './mantles.js';
 import { TK_SHOP_ITEMS } from './tongkim-items.js';
 import { ALL_GOLD_TIER_MATERIALS } from './vanloc.js';
+import { ACTIVITY_ITEMS, PHUQUY_CAMHAP_ID } from './activities.js';
 import { usableItem } from './potions.js';
 
 /**
@@ -49,8 +50,8 @@ export const SHOP_ITEMS: Record<ShopId, ItemDef[]> = {
   drug: GEN_DRUG_SHOP.map(id => ITEMS[id]).filter(it => usableItem(it)),
   horse: HORSE_IDS.map(id => ITEMS[id]).filter(Boolean),
   gold: ITEM_LIST.filter(it => it.gold),
-  /** Kỳ Trân Các: bí kíp (items/books.ts) + Tiên Thảo Lộ + Phi phong (100 KNB) + the GM lệnh bài for 1 lượng. */
-  kytran: [...MANTLE_ITEMS, ...ELIXIR_ITEMS, ...ITEM_LIST.filter(it => it.book), TOKEN_ITEM],
+  /** Kỳ Trân Các: bí kíp (items/books.ts) + Tiên Thảo Lộ + Phi phong (100 KNB) + Phú Quý Cẩm Hạp + the GM lệnh bài for 1 lượng. */
+  kytran: [...MANTLE_ITEMS, ...ELIXIR_ITEMS, ...ITEM_LIST.filter(it => it.book), ...ACTIVITY_ITEMS.filter(it => it.id === PHUQUY_CAMHAP_ID), TOKEN_ITEM],
   /** Quân Nhu Quan: vật phẩm chiến trường Tống Kim mua bằng điểm tích lũy. */
   tongkim: [...TK_SHOP_ITEMS, ...ALL_GOLD_TIER_MATERIALS],
 };

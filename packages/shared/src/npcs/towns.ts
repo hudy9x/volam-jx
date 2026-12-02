@@ -4,7 +4,7 @@ import { MAPS } from '../maps/index.js';
 import placements from './town-placements.json';
 import { applyTownPlacements, type TownPlacementConfig } from './placements.js';
 
-export type NpcAction = 'shop' | 'drug' | 'kytran' | 'travel' | 'horse' | 'stash' | 'tkRecruit' | 'tkQuartermaster' | 'tkScout' | 'tkGate';
+export type NpcAction = 'shop' | 'drug' | 'kytran' | 'travel' | 'horse' | 'stash' | 'tkRecruit' | 'tkQuartermaster' | 'tkScout' | 'tkGate' | 'satthu' | 'datau' | 'luckyNumber' | 'phonglangdo';
 
 export interface TownNpcTalk {
   text: string;
@@ -39,6 +39,10 @@ export const NPC_LINES: Record<NpcAction, { text: string; option: string }> = {
   tkQuartermaster: { text: 'Ta là Quân Nhu Quan, phụ trách đổi điểm tích lũy Tống Kim lấy kinh nghiệm (1 điểm = 100 EXP).', option: 'Đổi điểm tích lũy' },
   tkScout: { text: 'Tiền tuyến đang giao tranh dữ dội! Ta có thể dẫn đường đưa hiệp sĩ ra thẳng tiền tuyến ngay lập tức.', option: 'Ra thẳng tiền tuyến' },
   tkGate: { text: 'Cổng doanh trại thông ra chiến trường Xung phong. Sau khi vào doanh trại 5 giây có thể xuất trận.', option: 'Xuất trận qua cổng' },
+  satthu: { text: 'Ta là Nhiếp Thí Trần. Hiệp sĩ cấp 80+ có thể nhận Nhiệm vụ Sát Thủ (tối đa 20 lần/ngày) hoặc báo danh Vượt Ải (Thách Thức Thời Gian).', option: 'Mở bảng Sát Thủ / Vượt Ải' },
+  datau: { text: 'Lão phu là Bạch Bào Tẩu. Hoàn thành chuỗi nhiệm vụ Dã Tẩu mỗi ngày để tích lũy kinh nghiệm, ngân lượng và các mốc thưởng quý hiếm.', option: 'Mở bảng Dã Tẩu' },
+  luckyNumber: { text: 'Mỗi ngày lúc 16:45 ta sẽ công bố 10 Con Số May Mắn (00–99). Có Phú Quý Cẩm Hạp hoặc 10.000 lượng là có thể dự đoán!', option: 'Dự đoán Con Số May Mắn' },
+  phonglangdo: { text: 'Thuyền vượt sông Phong Lăng Độ khởi hành theo khung giờ cố định. Lên thuyền đánh Thủy Tặc và Thủy Tặc Đầu Lĩnh để nhận thưởng lớn!', option: 'Xem lịch & lên thuyền' },
 };
 
 /** Thợ rèn, Chủ dược điếm, Xa phu, Bán ngựa và Rương chứa đồ around the entry of every city (Biện Kinh, Lâm An, Phượng Tường, …). */
@@ -50,6 +54,8 @@ const CITY: TownNpc[] = [
   { id: 'npc-xaphu', name: 'Xa phu', res: 'passerby040_4', action: 'travel', dx: 160, dy: -40, dir: 0 },
   { id: 'npc-banngua', name: 'Bán ngựa', res: 'passerby037_4', action: 'horse', dx: 10, dy: -140, dir: 0 },
   { id: 'npc-ruong', name: 'Rương chứa đồ', res: 'passerby198', action: 'stash', dx: -70, dy: -130, dir: 0 },
+  { id: 'npc-nhiepthitran', name: 'Nhiếp Thí Trần', res: 'enemy154', action: 'satthu', dx: -210, dy: 40, dir: 0 },
+  { id: 'npc-datau', name: 'Bạch Bào Tẩu (Dã Tẩu)', res: 'enemy081', action: 'datau', dx: 210, dy: 40, dir: 0 },
 ];
 
 const BATTLE_EXIT_NPCS: TownNpc[] = [
@@ -71,6 +77,27 @@ const BATTLE_EXIT_NPCS: TownNpc[] = [
 
 export const DEFAULT_TOWN_NPCS: Record<number, TownNpc[]> = {
   ...Object.fromEntries(Object.values(MAPS).filter(m => m.type === 'Capital' || m.type === 'City').map(m => [m.id, CITY])),
+  37: [
+    ...CITY,
+    { id: 'npc-thantai', name: 'Thần Tài', res: 'passerby253', action: 'luckyNumber', dx: 130, dy: -130, dir: 0 },
+  ],
+  20: [{ id: 'npc-datau', name: 'Bạch Bào Tẩu (Dã Tẩu)', res: 'enemy081', action: 'datau', dx: 120, dy: 40, dir: 0 }],
+  53: [{ id: 'npc-datau', name: 'Bạch Bào Tẩu (Dã Tẩu)', res: 'enemy081', action: 'datau', dx: 120, dy: 40, dir: 0 }],
+  121: [{ id: 'npc-datau', name: 'Bạch Bào Tẩu (Dã Tẩu)', res: 'enemy081', action: 'datau', dx: 120, dy: 40, dir: 0 }],
+  336: [
+    // Bến 1 bờ Nam theo volam-3005 (othermap.lua: 1147*32, 3017*32 -> world 3936, 10384; entry 4080, 10448).
+    // Bến 2/3 bờ Nam: (8256, 8592) và (16416, 7056) có thể thêm/kéo thả trong Map Manager.
+    { id: 'npc-thuyenphu', name: 'Thuyền phu Phong Lăng Độ', res: 'passerby043', action: 'phonglangdo', dx: -144, dy: -64, dir: 0 },
+  ],
+  337: [
+    {
+      id: 'npc-pld-ve', name: 'Thuyền viên (Về bến)', res: 'passerby043', action: 'travel', dx: -80, dy: 40, dir: 0,
+      talk: {
+        text: 'Hiệp sĩ muốn rời thuyền quay về bến Phong Lăng Độ ngay bây giờ không?',
+        options: [{ label: 'Quay về bến Phong Lăng Độ (map 336)', toMap: 336 }],
+      },
+    },
+  ],
   140: [
     { id: 'npc-xaphu', name: 'Xa phu', res: 'passerby040_4', action: 'travel', dx: 120, dy: -40, dir: 0 },
   ],

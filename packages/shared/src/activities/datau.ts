@@ -1,0 +1,186 @@
+import { MAPS } from '../maps/index.js';
+import type { CharacterActivities, DaTauQuest, DaTauQuestKind } from './types.js';
+
+export const DATAU_MIN_LEVEL = 10;
+export const DATAU_MAX_PER_DAY = 40;
+export const DATAU_SHXT_CANCEL_COST = 100;
+
+export interface DaTauProgress {
+  current: number;
+  target: number;
+  percent: number;
+  completed: boolean;
+  remaining: number;
+  unit: string;
+}
+
+export interface DaTauViewState {
+  status: 'empty' | 'in_progress' | 'completed';
+  progress: DaTauProgress | null;
+  showRewards: boolean;
+  showCancelOptions: boolean;
+  canCancelShxt: boolean;
+}
+
+const DATAU_KIND_LABELS: Record<DaTauQuestKind, string> = {
+  kill: 'Đánh quái',
+  map_find: 'Tìm Địa Đồ Chí',
+  exp: 'Tích lũy EXP',
+  money: 'Giao nộp Ngân lượng',
+  item: 'Thu thập vật phẩm',
+};
+
+export function getDaTauQuestKindLabel(kind: DaTauQuestKind): string {
+  return DATAU_KIND_LABELS[kind] ?? 'Nhiệm vụ';
+}
+
+/** Tính tiến độ hiện tại và trạng thái hoàn thành của một nhiệm vụ Dã Tẩu. */
+export function getDaTauProgress(q: DaTauQuest, playerMoney = 0, bagItemQty?: number): DaTauProgress {
+  const target = Math.max(1, Math.floor(q.target));
+  let current = 0;
+  let unit = 'mục tiêu';
+  if (q.kind === 'money') {
+    current = Math.max(0, Math.floor(playerMoney));
+    unit = 'lượng';
+  } else if (q.kind === 'item' && bagItemQty !== undefined) {
+    current = Math.max(0, Math.floor(bagItemQty));
+    unit = 'vật phẩm';
+  } else {
+    current = Math.max(0, Math.floor(q.progress ?? 0));
+    unit = q.kind === 'exp' ? 'EXP' : q.kind === 'map_find' ? 'Địa Đồ Chí' : 'quái';
+  }
+  const clamped = Math.min(target, current);
+  const completed = current >= target;
+  return {
+    current: clamped,
+    target,
+    percent: Math.min(100, Math.round((clamped / target) * 100)),
+    completed,
+    remaining: Math.max(0, target - current),
+    unit,
+  };
+}
+
+/** Suy ra trạng thái hiển thị UI Dã Tẩu (ẩn thưởng khi chưa xong, chỉ hiện đổi/hủy). */
+export function getDaTauViewState(
+  daTau: CharacterActivities['daTau'],
+  shxtPieces: number,
+  playerMoney = 0,
+): DaTauViewState {
+  const q = daTau.active;
+  if (!q) {
+    return {
+      status: 'empty',
+      progress: null,
+      showRewards: false,
+      showCancelOptions: false,
+      canCancelShxt: false,
+    };
+  }
+  const progress = getDaTauProgress(q, playerMoney);
+  return {
+    status: progress.completed ? 'completed' : 'in_progress',
+    progress,
+    showRewards: progress.completed,
+    showCancelOptions: !progress.completed,
+    canCancelShxt: shxtPieces >= DATAU_SHXT_CANCEL_COST,
+  };
+}
+
+export interface DaTauMilestoneSpec {
+  count: number;
+  label: string;
+  money: number;
+  shxtPieces: number;
+  elixirId?: string;
+  horseId?: string;
+}
+
+/** 9 mốc tích lũy nhiệm vụ Dã Tẩu (da-tau.md). */
+export const DATAU_MILESTONES: readonly DaTauMilestoneSpec[] = [
+  { count: 500, label: 'Ngựa hiếm Chiếu Dạ + 50 vạn + 20 mảnh SHXT', money: 500_000, shxtPieces: 20, horseId: 'horse012' },
+  { count: 1000, label: '200 vạn lượng + Tiên Thảo Lộ Đặc Biệt + 40 mảnh SHXT', money: 2_000_000, shxtPieces: 40, elixirId: 'elixir-special' },
+  { count: 2000, label: '300 vạn lượng + 60 mảnh SHXT', money: 3_000_000, shxtPieces: 60 },
+  { count: 3000, label: '400 vạn lượng + 80 mảnh SHXT', money: 4_000_000, shxtPieces: 80 },
+  { count: 4000, label: '500 vạn lượng + 100 mảnh SHXT', money: 5_000_000, shxtPieces: 100 },
+  { count: 5000, label: '700 vạn lượng + 120 mảnh SHXT', money: 7_000_000, shxtPieces: 120 },
+  { count: 7000, label: '1.000 vạn lượng + 150 mảnh SHXT', money: 10_000_000, shxtPieces: 150 },
+  { count: 9000, label: '1.500 vạn lượng + 200 mảnh SHXT', money: 15_000_000, shxtPieces: 200 },
+  { count: 10000, label: '2.500 vạn lượng + 300 mảnh SHXT', money: 25_000_000, shxtPieces: 300 },
+];
+
+const DATAU_MAPS_LOW = [21, 70, 193, 99, 100]; // Thanh Thành Sơn, Vũ Lăng Sơn, Vũ Di Sơn, Vĩnh Lạc, Chu Tiên
+const DATAU_MAPS_MID = [9, 55, 74, 167, 179];  // Trường Giang, Đào Hoa Nguyên, Miêu Lĩnh, Điểm Thương, La Tiêu
+const DATAU_MAPS_HIGH = [75, 93, 225, 321, 340]; // Khoả Lang, Tiến Cúc, Sa Mạc 1, Trường Bạch Nam, Mạc Cao Quật
+
+function pickTrainMap(level: number, rng: () => number): number {
+  const pool = level >= 80 ? DATAU_MAPS_HIGH : level >= 45 ? DATAU_MAPS_MID : DATAU_MAPS_LOW;
+  const valid = pool.filter(id => Boolean(MAPS[id]));
+  if (!valid.length) return 21;
+  return valid[Math.floor(rng() * valid.length)];
+}
+
+/** Sinh ngẫu nhiên 1 nhiệm vụ Dã Tẩu phù hợp cấp độ nhân vật. */
+export function rollDaTauQuest(level: number, rng: () => number = Math.random): DaTauQuest {
+  const lv = Math.max(10, Math.floor(level));
+  const roll = rng();
+  const baseExp = Math.max(20_000, lv * 2_500);
+  const baseMoney = Math.max(5_000, lv * 400);
+
+  if (roll < 0.35) {
+    const mapId = pickTrainMap(lv, rng);
+    const mapName = MAPS[mapId]?.name ?? `Map ${mapId}`;
+    const target = 15 + Math.floor(rng() * 16); // 15..30 quái
+    return {
+      id: `kill-${Date.now()}-${Math.floor(rng() * 1000)}`,
+      kind: 'kill',
+      title: `Tiêu diệt quái tại ${mapName}`,
+      desc: `Đến ${mapName} tiêu diệt ${target} quái vật rồi quay về báo tin cho Dã Tẩu.`,
+      mapId,
+      target,
+      progress: 0,
+      rewardExp: Math.round(baseExp * 1.15),
+      rewardMoney: baseMoney,
+    };
+  }
+  if (roll < 0.58) {
+    const mapId = pickTrainMap(lv, rng);
+    const mapName = MAPS[mapId]?.name ?? `Map ${mapId}`;
+    const target = 1 + Math.floor(rng() * 3); // 1..3 mật đồ
+    return {
+      id: `mapfind-${Date.now()}-${Math.floor(rng() * 1000)}`,
+      kind: 'map_find',
+      title: `Tìm Địa Đồ Chí tại ${mapName}`,
+      desc: `Đánh quái tại ${mapName} để thu thập ${target} mảnh Địa Đồ Chí.`,
+      mapId,
+      target,
+      progress: 0,
+      rewardExp: Math.round(baseExp * 1.25),
+      rewardMoney: Math.round(baseMoney * 1.1),
+    };
+  }
+  if (roll < 0.78) {
+    const target = Math.max(10_000, lv * 1_200);
+    return {
+      id: `exp-${Date.now()}-${Math.floor(rng() * 1000)}`,
+      kind: 'exp',
+      title: 'Rèn luyện tích lũy kinh nghiệm',
+      desc: `Tích lũy thêm ${target.toLocaleString('vi-VN')} điểm kinh nghiệm từ luyện công hoặc hoạt động.`,
+      target,
+      progress: 0,
+      rewardExp: baseExp,
+      rewardMoney: Math.round(baseMoney * 1.2),
+    };
+  }
+  const targetMoney = Math.max(5_000, Math.round(lv * 250 / 1000) * 1000);
+  return {
+    id: `money-${Date.now()}-${Math.floor(rng() * 1000)}`,
+    kind: 'money',
+    title: 'Ủng hộ ngân lượng nghĩa quân',
+    desc: `Giao nộp ${targetMoney.toLocaleString('vi-VN')} lượng cho Bạch Bào Tẩu để hoàn thành nhiệm vụ.`,
+    target: targetMoney,
+    progress: 0,
+    rewardExp: Math.round(baseExp * 1.3),
+    rewardMoney: Math.round(targetMoney * 0.4),
+  };
+}

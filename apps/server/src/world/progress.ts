@@ -174,12 +174,24 @@ export function unlockSkills(sim: Sim, stored?: Record<string, number>): boolean
   return added;
 }
 
+type ExpGainHook = (w: World, sim: Sim, gain: number) => void;
+let expGainHook: ExpGainHook | null = null;
+
+/** Đăng ký listener khi người chơi nhận EXP (dùng cho tiến độ Dã Tẩu). */
+export function setExpGainHook(fn: ExpGainHook | null): void {
+  expGainHook = fn;
+}
+
 /** Add exp; level ups give points, refill Sinh lực / Nội lực and open skills. Returns levels gained. */
 export function gainExp(w: World, sim: Sim, gain: number): number {
   const p = sim.progress!.prog;
   const r = addExp(p.level, p.exp, gain);
   p.exp = r.exp;
-  if (!r.levels) { w.hooks.progress(sim); return 0; }
+  if (!r.levels) {
+    w.hooks.progress(sim);
+    if (gain > 0 && sim.kind === 'player') expGainHook?.(w, sim, gain);
+    return 0;
+  }
   p.level = r.level;
   p.potentialPoints += r.levels * LEVEL.potentialPerLevel;
   p.skillPoints += r.levels * LEVEL.skillPointsPerLevel;
@@ -190,6 +202,7 @@ export function gainExp(w: World, sim: Sim, gain: number): number {
   w.events.push({ t: 'lvup', id: sim.id, level: p.level });
   w.hooks.progress(sim);
   w.hooks.skills(sim);
+  if (gain > 0 && sim.kind === 'player') expGainHook?.(w, sim, gain);
   return r.levels;
 }
 

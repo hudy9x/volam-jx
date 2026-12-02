@@ -28,6 +28,7 @@ const HTML = `
   <button class="fn b-pk" id="pk-toggle" style="left:584px" title="Chế độ PK (${keyLabel('pk')})"><kbd class="fn-key">${keyLabel('pk')}</kbd></button>
   <button class="fn b-trade" id="shop-open" style="left:615px" title="Thợ rèn: trang bị cấp 1–10 (giao dịch trong thành) (${keyLabel('shop')})"><kbd class="fn-key">${keyLabel('shop')}</kbd></button>
   <button class="fn b-team" id="team-open" style="left:677px" title="Tổ đội (${keyLabel('team')})"><kbd class="fn-key">${keyLabel('team')}</kbd></button>
+  <button class="fn b-activities" id="activities-open" style="left:606px" title="Nhiệm vụ &amp; Hoạt động (Sát Thủ, Dã Tẩu, Số May Mắn, Phong Lăng Độ, Vượt Ải)">HĐ</button>
   <button class="fn b-gm" id="gm-open" style="left:660px" title="GM Tool: Kiểm tra & Trích xuất tốc độ chạy/đánh">GM</button>
   <button class="fn b-kytran" id="kytran-open" style="left:722px" title="Kỳ Trân Các: bí kíp kỹ năng (${keyLabel('kytran')})"><kbd class="fn-key">${keyLabel('kytran')}</kbd></button>
   <button class="fn b-auto" id="auto-toggle" style="left:646px" title="Mở cài đặt Auto (${keyLabel('auto')})">AUTO<kbd class="fn-key">${keyLabel('auto')}</kbd></button>
@@ -52,6 +53,8 @@ export interface QuickbarHandlers {
   kytran(): void;
   /** GM Tool window. */
   gm(): void;
+  /** Nhiệm vụ & Hoạt động window. */
+  activities(): void;
   rankings(): void;
   /** Tổ đội window. */
   team(): void;
@@ -113,6 +116,7 @@ export class Quickbar {
     $('menu-open').addEventListener('click', () => h.system());
     $('kytran-open').addEventListener('click', () => h.kytran());
     $('gm-open')?.addEventListener('click', () => h.gm());
+    $('activities-open')?.addEventListener('click', () => h.activities());
     $('team-open').addEventListener('click', () => h.team());
     $('auto-toggle').addEventListener('click', () => h.auto());
     $('auto-toggle').addEventListener('contextmenu', e => { e.preventDefault(); h.autoOptions(); });

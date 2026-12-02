@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Báo Cáo Triển Khai 5 Nhiệm Vụ &amp; Hoạt Động — VLTK Online</title>
+  <style>
+    :root {
+      --bg: #0f0d0a;
+      --card: #1a1610;
+      --border: #4e3f22;
+      --gold: #f5cd6b;
+      --text: #e8dec8;
+      --muted: #b0a48c;
+      --green: #72d488;
+      --blue: #79c7f2;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, sans-serif;
+      background: radial-gradient(circle at top, #1f1a11 0%, var(--bg) 60%);
+      color: var(--text);
+      line-height: 1.55;
+      padding: 24px 16px 48px;
+    }
+    .container { max-width: 1020px; margin: 0 auto; }
+    header {
+      border: 1px solid var(--border);
+      background: linear-gradient(135deg, #241c10, #14110b);
+      border-radius: 10px;
+      padding: 20px 24px;
+      margin-bottom: 18px;
+    }
+    h1 { margin: 0 0 6px; color: var(--gold); font-size: 24px; }
+    .sub { color: var(--muted); font-size: 14px; margin: 0; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .tab-btn {
+      padding: 8px 14px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--card);
+      color: var(--muted);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      border-color: var(--gold);
+      background: #3a2d15;
+      color: #fff2c6;
+    }
+    .grid { display: grid; gap: 14px; }
+    .card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--card);
+      padding: 16px 20px;
+    }
+    .card.hidden { display: none; }
+    .card h2 {
+      margin: 0 0 10px;
+      color: var(--gold);
+      font-size: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .pill {
+      font-size: 12px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      border: 1px solid #3c7d4d;
+      background: #17331e;
+      color: var(--green);
+    }
+    .pill.dev { border-color: #356c85; background: #132934; color: var(--blue); }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+    th, td {
+      border: 1px solid #352b18;
+      padding: 7px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: #231c11; color: var(--gold); }
+    ul { margin: 8px 0; padding-left: 20px; }
+    code {
+      background: #272013;
+      color: #ffd97d;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Báo Cáo Triển Khai 5 Nhiệm Vụ &amp; Hoạt Động (VLTK)</h1>
+    <p class="sub">Mở nhanh trong game bằng nút <code>HĐ</code> trên thanh kỹ năng (Quickbar) hoặc nói chuyện trực tiếp với NPC (sprite trích xuất từ <code>volam-3005</code>, hỗ trợ kéo &amp; sắp xếp lại vị trí trong <code>npm run map:manager</code>).</p>
+  </header>
+
+  <div class="tabs" id="tabs">
+    <button class="tab-btn active" data-filter="all">Tất cả (5)</button>
+    <button class="tab-btn" data-filter="satthu">1. Sát Thủ (9x)</button>
+    <button class="tab-btn" data-filter="datau">2. Dã Tẩu</button>
+    <button class="tab-btn" data-filter="lucky">3. Con Số May Mắn</button>
+    <button class="tab-btn" data-filter="pld">4. Phong Lăng Độ</button>
+    <button class="tab-btn" data-filter="vuotai">5. Vượt Ải</button>
+  </div>
+
+  <div class="grid" id="cards">
+    <section class="card" data-key="satthu">
+      <h2><span>1. Nhiệm Vụ Sát Thủ (Cấp 90)</span><span class="pill">Hoạt động hàng ngày</span></h2>
+      <p><b>Cách chơi nhanh:</b> Gặp <b>Nhiếp Thí Trần</b> tại các đại thành thị (hoặc mở tab <i>Sát Thủ (9x)</i> ở nút <code>HĐ</code>) &rarr; bấm <b>Nhận nhiệm vụ</b> &rarr; bấm <b>Di chuyển tới Boss</b> để bay thẳng tới bản đồ mục tiêu.</p>
+      <table>
+        <tr><th>Điều kiện</th><td>Cấp <b>80+</b>, tối đa <b>20 lần/ngày</b>.</td></tr>
+        <tr><th>20 Boss &amp; 5 Bản đồ</th><td>Trường Bạch sơn Nam (<code>321</code>), Sa Mạc 1 (<code>225</code>), Tiến Cúc động (<code>93</code>), Khoả Lang động (<code>75</code>), Mạc Cao Quật (<code>340</code>). Mỗi Boss 500.000 HP, tự hồi sinh sau ~110 giây.</td></tr>
+        <tr><th>Phần thưởng</th><td><b>150.000 EXP</b> + <b>1 Sát Thủ Giản</b> (dùng để tham gia Vượt Ải). Tổ đội cùng map đều được tính hoàn thành nếu nhận chung Boss.</td></tr>
+      </table>
+    </section>
+
+    <section class="card" data-key="datau">
+      <h2><span>2. Nhiệm Vụ Dã Tẩu</span><span class="pill">Chuỗi tích lũy</span></h2>
+      <p><b>Cách chơi nhanh:</b> Gặp <b>Bạch Bào Tẩu (Dã Tẩu)</b> tại 7 đại thành thị hoặc 3 thôn (<code>20</code> Giang Tân, <code>53</code> Ba Lăng, <code>121</code> Long Môn), hoặc mở tab <i>Dã Tẩu</i>.</p>
+      <table>
+        <tr><th>Điều kiện</th><td>Cấp <b>10+</b>, tối đa <b>40 nhiệm vụ/ngày</b>.</td></tr>
+        <tr><th>Các loại nhiệm vụ</th><td>Tiêu diệt quái tại bản đồ chỉ định, Tìm Địa Đồ Chí khi đánh quái, Tích lũy EXP, hoặc Giao nộp ngân lượng.</td></tr>
+        <tr><th>Hủy &amp; Giữ chuỗi</th><td>Hủy thường làm chuỗi về 0; dùng <b>100 Mảnh Sơn Hà Xã Tắc</b> (rơi khi đánh quái / chọn thưởng Dã Tẩu) để giữ nguyên chuỗi.</td></tr>
+        <tr><th>Phần thưởng</th><td>Chọn thưởng mỗi lượt: <b>EXP</b>, <b>Ngân lượng</b> hoặc <b>Mảnh SHXT</b>. Đạt 9 mốc tích lũy (<code>500</code> &rarr; <code>10.000</code>) nhận thêm ngựa hiếm, Tiên Thảo Lộ, ngân lượng lớn.</td></tr>
+      </table>
+    </section>
+
+    <section class="card" data-key="lucky">
+      <h2><span>3. Con Số May Mắn (Phú Quý Cẩm Hạp)</span><span class="pill">Quay lúc 16:45</span></h2>
+      <p><b>Cách chơi nhanh:</b> Gặp <b>Thần Tài</b> tại Biện Kinh (<code>37</code>) hoặc mở tab <i>Số May Mắn</i> &rarr; chọn <b>1–6 số</b> trong bảng <code>00–99</code> &rarr; bấm <b>Đặt số đã chọn</b>.</p>
+      <table>
+        <tr><th>Chi phí</th><td>1 <b>Phú Quý Cẩm Hạp</b> (bán tại Kỳ Trân Các) hoặc <b>10.000 lượng</b>/lần ghi.</td></tr>
+        <tr><th>Lịch quay</th><td><b>16:45</b> hàng ngày hệ thống quay 10 số ngẫu nhiên (00–99) và thông báo toàn server. <span class="pill dev">DEV_TOOLS: có nút Quay số ngay</span></td></tr>
+        <tr><th>Phần thưởng</th><td>Trùng 1–6 số nhận từ <b>20.000 lượng + 50.000 EXP</b> lên tới <b>2.500 vạn lượng + 10.000.000 EXP</b>.</td></tr>
+      </table>
+    </section>
+
+    <section class="card" data-key="pld">
+      <h2><span>4. Phong Lăng Độ</span><span class="pill">8 chuyến/ngày</span></h2>
+      <p><b>Cách chơi nhanh:</b> Mở tab <i>Phong Lăng Độ</i> bấm <b>Tới bến Phong Lăng Độ</b> (map <code>336</code>) gặp <b>Thuyền phu</b> &rarr; trong 5 phút báo danh bấm <b>Lên Thuyền</b> (map <code>337</code>).</p>
+      <table>
+        <tr><th>Lịch mở bến</th><td><code>00:01</code>, <code>10:01</code>, <code>14:01</code>, <code>16:01</code>, <code>20:01</code>, <code>21:01</code>, <code>21:20</code>, <code>22:01</code> (5p lên thuyền + 15p vượt sông). <span class="pill dev">DEV_TOOLS: Mở chuyến ngay</span></td></tr>
+        <tr><th>Quái &amp; Boss</th><td>26 <b>Thủy Tặc</b> (50.000 HP, 1.400 EXP) và Boss <b>Thủy Tặc Đầu Lĩnh</b> (1.000.000 HP, 150.000 EXP + 5 Mảnh SHXT).</td></tr>
+      </table>
+    </section>
+
+    <section class="card" data-key="vuotai">
+      <h2><span>5. Vượt Ải (Thách Thức Thời Gian)</span><span class="pill">18 khung giờ/ngày</span></h2>
+      <p><b>Cách chơi nhanh:</b> Gặp <b>Nhiếp Thí Trần</b> hoặc mở tab <i>Vượt Ải</i> trong thời gian báo danh (5 phút đầu khung giờ) &rarr; bấm <b>Vào Vượt Ải</b> (kéo theo cả tổ đội cùng map).</p>
+      <table>
+        <tr><th>Điều kiện</th><td>Cấp <b>80+</b>, phí <b>30.000 lượng</b> + <b>1 Sát Thủ Giản</b>, tối đa <b>2 lần/ngày</b>.</td></tr>
+        <tr><th>Lịch mở cửa</th><td><code>00:00</code>, <code>02:00</code>, <code>08:00</code>–<code>19:00</code> (mỗi giờ), <code>20:10</code>, <code>21:00</code>, <code>22:00</code>, <code>23:00</code>. <span class="pill dev">DEV_TOOLS: Mở báo danh ngay</span></td></tr>
+        <tr><th>Thử thách</th><td>Chiến đấu qua <b>28 đợt</b> quái &amp; Boss trên map phụ bản (<code>464</code>) trong <b>30 phút</b>. Qua mỗi ải cả đội nhận EXP và ghi nhận kỷ lục thời gian.</td></tr>
+      </table>
+    </section>
+  </div>
+</div>
+
+<script>
+  const tabs = document.querySelectorAll('.tab-btn');
+  const cards = document.querySelectorAll('.card');
+  tabs.forEach(btn => {
+    btn.addEventListener('click', () => {
+      tabs.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const filter = btn.dataset.filter;
+      cards.forEach(c => {
+        c.classList.toggle('hidden', filter !== 'all' && c.dataset.key !== filter);
+      });
+    });
+  });
+</script>
+</body>
+</html>

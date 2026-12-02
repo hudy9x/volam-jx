@@ -5,6 +5,7 @@ import { updateMonster } from './ai/monster.js';
 import type { Sim, SpawnSlot } from './entity.js';
 import { regen, updatePlayer } from './players.js';
 import { tongKim } from './tongkim.js';
+import { activities } from './activities.js';
 import { resolveAnim } from './systems/anim.js';
 import { applyHit, blink, dash, heal } from './systems/combat.js';
 import { startJump, updateJump } from './systems/jump.js';
@@ -128,6 +129,7 @@ export class World {
 
     updateSlots(this);
     if (this.meta.id === tongKim.battleMapId) tongKim.tickBattleWorld(this, this.now);
+    activities.tickWorld(this, this.now);
     updateDrops(this);
     for (const sim of this.sims.values()) {
       if (sim.dead) {

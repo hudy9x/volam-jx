@@ -100,6 +100,24 @@
         "x": 12776,
         "y": 7619,
         "dir": 0
+      },
+      {
+        "id": "npc-nhiepthitran",
+        "name": "Nhiếp Thí Trần",
+        "res": "enemy154",
+        "action": "satthu",
+        "x": 12574,
+        "y": 8464,
+        "dir": 0
+      },
+      {
+        "id": "npc-datau",
+        "name": "Bạch Bào Tẩu (Dã Tẩu)",
+        "res": "enemy081",
+        "action": "datau",
+        "x": 12848,
+        "y": 8392,
+        "dir": 0
       }
     ],
     "11": [
@@ -219,6 +237,24 @@
         "x": 12551,
         "y": 8969,
         "dir": 0
+      },
+      {
+        "id": "npc-nhiepthitran",
+        "name": "Nhiếp Thí Trần",
+        "res": "enemy154",
+        "action": "satthu",
+        "x": 13456,
+        "y": 7976,
+        "dir": 0
+      },
+      {
+        "id": "npc-datau",
+        "name": "Bạch Bào Tẩu (Dã Tẩu)",
+        "res": "enemy081",
+        "action": "datau",
+        "x": 13730,
+        "y": 8064,
+        "dir": 0
       }
     ],
     "37": [
@@ -274,6 +310,33 @@
         "action": "stash",
         "x": 20215,
         "y": 13002,
+        "dir": 0
+      },
+      {
+        "id": "npc-nhiepthitran",
+        "name": "Nhiếp Thí Trần",
+        "res": "enemy154",
+        "action": "satthu",
+        "x": 20178,
+        "y": 13208,
+        "dir": 0
+      },
+      {
+        "id": "npc-datau",
+        "name": "Bạch Bào Tẩu (Dã Tẩu)",
+        "res": "enemy081",
+        "action": "datau",
+        "x": 20598,
+        "y": 13208,
+        "dir": 0
+      },
+      {
+        "id": "npc-thantai",
+        "name": "Thần Tài",
+        "res": "passerby253",
+        "action": "luckyNumber",
+        "x": 20496,
+        "y": 13048,
         "dir": 0
       }
     ],
@@ -367,6 +430,24 @@
         "x": 7454,
         "y": 5617,
         "dir": 0
+      },
+      {
+        "id": "npc-nhiepthitran",
+        "name": "Nhiếp Thí Trần",
+        "res": "enemy154",
+        "action": "satthu",
+        "x": 10046,
+        "y": 6704,
+        "dir": 0
+      },
+      {
+        "id": "npc-datau",
+        "name": "Bạch Bào Tẩu (Dã Tẩu)",
+        "res": "enemy081",
+        "action": "datau",
+        "x": 10466,
+        "y": 6704,
+        "dir": 0
       }
     ],
     "80": [
@@ -458,6 +539,24 @@
         "action": "drug",
         "x": 14782,
         "y": 5270,
+        "dir": 0
+      },
+      {
+        "id": "npc-nhiepthitran",
+        "name": "Nhiếp Thí Trần",
+        "res": "enemy154",
+        "action": "satthu",
+        "x": 11696,
+        "y": 6280,
+        "dir": 0
+      },
+      {
+        "id": "npc-datau",
+        "name": "Bạch Bào Tẩu (Dã Tẩu)",
+        "res": "enemy081",
+        "action": "datau",
+        "x": 12002,
+        "y": 6208,
         "dir": 0
       }
     ],
@@ -560,6 +659,24 @@
         "x": 10085,
         "y": 6305,
         "dir": 0
+      },
+      {
+        "id": "npc-nhiepthitran",
+        "name": "Nhiếp Thí Trần",
+        "res": "enemy154",
+        "action": "satthu",
+        "x": 10942,
+        "y": 6240,
+        "dir": 0
+      },
+      {
+        "id": "npc-datau",
+        "name": "Bạch Bào Tẩu (Dã Tẩu)",
+        "res": "enemy081",
+        "action": "datau",
+        "x": 11280,
+        "y": 6280,
+        "dir": 0
       }
     ],
     "176": [
@@ -651,6 +768,24 @@
         "action": "stash",
         "x": 25667,
         "y": 16381,
+        "dir": 0
+      },
+      {
+        "id": "npc-nhiepthitran",
+        "name": "Nhiếp Thí Trần",
+        "res": "enemy154",
+        "action": "satthu",
+        "x": 17470,
+        "y": 12080,
+        "dir": 0
+      },
+      {
+        "id": "npc-datau",
+        "name": "Bạch Bào Tẩu (Dã Tẩu)",
+        "res": "enemy081",
+        "action": "datau",
+        "x": 17890,
+        "y": 12080,
         "dir": 0
       }
     ],

@@ -29,6 +29,19 @@ test('Manager serves Boss page/API in same process, preserves nav loader and iso
     const page = await (await fetch(`${base}/boss/`)).text(); assert.match(page, /data-manager-nav aria/); assert.match(page, /src="app.js"/);
     for (const file of ['app.js', 'dialogs.js', 'style.css']) assert.equal((await fetch(`${base}/boss/${file}`)).status, 200);
     const bootstrap = await (await fetch(`${base}/api/bootstrap`)).json(); assert.ok(bootstrap.monsters.some((m: { id: number }) => m.id === 0));
+    const pldMap = bootstrap.maps.find((m: { id: number }) => m.id === 336);
+    assert.ok(pldMap?.npcEditable && pldMap?.available, 'Map 336 phải chỉnh được NPC trong Map Manager');
+    const pldNpcs = await (await fetch(`${base}/api/maps/336/npcs`)).json();
+    assert.equal(pldNpcs.npcs[0]?.id, 'npc-thuyenphu');
+    assert.equal(pldNpcs.npcs[0]?.x, 3936);
+    assert.equal(pldNpcs.npcs[0]?.y, 10384);
+    const pldSave = await fetch(`${base}/api/maps/336/npcs`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ npcs: [{ ...pldNpcs.npcs[0], x: 8256, y: 8592 }], revision: pldNpcs.revision }),
+    });
+    assert.equal(pldSave.status, 200);
+    assert.equal((await (await fetch(`${base}/api/maps/336/npcs`)).json()).npcs[0]?.x, 8256);
     const bossBootstrap = await (await fetch(`${base}/boss/api/bootstrap`)).json(); assert.ok(bossBootstrap.config.bosses.length > 0);
     const available = bootstrap.maps.find((m: { available: boolean; id: number }) => m.available && bossBootstrap.maps.some((b: { id: number }) => b.id === m.id));
     if (available) {

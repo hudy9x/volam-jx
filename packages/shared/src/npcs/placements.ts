@@ -6,10 +6,16 @@ export interface TownPlacementConfig { version: 1; maps: Record<string, NpcPlace
 export const NPC_ACTION_LABELS: Record<NpcAction, string> = {
   shop: 'Thợ rèn', drug: 'Hiệu thuốc', kytran: 'Kỳ Trân Các', travel: 'Xa phu', horse: 'Bán ngựa', stash: 'Rương chứa đồ',
   tkRecruit: 'Mộ Binh Quan', tkQuartermaster: 'Quân Nhu Quan', tkScout: 'Đặc thám tiền tuyến', tkGate: 'Cổng xuất trận',
+  satthu: 'Nhiếp Thí Trần (Sát Thủ / Vượt Ải)', datau: 'Bạch Bào Tẩu (Dã Tẩu)', luckyNumber: 'Thần Tài (Con Số May Mắn)', phonglangdo: 'Thuyền phu (Phong Lăng Độ)',
 };
+export const NPC_EDITABLE_MAP_IDS = new Set([336, 337]);
+export function isNpcEditableMap(meta: { id?: number; type: string } | undefined): boolean {
+  if (!meta) return false;
+  return ['City', 'Capital', 'Battlefield', 'Country'].includes(meta.type) || (meta.id !== undefined && NPC_EDITABLE_MAP_IDS.has(meta.id));
+}
 /** Shared by editor validation and game adapters. No filesystem or DOM dependencies. */
-export function validatePlacements(value: unknown, meta: MapMeta, allowedRes: ReadonlySet<string>): asserts value is NpcPlacement[] {
-  if (!['City', 'Capital', 'Battlefield'].includes(meta.type)) throw Error('Chỉ chỉnh NPC của map thành thị hoặc chiến trường.');
+export function validatePlacements(value: unknown, meta: Pick<MapMeta, 'raw' | 'type'> & { id?: number }, allowedRes: ReadonlySet<string>): asserts value is NpcPlacement[] {
+  if (!isNpcEditableMap(meta)) throw Error('Chỉ chỉnh NPC của map thành thị, thôn trấn, chiến trường hoặc bến thuyền.');
   if (!Array.isArray(value) || value.length > 60) throw Error('Mỗi bản đồ tối đa 60 NPC.');
   const ids = new Set<string>();
   for (const n of value as NpcPlacement[]) {
@@ -26,7 +32,7 @@ export function applyTownPlacements(defaults: Record<number, TownNpc[]>, config:
   const result = { ...defaults };
   for (const [id, list] of Object.entries(config.maps)) {
     const numId = Number(id), meta = maps[numId];
-    if (!meta || !['City', 'Capital', 'Battlefield'].includes(meta.type)) continue;
+    if (!isNpcEditableMap(meta)) continue;
     const prevById = new Map((defaults[numId] ?? []).map(n => [n.id, n]));
     result[numId] = list.map(n => {
       const prev = prevById.get(n.id);

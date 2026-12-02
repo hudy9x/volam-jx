@@ -7,6 +7,7 @@ import { VUHON_ASSOC, VUHON_PARTS, VUHON_SHADOWS, VUHON_SHEETS, VUHON_SORT } fro
 import { KIMO_ASSOC, KIMO_PARTS, KIMO_SHEETS } from './kimo.gen';
 import { HIGH_GOLD_ASSOC, HIGH_GOLD_PARTS, HIGH_GOLD_SHEETS } from './high-gold.gen';
 import { MANTLE_PARTS, MANTLE_SHEETS } from './mantles.gen';
+import { ACTIVITY_NPC_SHEETS, ACTIVITY_SHEETS } from './activity-npcs.gen';
 import { assetUrl } from '../assets';
 import { resolveLayerFrame, spriteRow } from './frame';
 export { resolveLayerFrame, spriteRow };
@@ -53,7 +54,7 @@ export interface Pose {
 /** Part id given to shadow layers (not a paper-doll part). */
 export const SHADOW_PART = -1;
 const sheetMeta = (key: string): readonly number[] | undefined =>
-  JX_SHEETS[key] ?? XIAOYAO_SHEETS[key] ?? VUHON_SHEETS[key] ?? KIMO_SHEETS[key] ?? HIGH_GOLD_SHEETS[key];
+  JX_SHEETS[key] ?? XIAOYAO_SHEETS[key] ?? VUHON_SHEETS[key] ?? KIMO_SHEETS[key] ?? HIGH_GOLD_SHEETS[key] ?? ACTIVITY_SHEETS[key];
 const assocOf = (sx: Sx, weapon: number) =>
   JX_ASSOC[sx][weapon] ?? XIAOYAO_ASSOC[sx][weapon] ?? VUHON_ASSOC[sx][weapon] ?? KIMO_ASSOC[sx][weapon] ?? HIGH_GOLD_ASSOC[sx][weapon];
 const shadowLayer = (key: string | undefined): Layer | undefined => {
@@ -140,9 +141,10 @@ export function drawOrder(sx: Sx, pose: Pose, dir: number, frame: number): numbe
 // ======================= monsters / NPCs =======================
 
 export function npcSheet(res: string, action: NpcAction): Layer | null {
-  const set = NPC_SHEETS[res];
+  const set = NPC_SHEETS[res] ?? ACTIVITY_NPC_SHEETS[res];
   const key = set?.[action] ?? set?.stand ?? set?.idle;
-  return key ? { part: BODY, key, meta: JX_SHEETS[key] } : null;
+  const meta = key ? (JX_SHEETS[key] ?? ACTIVITY_SHEETS[key]) : undefined;
+  return key && meta ? { part: BODY, key, meta } : null;
 }
 
 /** Monster / NPC pose: one body sprite and its shadow, if any. */
@@ -151,7 +153,7 @@ export function npcPose(res: string, action: NpcAction): Pose | null {
   return body ? { action: '', layers: [body], body, shadow: shadowLayer(NPC_SHADOWS[body.key]) } : null;
 }
 
-export const hasNpc = (res: string) => !!NPC_SHEETS[res];
+export const hasNpc = (res: string) => Boolean(NPC_SHEETS[res] ?? ACTIVITY_NPC_SHEETS[res]);
 
 // ======================= wild horses (3 horse layers, no rider) =======================
 

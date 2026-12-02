@@ -38,10 +38,11 @@ interface Source { id: number; name: string; type: string; path: string; entry?:
  * use the middle of their largest walkable area. Only cells reachable from the entry stay walkable: the original
  * keeps players out of the strip between the outer tree wall and the region edge with server data we don't have.
  */
-const ENTRIES: Record<number, [number, number]> = { 37: [20388, 13168], 140: [5280, 9600], 323: [766, 3035] };
-/** Additional disconnected walkable areas to keep (e.g. map 323 has separate Song south & Jin north camps; map 378 has SW & NE resting camps). */
+const ENTRIES: Record<number, [number, number]> = { 37: [20388, 13168], 140: [5280, 9600], 323: [766, 3035], 336: [4080, 10448], 464: [2520, 1986] };
+/** Additional disconnected walkable areas to keep (e.g. map 323 has separate Song south & Jin north camps; map 336 has South & North river banks; map 378 has SW & NE resting camps). */
 const EXTRA_REACHABLE: Record<number, [number, number][]> = {
   323: [[2693, 1163]],
+  336: [[9744, 7176]],
   378: [[2704, 9224], [3952, 8552], [17136, 1640], [15376, 2472]],
 };
 

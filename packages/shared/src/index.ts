@@ -22,3 +22,4 @@ export * from './bots/index.js';
 export * from './bosses/index.js';
 export * from './rankings.js';
 export * from './battle/index.js';
+export * from './activities/index.js';

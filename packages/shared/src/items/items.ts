@@ -15,6 +15,7 @@ import { MINHPHUONG_GOLD } from './minhphuong.gen.js';
 import { DANGLONG_GOLD } from './danglong.gen.js';
 import { TINHSUONG_GOLD } from './tinhsuong.gen.js';
 import { ALL_GOLD_TIER_MATERIALS } from './vanloc.js';
+import { ACTIVITY_ITEMS } from './activities.js';
 import { EXTRA_ITEMS } from './extra-items.js';
 import { VUHON_ITEMS } from './vuhon-items.gen.js';
 import { XIAOYAO_ITEMS } from './xiaoyao-items.gen.js';
@@ -82,7 +83,7 @@ const HORSE_ITEMS: ItemDef[] = GEN_HORSES.map(h => ({
 }));
 
 export const ITEMS: Record<string, ItemDef> = Object.fromEntries(
-  [...GEN_ITEMS, ...EXTRA_ITEMS, ...VUHON_ITEMS, ...XIAOYAO_ITEMS, ...HORSE_ITEMS, ...GEN_GOLD.filter(it => !EXCLUDED_GOLD_IDS.has(it.id)), ...EXTRA_GOLD, ...VANLOC_GOLD, ...HUYENVIEN_GOLD, ...KIMO_GOLD, ...XICHLAN_GOLD, ...MINHPHUONG_GOLD, ...DANGLONG_GOLD, ...TINHSUONG_GOLD, ...ALL_GOLD_TIER_MATERIALS, ...MANTLE_ITEMS, ...ELIXIR_ITEMS, ...BOOK_ITEMS, ...TK_ALL_ITEMS, TOKEN_ITEM, CANKHON_RING, TOWN_PORTAL_ITEM].map(it => [it.id, it]),
+  [...GEN_ITEMS, ...EXTRA_ITEMS, ...VUHON_ITEMS, ...XIAOYAO_ITEMS, ...HORSE_ITEMS, ...GEN_GOLD.filter(it => !EXCLUDED_GOLD_IDS.has(it.id)), ...EXTRA_GOLD, ...VANLOC_GOLD, ...HUYENVIEN_GOLD, ...KIMO_GOLD, ...XICHLAN_GOLD, ...MINHPHUONG_GOLD, ...DANGLONG_GOLD, ...TINHSUONG_GOLD, ...ALL_GOLD_TIER_MATERIALS, ...ACTIVITY_ITEMS, ...MANTLE_ITEMS, ...ELIXIR_ITEMS, ...BOOK_ITEMS, ...TK_ALL_ITEMS, TOKEN_ITEM, CANKHON_RING, TOWN_PORTAL_ITEM].map(it => [it.id, it]),
 );
 export const ITEM_LIST: ItemDef[] = Object.values(ITEMS);
 
