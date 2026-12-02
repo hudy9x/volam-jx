@@ -31,10 +31,12 @@ const AUTO_LABELS: Record<keyof AutoSettings, string> = {
   autoManualPauseMs: 'Độ trễ thao tác tay (ms)',
   autoReachPct: 'Tầm xa: đứng ở % tầm chiêu', autoMeleeClose: 'Cận chiến áp sát', autoHp: 'Uống thuốc khi Sinh lực < %',
   autoMp: 'Uống thuốc khi Nội lực < %',
+  autoDaTau: 'Tự động làm Nhiệm vụ Dã Tẩu', autoDaTauReward: 'Phần thưởng Dã Tẩu ưu tiên',
 };
 const SELECTS: Partial<Record<keyof AutoSettings, [string, string][]>> = {
   autoPriority: [['near', 'Gần nhất'], ['boss', 'Hoàng Kim → Boss Xanh → quái thường'], ['blue', 'Boss Xanh → Quái thường (bỏ Hoàng Kim)']],
   autoLoot: [['all', 'Tất cả'], ['magic', 'Đồ xanh trở lên + tiền'], ['money', 'Chỉ tiền']],
+  autoDaTauReward: [['exp', 'Kinh nghiệm (EXP)'], ['money', 'Ngân lượng'], ['item', 'Mảnh Sơn Hà Xã Tắc'], ['random', 'Ngẫu nhiên']],
 };
 
 const esc = (v: string) => v.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));

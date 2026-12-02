@@ -1,4 +1,5 @@
 // Tùy chọn Auto dùng chung cho client (lưu theo nhân vật) và bot (tools/bots/data/<tên>.json). TS thuần.
+import type { DaTauRewardChoice } from '../activities/types.js';
 
 export interface AutoSettings {
   /** Bán kính quanh chỗ bắt đầu, tự động đánh quái, bỏ qua boss, tự dùng bùa lợi đã học và duy trì hào quang, quay về chỗ cũ khi hết quái. */
@@ -51,6 +52,10 @@ export interface AutoSettings {
   autoMp: number;
   /** Độ trễ (ms) nhường thao tác tay sau khi click chuột (mặc định 150 ms). */
   autoManualPauseMs: number;
+  /** Tự động nhận, di chuyển tới điểm làm và trả nhiệm vụ Dã Tẩu tại NPC trong thành. */
+  autoDaTau: boolean;
+  /** Phần thưởng ưu tiên khi Auto hoàn thành nhiệm vụ Dã Tẩu. */
+  autoDaTauReward: DaTauRewardChoice;
 }
 
 export const DEFAULT_AUTO: AutoSettings = {
@@ -59,6 +64,8 @@ export const DEFAULT_AUTO: AutoSettings = {
   autoMoney: true, autoLootPriority: false, autoSellBlue: false, autoSellAllBlue: false, autoKeepValuable: true,
   autoLoot: 'all', autoHp: 50, autoMp: 20, autoReachPct: 60, autoMeleeClose: true,
   autoManualPauseMs: 150,
+  autoDaTau: false,
+  autoDaTauReward: 'exp',
 };
 
 /** Auto-fight approach: "áp sát" distance, and the range up to which a skill counts as close combat. */
@@ -87,6 +94,9 @@ export function normalizeAuto(raw: unknown): AutoSettings {
   }
   if (v.autoPriority === 'boss' || v.autoPriority === 'near' || v.autoPriority === 'blue') out.autoPriority = v.autoPriority;
   if (v.autoLoot === 'all' || v.autoLoot === 'magic' || v.autoLoot === 'money') out.autoLoot = v.autoLoot;
+  if (v.autoDaTauReward === 'exp' || v.autoDaTauReward === 'money' || v.autoDaTauReward === 'item' || v.autoDaTauReward === 'random') {
+    out.autoDaTauReward = v.autoDaTauReward;
+  }
   if (out.autoSellAllBlue) out.autoKeepValuable = false;
   return out;
 }

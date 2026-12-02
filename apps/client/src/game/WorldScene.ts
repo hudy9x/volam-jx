@@ -119,10 +119,10 @@ export class WorldScene extends Phaser.Scene {
     this.setAutoAura = id => { autoAura = id; sendAura(); };
     sendAura();
     this.cleanups.push(skillbar.watch(sendAura));
-    this.npcs = (TOWN_NPCS[this.meta.id] ?? []).map(npc => ({
-      npc, view: new ActorView(this, npc.id, npcState(this.meta.id, npc), false, true),
-    }));
-    this.npcLabels = this.npcs.map(n => ({ x: n.view.x, y: n.view.y, name: n.npc.name }));
+    this.syncBoatNpcs();
+    if (isPldBoatMap(this.meta.id)) {
+      this.cleanups.push(activityState.watch(() => this.syncBoatNpcs(), false));
+    }
 
     // ---- state sync: create / remove actor views ----
     const $ = Callbacks.get(this.room as any) as any;
@@ -564,6 +564,17 @@ export class WorldScene extends Phaser.Scene {
       train: (quiet, returnPrevious) => this.room.send(C2S.train, { quiet, returnPrevious }),
       goTown: () => this.room.send(C2S.teleport, { mapId: TOWN_MAP_ID }),
       respawn: () => this.actions.respawn(),
+      mapId: () => this.meta.id,
+      daTauState: () => {
+        const st = activityState.get();
+        return st ? { active: st.me.daTau.active, completedToday: st.me.daTau.completedToday, shxtPieces: st.shxtPieces } : null;
+      },
+      daTauNpc: () => {
+        const n = this.npcs.find(it => it.npc.action === 'datau');
+        return n ? { x: n.view.x, y: n.view.y } : null;
+      },
+      teleport: mapId => this.room.send(C2S.teleport, { mapId }),
+      activityAction: msg => this.actions.activityAction(msg),
       notice: text => this.ui.notice(text),
       stop: why => this.ui.setAuto(false, why),
     });
@@ -682,7 +693,7 @@ export class WorldScene extends Phaser.Scene {
     if (npc.action === 'phonglangdo') {
       if (isPldBoatMap(this.meta.id)) {
         const phase = activityState.get()?.pld.phase ?? 'closed';
-        if (phase === 'sailing') {
+        if (phase === 'sailing' || phase === 'arriving') {
           this.ui.talk({
             name: npc.name,
             res: npc.res,
@@ -826,6 +837,25 @@ export class WorldScene extends Phaser.Scene {
           this.ui.drawBigMap(visibleViews, this.room.sessionId, this.npcLabels, self);
         }
       }
+    }
+  }
+
+  private syncBoatNpcs(): void {
+    const phase = activityState.get()?.pld.phase ?? 'closed';
+    const hideBoatNpcs = isPldBoatMap(this.meta.id) && (phase === 'sailing' || phase === 'arriving');
+    if (hideBoatNpcs) {
+      if (this.npcs.length) {
+        for (const n of this.npcs) n.view.destroy();
+        this.npcs = [];
+        this.npcLabels = [];
+      }
+      return;
+    }
+    if (!this.npcs.length) {
+      this.npcs = (TOWN_NPCS[this.meta.id] ?? []).map(npc => ({
+        npc, view: new ActorView(this, npc.id, npcState(this.meta.id, npc), false, true),
+      }));
+      this.npcLabels = this.npcs.map(n => ({ x: n.view.x, y: n.view.y, name: n.npc.name }));
     }
   }
 

@@ -174,7 +174,7 @@ export class ActivitiesWindow {
           <div class="act-dt-quest-desc">
             ${reachedDailyCap
               ? `Hôm nay bạn đã hoàn thành đủ ${DATAU_MAX_PER_DAY}/${DATAU_MAX_PER_DAY} nhiệm vụ Dã Tẩu. Hãy quay lại vào ngày mai!`
-              : 'Nhận nhiệm vụ mới để tích lũy chuỗi và chọn thưởng EXP, Ngân lượng, Mảnh Sơn Hà Xã Tắc hoặc Ngẫu nhiên.'}
+              : 'Hãy về thành và đứng gần Bạch Bào Tẩu (Dã Tẩu) để nhận hoặc trả nhiệm vụ (hoặc bật Tự động Dã Tẩu trong Tự động đánh).'}
           </div>
           <div class="act-row" id="act-dt-accept-row"></div>
         </div>`;
@@ -598,7 +598,9 @@ export class ActivitiesWindow {
       ? `Đang lên thuyền (${st.pld.remainSec}s)`
       : st.pld.phase === 'sailing'
         ? `Đang vượt sông (${st.pld.remainSec}s)`
-        : 'Đang đóng';
+        : st.pld.phase === 'arriving'
+          ? `Đang cập bến bờ Bắc (${st.pld.remainSec}s)`
+          : 'Đang đóng';
     body.innerHTML = `
       <div class="act-card">
         <div class="act-title">
@@ -619,7 +621,7 @@ export class ActivitiesWindow {
       ...st.pld.boatMapIds.map((mId, idx) =>
         this.btn(`Lên Thuyền ${idx + 1} (${mId})`, () => { dialogs.close(ID); this.send({ op: 'pldBoard', boatIndex: idx }); }, onBoat || st.pld.phase !== 'boarding'),
       ),
-      this.btn('Rời thuyền về bến', () => { dialogs.close(ID); this.send({ op: 'pldLeave' }); }, !onBoat || st.pld.phase === 'sailing'),
+      this.btn('Rời thuyền về bến', () => { dialogs.close(ID); this.send({ op: 'pldLeave' }); }, !onBoat || st.pld.phase === 'sailing' || st.pld.phase === 'arriving'),
     );
     if (st.devTools) {
       row.append(this.btn('Dev: Mở chuyến ngay', () => this.send({ op: 'pldDevStart' }), false, 'dev'));

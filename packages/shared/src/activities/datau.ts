@@ -1,9 +1,25 @@
 import { MAPS } from '../maps/index.js';
+import { TOWN_NPCS } from '../npcs/towns.js';
 import type { CharacterActivities, DaTauQuest, DaTauQuestKind } from './types.js';
 
 export const DATAU_MIN_LEVEL = 10;
 export const DATAU_MAX_PER_DAY = 40;
 export const DATAU_SHXT_CANCEL_COST = 100;
+/** Khoảng cách isometric tối đa để nhận hoặc trả nhiệm vụ tại Bạch Bào Tẩu (Dã Tẩu) trong thành. */
+export const DATAU_NPC_RANGE = 180;
+
+/** Trả về tọa độ gốc (trước khi snap) và tên của NPC Dã Tẩu nếu `mapId` là thành thị an toàn có Bạch Bào Tẩu. */
+export function getDaTauNpcRawPos(mapId: number): { x: number; y: number; name: string } | null {
+  const map = MAPS[mapId];
+  if (!map?.safe) return null;
+  const npc = TOWN_NPCS[mapId]?.find(n => n.action === 'datau');
+  if (!npc) return null;
+  return {
+    x: map.raw.entry.x + npc.dx,
+    y: map.raw.entry.y + npc.dy,
+    name: npc.name,
+  };
+}
 
 export interface DaTauProgress {
   current: number;

@@ -1,3 +1,23 @@
+## 2026-12-02 · Tinh chỉnh Phong Lăng Độ trên thuyền (`337`): countdown gọn phía trên, quái ×2 mật độ/tốc đánh & ×4 sát thương, giảm khống chế -40%/-60%, chờ cập bến 5s & ẩn NPC khi chạy
+
+- **Thay đổi:**
+  - `apps/client/src/ui/hud/{phongLangDo.css,phongLangDo.ts}`: chuyển đồng hồ đếm ngược pha `sailing`/`arriving` lên góc trên bên trái (`top: 52px; left: 14px`, mobile `top: 48px; left: 10px`) phía trên dải kỹ năng bị động (`#hud-top-status`), bỏ hoàn toàn nền/viền/bo góc của `.pld-corner-timer`.
+  - `packages/shared/src/activities/{types.ts,phonglangdo.ts}`: thêm pha `PldPhase = 'arriving'` (`PLD_ARRIVING_SEC = 5`); tăng gấp đôi mật độ quái (`PLD_WAVE_INITIAL_COUNT = 32`, `PLD_WAVE_ADD_COUNT = 20`, `PLD_MAX_ALIVE_MOBS = 72`, `PLD_MOB_COUNT = 52`), tăng gấp đôi tốc đánh (`PLD_MOB_ATTACK_COOLDOWN = 0.6`, `PLD_MOB_ATTACK_CYCLE_MS = 450`; boss `0.8` / `500`), tăng gấp 4 sát thương (`PLD_MOB_BASE_DAMAGE = [960, 1520]`, `PLD_BOSS_BASE_DAMAGE = [2880, 4320]`) và giảm thời gian làm chậm/choáng/trúng độc/phục hồi (`-40%` quái thường, `-60%` Boss Xanh).
+  - `apps/server/src/world/activities.ts`: áp dụng sát thương/tốc đánh/`controlReduction`/`hitRecover` khi spawn quái & boss Phong Lăng Độ; thêm `beginPldArrival()` khi hết giờ `sailing` để xóa toàn bộ quái & boss ngay lập tức, giữ người chơi trên thuyền `5s` (`arriving`) rồi mới đưa sang bờ Bắc (`PLD_NORTH_BANK_POS`); đồng bộ `pushPldBoatPlayers` khi chuyển sang `sailing`.
+  - `apps/client/src/game/WorldScene.ts` & `apps/client/src/ui/windows/activities.ts`: tự động ẩn/xóa NPC trên thuyền (`syncBoatNpcs`) ngay khi bước vào pha `sailing` hoặc `arriving`, cập nhật nhãn pha `arriving`.
+  - `tests/activities.test.ts`: cập nhật test #4 kiểm chứng mật độ, tốc đánh, sát thương, giảm khống chế `-40%`/`-60%`, xóa quái ngay khi hết giờ & chuyển bờ Bắc sau 5s.
+- **Kiểm chứng:** `node --import tsx --test tests/activities.test.ts tests/drop-config.test.ts` (**17/17 pass**, 0 fail), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi).
+
+## 2026-12-02 · Nâng cấp Phong Lăng Độ (`336`, thuyền `337`) & Mạc Bắc Thảo Nguyên (`341`)
+
+- **Thay đổi:**
+  - `packages/shared/src/activities/phonglangdo.ts` & `apps/client/src/ui/hud/{phongLangDo.ts,phongLangDo.css}`: giảm thời gian chờ lên thuyền `PLD_BOARDING_SEC = 30` (30 giây); khi sang `phase === 'sailing'` tự ẩn hộp thoại thông báo và chỉ hiển thị bộ đếm ngược cỡ lớn (`30px`, mobile `24px`) ở góc trên bên trái.
+  - `apps/server/src/world/activities.ts`: sinh quái trên thuyền liên tục theo đợt (`PLD_WAVE_INTERVAL_MS = 25_000`, ban đầu `16` con, thêm `10` con/đợt, tối đa `36` con sống) với tỉ lệ ngũ hành đồng đều 5 hệ (`kim`, `moc`, `thuy`, `hoa`, `tho` = 20%/hệ) và tăng sức mạnh dần theo tiến độ chuyến (`pldWaveScaling`: HP `1×→2.5×`, sát thương `1×→1.8×`, EXP `1×→2.0×`); ở nửa thời gian (`150s`) xuất hiện `4` Boss Xanh (`boss: 1`, `1.500.000` HP, `250.000` EXP) dùng kỹ năng 9x đúng hệ (`PLD_BOSS_9X_SKILLS`) và có rơi đồ (`dropLoot`).
+  - `packages/shared/src/maps/training.ts` & `apps/server/src/world/trainingReturn.ts`: chặn Auto tự động quay lại Phong Lăng Độ (`336`, `337..339`) và Mạc Bắc Thảo Nguyên (`341`) qua `isNoAutoReturnMap()` trong `trainingMaps()`, `rememberTrainingReturn()` và `resolveSavedTrainingReturn()`.
+  - `apps/server/src/world/systems/{spawner.ts,drops.ts}` & `apps/server/src/world/progress.ts`: áp dụng `getSpecialMapBonus()` tăng EXP, ngân lượng, tỉ lệ & chất lượng đồ rơi tại Phong Lăng Độ và đặc biệt Mạc Bắc Thảo Nguyên (`341`, đồng thời tăng HP `2.2×` / sát thương `1.6×` cho quái, tập trung rơi bí kíp 90/120/150, `huyenvien-lenh`, `kimo-lenh`, `trangbi-lenh`, Xích Lân Lệnh, nhất là từ boss).
+  - `tests/activities.test.ts` & `apps/server/src/world/systems/drops.ts`: cập nhật test #4, thêm test #10 (nạp nav/spawn cho map `341` trong `test.before`), sửa optional chaining `killer.a?.team ?? ''` để không lỗi với mock test.
+- **Kiểm chứng:** `node --import tsx --test tests/activities.test.ts tests/drop-config.test.ts` (**17/17 pass**, 0 fail), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi).
+
 ## 2026-12-02 · Đơn giản hóa Thần Tài (Con Số May Mắn): chọn 3 số (0–9), quay ngay trên giao diện card lớn, lưu bền & tự reset
 
 - **Thay đổi:**
@@ -59,6 +79,18 @@
   - `tools/map-manager/ui/main.ts`: sửa thông báo trạng thái mở map dùng `t.npcEditable` để hiển thị đúng hướng dẫn kéo thả/chỉnh NPC trên map `336`.
   - `tests/activities.test.ts`, `tests/map-manager.test.ts`, `tests/map-manager-routes.test.ts`: kiểm chứng entry bờ Nam `(4080, 10448)`, Thuyền phu `(3936, 10384)`, khả năng đi lại ở cả 3 bến bờ Nam + bờ Bắc, và lưu/nạp API `PUT /api/maps/336/npcs` qua Map Manager.
 - **Kiểm chứng:** `node --import tsx --test tests/activities.test.ts tests/map-manager.test.ts tests/map-manager-routes.test.ts tests/map-portals.test.ts` (**19/19 pass**), `npm run test:map-manager` (**12/12 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi). Chưa commit/push; chưa test kéo thả trực tiếp trên trình duyệt thật.
+
+## 2026-12-02 · Tự động làm Nhiệm vụ Dã Tẩu trong Auto (`autoDaTau`) & ràng buộc đứng gần NPC trong thành
+
+- **Thay đổi:**
+  - **Shared (`packages/shared/src/activities/datau.ts`, `packages/shared/src/auto/settings.ts`, `packages/shared/src/auto/AutoPlay.ts`):**
+    - Thêm `DATAU_NPC_RANGE = 180` và `getDaTauNpcRawPos(mapId)` xác định tọa độ NPC Bạch Bào Tẩu trong thành thị an toàn.
+    - Thêm `autoDaTau: boolean` (mặc định `false`) và `autoDaTauReward: DaTauRewardChoice` (mặc định `'exp'`) vào `AutoSettings` / `DEFAULT_AUTO` / `normalizeAuto()`.
+    - Tích hợp `handleDaTau()` vào `AutoPlay`: tự về thành, chạy tới sát NPC Dã Tẩu để nhận/trả nhiệm vụ; tiếp tế rồi tự dịch chuyển tới map nhiệm vụ (hoặc bãi luyện đối với `exp`/`money`), tự tìm quái toàn map nhiệm vụ, hoàn thành xong tự về thành nộp thưởng và nhận tiếp nhiệm vụ kế tiếp (có giãn nhịp dưới 30 gói/giây).
+  - **Server (`apps/server/src/world/activities.ts`):** thêm `requireNearDaTauNpc()` (kiểm tra `w.meta.safe`, có `npc-datau`, `Number.isFinite(dist) && dist <= DATAU_NPC_RANGE`), bắt buộc cho cả `datauAccept` và `datauComplete`.
+  - **Client & Bot (`apps/client/src/game/WorldScene.ts`, `apps/client/src/ui/windows/{auto.ts,activities.ts}`, `tools/bots/{ui/BotPanel.ts,runner/BotClient.ts}`):** nối các callback `mapId`, `daTauState`, `daTauNpc`, `teleport`, `activityAction` vào `AutoPlay`; bổ sung UI bật/tắt `autoDaTau` và chọn `autoDaTauReward` trong tab **Bãi luyện** (`AutoWindow`) và `BotPanel`.
+  - **Tài liệu & Tests (`docs/auto.md`, `tests/activities.test.ts`):** cập nhật test #2, #8 đặt nhân vật cạnh NPC, bổ sung test #9 kiểm chứng từ chối khi ở ngoài thành / xa NPC và trọn chu trình `AutoPlay` Dã Tẩu.
+- **Kiểm chứng:** `node --import tsx --test tests/activities.test.ts` (**9/9 pass**), `npm run test:auto` (**75/77 pass**, chỉ 2 lỗi sẵn có ở Vũ Hồn `auto-behavior.test.ts` và `training-return.test.mts`), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi). Chưa commit/push; chưa test trực tiếp trên trình duyệt thật.
 
 ## 2026-12-02 · Fix giao diện & luồng Nhiệm vụ Dã Tẩu (`ActivitiesWindow`)
 

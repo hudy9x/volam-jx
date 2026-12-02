@@ -1,3 +1,8 @@
+import {
+  DATAU_MAX_PER_DAY, DATAU_MIN_LEVEL, DATAU_NPC_RANGE, getDaTauProgress, isPldBoatMap,
+  type ActivityActionMsg, type DaTauQuest,
+} from '../activities/index.js';
+import { isTkBattleMap } from '../battle/tongkim.js';
 import { canAttack, isEnmityActive, type Camp } from '../combat/rules.js';
 import { botTradeReasons } from '../bots/social.js';
 import { DROPS } from '../formulas/tuning.js';
@@ -120,6 +125,12 @@ export interface AutoHost {
   train(quiet: boolean, returnPrevious?: boolean): void;
   goTown(): void;
   respawn(): void;
+  /** Optional hooks for automated Dã Tẩu quest loop. */
+  mapId?(): number;
+  daTauState?(): { active: DaTauQuest | null; completedToday: number; shxtPieces: number } | null;
+  daTauNpc?(): Point | null;
+  teleport?(mapId: number): void;
+  activityAction?(msg: ActivityActionMsg): void;
   notice(text: string): void;
   stop(why: string): void;
 }
@@ -246,6 +257,10 @@ export class AutoPlay {
   private townNext = 0;
   private nextTravel = 0;
   private diedAt = 0;
+  private lastDaTauSync = -Infinity;
+  private lastDaTauAction = -Infinity;
+  private lastDaTauMove = -Infinity;
+  private daTauCapNotified = false;
   /** Per stat: until when the last auto potion pumps, when it was drunk, "out of potions" already said. */
   private potion = {
     hp: { until: 0, at: -Infinity, warned: false },
@@ -282,6 +297,10 @@ export class AutoPlay {
     this.nextTick = 0;
     this.level = self?.state.level ?? 0;
     this.townStep = 0;
+    this.lastDaTauSync = -Infinity;
+    this.lastDaTauAction = -Infinity;
+    this.lastDaTauMove = -Infinity;
+    this.daTauCapNotified = false;
   }
 
   stop(): void {
@@ -340,6 +359,16 @@ export class AutoPlay {
     this.diedAt = 0;
     const learned = [...this.host.learnedSkills()];
     this.host.aura(opts.autoBuff ? autoAuraSkill(learned, id => this.skillAllowed(id, opts) && this.host.usable(id)) : null);
+    if (!this.host.safe()) {
+      const main = this.mainSkill(opts);
+      const resource = this.host.resourceCost?.(main);
+      const hpNeed = resource?.resource === 'hp' && opts.autoHp > 0
+        ? skillHpReserve(resource, self.state.maxHp) + resource.amount : 0;
+      this.drink(now, self, 'hp', opts.autoHp, opts, 0, hpNeed);
+      this.drink(now, self, 'mp', opts.autoMp, opts, resource?.resource === 'hp' ? 0 : this.costOf(main));
+    }
+    const daTau = this.handleDaTau(now, self, opts);
+    if (daTau.handled) return;
     if (this.host.safe()) { this.town(now, opts); return; }
     this.townStep = 0;
 
@@ -347,14 +376,9 @@ export class AutoPlay {
     if (self.state.level !== this.level) {
       const leveledUp = this.level > 0 && self.state.level > this.level;
       this.level = self.state.level;
-      if (leveledUp && opts.autoMap && now >= this.nextTravel) { this.nextTravel = now + TRAVEL_GAP_MS; this.host.train(true); return; }
+      const keepQuestMap = daTau.activeQuest && Boolean(this.host.daTauState?.()?.active?.mapId);
+      if (leveledUp && opts.autoMap && !keepQuestMap && now >= this.nextTravel) { this.nextTravel = now + TRAVEL_GAP_MS; this.host.train(true); return; }
     }
-    const main = this.mainSkill(opts);
-    const resource = this.host.resourceCost?.(main);
-    const hpNeed = resource?.resource === 'hp' && opts.autoHp > 0
-      ? skillHpReserve(resource, self.state.maxHp) + resource.amount : 0;
-    this.drink(now, self, 'hp', opts.autoHp, opts, 0, hpNeed);
-    this.drink(now, self, 'mp', opts.autoMp, opts, resource?.resource === 'hp' ? 0 : this.costOf(main));
     // Parallel non-blocking pickup: immediately take any eligible drop already in pickupRange, regardless of combat/cast/pause.
     if (opts.autoPickup || opts.autoMoney) this.pickInRange(now, self, opts);
     if (now - this.manualPauseAt < opts.autoManualPauseMs) return;
@@ -385,7 +409,7 @@ export class AutoPlay {
     }
     const previous = this.focus ? this.find(this.focus) : undefined;
     if (this.focus && (!previous || previous.state.hp <= 0)) this.lootAfterKill = true;
-    const radius = opts.autoSeek ? Infinity : opts.autoRadius;
+    const radius = (opts.autoSeek || daTau.activeQuest) ? Infinity : opts.autoRadius;
     const target = this.pickTarget(now, self, radius, opts);
     // Walk-to-loot for out-of-range drops between kills (or while idle); in-range drops were already picked in parallel above.
     if ((opts.autoPickup || opts.autoMoney) && (!target || this.lootAfterKill)) {
@@ -449,6 +473,104 @@ export class AutoPlay {
       default:
         if (now >= this.nextTravel) { this.nextTravel = now + TRAVEL_GAP_MS; this.host.train(false, !!opts.autoReturnTraining); }
     }
+  }
+
+  /** Chạy một bước tiếp tế trong thành (thuốc + bán đồ), trả true nếu còn đang tiếp tế. */
+  private townResupplyStep(now: number, opts: Settings): boolean {
+    if (this.townStep >= 3) return false;
+    if (now < this.townNext) return true;
+    this.townNext = now + TOWN_STEP_MS;
+    const canSell = opts.autoJunk || opts.autoSellBlue || opts.autoSellAllBlue;
+    switch (this.townStep++) {
+      case 0: if (opts.autoBuyPotion) this.buyPotions('hp'); return true;
+      case 1: if (opts.autoBuyPotion) this.buyPotions('mp'); return true;
+      case 2: if (canSell) this.sellJunk(opts); return true;
+      default: return false;
+    }
+  }
+
+  /**
+   * Tự động làm nhiệm vụ Dã Tẩu:
+   * - Cần nhận mới hoặc đã hoàn thành tiến độ → về thành, đi tới sát NPC Dã Tẩu để nhận / trả.
+   * - Đang làm nhiệm vụ → tiếp tế trong thành (nếu đang ở thành) rồi dịch chuyển tới map nhiệm vụ (hoặc bãi luyện).
+   */
+  private handleDaTau(now: number, self: AutoActor, opts: Settings): { handled: boolean; activeQuest: boolean } {
+    if (!opts.autoDaTau || !this.host.activityAction) return { handled: false, activeQuest: false };
+    if (self.state.level < DATAU_MIN_LEVEL) return { handled: false, activeQuest: false };
+    const curMapId = this.host.mapId?.() ?? 0;
+    if (curMapId && (isPldBoatMap(curMapId) || isTkBattleMap(curMapId))) return { handled: false, activeQuest: false };
+
+    const dt = this.host.daTauState?.() ?? null;
+    if (!dt) {
+      if (now - this.lastDaTauSync >= 3000) {
+        this.lastDaTauSync = now;
+        this.host.activityAction({ op: 'sync' });
+      }
+      return { handled: true, activeQuest: false };
+    }
+    if (!dt.active && dt.completedToday >= DATAU_MAX_PER_DAY) {
+      if (!this.daTauCapNotified) {
+        this.daTauCapNotified = true;
+        this.host.notice(`Đã hoàn thành tối đa ${DATAU_MAX_PER_DAY} nhiệm vụ Dã Tẩu hôm nay.`);
+      }
+      return { handled: false, activeQuest: false };
+    }
+    this.daTauCapNotified = false;
+
+    const q = dt.active;
+    const prog = q ? getDaTauProgress(q, this.host.money()) : null;
+    const needsNpc = !q || Boolean(prog?.completed);
+
+    if (needsNpc) {
+      const npc = this.host.daTauNpc?.() ?? null;
+      if (!this.host.safe() || !npc) {
+        if (now >= this.nextTravel) {
+          this.nextTravel = now + TRAVEL_GAP_MS;
+          this.host.goTown();
+        }
+        return { handled: true, activeQuest: false };
+      }
+      const dist = isoDistance(self.x, self.y, npc.x, npc.y);
+      if (dist > DATAU_NPC_RANGE - 30) {
+        if (dist > AUTO_MOUNT_TRAVEL_DIST) this.ensureMount(now, self, true);
+        if (now - this.lastDaTauMove >= 800) {
+          this.lastDaTauMove = now;
+          this.host.move(npc.x, npc.y);
+        }
+        return { handled: true, activeQuest: false };
+      }
+      if (now - this.lastDaTauAction >= 1200) {
+        this.lastDaTauAction = now;
+        if (!q) {
+          this.host.activityAction({ op: 'datauAccept' });
+        } else {
+          this.host.activityAction({ op: 'datauComplete', rewardChoice: opts.autoDaTauReward ?? 'exp' });
+        }
+      }
+      return { handled: true, activeQuest: false };
+    }
+
+    if (q.mapId) {
+      if (curMapId !== q.mapId) {
+        if (this.host.safe() && this.townResupplyStep(now, opts)) return { handled: true, activeQuest: true };
+        if (now >= this.nextTravel) {
+          this.nextTravel = now + TRAVEL_GAP_MS;
+          this.host.teleport?.(q.mapId);
+        }
+        return { handled: true, activeQuest: true };
+      }
+      return { handled: false, activeQuest: true };
+    }
+
+    if (this.host.safe()) {
+      if (this.townResupplyStep(now, opts)) return { handled: true, activeQuest: true };
+      if (now >= this.nextTravel) {
+        this.nextTravel = now + TRAVEL_GAP_MS;
+        this.host.train(false, !!opts.autoReturnTraining);
+      }
+      return { handled: true, activeQuest: true };
+    }
+    return { handled: false, activeQuest: true };
   }
 
   private potionCount(stat: PotionStat): number {

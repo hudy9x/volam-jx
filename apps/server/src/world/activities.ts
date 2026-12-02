@@ -2,6 +2,7 @@ import {
   DATAU_MAX_PER_DAY,
   DATAU_MILESTONES,
   DATAU_MIN_LEVEL,
+  DATAU_NPC_RANGE,
   DATAU_SHXT_CANCEL_COST,
   ITEMS,
   LUCKY_BET_MONEY,
@@ -9,18 +10,33 @@ import {
   LUCKY_SPIN_COOLDOWN_MS,
   MAPS,
   PHUQUY_CAMHAP_ID,
+  PLD_ARRIVING_SEC,
   PLD_BOARDING_SEC,
+  PLD_BOSS_9X_SKILLS,
+  PLD_BOSS_ATTACK_COOLDOWN,
+  PLD_BOSS_ATTACK_CYCLE_MS,
+  PLD_BOSS_BASE_DAMAGE,
+  PLD_BOSS_CONTROL_REDUCTION,
+  PLD_BOSS_COUNT,
   PLD_BOSS_EXP,
   PLD_BOSS_HP,
   PLD_BOSS_SPRITE,
   PLD_DOCK_MAP_ID,
-  PLD_MOB_COUNT,
+  PLD_ELEMENTS,
+  PLD_MAX_ALIVE_MOBS,
+  PLD_MOB_ATTACK_COOLDOWN,
+  PLD_MOB_ATTACK_CYCLE_MS,
+  PLD_MOB_BASE_DAMAGE,
+  PLD_MOB_CONTROL_REDUCTION,
   PLD_MOB_EXP,
   PLD_MOB_HP,
   PLD_MOB_SPRITE,
   PLD_NORTH_BANK_POS,
   PLD_SAILING_SEC,
   PLD_SCHEDULE,
+  PLD_WAVE_ADD_COUNT,
+  PLD_WAVE_INITIAL_COUNT,
+  PLD_WAVE_INTERVAL_MS,
   SATTHU_BOSSES,
   SATTHU_BOSS_HP,
   SATTHU_BOSS_LEVEL,
@@ -33,6 +49,7 @@ import {
   SATTHU_RESPAWN_MS,
   SHXT_PIECE_ID,
   TOWN_MAP_ID,
+  TOWN_NPCS,
   VUOTAI_DURATION_SEC,
   VUOTAI_ENTRY_FEE,
   VUOTAI_MAX_PER_DAY,
@@ -47,10 +64,14 @@ import {
   drawLuckyNumbers,
   formatDayKey,
   getLuckyReward,
+  getSkill,
   isPldBoatMap,
+  isoDistance,
+  maxLevelOf,
   nearestWalkable,
   normalizeCharacterActivities,
   normalizeLuckyPicks,
+  pldWaveScaling,
   rollDaTauQuest,
   vuotAiWaveSpec,
   type ActivityActionMsg,
@@ -69,6 +90,7 @@ import { Actor } from '../net/schema.js';
 import { BASIC_ATTACK, makeSim, type Sim } from './entity.js';
 import { addMoney, makeItem } from './inventory.js';
 import { gainExp } from './progress.js';
+import { dropLoot } from './systems/drops.js';
 import { refreshMonsterCombat } from './systems/effects.js';
 import type { World } from './World.js';
 
@@ -171,6 +193,8 @@ export class ActivityManager {
   private pldBossSpawned = new Set<number>();
   private pldBossAlive = false;
   private pldParticipants = new Set<string>();
+  private pldNextWaveAt = new Map<number, number>();
+  private pldElementCursor = 0;
 
   // Vượt Ải
   private vuotAiPhase: VuotAiPhase = 'closed';
@@ -332,8 +356,12 @@ export class ActivityManager {
       this.pldEndsAt = now + PLD_SAILING_SEC * 1000;
       this.pldBoatSpawned.clear();
       this.pldBossSpawned.clear();
+      this.pldNextWaveAt.clear();
       this.announceAll('Thuyền Phong Lăng Độ đã rời bến, quý hiệp khách xin ổn định chỗ ngồi!', 'default');
+      this.pushPldBoatPlayers(now);
     } else if (this.pldPhase === 'sailing' && now >= this.pldEndsAt) {
+      this.beginPldArrival(now);
+    } else if (this.pldPhase === 'arriving' && now >= this.pldEndsAt) {
       this.endPhongLangDo();
     }
     if (this.pldPhase !== 'closed') {
@@ -376,15 +404,29 @@ export class ActivityManager {
     // 2. Phong Lăng Độ trên các map thuyền
     if (availablePldBoatMapIds().includes(w.meta.id)) {
       if (this.pldPhase === 'sailing') {
+        const totalMs = PLD_SAILING_SEC * 1000;
+        const elapsed = totalMs - Math.max(0, this.pldEndsAt - now);
+        const progress = Math.max(0, Math.min(1, elapsed / totalMs));
         if (!this.pldBoatSpawned.has(w.meta.id)) {
           this.pldBoatSpawned.add(w.meta.id);
-          this.spawnPldWave(w);
+          this.spawnPldWave(w, PLD_WAVE_INITIAL_COUNT, progress);
+          this.pldNextWaveAt.set(w.meta.id, now + PLD_WAVE_INTERVAL_MS);
           this.pushPldBoatPlayers(now);
+        } else if (now >= (this.pldNextWaveAt.get(w.meta.id) ?? Infinity)) {
+          this.pldNextWaveAt.set(w.meta.id, now + PLD_WAVE_INTERVAL_MS);
+          let aliveMobs = 0;
+          for (const s of w.sims.values()) {
+            if (s.kind === 'monster' && s.activityTag?.kind === 'pld' && !s.activityTag.isBoss && !s.dead) aliveMobs++;
+          }
+          const toSpawn = Math.min(PLD_WAVE_ADD_COUNT, Math.max(0, PLD_MAX_ALIVE_MOBS - aliveMobs));
+          if (toSpawn > 0) {
+            this.spawnPldWave(w, toSpawn, progress);
+            this.pushPldBoatPlayers(now);
+          }
         }
-        const elapsed = PLD_SAILING_SEC * 1000 - Math.max(0, this.pldEndsAt - now);
-        if (!this.pldBossSpawned.has(w.meta.id) && elapsed >= (PLD_SAILING_SEC * 1000) / 3) {
+        if (!this.pldBossSpawned.has(w.meta.id) && elapsed >= totalMs / 2) {
           this.pldBossSpawned.add(w.meta.id);
-          this.spawnPldBoss(w);
+          this.spawnPldBosses(w);
           this.pushPldBoatPlayers(now);
         }
       } else if (this.pldPhase === 'closed') {
@@ -419,19 +461,29 @@ export class ActivityManager {
         this.handleSatThuKill(w, tag.bossId, killer);
       } else if (tag.kind === 'pld') {
         if (tag.isBoss) {
-          this.pldBossAlive = false;
+          let aliveBosses = 0;
+          for (const s of w.sims.values()) {
+            if (s !== target && s.kind === 'monster' && s.activityTag?.kind === 'pld' && s.activityTag.isBoss && !s.dead) {
+              aliveBosses++;
+            }
+          }
+          this.pldBossAlive = aliveBosses > 0;
           if (killer?.kind === 'player') {
             const act = this.getCharActivities(killer, w.now);
             act.phongLangDo.bossKills++;
             this.saveCharActivities(killer, act);
-            gainExp(w, killer, PLD_BOSS_EXP);
+            gainExp(w, killer, target.def?.expOverride ?? PLD_BOSS_EXP);
             giveBagItem(killer, SHXT_PIECE_ID, 5);
             w.hooks.inventory(killer);
-            w.hooks.notify(killer, `Hạ Thủy Tặc Đầu Lĩnh! Nhận ${PLD_BOSS_EXP.toLocaleString('vi-VN')} EXP & 5 Mảnh SHXT.`, 'victory');
-            w.hooks.announce(`${killer.a.name} đã tiêu diệt Thủy Tặc Đầu Lĩnh trên Phong Lăng Độ!`, 'victory');
+            w.hooks.notify(killer, `Hạ ${target.a.name}! Nhận ${(target.def?.expOverride ?? PLD_BOSS_EXP).toLocaleString('vi-VN')} EXP & 5 Mảnh SHXT.`, 'victory');
+            w.hooks.announce(`${killer.a.name} đã tiêu diệt ${target.a.name} trên Phong Lăng Độ!`, 'victory');
           }
-        } else if (killer?.kind === 'player') {
-          gainExp(w, killer, PLD_MOB_EXP);
+          dropLoot(w, target, killer);
+        } else {
+          if (killer?.kind === 'player') {
+            gainExp(w, killer, target.def?.expOverride ?? PLD_MOB_EXP);
+          }
+          dropLoot(w, target, killer);
         }
         this.pushPldBoatPlayers(w.now);
       } else if (tag.kind === 'vuotai') {
@@ -497,13 +549,7 @@ export class ActivityManager {
         return this.satthuAccept(w, sim, msg.bossId, now);
       case 'satthuTeleport':
         if (isPldBoatMap(w.meta.id)) {
-          w.hooks.notify(
-            sim,
-            this.pldPhase === 'sailing'
-              ? 'Thuyền đang vượt sông, không thể rời thuyền hay chuyển bản đồ!'
-              : 'Đang ở trên thuyền Phong Lăng Độ. Chỉ có thể chọn Xuống thuyền trong thời gian đếm ngược.',
-            'danger',
-          );
+          w.hooks.notify(sim, this.pldBoatBlockedReason(), 'danger');
           return { ok: false };
         }
         return this.satthuTeleport(w, sim, now);
@@ -523,13 +569,7 @@ export class ActivityManager {
         return this.luckySpin(w, sim, msg.numbers ?? [], now);
       case 'pldEnterDock': {
         if (isPldBoatMap(w.meta.id)) {
-          w.hooks.notify(
-            sim,
-            this.pldPhase === 'sailing'
-              ? 'Thuyền đang vượt sông, không thể rời thuyền hay chuyển bản đồ!'
-              : 'Đang ở trên thuyền Phong Lăng Độ. Chỉ có thể chọn Xuống thuyền trong thời gian đếm ngược.',
-            'danger',
-          );
+          w.hooks.notify(sim, this.pldBoatBlockedReason(), 'danger');
           return { ok: false };
         }
         const dock = MAPS[PLD_DOCK_MAP_ID];
@@ -540,13 +580,7 @@ export class ActivityManager {
       }
       case 'pldBoard':
         if (isPldBoatMap(w.meta.id)) {
-          w.hooks.notify(
-            sim,
-            this.pldPhase === 'sailing'
-              ? 'Thuyền đang vượt sông, không thể rời thuyền hay chuyển bản đồ!'
-              : 'Đang ở trên thuyền Phong Lăng Độ. Chỉ có thể chọn Xuống thuyền trong thời gian đếm ngược.',
-            'danger',
-          );
+          w.hooks.notify(sim, this.pldBoatBlockedReason(), 'danger');
           return { ok: false };
         }
         return this.pldBoard(w, sim, msg.boatIndex ?? 0, now);
@@ -555,7 +589,7 @@ export class ActivityManager {
           w.hooks.notify(sim, 'Bạn hiện không ở trên thuyền Phong Lăng Độ.', 'danger');
           return { ok: false };
         }
-        if (this.pldPhase === 'sailing') {
+        if (this.isPldLockedOnBoat()) {
           w.hooks.notify(sim, 'Thuyền đang vượt sông, không thể xuống thuyền lúc này! Hãy đợi hết chuyến.', 'danger');
           return { ok: false };
         }
@@ -580,18 +614,13 @@ export class ActivityManager {
         this.pldEndsAt = now + PLD_SAILING_SEC * 1000;
         this.pldBoatSpawned.clear();
         this.pldBossSpawned.clear();
+        this.pldNextWaveAt.clear();
         this.announceAll('Thuyền Phong Lăng Độ đã rời bến, quý hiệp khách xin ổn định chỗ ngồi!', 'default');
         this.pushPldBoatPlayers(now);
         return { ok: true };
       case 'vuotAiEnter':
         if (isPldBoatMap(w.meta.id)) {
-          w.hooks.notify(
-            sim,
-            this.pldPhase === 'sailing'
-              ? 'Thuyền đang vượt sông, không thể rời thuyền hay chuyển bản đồ!'
-              : 'Đang ở trên thuyền Phong Lăng Độ. Chỉ có thể chọn Xuống thuyền trong thời gian đếm ngược.',
-            'danger',
-          );
+          w.hooks.notify(sim, this.pldBoatBlockedReason(), 'danger');
           return { ok: false };
         }
         return this.vuotAiEnter(w, sim, now);
@@ -747,7 +776,23 @@ export class ActivityManager {
 
   // ==================== 2. NHIỆM VỤ DÃ TẨU ====================
 
+  private requireNearDaTauNpc(w: World, sim: Sim): boolean {
+    const npc = w.meta.safe ? TOWN_NPCS[w.meta.id]?.find(n => n.action === 'datau') : undefined;
+    if (!npc) {
+      w.hooks.notify(sim, 'Hãy về thành (ví dụ Biện Kinh) và đứng gần Bạch Bào Tẩu (Dã Tẩu) để nhận hoặc trả nhiệm vụ.', 'danger');
+      return false;
+    }
+    const [nx, ny] = nearestWalkable(w.grid, w.meta.raw.entry.x + npc.dx, w.meta.raw.entry.y + npc.dy);
+    const dist = isoDistance(sim.a.x, sim.a.y, nx, ny);
+    if (!Number.isFinite(dist) || dist > DATAU_NPC_RANGE) {
+      w.hooks.notify(sim, 'Hãy đến gần Bạch Bào Tẩu (Dã Tẩu) trong thành để nhận hoặc trả nhiệm vụ.', 'danger');
+      return false;
+    }
+    return true;
+  }
+
   private datauAccept(w: World, sim: Sim, now: number): { ok: boolean } {
+    if (!this.requireNearDaTauNpc(w, sim)) return { ok: false };
     const lv = sim.progress?.prog.level ?? 1;
     if (lv < DATAU_MIN_LEVEL) {
       w.hooks.notify(sim, `Cần đạt cấp ${DATAU_MIN_LEVEL} trở lên để nhận nhiệm vụ Dã Tẩu.`, 'danger');
@@ -771,6 +816,7 @@ export class ActivityManager {
   }
 
   private datauComplete(w: World, sim: Sim, rewardChoice: 'exp' | 'money' | 'item' | 'random', now: number): { ok: boolean; invChanged?: boolean } {
+    if (!this.requireNearDaTauNpc(w, sim)) return { ok: false };
     const act = this.getCharActivities(sim, now);
     const q = act.daTau.active;
     if (!q) {
@@ -944,9 +990,34 @@ export class ActivityManager {
     this.pldEndsAt = now + PLD_BOARDING_SEC * 1000;
     this.pldBoatSpawned.clear();
     this.pldBossSpawned.clear();
+    this.pldNextWaveAt.clear();
     this.pldBossAlive = false;
     this.pldParticipants.clear();
     this.announceAll('Bến Phong Lăng Độ đã mở! Các hiệp sĩ hãy tới gặp Thuyền Phu (map 336) để lên thuyền.', 'victory');
+    this.pushPldBoatPlayers(now);
+  }
+
+  private isPldLockedOnBoat(): boolean {
+    return this.pldPhase === 'sailing' || this.pldPhase === 'arriving';
+  }
+
+  private pldBoatBlockedReason(): string {
+    return this.isPldLockedOnBoat()
+      ? 'Thuyền đang vượt sông, không thể rời thuyền hay chuyển bản đồ!'
+      : 'Đang ở trên thuyền Phong Lăng Độ. Chỉ có thể chọn Xuống thuyền trong thời gian đếm ngược.';
+  }
+
+  private beginPldArrival(now: number): void {
+    this.pldPhase = 'arriving';
+    this.pldEndsAt = now + PLD_ARRIVING_SEC * 1000;
+    this.pldBossAlive = false;
+    const boatIds = availablePldBoatMapIds();
+    for (const w of this.worldsProvider()) {
+      if (boatIds.includes(w.meta.id)) {
+        this.clearPldMonsters(w);
+      }
+    }
+    this.announceAll('Hết thời gian vượt sông! Toàn bộ Thủy Tặc đã rút lui, thuyền sẽ cập bến bờ Bắc sau 5 giây.', 'victory');
     this.pushPldBoatPlayers(now);
   }
 
@@ -980,9 +1051,24 @@ export class ActivityManager {
     return { ok: true };
   }
 
-  private spawnPldWave(w: World): void {
-    const def = makeActivityMonsterDef(724, 'Thủy Tặc', PLD_MOB_SPRITE, 'thuy', 100, PLD_MOB_HP, PLD_MOB_EXP, [220, 340], 0);
-    for (let i = 0; i < PLD_MOB_COUNT; i++) {
+  private spawnPldWave(w: World, count: number, progress: number): void {
+    const scale = pldWaveScaling(progress);
+    const hp = Math.round(PLD_MOB_HP * scale.hpMul);
+    const dmg: [number, number] = [Math.round(PLD_MOB_BASE_DAMAGE[0] * scale.dmgMul), Math.round(PLD_MOB_BASE_DAMAGE[1] * scale.dmgMul)];
+    const exp = Math.round(PLD_MOB_EXP * scale.expMul);
+    for (let i = 0; i < count; i++) {
+      const element = PLD_ELEMENTS[this.pldElementCursor++ % PLD_ELEMENTS.length];
+      const def: MonsterDef = {
+        ...makeActivityMonsterDef(724, 'Thủy Tặc', PLD_MOB_SPRITE, element, 100, hp, exp, dmg, 0),
+        attackCooldown: PLD_MOB_ATTACK_COOLDOWN,
+        attackCycleMs: PLD_MOB_ATTACK_CYCLE_MS,
+        hitRecover: PLD_MOB_CONTROL_REDUCTION.hurt,
+        controlReduction: {
+          cold: PLD_MOB_CONTROL_REDUCTION.cold,
+          stun: PLD_MOB_CONTROL_REDUCTION.stun,
+          poison: PLD_MOB_CONTROL_REDUCTION.poison,
+        },
+      };
       const rx = 0.2 + Math.random() * 0.6;
       const ry = 0.25 + Math.random() * 0.5;
       const [x, y] = nearestWalkable(w.grid, w.meta.raw.size.width * rx, w.meta.raw.size.height * ry);
@@ -1008,30 +1094,63 @@ export class ActivityManager {
     }
   }
 
-  private spawnPldBoss(w: World): void {
-    const def = makeActivityMonsterDef(725, 'Thủy Tặc Đầu Lĩnh', PLD_BOSS_SPRITE, 'thuy', 100, PLD_BOSS_HP, PLD_BOSS_EXP, [450, 680], 2);
-    const [x, y] = nearestWalkable(w.grid, w.meta.raw.size.width * 0.5, w.meta.raw.size.height * 0.5);
-    const id = `pld_boss_${w.nextMonsterId++}`;
-    const a = new Actor();
-    Object.assign(a, {
-      kind: 'monster', name: def.name, sprite: def.sprite, faction: '', series: def.element, level: def.level,
-      x: Math.round(x), y: Math.round(y), dir: 1, anim: 'idle', animSeq: 0, jumpMs: 0, moveScale: 1,
-      hp: def.hp, maxHp: def.hp, mp: 0, maxMp: 0, pk: 0, camp: '', team: '', boss: 2, scale: 1.18, protectedUntil: 0, mantle: -1,
-    });
-    const sim = makeSim(id, 'monster', a, def.element, def.speed);
-    sim.hp = def.hp;
-    sim.def = def;
-    sim.skills = new Map([[BASIC_ATTACK, 1]]);
-    sim.baseDamage = def.damage;
-    sim.home = { x, y };
-    sim.target = null;
-    sim.nextAttack = 0;
-    sim.wanderAt = w.now + 2000;
-    sim.activityTag = { kind: 'pld', isBoss: true, boatMapId: w.meta.id };
-    refreshMonsterCombat(sim);
-    w.add(sim);
+  private spawnPldBosses(w: World): void {
+    const offsets: [number, number][] = [
+      [0.38, 0.42],
+      [0.62, 0.42],
+      [0.38, 0.58],
+      [0.62, 0.58],
+    ];
+    for (let i = 0; i < PLD_BOSS_COUNT; i++) {
+      const element = PLD_ELEMENTS[(this.pldElementCursor + i) % PLD_ELEMENTS.length];
+      const def: MonsterDef = {
+        ...makeActivityMonsterDef(725, 'Thủy Tặc Đầu Lĩnh', PLD_BOSS_SPRITE, element, 100, PLD_BOSS_HP, PLD_BOSS_EXP, [PLD_BOSS_BASE_DAMAGE[0], PLD_BOSS_BASE_DAMAGE[1]], 1),
+        vision: 520,
+        leash: 900,
+        attackCooldown: PLD_BOSS_ATTACK_COOLDOWN,
+        attackCycleMs: PLD_BOSS_ATTACK_CYCLE_MS,
+        hitRecover: PLD_BOSS_CONTROL_REDUCTION.hurt,
+        controlReduction: {
+          cold: PLD_BOSS_CONTROL_REDUCTION.cold,
+          stun: PLD_BOSS_CONTROL_REDUCTION.stun,
+          poison: PLD_BOSS_CONTROL_REDUCTION.poison,
+        },
+      };
+      const [rx, ry] = offsets[i % offsets.length];
+      const [x, y] = nearestWalkable(w.grid, w.meta.raw.size.width * rx, w.meta.raw.size.height * ry);
+      const id = `pld_boss_${w.nextMonsterId++}`;
+      const a = new Actor();
+      Object.assign(a, {
+        kind: 'monster', name: def.name, sprite: def.sprite, faction: '', series: def.element, level: def.level,
+        x: Math.round(x), y: Math.round(y), dir: 1, anim: 'idle', animSeq: 0, jumpMs: 0, moveScale: 1,
+        hp: def.hp, maxHp: def.hp, mp: 0, maxMp: 0, pk: 0, camp: '', team: '', boss: 1, scale: 1.15, protectedUntil: 0, mantle: -1,
+      });
+      const sim = makeSim(id, 'monster', a, def.element, def.speed);
+      sim.hp = def.hp;
+      sim.def = def;
+      const skills = new Map<number, number>([[BASIC_ATTACK, 1]]);
+      for (const sid of PLD_BOSS_9X_SKILLS[element]) {
+        const sk = getSkill(sid);
+        if (sk) skills.set(sid, Math.min(15, maxLevelOf(sk)));
+      }
+      sim.skills = skills;
+      sim.baseDamage = def.damage;
+      sim.home = { x, y };
+      sim.target = null;
+      sim.nextAttack = 0;
+      sim.wanderAt = w.now + 2000;
+      sim.activityTag = { kind: 'pld', isBoss: true, boatMapId: w.meta.id };
+      refreshMonsterCombat(sim);
+      w.add(sim);
+    }
     this.pldBossAlive = true;
-    w.hooks.announce('Thủy Tặc Đầu Lĩnh đã xuất hiện trên thuyền Phong Lăng Độ!', 'danger');
+    w.hooks.announce(`${PLD_BOSS_COUNT} Boss Xanh Thủy Tặc Đầu Lĩnh đã xuất hiện trên thuyền Phong Lăng Độ!`, 'danger');
+  }
+
+  private clearPldMonsters(w: World): void {
+    for (const sim of [...w.sims.values()]) {
+      if (sim.activityTag?.kind === 'pld') w.removeSim(sim.id);
+    }
   }
 
   private evacuatePldBoat(w: World, toNorthBank = false): void {

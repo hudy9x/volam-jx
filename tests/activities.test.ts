@@ -5,17 +5,39 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { MapSchema } from '@colyseus/schema';
 import {
+  AutoPlay,
   BAG_SIZE,
+  DATAU_NPC_RANGE,
   DATAU_SHXT_CANCEL_COST,
+  DEFAULT_AUTO,
   ITEMS,
   LUCKY_BET_MONEY,
   LUCKY_SPIN_COOLDOWN_MS,
+  MACBAC_MAP_ID,
   MAPS,
   PHUQUY_CAMHAP_ID,
+  PLD_ARRIVING_SEC,
   PLD_BOARDING_SEC,
+  PLD_BOSS_9X_SKILLS,
+  PLD_BOSS_ATTACK_COOLDOWN,
+  PLD_BOSS_ATTACK_CYCLE_MS,
+  PLD_BOSS_BASE_DAMAGE,
+  PLD_BOSS_CONTROL_REDUCTION,
+  PLD_BOSS_COUNT,
+  PLD_BOSS_HP,
   PLD_DOCK_MAP_ID,
+  PLD_ELEMENTS,
+  PLD_MAX_ALIVE_MOBS,
+  PLD_MOB_ATTACK_COOLDOWN,
+  PLD_MOB_ATTACK_CYCLE_MS,
+  PLD_MOB_BASE_DAMAGE,
+  PLD_MOB_CONTROL_REDUCTION,
   PLD_NORTH_BANK_POS,
   PLD_SAILING_SEC,
+  PLD_WAVE_ADD_COUNT,
+  PLD_WAVE_INITIAL_COUNT,
+  PLD_WAVE_INTERVAL_MS,
+  attrOf,
   SATTHU_BOSSES,
   SATTHU_EXP,
   SATTHU_GIAN_ID,
@@ -32,13 +54,20 @@ import {
   createItem,
   drawLuckyNumbers,
   formatDayKey,
+  getDaTauNpcRawPos,
   getDaTauProgress,
   getDaTauQuestKindLabel,
   getDaTauViewState,
   getLuckyReward,
+  getSpecialMapBonus,
+  nearestWalkable,
+  normalizeAuto,
   normalizeCharacterActivities,
+  pldWaveScaling,
+  trainingMaps,
   normalizeLuckyPicks,
   registerNav,
+  type AutoHost,
 } from '@vltk/shared';
 
 const tmpDir = mkdtempSync(join(tmpdir(), 'vltk-activities-'));
@@ -56,10 +85,17 @@ let ActivityManager: typeof import('../apps/server/src/world/activities.ts').Act
 
 test.before(async () => {
   const sharedEsm = await import('@vltk/shared');
-  for (const mapId of [37, 321, 336, 337, 464]) {
+  for (const mapId of [37, 321, 336, 337, 341, 464]) {
     const raw = JSON.parse(readFileSync(join(process.cwd(), 'apps/client/public/assets/maps', String(mapId), 'nav.json'), 'utf8'));
     sharedEsm.registerNav(mapId, raw.navigation);
   }
+  sharedEsm.setSpawnLoader(mapId => {
+    try {
+      return JSON.parse(readFileSync(join(process.cwd(), 'packages/shared/spawns', `${mapId}.json`), 'utf8'));
+    } catch {
+      return null;
+    }
+  });
   ({ db } = await import('../apps/server/src/account/db.ts'));
   ({ World } = await import('../apps/server/src/world/World.ts'));
   ({ Actor } = await import('../apps/server/src/net/schema.ts'));
@@ -102,6 +138,8 @@ function createTestPlayer(w: InstanceType<typeof World>, charId: string, level: 
   a.kind = 'player';
   a.name = `Player_${charId}`;
   a.level = level;
+  a.x = w.meta.raw.entry.x;
+  a.y = w.meta.raw.entry.y;
   const sim = makeSim(`sim_${charId}`, 'player', a, 'kim', 120);
   sim.charId = charId;
   sim.bag = Array(BAG_SIZE).fill(null);
@@ -113,6 +151,14 @@ function createTestPlayer(w: InstanceType<typeof World>, charId: string, level: 
   };
   w.add(sim);
   return sim;
+}
+
+function placeNearDaTauNpc(w: InstanceType<typeof World>, sim: ReturnType<typeof createTestPlayer>): void {
+  const npc = getDaTauNpcRawPos(w.meta.id);
+  assert.ok(npc, `Map ${w.meta.id} phải có NPC Dã Tẩu`);
+  const [nx, ny] = nearestWalkable(w.grid, npc.x, npc.y);
+  sim.a.x = nx;
+  sim.a.y = ny;
 }
 
 test.after(() => {
@@ -160,6 +206,7 @@ test('2. Nhiệm vụ Dã Tẩu: nhận NV, đánh quái tăng tiến độ, tr�
   const { w } = createTestWorld(TOWN_MAP_ID);
   mgr.setWorldProvider(() => [w]);
   const p = createTestPlayer(w, 'dt_1', 60, 1_000_000);
+  placeNearDaTauNpc(w, p);
 
   assert.equal(mgr.handleAction(w, p, { op: 'datauAccept' }).ok, true);
   let snap = mgr.snapshotFor(p);
@@ -282,10 +329,10 @@ test('3. Con Số May Mắn: chọn 3 số (0–9), quay ngay, 3 bậc quà tăn
   assert.equal(savedLucky.lastSpin?.results.length, 3);
 });
 
-test('4. Phong Lăng Độ: mở bến (2p), vượt sông (5p), khóa rời thuyền/chuyển map, spawn Thủy Tặc/Boss & cập bến bờ Bắc', async () => {
+test('4. Phong Lăng Độ: mở bến (30s), vượt sông (5p), quái 5 hệ đều 20% mạnh dần, 4 Boss Xanh 9x & cập bến bờ Bắc', async () => {
   const { useItem } = await import('../apps/server/src/world/inventory.js');
   const { canStandAt, getGrid } = await import('@vltk/shared');
-  assert.equal(PLD_BOARDING_SEC, 120);
+  assert.equal(PLD_BOARDING_SEC, 30);
   assert.equal(PLD_SAILING_SEC, 300);
   assert.equal(canStandAt(getGrid(PLD_DOCK_MAP_ID), PLD_NORTH_BANK_POS.x, PLD_NORTH_BANK_POS.y), true);
 
@@ -302,7 +349,7 @@ test('4. Phong Lăng Độ: mở bến (2p), vượt sông (5p), khóa rời thu
   const t0 = Date.now();
   mgr.startPhongLangDo(t0);
   assert.equal(mgr.snapshotFor(p, t0).pld.phase, 'boarding');
-  assert.equal(mgr.snapshotFor(p, t0).pld.remainSec, 120);
+  assert.equal(mgr.snapshotFor(p, t0).pld.remainSec, 30);
 
   assert.equal(mgr.handleAction(dock.w, p, { op: 'pldBoard', boatIndex: 0 }).ok, true);
   assert.equal(dock.transfers[0]?.mapId, boats[0]);
@@ -336,23 +383,76 @@ test('4. Phong Lăng Độ: mở bến (2p), vượt sông (5p), khóa rời thu
   useItem(boat.w, pBoat, 0);
   assert.equal(boat.transfers.length, 0, 'Thổ Địa Phù không được chuyển map khi đang vượt sông');
 
-  mgr.tickWorld(boat.w, t0 + 2000);
-  const mobs = [...boat.w.sims.values()].filter(s => s.activityTag?.kind === 'pld' && !s.activityTag.isBoss);
-  assert.ok(mobs.length > 0, 'Phải spawn Thủy Tặc trên thuyền');
-  assert.equal(mgr.snapshotFor(pBoat, t0 + 2000).pld.aliveMobs, mobs.length);
-  assert.equal(mgr.snapshotFor(pBoat, t0 + 2000).pld.bossSpawned, false);
+  const wave1At = Date.now() + 1000;
+  mgr.tickWorld(boat.w, wave1At);
+  const mobs1 = [...boat.w.sims.values()].filter(s => s.activityTag?.kind === 'pld' && !s.activityTag.isBoss);
+  assert.equal(mobs1.length, PLD_WAVE_INITIAL_COUNT, 'Phải spawn Thủy Tặc đợt đầu gấp đôi (32 con)');
+  assert.equal(PLD_MAX_ALIVE_MOBS, 72);
+  const firstHp = mobs1[0].a.maxHp;
+  assert.equal(mobs1[0].def?.attackCooldown, PLD_MOB_ATTACK_COOLDOWN);
+  assert.equal(mobs1[0].def?.attackCycleMs, PLD_MOB_ATTACK_CYCLE_MS);
+  assert.ok(mobs1[0].baseDamage[0] >= PLD_MOB_BASE_DAMAGE[0]);
+  assert.equal(mobs1[0].def?.hitRecover, PLD_MOB_CONTROL_REDUCTION.hurt);
+  assert.equal(attrOf(mobs1[0].combat!.bag, 'freezetimereduce_p'), PLD_MOB_CONTROL_REDUCTION.cold);
+  assert.equal(attrOf(mobs1[0].combat!.bag, 'stuntimereduce_p'), PLD_MOB_CONTROL_REDUCTION.stun);
+  assert.equal(attrOf(mobs1[0].combat!.bag, 'poisontimereduce_p'), PLD_MOB_CONTROL_REDUCTION.poison);
 
-  const bossAt = Date.now() + (PLD_SAILING_SEC * 1000) / 3 + 1000;
+  // Đợt tiếp theo sau PLD_WAVE_INTERVAL_MS -> quái mạnh dần & tổng 5 hệ đều 20%
+  const wave2At = wave1At + PLD_WAVE_INTERVAL_MS + 1000;
+  mgr.tickWorld(boat.w, wave2At);
+  const mobs2 = [...boat.w.sims.values()].filter(s => s.activityTag?.kind === 'pld' && !s.activityTag.isBoss);
+  assert.equal(mobs2.length, PLD_WAVE_INITIAL_COUNT + PLD_WAVE_ADD_COUNT, 'Phải tiếp tục spawn thêm Thủy Tặc (52 con)');
+  const newerMob = mobs2[mobs2.length - 1];
+  assert.ok(newerMob.a.maxHp > firstHp, 'Quái spawn sau phải có HP lớn hơn đợt đầu');
+
+  // Kiểm tra pldWaveScaling tăng đều từ 1x -> 2.5x HP
+  assert.equal(pldWaveScaling(0).hpMul, 1);
+  assert.equal(pldWaveScaling(1).hpMul, 2.5);
+
+  // Tỉ lệ 5 hệ đều 20%/hệ
+  const counts: Record<string, number> = { kim: 0, moc: 0, thuy: 0, hoa: 0, tho: 0 };
+  for (const m of mobs2) counts[m.a.series] = (counts[m.a.series] ?? 0) + 1;
+  for (const el of PLD_ELEMENTS) {
+    assert.ok(counts[el] >= Math.floor(mobs2.length / 5) && counts[el] <= Math.ceil(mobs2.length / 5), `Hệ ${el} phải phân bổ đều 20%`);
+  }
+  assert.equal(mgr.snapshotFor(pBoat, wave2At).pld.bossSpawned, false);
+
+  // Sau 1/2 thời gian (150s) -> spawn 4 Boss Xanh có chiêu 9x, tốc đánh ×2, sát thương ×4, giảm khống chế -60%
+  const bossAt = Date.now() + (PLD_SAILING_SEC * 1000) / 2 + 1000;
   mgr.tickWorld(boat.w, bossAt);
-  const boss = [...boat.w.sims.values()].find(s => s.activityTag?.kind === 'pld' && s.activityTag.isBoss);
-  assert.ok(boss, 'Phải spawn Boss Thủy Tặc Đầu Lĩnh');
+  const bosses = [...boat.w.sims.values()].filter(s => s.activityTag?.kind === 'pld' && s.activityTag.isBoss);
+  assert.equal(bosses.length, PLD_BOSS_COUNT, 'Phải spawn đúng 4 Boss Xanh Thủy Tặc Đầu Lĩnh');
+  for (const b of bosses) {
+    assert.equal(b.a.boss, 1, 'Boss Phong Lăng Độ phải là Boss Xanh (1), không phải Hoàng Kim');
+    assert.ok(b.a.maxHp >= PLD_BOSS_HP, 'Boss Xanh phải có lượng máu lớn');
+    assert.equal(b.def?.attackCooldown, PLD_BOSS_ATTACK_COOLDOWN);
+    assert.equal(b.def?.attackCycleMs, PLD_BOSS_ATTACK_CYCLE_MS);
+    assert.deepEqual(b.baseDamage, [...PLD_BOSS_BASE_DAMAGE]);
+    assert.equal(b.def?.hitRecover, PLD_BOSS_CONTROL_REDUCTION.hurt);
+    assert.equal(attrOf(b.combat!.bag, 'freezetimereduce_p'), PLD_BOSS_CONTROL_REDUCTION.cold);
+    assert.equal(attrOf(b.combat!.bag, 'stuntimereduce_p'), PLD_BOSS_CONTROL_REDUCTION.stun);
+    assert.equal(attrOf(b.combat!.bag, 'poisontimereduce_p'), PLD_BOSS_CONTROL_REDUCTION.poison);
+    const has9x = PLD_BOSS_9X_SKILLS[b.a.series as keyof typeof PLD_BOSS_9X_SKILLS].some(sid => b.skills.has(sid));
+    assert.equal(has9x, true, `Boss hệ ${b.a.series} phải có chiêu 9x`);
+  }
   assert.equal(mgr.snapshotFor(pBoat, bossAt).pld.bossSpawned, true);
   assert.equal(mgr.snapshotFor(pBoat, bossAt).pld.bossAlive, true);
 
-  // Hết giờ sailing -> tự đưa người chơi sang bờ Bắc map 336
+  // Hết giờ sailing -> toàn bộ quái biến mất ngay, pha chuyển sang arriving (5s) và chưa chuyển người chơi
+  boat.transfers.length = 0;
   const endAt = Date.now() + PLD_SAILING_SEC * 1000 + 1000;
   mgr.tick(endAt);
-  assert.equal(mgr.snapshotFor(pBoat, endAt).pld.phase, 'closed');
+  const arrivingSnap = mgr.snapshotFor(pBoat, endAt);
+  assert.equal(arrivingSnap.pld.phase, 'arriving');
+  assert.equal(arrivingSnap.pld.remainSec, PLD_ARRIVING_SEC);
+  assert.equal([...boat.w.sims.values()].filter(s => s.activityTag?.kind === 'pld').length, 0, 'Toàn bộ quái & boss phải biến mất ngay khi hết giờ');
+  assert.equal(boat.transfers.length, 0, 'Chưa chuyển người chơi trước khi hết 5 giây chờ cập bến');
+  assert.equal(mgr.handleAction(boat.w, pBoat, { op: 'pldLeave' }).ok, false);
+
+  // Sau 5s arriving -> pha chuyển closed & tự đưa người chơi sang bờ Bắc map 336
+  const arriveAt = endAt + PLD_ARRIVING_SEC * 1000 + 100;
+  mgr.tick(arriveAt);
+  assert.equal(mgr.snapshotFor(pBoat, arriveAt).pld.phase, 'closed');
   assert.equal(
     boat.transfers.some(t => t.simId === pBoat.id && t.mapId === PLD_DOCK_MAP_ID && t.x === PLD_NORTH_BANK_POS.x && t.y === PLD_NORTH_BANK_POS.y),
     true,
@@ -360,7 +460,7 @@ test('4. Phong Lăng Độ: mở bến (2p), vượt sông (5p), khóa rời thu
 
   // Nếu đang ở pha closed (chưa bắt đầu/đã đóng) mà có người kẹt trên thuyền -> đẩy về bờ Nam (entry)
   boat.transfers.length = 0;
-  mgr.tickWorld(boat.w, endAt + 100);
+  mgr.tickWorld(boat.w, arriveAt + 100);
   assert.equal(
     boat.transfers.some(
       t => t.simId === pBoat.id && t.mapId === PLD_DOCK_MAP_ID && t.x === MAPS[PLD_DOCK_MAP_ID].raw.entry.x && t.y === MAPS[PLD_DOCK_MAP_ID].raw.entry.y,
@@ -371,7 +471,7 @@ test('4. Phong Lăng Độ: mở bến (2p), vượt sông (5p), khóa rời thu
   // Thoát game / rớt mạng khi đang trên thuyền -> reset về bờ Nam (không giữ trên thuyền, không sang bờ Bắc)
   const { resolveCharacterMap } = await import('../apps/server/src/mapRegistry.js');
   const { activities: singletonActivities } = await import('../apps/server/src/world/activities.js');
-  singletonActivities.startPhongLangDo(endAt + 200);
+  singletonActivities.startPhongLangDo(arriveAt + 200);
   assert.equal(singletonActivities.handleAction(dock.w, p, { op: 'pldBoard', boatIndex: 0 }).ok, true);
   assert.equal(singletonActivities.isOnActivePldBoat(p.charId!), true);
 
@@ -539,6 +639,7 @@ test('8. Dã Tẩu: UI view-state ẩn thưởng khi chưa hoàn thành, hiện 
 
   try {
     const p = createTestPlayer(w, 'dt_exp', 10, 100_000);
+    placeNearDaTauNpc(w, p);
     assert.equal(mgr.handleAction(w, p, { op: 'datauAccept' }).ok, true);
     const act = db.getCharacter('dt_exp')!.activities!;
     act.daTau.active = {
@@ -574,4 +675,210 @@ test('8. Dã Tẩu: UI view-state ẩn thưởng khi chưa hoàn thành, hiện 
   } finally {
     setExpGainHook(null);
   }
+});
+
+test('9. Dã Tẩu: bắt buộc nhận/trả gần NPC trong thành & AutoPlay chạy trọn chu trình Dã Tẩu dưới ngưỡng 30 gói/giây', () => {
+  // 9a. Server từ chối nhận/trả khi ở ngoài thành hoặc đứng xa NPC Dã Tẩu trong thành
+  const mgr = new ActivityManager();
+  const city = createTestWorld(37); // Biện Kinh: entry cách Bạch Bào Tẩu ~225 iso px (> DATAU_NPC_RANGE = 180)
+  const field = createTestWorld(321);
+  mgr.setWorldProvider(() => [city.w, field.w]);
+
+  const outside = createTestPlayer(field.w, 'dt_out', 60, 100_000);
+  assert.equal(mgr.handleAction(field.w, outside, { op: 'datauAccept' }).ok, false);
+
+  const farInTown = createTestPlayer(city.w, 'dt_far', 60, 100_000);
+  assert.equal(mgr.handleAction(city.w, farInTown, { op: 'datauAccept' }).ok, false);
+
+  placeNearDaTauNpc(city.w, farInTown);
+  assert.equal(mgr.handleAction(city.w, farInTown, { op: 'datauAccept' }).ok, true);
+
+  // Giả lập hoàn thành rồi đưa ra xa NPC -> không cho trả; lại gần -> cho trả
+  const actFar = db.getCharacter('dt_far')!.activities!;
+  actFar.daTau.active = {
+    id: 'dt-prox', kind: 'kill', title: 'Diệt quái', desc: 'Diệt 1 quái',
+    mapId: 321, target: 1, progress: 1, rewardExp: 5_000, rewardMoney: 2_000,
+  };
+  db.updateCharacter('dt_far', { activities: actFar });
+  farInTown.a.x = city.w.meta.raw.entry.x;
+  farInTown.a.y = city.w.meta.raw.entry.y;
+  assert.equal(mgr.handleAction(city.w, farInTown, { op: 'datauComplete', rewardChoice: 'exp' }).ok, false);
+
+  placeNearDaTauNpc(city.w, farInTown);
+  assert.equal(mgr.handleAction(city.w, farInTown, { op: 'datauComplete', rewardChoice: 'exp' }).ok, true);
+
+  // 9b. Chuẩn hóa cài đặt autoDaTau & autoDaTauReward
+  const norm = normalizeAuto({ autoDaTau: true, autoDaTauReward: 'item' });
+  assert.equal(norm.autoDaTau, true);
+  assert.equal(norm.autoDaTauReward, 'item');
+  const normBad = normalizeAuto({ autoDaTauReward: 'invalid' });
+  assert.equal(normBad.autoDaTau, false);
+  assert.equal(normBad.autoDaTauReward, 'exp');
+
+  // 9c. Vòng đời AutoPlay với autoDaTau=true
+  let curMapId = 21;
+  let pos = { x: 1000, y: 1000 };
+  const townMapId = 37; // Biện Kinh: entry cách NPC ~225 iso px nên phải chạy lại gần NPC
+  const townNpc = getDaTauNpcRawPos(townMapId)!;
+  let daTau: { active: import('@vltk/shared').DaTauQuest | null; completedToday: number; shxtPieces: number } = {
+    active: null,
+    completedToday: 0,
+    shxtPieces: 0,
+  };
+  const ops: string[] = [];
+
+  const host: AutoHost = {
+    learnedSkills: () => [1],
+    aura: () => {},
+    self: () => ({
+      id: 'me', x: pos.x, y: pos.y, isSelf: true,
+      state: { kind: 'player', level: 30, hp: 1000, maxHp: 1000, mp: 500, maxMp: 500, boss: false, sprite: '' },
+    }),
+    actors: () => [],
+    safe: () => curMapId === townMapId,
+    skillAt: s => (s === 'left' ? 1 : null),
+    usable: () => true,
+    ready: () => true,
+    cost: () => 0,
+    range: () => 80,
+    melee: () => true,
+    cast: () => ops.push('cast'),
+    move: (x, y) => { ops.push('move'); pos = { x, y }; },
+    bag: () => [],
+    money: () => 50_000,
+    use: () => ops.push('use'),
+    sell: () => ops.push('sell'),
+    buy: () => ops.push('buy'),
+    wearable: () => false,
+    drops: () => [],
+    pickup: () => ops.push('pickup'),
+    train: () => ops.push('train'),
+    goTown: () => { ops.push('goTown'); curMapId = townMapId; pos = { ...MAPS[townMapId].raw.entry }; },
+    respawn: () => ops.push('respawn'),
+    mapId: () => curMapId,
+    daTauState: () => daTau,
+    daTauNpc: () => (curMapId === townMapId ? { x: townNpc.x, y: townNpc.y } : null),
+    teleport: id => { ops.push(`teleport:${id}`); curMapId = id; pos = { ...MAPS[id].raw.entry }; },
+    activityAction: msg => {
+      ops.push(`act:${msg.op}:${msg.rewardChoice ?? ''}`);
+      if (msg.op === 'datauAccept') {
+        daTau = {
+          ...daTau,
+          active: {
+            id: 'auto-q1', kind: 'kill', title: 'Diệt quái', desc: 'Diệt 5 quái',
+            mapId: 21, target: 5, progress: 0, rewardExp: 10_000, rewardMoney: 5_000,
+          },
+        };
+      } else if (msg.op === 'datauComplete') {
+        daTau = { active: null, completedToday: daTau.completedToday + 1, shxtPieces: daTau.shxtPieces };
+      }
+    },
+    notice: () => {},
+    stop: () => {},
+  };
+
+  const auto = new AutoPlay(host);
+  const opts = { ...DEFAULT_AUTO, autoDaTau: true, autoDaTauReward: 'money' as const, autoBuyPotion: false, autoJunk: false };
+  auto.start();
+
+  // 1. Đang ở bãi (map 21), chưa có NV -> về thành
+  let t = 10_000;
+  auto.update(t, opts);
+  assert.equal(curMapId, townMapId);
+  assert.equal(ops.at(-1), 'goTown');
+
+  // 2. Ở điểm vào thành (cách NPC ~225 > DATAU_NPC_RANGE - 30) -> di chuyển lại gần NPC, chưa nhận NV
+  t += 1_000;
+  auto.update(t, opts);
+  assert.equal(ops.at(-1), 'move');
+  assert.equal(daTau.active, null);
+
+  // 3. Đã đứng sát NPC -> nhận NV
+  t += 1_500;
+  auto.update(t, opts);
+  assert.equal(ops.at(-1), 'act:datauAccept:');
+  assert.equal(daTau.active?.mapId, 21);
+
+  // 4. Có NV map 21 -> chạy tiếp tế (0 bước) rồi dịch chuyển tới map 21
+  t += 9_000; auto.update(t, opts); // step 0
+  t += 500; auto.update(t, opts);   // step 1
+  t += 500; auto.update(t, opts);   // step 2
+  t += 500; auto.update(t, opts);   // teleport:21
+  assert.equal(curMapId, 21);
+  assert.equal(ops.at(-1), 'teleport:21');
+
+  // 5. Hoàn thành tiến độ trên map 21 -> tự về thành
+  daTau = { ...daTau, active: { ...daTau.active!, progress: 5 } };
+  t += 9_000;
+  auto.update(t, opts);
+  assert.equal(curMapId, townMapId);
+  assert.equal(ops.at(-1), 'goTown');
+
+  // 6. Vào thành, chạy lại gần NPC -> trả NV với phần thưởng 'money'
+  t += 1_000;
+  auto.update(t, opts);
+  assert.equal(ops.at(-1), 'move');
+  t += 1_500;
+  auto.update(t, opts);
+  assert.equal(ops.at(-1), 'act:datauComplete:money');
+  assert.equal(daTau.active, null);
+  assert.equal(daTau.completedToday, 1);
+
+  // 7. Ngay tại NPC, tự nhận tiếp NV kế tiếp
+  t += 1_500;
+  auto.update(t, opts);
+  assert.equal(ops.at(-1), 'act:datauAccept:');
+  assert.ok(daTau.active);
+  assert.ok(ops.length < 30, `Tổng gói trong kịch bản (${ops.length}) phải nhỏ hơn ngưỡng 30 gói/giây`);
+  assert.ok(DATAU_NPC_RANGE > 0);
+});
+
+test('10. Chặn Auto tự quay lại Phong Lăng Độ (336) & Mạc Bắc Thảo Nguyên (341); tăng thưởng & sức mạnh quái 336/341', async () => {
+  const { rememberTrainingReturn, resolveSavedTrainingReturn } = await import('../apps/server/src/world/trainingReturn.js');
+  const { createSpawnSlots, updateSlots } = await import('../apps/server/src/world/systems/spawner.js');
+  const sharedEsm = await import('@vltk/shared');
+  const raw341 = JSON.parse(readFileSync(join(process.cwd(), 'apps/client/public/assets/maps/341/nav.json'), 'utf8'));
+  sharedEsm.registerNav(MACBAC_MAP_ID, raw341.navigation);
+
+  // 1. trainingMaps() phải loại bỏ 336, 337 và 341
+  const tMaps = trainingMaps(() => true);
+  assert.equal(tMaps.some(m => m.mapId === PLD_DOCK_MAP_ID), false);
+  assert.equal(tMaps.some(m => m.mapId === MACBAC_MAP_ID), false);
+  assert.equal(tMaps.some(m => m.mapId === 337), false);
+
+  // 2. rememberTrainingReturn & resolveSavedTrainingReturn không lưu / không cho quay lại 336, 341
+  const { w: w341 } = createTestWorld(MACBAC_MAP_ID);
+  const p = createTestPlayer(w341, 'no_ret_1', 150, 100_000);
+  rememberTrainingReturn(p, MACBAC_MAP_ID, TOWN_MAP_ID);
+  assert.equal(db.getCharacter(p.charId!)!.trainingReturn, undefined);
+  rememberTrainingReturn(p, PLD_DOCK_MAP_ID, TOWN_MAP_ID);
+  assert.equal(db.getCharacter(p.charId!)!.trainingReturn, undefined);
+
+  db.updateCharacter(p.charId!, { trainingReturn: { mapId: MACBAC_MAP_ID, x: 2000, y: 2000 } });
+  const savedRes = resolveSavedTrainingReturn(db.getCharacter(p.charId!)!, TOWN_MAP_ID);
+  assert.equal(savedRes.point, undefined);
+  assert.ok(savedRes.error);
+  assert.equal(db.getCharacter(p.charId!)!.trainingReturn, undefined);
+
+  // 3. Bonus Phong Lăng Độ & Mạc Bắc Thảo Nguyên
+  const pldBonus = getSpecialMapBonus(PLD_DOCK_MAP_ID)!;
+  const mbBonus = getSpecialMapBonus(MACBAC_MAP_ID)!;
+  assert.ok(pldBonus && pldBonus.expMul > 1 && pldBonus.moneyMul > 1 && pldBonus.luckBonus > 0);
+  assert.ok(mbBonus && mbBonus.expMul >= 3 && mbBonus.moneyMul >= 3 && mbBonus.luckBonus >= 40);
+  assert.ok(mbBonus.specialItems.includes('book-learn-90'));
+  assert.ok(mbBonus.specialItems.includes('book-learn-120'));
+  assert.ok(mbBonus.specialItems.includes('book-learn-150'));
+  assert.ok(mbBonus.specialItems.includes('kimo-lenh'));
+  assert.ok(mbBonus.specialItems.includes('huyenvien-lenh'));
+  assert.ok(mbBonus.specialItems.includes('trangbi-lenh'));
+  assert.equal(getSpecialMapBonus(70), null);
+
+  // 4. Quái Mạc Bắc Thảo Nguyên (341) được nhân HP & damage
+  createSpawnSlots(w341);
+  updateSlots(w341);
+  const mbMob = [...w341.sims.values()].find(s => s.kind === 'monster' && !s.a.boss);
+  assert.ok(mbMob && mbMob.def);
+  const baseStats = sharedEsm.monsterAt(mbMob.def, mbMob.a.level, 0);
+  assert.equal(mbMob.a.maxHp, Math.round(baseStats.hp * mbBonus.hpMul));
+  assert.equal(mbMob.baseDamage[0], Math.round(baseStats.damage[0] * mbBonus.dmgMul));
 });

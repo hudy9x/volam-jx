@@ -42,7 +42,10 @@ const HTML = `
   <label class="check"><input type="checkbox" data-set="autoMap" /> Tự đổi bãi luyện công theo cấp</label>
   <label class="check"><input type="checkbox" data-set="autoReturnTraining" /> Tự quay lại bãi luyện công trước đó (đúng vị trí đã lưu)</label>
   <label class="check"><input type="checkbox" data-set="autoRevive" /> Trọng thương thì tự hồi sinh</label>
-  <p class="muted">Tự tìm đường vòng vật cản; đứng kẹt hoặc đánh mãi không mất máu thì bỏ mục tiêu 10 giây. Auto vẫn bật khi đổi bản đồ; trong thành sẽ mua thuốc, bán đồ thừa rồi trở lại điểm đã lưu nếu bật “Tự quay lại bãi”. Nếu chỉ bật đổi bãi theo cấp, Auto chọn bãi theo cấp.</p>
+  <div class="auto-h">Nhiệm vụ Dã Tẩu tự động</div>
+  <label class="check"><input type="checkbox" data-set="autoDaTau" /> Tự động làm Nhiệm vụ Dã Tẩu (nhận, di chuyển làm và trả tại NPC trong thành)</label>
+  <label class="row">Phần thưởng ưu tiên <select data-set="autoDaTauReward"><option value="exp">Kinh nghiệm (EXP)</option><option value="money">Ngân lượng</option><option value="item">Mảnh Sơn Hà Xã Tắc</option><option value="random">Ngẫu nhiên</option></select></label>
+  <p class="muted">Tự tìm đường vòng vật cản; đứng kẹt hoặc đánh mãi không mất máu thì bỏ mục tiêu 10 giây. Auto vẫn bật khi đổi bản đồ; trong thành sẽ mua thuốc, bán đồ thừa rồi trở lại điểm đã lưu nếu bật “Tự quay lại bãi”. Khi bật Auto Dã Tẩu, nhân vật sẽ tự về thành đứng gần Bạch Bào Tẩu để nhận/trả nhiệm vụ và tự dịch chuyển tới điểm làm nhiệm vụ.</p>
   </div>
   <div id="auto-panel-loot" role="tabpanel" aria-labelledby="auto-tab-loot" tabindex="0" hidden>
   <div class="auto-h">Nhặt đồ và bán đồ</div>

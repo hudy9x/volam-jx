@@ -1,8 +1,8 @@
 import { Client, type Room } from '@colyseus/sdk';
 import {
-  applyMapRegistry, attr1, canAttack, combatPairRules, combatRulesAt, BOT_TRADE_RULES, C2S, JX_TICK_MS, MAPS, MAP_ROOM, S2C, TOWN_MAP_ID, castRange, equipError, getSkill, isCastable, isMelee, itemDef, skillCategory, skillResourceCost, canPaySkillCost,
+  applyMapRegistry, attr1, canAttack, combatPairRules, combatRulesAt, BOT_TRADE_RULES, C2S, JX_TICK_MS, MAPS, MAP_ROOM, S2C, TOWN_MAP_ID, castRange, equipError, getDaTauNpcRawPos, getSkill, isCastable, isMelee, itemDef, skillCategory, skillResourceCost, canPaySkillCost,
   tuningOf, weaponOk, weaponTypeOf, autoAuraSkill, autoBuffSkills, isoDistance,
-  type AutoSettings, type AutoActor, type AutoDrop, type AutoHost, type BotBehavior, type BotLogin, type BotScenario, type Camp, type InventoryMsg, type Item,
+  type ActivityStateMsg, type AutoSettings, type AutoActor, type AutoDrop, type AutoHost, type BotBehavior, type BotLogin, type BotScenario, type Camp, type InventoryMsg, type Item,
   type SkillDef, type SkillsMsg, type StatsMsg, type TkStateMsg, type TransferMsg, type TeamMsg,
 } from '@vltk/shared';
 import { TeamInviter, type TeamCandidate } from './TeamInviter.js';
@@ -71,6 +71,7 @@ export class BotClient {
   private sentAt: number[] = [];
   private queueAt = 0;
   private leaving = false;
+  private activityState: ActivityStateMsg | null = null;
   private actorCache: { at: number; list: AutoActor[] } = { at: -1, list: [] };
 
   constructor(readonly login: BotLogin, private sc: BotScenario, readonly rand: () => number, private run: RunStats) {
@@ -137,6 +138,7 @@ export class BotClient {
     room.onMessage(S2C.skills, (msg: SkillsMsg) => { this.levels = msg.levels; this.bonus = msg.bonus ?? {}; this.layoutBar(); });
     room.onMessage(S2C.stats, (msg: StatsMsg) => { this.stats = msg; });
     room.onMessage(S2C.tkState, (msg: TkStateMsg) => { this.tkState = msg; this.tkStateVersion++; });
+    room.onMessage(S2C.activityState, (msg: ActivityStateMsg) => { this.activityState = msg; });
     room.onMessage(S2C.fx, (events: { t: string; id?: string }[]) => {
       for (const e of events) if (e.t === 'die' && e.id === room.sessionId) this.run.deaths++;
     });
@@ -444,6 +446,13 @@ export class BotClient {
       train: (quiet, returnPrevious) => this.send(C2S.train, { quiet, returnPrevious }),
       goTown: () => this.send(C2S.teleport, { mapId: TOWN_MAP_ID }),
       respawn: () => this.send(C2S.respawn, {}),
+      mapId: () => this.mapId,
+      daTauState: () => this.activityState
+        ? { active: this.activityState.me.daTau.active, completedToday: this.activityState.me.daTau.completedToday, shxtPieces: this.activityState.shxtPieces }
+        : null,
+      daTauNpc: () => getDaTauNpcRawPos(this.mapId),
+      teleport: mapId => this.send(C2S.teleport, { mapId }),
+      activityAction: msg => this.send(C2S.activityAction, msg),
       notice: () => undefined,
       stop: () => { this.autoStopped = performance.now(); },
     };

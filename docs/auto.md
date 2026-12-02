@@ -142,6 +142,14 @@ WS thật trên2568, DB riêng `/tmp/jx-auto-focus/db.json`: runner Auto đánh 
 - WS thật11phái trên2568/DBriêng: lệnh buff dù thanh phím trống, Thúy Yên đủ100/109, Nga My712+5aura, Côn Lôn173/178 chỉ làvisual. APIconfigure/login→runner/DB xác nhận mặc định bật và bỏ tick tắt cả buff/hào quang. Chromium thật1440/390: template mặc định check/lưu/nạpfalse/readonly, scenariofalse+marker/reload, không tràn ngang; game: hai FX Côn Lôn thực sự đổi frame, Nga My dừngAuto trả về tay86, Thúy Yên thanh trống vẫn buff, không713. Đã xem ảnh.
 - Script/DB/ảnh riêng `/tmp/jx-auto-buffs/`, client5174/tool4578, không tác động DB/game thật. Chưa kiểm wrapper Desktop/Mobile hay điện thoại thật; ba nền tảng dùng chung luật và bộ vẽ.
 
+## Tự động làm Nhiệm vụ Dã Tẩu — USER 2026-12-02
+
+- **Tùy chọn cài đặt (`AutoSettings`):** `autoDaTau` (mặc định tắt) và `autoDaTauReward` (`'exp' | 'money' | 'item' | 'random'`, mặc định `'exp'`), cấu hình trong tab **Bãi luyện** của cửa sổ Tự động đánh (dùng chung cho Web/Desktop/Mobile và bot).
+- **Ràng buộc thực tế tại NPC trong thành (`ActivityManager.requireNearDaTauNpc`):** server chỉ cho phép nhận nhiệm vụ (`datauAccept`) và trả nhiệm vụ (`datauComplete`) khi nhân vật đang ở trong thành thị an toàn (`MAPS[id].safe`) có NPC **Bạch Bào Tẩu (Dã Tẩu)** và đứng trong bán kính `DATAU_NPC_RANGE = 180` iso px quanh NPC.
+- **Vòng đời tự động trong `AutoPlay.handleDaTau()`:**
+  1. Nếu chưa có nhiệm vụ hoặc đã hoàn thành tiến độ: tự về thành (`goTown`), chạy tới sát NPC Dã Tẩu (`move`, tự lên ngựa nếu xa), rồi gửi `datauAccept` hoặc `datauComplete` (theo `autoDaTauReward`) với giãn nhịp chống vượt ngưỡng `30 msg/s`.
+  2. Nếu đang làm nhiệm vụ chưa xong: tiếp tế trong thành (mua thuốc/bán đồ nếu bật), sau đó tự dịch chuyển tới bản đồ nhiệm vụ (`teleport(q.mapId)`) hoặc ra bãi luyện công (`train`) đối với nhiệm vụ tích lũy EXP/Ngân lượng, tìm quái toàn map nhiệm vụ cho tới khi đủ tiến độ rồi quay về thành trả và nhận tiếp nhiệm vụ mới.
+
 ## Tài liệu liên quan
 
 - [Rao bán, kênh Mua bán và Kim nguyên bảo](rao-ban.md): tin gắn vật phẩm, tiêu chí bot rao và thanh toán.
