@@ -1,3 +1,11 @@
+## 2026-12-02 · Tạo Tauri v2 wrapper app đa instance (`desktop/`, v0.2.0)
+
+- **Thay đổi:**
+  - Khởi tạo codebase độc lập tại `desktop/` (không thuộc npm workspaces của repo game): `package.json`, `ui/settings.html`, `README.md`, `src-tauri/`.
+  - Dùng Codex CLI tạo icon `desktop/assets/app-icon.png` (`1024×1024` RGBA PNG) và chạy `npm run icon` (`tauri icon`) sinh đầy đủ bộ icon vào `desktop/src-tauri/icons/`.
+  - Triển khai `desktop/src-tauri/src/lib.rs`: mở thẳng URL `http://localhost:5173` (hỗ trợ đổi URL qua menu `Instance → Đổi URL game…` / `Cmd+,`, `JX_GAME_URL`, hoặc `--url`), cấp phát slot `1..=256` bằng file lock (`fs2`) và tách biệt hoàn toàn bộ nhớ từng instance qua `profile_identifier` (macOS/Windows) hoặc `data_directory` (Linux), kèm menu `Cmd+N` (mở instance mới), `Cmd+R` (tải lại), `Cmd+W` (đóng) và menu **Kích thước** (`1291×846` To, `640×400` Nhỏ + áp dụng cho tất cả cửa sổ).
+- **Kiểm chứng:** `sips` xác nhận `desktop/assets/app-icon.png` (`1024×1024`, alpha); `cargo test --manifest-path desktop/src-tauri/Cargo.toml` (**5/5 pass**); `cargo check` (0 lỗi, 0 cảnh báo); `npm run build` trong `desktop/` xuất thành công `desktop/src-tauri/target/release/bundle/macos/JXLauncher_v0_2_0.app`. Chưa commit/push.
+
 ## 2026-12-02 · Thêm 2 chế độ bơm máu Auto (`normal` / `burst` 2–3 bình liên tục)
 
 - **Thay đổi:**
