@@ -151,6 +151,7 @@ const RETURN_GAP_MS = 1500;
 /** After an auto potion: wait until it has pumped (+ this) before the next one, unless the bar is below half the threshold. */
 const POTION_SLACK_MS = 300;
 const POTION_RUSH_GAP_MS = 500;
+export const POTION_BURST_GAP_MS = 150;
 const STAT_NAMES: Record<PotionStat, string> = { hp: 'Sinh lực', mp: 'Nội lực' };
 const BASIC_ATTACK = 1;
 /** USER: boss rank only competes inside this moving neighbourhood first. */
@@ -263,8 +264,8 @@ export class AutoPlay {
   private daTauCapNotified = false;
   /** Per stat: until when the last auto potion pumps, when it was drunk, "out of potions" already said. */
   private potion = {
-    hp: { until: 0, at: -Infinity, warned: false },
-    mp: { until: 0, at: -Infinity, warned: false },
+    hp: { until: 0, at: -Infinity, warned: false, burst: 0 },
+    mp: { until: 0, at: -Infinity, warned: false, burst: 0 },
   };
 
   constructor(private host: AutoHost) {}
@@ -301,6 +302,8 @@ export class AutoPlay {
     this.lastDaTauAction = -Infinity;
     this.lastDaTauMove = -Infinity;
     this.daTauCapNotified = false;
+    this.potion.hp.burst = 0;
+    this.potion.mp.burst = 0;
   }
 
   stop(): void {
@@ -352,6 +355,8 @@ export class AutoPlay {
         this.buffTried.clear();
         this.lastBuff = -Infinity;
         this.utility = null;
+        this.potion.hp.burst = 0;
+        this.potion.mp.burst = 0;
       }
       if (now - this.diedAt > REVIVE_AFTER_MS && now >= this.nextTravel) { this.nextTravel = now + TRAVEL_GAP_MS; this.host.respawn(); }
       return;
@@ -601,10 +606,15 @@ export class AutoPlay {
     const cur = stat === 'hp' ? self.state.hp : self.state.mp;
     const max = stat === 'hp' ? self.state.maxHp : self.state.maxMp;
     const p = this.potion[stat];
+    if (now >= p.until) p.burst = 0;
     const low = (pct && cur * 100 < max * pct) || (need > 0 && cur < need * 2) || cur < minimum;
     if (!low || max <= 0) return;
     const rush = cur * 100 < max * pct / 2 && now - p.at >= POTION_RUSH_GAP_MS;
-    if (now < p.until && !rush) return;
+    const burstMax = stat === 'hp' && opts.autoHpMode === 'burst'
+      ? Math.max(2, Math.min(3, Math.round(opts.autoHpBurstCount || 2)))
+      : 1;
+    const burstNext = burstMax > 1 && p.burst < burstMax && now - p.at >= POTION_BURST_GAP_MS;
+    if (now < p.until && !burstNext && !rush) return;
     const missing = max - cur;
     let best = -1, bestTotal = 0;
     this.host.bag().forEach((it, i) => {
@@ -623,6 +633,7 @@ export class AutoPlay {
       }
       return;
     }
+    p.burst = now >= p.until ? 1 : p.burst + 1;
     p.warned = false;
     p.at = now;
     p.until = now + potionMs(itemDef(this.host.bag()[best])) + POTION_SLACK_MS;

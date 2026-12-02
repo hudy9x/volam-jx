@@ -150,6 +150,12 @@ WS thật trên2568, DB riêng `/tmp/jx-auto-focus/db.json`: runner Auto đánh 
   1. Nếu chưa có nhiệm vụ hoặc đã hoàn thành tiến độ: tự về thành (`goTown`), chạy tới sát NPC Dã Tẩu (`move`, tự lên ngựa nếu xa), rồi gửi `datauAccept` hoặc `datauComplete` (theo `autoDaTauReward`) với giãn nhịp chống vượt ngưỡng `30 msg/s`.
   2. Nếu đang làm nhiệm vụ chưa xong: tiếp tế trong thành (mua thuốc/bán đồ nếu bật), sau đó tự dịch chuyển tới bản đồ nhiệm vụ (`teleport(q.mapId)`) hoặc ra bãi luyện công (`train`) đối với nhiệm vụ tích lũy EXP/Ngân lượng, tìm quái toàn map nhiệm vụ cho tới khi đủ tiến độ rồi quay về thành trả và nhận tiếp nhiệm vụ mới.
 
+## Hai chế độ bơm máu — USER 2026-12-02
+
+- **Tùy chọn cài đặt (`AutoSettings`):** `autoHpMode` (`'normal' | 'burst'`, mặc định `'normal'`) và `autoHpBurstCount` (`2 | 3`, mặc định `2`), cấu hình trong tab **Thuốc** của `AutoWindow` (dùng chung Web/Desktop/Mobile và `BotPanel`).
+- **Chế độ 1 (`normal`, mặc định):** uống 1 bình khi Sinh lực dưới `autoHp`%, chờ hết thời gian bơm (`potionMs + POTION_SLACK_MS`) mới uống bình tiếp theo (trừ khi máu tụt dưới `autoHp / 2`% thì kích hoạt `rush` cách `POTION_RUSH_GAP_MS = 500 ms`).
+- **Chế độ 2 (`burst`):** khi Sinh lực dưới `autoHp`%, cho phép bơm liên tục `2–3` bình (`autoHpBurstCount`) cách nhau `POTION_BURST_GAP_MS = 150 ms` trong cùng một đợt (tận dụng các pump độc lập cộng dồn trên server trong `apps/server/src/world/systems/potions.ts`) để giảm sốc sát thương; nếu máu hồi lên đạt ngưỡng thì dừng ngay không uống thừa, và tốc độ gửi gói `C2S.use` luôn xa dưới giới hạn `30 msg/s`. Nội lực (`autoMp`) vẫn giữ nguyên 1 bình/lượt.
+
 ## Tài liệu liên quan
 
 - [Rao bán, kênh Mua bán và Kim nguyên bảo](rao-ban.md): tin gắn vật phẩm, tiêu chí bot rao và thanh toán.

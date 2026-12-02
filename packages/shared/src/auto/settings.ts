@@ -1,6 +1,8 @@
 // Tùy chọn Auto dùng chung cho client (lưu theo nhân vật) và bot (tools/bots/data/<tên>.json). TS thuần.
 import type { DaTauRewardChoice } from '../activities/types.js';
 
+export type AutoHpMode = 'normal' | 'burst';
+
 export interface AutoSettings {
   /** Bán kính quanh chỗ bắt đầu, tự động đánh quái, bỏ qua boss, tự dùng bùa lợi đã học và duy trì hào quang, quay về chỗ cũ khi hết quái. */
   autoRadius: number;
@@ -49,6 +51,10 @@ export interface AutoSettings {
   autoMeleeClose: boolean;
   /** Uống thuốc khi Sinh lực / Nội lực dưới bao nhiêu % (0 = không uống). */
   autoHp: number;
+  /** Chế độ bơm máu: 'normal' (1 bình/lượt) hoặc 'burst' (bơm liên tục 2–3 bình chống sốc sát thương). */
+  autoHpMode: AutoHpMode;
+  /** Số bình máu bơm liên tục mỗi đợt khi bật chế độ 'burst' (2 hoặc 3). */
+  autoHpBurstCount: number;
   autoMp: number;
   /** Độ trễ (ms) nhường thao tác tay sau khi click chuột (mặc định 150 ms). */
   autoManualPauseMs: number;
@@ -62,7 +68,7 @@ export const DEFAULT_AUTO: AutoSettings = {
   autoRadius: 500, autoMonster: true, autoMount: true, autoSkipBoss: false, autoPk: false, autoBuff: true, autoReturn: true, autoSeek: true, autoPickup: true, autoSort: true,
   autoPriority: 'boss', autoRotate: true, autoSkill120: true, autoCurse: true, autoMap: true, autoReturnTraining: true, autoRevive: true, autoBuyPotion: true, autoJunk: true,
   autoMoney: true, autoLootPriority: false, autoSellBlue: false, autoSellAllBlue: false, autoKeepValuable: true,
-  autoLoot: 'all', autoHp: 50, autoMp: 20, autoReachPct: 60, autoMeleeClose: true,
+  autoLoot: 'all', autoHp: 50, autoHpMode: 'normal', autoHpBurstCount: 2, autoMp: 20, autoReachPct: 60, autoMeleeClose: true,
   autoManualPauseMs: 150,
   autoDaTau: false,
   autoDaTauReward: 'exp',
@@ -89,9 +95,10 @@ export function normalizeAuto(raw: unknown): AutoSettings {
   for (const key of Object.keys(out) as (keyof AutoSettings)[]) {
     if (typeof out[key] === 'boolean' && typeof v[key] === 'boolean') (out as unknown as Record<string, unknown>)[key] = v[key];
   }
-  for (const [key, min, max] of [['autoRadius',200,1200],['autoReachPct',30,100],['autoHp',0,90],['autoMp',0,90],['autoManualPauseMs',0,3000]] as const) {
+  for (const [key, min, max] of [['autoRadius',200,1200],['autoReachPct',30,100],['autoHp',0,90],['autoHpBurstCount',2,3],['autoMp',0,90],['autoManualPauseMs',0,3000]] as const) {
     if (typeof v[key] === 'number' && Number.isFinite(v[key])) out[key] = Math.max(min, Math.min(max, Math.round(v[key])));
   }
+  if (v.autoHpMode === 'normal' || v.autoHpMode === 'burst') out.autoHpMode = v.autoHpMode;
   if (v.autoPriority === 'boss' || v.autoPriority === 'near' || v.autoPriority === 'blue') out.autoPriority = v.autoPriority;
   if (v.autoLoot === 'all' || v.autoLoot === 'magic' || v.autoLoot === 'money') out.autoLoot = v.autoLoot;
   if (v.autoDaTauReward === 'exp' || v.autoDaTauReward === 'money' || v.autoDaTauReward === 'item' || v.autoDaTauReward === 'random') {

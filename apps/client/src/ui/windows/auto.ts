@@ -62,9 +62,11 @@ const HTML = `
   <div id="auto-panel-potions" role="tabpanel" aria-labelledby="auto-tab-potions" tabindex="0" hidden>
   <div class="auto-h">Thuốc</div>
   <label class="slider">Uống thuốc khi Sinh lực dưới (%) <input type="range" min="0" max="90" step="5" data-set="autoHp" /><span></span></label>
+  <label class="row">Chế độ bơm máu <select data-set="autoHpMode"><option value="normal">Chế độ 1: Tiêu chuẩn (1 bình / lượt)</option><option value="burst">Chế độ 2: Chống sốc sát thương (bơm liên tục 2–3 bình)</option></select></label>
+  <label class="slider" id="auto-hp-burst-row">Số bình máu bơm liên tục (chế độ 2) <input type="range" min="2" max="3" step="1" data-set="autoHpBurstCount" /><span></span></label>
   <label class="slider">Uống thuốc khi Nội lực dưới (%) <input type="range" min="0" max="90" step="5" data-set="autoMp" /><span></span></label>
   <label class="check"><input type="checkbox" data-set="autoBuyPotion" /> Hết thuốc Sinh lực thì về thành mua (≤ 20% ngân lượng; cần bật một tùy chọn đi bãi)</label>
-  <p class="muted">Nội lực dưới 2 lần chi phí chiêu cũng uống thuốc. Bản gốc cần Bạch Câu Hoàn; prototype cho dùng tự do.</p>
+  <p class="muted">Chế độ 1 chờ bình hiện tại bơm xong mới uống tiếp. Chế độ 2 bơm liên tục 2–3 bình cách 150 ms để cộng dồn hồi máu, giảm sốc sát thương. Nội lực dưới 2 lần chi phí chiêu cũng uống thuốc. Bản gốc cần Bạch Câu Hoàn; prototype cho dùng tự do.</p>
   </div>
   </div>
 </section>`;
@@ -107,7 +109,10 @@ export class AutoWindow {
     keepValuable?.addEventListener('change', () => {
       if (keepValuable.checked) settings.set({ autoKeepValuable: true, autoSellAllBlue: false });
     });
-    settings.watch(() => this.showReach());
+    settings.watch(s => {
+      $('auto-hp-burst-row').hidden = s.autoHpMode !== 'burst';
+      this.showReach();
+    });
     skillbar.watch(() => this.showReach());
   }
 

@@ -30,12 +30,14 @@ const AUTO_LABELS: Record<keyof AutoSettings, string> = {
   autoBuyPotion: 'Hết thuốc về thành mua', autoJunk: 'Tự bán đồ trắng không mặc được', autoLoot: 'Lọc đồ nhặt',
   autoManualPauseMs: 'Độ trễ thao tác tay (ms)',
   autoReachPct: 'Tầm xa: đứng ở % tầm chiêu', autoMeleeClose: 'Cận chiến áp sát', autoHp: 'Uống thuốc khi Sinh lực < %',
+  autoHpMode: 'Chế độ bơm máu', autoHpBurstCount: 'Số bình máu bơm liên tục (chế độ 2)',
   autoMp: 'Uống thuốc khi Nội lực < %',
   autoDaTau: 'Tự động làm Nhiệm vụ Dã Tẩu', autoDaTauReward: 'Phần thưởng Dã Tẩu ưu tiên',
 };
 const SELECTS: Partial<Record<keyof AutoSettings, [string, string][]>> = {
   autoPriority: [['near', 'Gần nhất'], ['boss', 'Hoàng Kim → Boss Xanh → quái thường'], ['blue', 'Boss Xanh → Quái thường (bỏ Hoàng Kim)']],
   autoLoot: [['all', 'Tất cả'], ['magic', 'Đồ xanh trở lên + tiền'], ['money', 'Chỉ tiền']],
+  autoHpMode: [['normal', 'Chế độ 1: Tiêu chuẩn (1 bình / lượt)'], ['burst', 'Chế độ 2: Chống sốc sát thương (2–3 bình)']],
   autoDaTauReward: [['exp', 'Kinh nghiệm (EXP)'], ['money', 'Ngân lượng'], ['item', 'Mảnh Sơn Hà Xã Tắc'], ['random', 'Ngẫu nhiên']],
 };
 

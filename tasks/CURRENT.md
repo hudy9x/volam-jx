@@ -1,3 +1,12 @@
+## 2026-12-02 · Thêm 2 chế độ bơm máu Auto (`normal` / `burst` 2–3 bình liên tục)
+
+- **Thay đổi:**
+  - `packages/shared/src/auto/settings.ts`: thêm `AutoHpMode = 'normal' | 'burst'`, `autoHpMode` (mặc định `'normal'`), `autoHpBurstCount` (`2 | 3`, mặc định `2`) vào `AutoSettings`, `DEFAULT_AUTO` và `normalizeAuto()`.
+  - `packages/shared/src/auto/AutoPlay.ts`: thêm `POTION_BURST_GAP_MS = 150` và bộ đếm `burst` trong `this.potion`; Chế độ 1 (`normal`) giữ nguyên 1 bình/lượt (kèm `rush` 500 ms khi `< autoHp / 2`); Chế độ 2 (`burst`) cho phép bơm liên tục `2–3` bình HP cách nhau `150 ms` trong cùng một đợt khi HP vẫn dưới ngưỡng `autoHp`% để tận dụng cơ chế xếp chồng pump của server (`apps/server/src/world/systems/potions.ts`) giảm sốc sát thương (MP giữ nguyên 1 bình/lượt, tổng tốc độ gửi gói xa dưới `30 msg/s`).
+  - `apps/client/src/ui/windows/auto.ts` & `tools/bots/ui/BotPanel.ts`: thêm chọn **Chế độ bơm máu** và thanh trượt **Số bình máu bơm liên tục (2–3)** (ẩn khi đang chọn Chế độ 1) trong tab **Thuốc** và trang quản lý Bot.
+  - `docs/auto.md`, `tests/auto-hp-mode.test.ts`, `package.json`: cập nhật tài liệu, thêm 4 test kiểm chứng `normalizeAuto`, chế độ 1, chế độ 2 (2–3 bình, dừng khi hồi đủ, `< 30 msg/s`, MP không burst) và cộng dồn pump trên server.
+- **Kiểm chứng:** `node --import tsx --test tests/auto-hp-mode.test.ts tests/market-auto-profile.test.mts` (**10/10 pass**), `npm run test:auto` (**79/81 pass**, chỉ 2 lỗi có sẵn ở Vũ Hồn `auto-behavior.test.ts` và `training-return.test.mts`), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` đạt. Đã commit trên `main`, chưa push.
+
 ## 2026-12-02 · Sửa kẹt trạng thái "Đang trong ải" & tự động thoát tổ đội khi chết / thoát game / đổi nhân vật
 
 - **Thay đổi:**
