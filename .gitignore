@@ -34,3 +34,6 @@ tools/map-assets
 # Local trace files for Trace Analyzer
 tools/trace-analyzer/traces/*
 !tools/trace-analyzer/traces/.gitkeep
+
+# Built desktop wrapper app copied to repo root
+/JXLauncher*.app/
