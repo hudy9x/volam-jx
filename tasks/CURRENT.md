@@ -1,3 +1,10 @@
+## 2026-12-03 · Tự động di chuyển dò tìm quái khi không có quái ở gần (`AutoPlay.roamForTargets`)
+
+- **Thay đổi:**
+  - `packages/shared/src/auto/AutoPlay.ts`: bổ sung cơ chế tuần tra có hướng (`roamForTargets()`, các hằng `AUTO_ROAM_STEP = 1100`, `AUTO_ROAM_ARRIVE_DIST = 140`, `AUTO_ROAM_STALL_MS = 1800`, `AUTO_ROAM_LEG_MAX_MS = 6500`, `AUTO_ROAM_MOVE_GAP_MS = 1000`). Khi `autoSeek` (hoặc đang có nhiệm vụ Dã Tẩu) bật và không tìm thấy mục tiêu nào trong AOI, nhân vật tự di chuyển theo hướng (tự lên ngựa nếu xa), lệch nhẹ khi tới điểm đến, bẻ góc gắt luân phiên trái/phải khi kẹt tường, giữ điểm đến trong biên bản đồ `MAPS[mapId]`, giãn nhịp `>= 1000 ms/lệnh` (`< 30 msg/s`) và dừng ngay để đánh khi phát hiện quái mới.
+  - `tests/auto-roam.test.ts`, `package.json`, `docs/auto.md`: thêm 7 unit test kiểm chứng tự di chuyển/lên ngựa, điều kiện tắt, giới hạn tốc độ `< 30 msg/s`, nối chặng khi tới nơi, bẻ hướng khi kẹt, giữ trong biên bản đồ và ngắt roam đánh quái ngay khi gặp địch; nối vào `test:auto` và cập nhật tài liệu.
+- **Kiểm chứng:** `node --import tsx --test tests/auto-roam.test.ts` (**7/7 pass**), `node --import tsx --test tests/auto-behavior.test.ts tests/auto-hp-mode.test.ts tests/auto-server-target.test.ts tests/activities.test.ts` (**76/77 pass**, chỉ 1 lỗi sẵn có ở Vũ Hồn `auto-behavior.test.ts:139`), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` đạt. Đã commit trên `main`, chưa push.
+
 ## 2026-12-02 · Tạo Tauri v2 wrapper app đa instance (`desktop/`, v0.2.0)
 
 - **Thay đổi:**

@@ -156,6 +156,16 @@ WS thật trên2568, DB riêng `/tmp/jx-auto-focus/db.json`: runner Auto đánh 
 - **Chế độ 1 (`normal`, mặc định):** uống 1 bình khi Sinh lực dưới `autoHp`%, chờ hết thời gian bơm (`potionMs + POTION_SLACK_MS`) mới uống bình tiếp theo (trừ khi máu tụt dưới `autoHp / 2`% thì kích hoạt `rush` cách `POTION_RUSH_GAP_MS = 500 ms`).
 - **Chế độ 2 (`burst`):** khi Sinh lực dưới `autoHp`%, cho phép bơm liên tục `2–3` bình (`autoHpBurstCount`) cách nhau `POTION_BURST_GAP_MS = 150 ms` trong cùng một đợt (tận dụng các pump độc lập cộng dồn trên server trong `apps/server/src/world/systems/potions.ts`) để giảm sốc sát thương; nếu máu hồi lên đạt ngưỡng thì dừng ngay không uống thừa, và tốc độ gửi gói `C2S.use` luôn xa dưới giới hạn `30 msg/s`. Nội lực (`autoMp`) vẫn giữ nguyên 1 bình/lượt.
 
+## Tự động di chuyển dò tìm quái khi không có quái quanh đây — USER 2026-12-03
+
+- **Bối cảnh:** Server đồng bộ thực thể theo bán kính AOI (`AOI_ACTOR_ENTER = 1850`, `AOI_ACTOR_LEAVE = 2150`), nên khi không có quái trong vùng nhìn thấy, `AutoPlay.pickTarget()` trả về rỗng.
+- **Cơ chế tuần tra có hướng (`AutoPlay.roamForTargets`):**
+  - Kích hoạt khi `(opts.autoSeek || daTau.activeQuest)` và `(opts.autoMonster !== false || !!opts.autoPk)` mà không có mục tiêu hợp lệ trong tầm nhìn.
+  - Chọn một hướng đi (`roamHeading`) và gửi lệnh di chuyển tới điểm cách nhân vật `AUTO_ROAM_STEP = 1100` iso px (tự lên ngựa nếu `> AUTO_MOUNT_TRAVEL_DIST = 450`), cập nhật `this.anchor` theo vị trí di chuyển để tiếp tục dò nhặt đồ.
+  - Khi gần tới điểm đích (`<= AUTO_ROAM_ARRIVE_DIST = 140`) hoặc hết thời gian chặng (`AUTO_ROAM_LEG_MAX_MS = 6500`), giữ hướng tiến tới với độ lệch nhẹ (`±30°`). Nếu đứng kẹt quá `AUTO_ROAM_STALL_MS = 1800` ms, tự đổi hướng gắt (`108°–171°`, luân phiên trái/phải) để tránh tường/vật cản.
+  - Nếu có `host.mapId?.()`, tự giới hạn điểm đến trong lề bản đồ `MAPS[mapId].raw.size` và bẻ hướng về phía trung tâm bản đồ khi chạm biên.
+  - Giãn nhịp gửi lệnh di chuyển tối thiểu `AUTO_ROAM_MOVE_GAP_MS = 1000` ms (`<= 1 gói/giây`, an toàn tuyệt đối dưới ngưỡng `30 msg/s`). Ngay khi phát hiện mục tiêu hoặc nhặt đồ ưu tiên, trạng thái `roam` tự hủy để đánh/nhặt ngay lập tức.
+
 ## Tài liệu liên quan
 
 - [Rao bán, kênh Mua bán và Kim nguyên bảo](rao-ban.md): tin gắn vật phẩm, tiêu chí bot rao và thanh toán.

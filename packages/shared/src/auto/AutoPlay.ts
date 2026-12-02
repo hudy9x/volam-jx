@@ -7,6 +7,7 @@ import { canAttack, isEnmityActive, type Camp } from '../combat/rules.js';
 import { botTradeReasons } from '../bots/social.js';
 import { DROPS } from '../formulas/tuning.js';
 import { isoDistance } from '../geometry.js';
+import { MAPS } from '../maps/index.js';
 import type { Point } from '../maps/nav/types.js';
 import {
   KIND_SLOTS, MAX_BAG_POTIONS, QUALITY, SHOP_ITEMS, bagPotionCount, isStackablePotion, itemDef, itemQty,
@@ -160,6 +161,12 @@ export const AUTO_NEAR_RADIUS = 600;
 export const AUTO_LOOT_PRIORITY_RADIUS = 1200;
 /** Auto-mount when travelling further than this isometric distance, and wait for dismount inside AUTO_DISMOUNT_DIST. */
 export const AUTO_MOUNT_TRAVEL_DIST = 450;
+/** Directional patrol/roam when autoSeek (or Dã Tẩu) is active and no targets are visible within AOI. */
+export const AUTO_ROAM_STEP = 1100;
+export const AUTO_ROAM_ARRIVE_DIST = 140;
+export const AUTO_ROAM_STALL_MS = 1800;
+export const AUTO_ROAM_LEG_MAX_MS = 6500;
+export const AUTO_ROAM_MOVE_GAP_MS = 1000;
 const AUTO_DISMOUNT_DIST = 300;
 const MOUNT_GAP_MS = 1000;
 /**
@@ -258,6 +265,10 @@ export class AutoPlay {
   private townNext = 0;
   private nextTravel = 0;
   private diedAt = 0;
+  private roam: { x: number; y: number; startedAt: number; until: number } | null = null;
+  private roamHeading: number | null = null;
+  private lastRoamMove = -Infinity;
+  private roamTurnSign = 1;
   private lastDaTauSync = -Infinity;
   private lastDaTauAction = -Infinity;
   private lastDaTauMove = -Infinity;
@@ -298,6 +309,9 @@ export class AutoPlay {
     this.nextTick = 0;
     this.level = self?.state.level ?? 0;
     this.townStep = 0;
+    this.roam = null;
+    this.roamHeading = null;
+    this.lastRoamMove = -Infinity;
     this.lastDaTauSync = -Infinity;
     this.lastDaTauAction = -Infinity;
     this.lastDaTauMove = -Infinity;
@@ -317,6 +331,8 @@ export class AutoPlay {
     this.lootAfterKill = false;
     this.picking = null;
     this.utility = null;
+    this.roam = null;
+    this.roamHeading = null;
   }
 
   /** The player clicked / cast by hand: let them finish moving, then carry on. */
@@ -331,6 +347,7 @@ export class AutoPlay {
     this.engaged = null;
     this.requestedTargets.clear();
     this.lootAfterKill = false;
+    this.roam = null;
   }
 
   update(now: number, opts: Settings): void {
@@ -351,6 +368,7 @@ export class AutoPlay {
         this.diedAt = now;
         this.focus = this.engaged = this.target = null;
         this.manualFocus = null;
+        this.roam = null;
         this.requestedTargets.clear();
         this.buffTried.clear();
         this.lastBuff = -Infinity;
@@ -398,6 +416,7 @@ export class AutoPlay {
         this.target = null;
         this.focus = null;
         this.engaged = null;
+        this.roam = null;
         return;
       }
     }
@@ -419,7 +438,7 @@ export class AutoPlay {
     // Walk-to-loot for out-of-range drops between kills (or while idle); in-range drops were already picked in parallel above.
     if ((opts.autoPickup || opts.autoMoney) && (!target || this.lootAfterKill)) {
       const near = target ? LOOT_NEAR : opts.autoSeek ? 600 : opts.autoRadius;
-      if (this.pick(now, self, near, !!target, opts)) { this.target = null; return; }
+      if (this.pick(now, self, near, !!target, opts)) { this.target = null; this.roam = null; return; }
     }
     this.lootAfterKill = false;
     if (this.focus !== (target?.id ?? null)) this.engaged = null;
@@ -428,6 +447,7 @@ export class AutoPlay {
     if (opts.autoBuff && this.buff(now, self, learned, opts)) return;
     if (opts.autoBuff && this.tactical(now, self, target ?? null, learned, opts)) return;
     if (target) {
+      this.roam = null;
       if (opts.autoSeek) this.anchor = { x: target.x, y: target.y };
       if (this.stuck(now, self, target, opts)) return;
       const dist = isoDistance(self.x, self.y, target.x, target.y);
@@ -449,12 +469,79 @@ export class AutoPlay {
       return;
     }
     this.target = null;
+    const canRoam = (opts.autoSeek || daTau.activeQuest) && (opts.autoMonster !== false || !!opts.autoPk);
+    if (canRoam) {
+      this.roamForTargets(now, self);
+      return;
+    }
+    this.roam = null;
     const anchorDist = isoDistance(self.x, self.y, this.anchor.x, this.anchor.y);
     if (opts.autoReturn && !opts.autoSeek && anchorDist > 60 && now - this.lastReturn > RETURN_GAP_MS) {
       if (anchorDist > AUTO_MOUNT_TRAVEL_DIST) this.ensureMount(now, self, true);
       this.lastReturn = now;
       this.host.move(this.anchor.x, this.anchor.y);
     }
+  }
+
+  /**
+   * Directional patrol/roam when `autoSeek` (or an active Dã Tẩu quest) is enabled and no targets are currently visible
+   * within AOI. Keeps a steady heading with gentle drift, turns sharply when stalled, and steers back inside map bounds.
+   */
+  private roamForTargets(now: number, self: AutoActor): void {
+    this.anchor = { x: self.x, y: self.y };
+    const prev = this.roam;
+    let stalled = false;
+    if (prev) {
+      const arrived = isoDistance(self.x, self.y, prev.x, prev.y) <= AUTO_ROAM_ARRIVE_DIST;
+      stalled = now - Math.max(this.moved.at, prev.startedAt) >= AUTO_ROAM_STALL_MS;
+      const expired = now >= prev.until;
+      if (!arrived && !stalled && !expired) return;
+    }
+    if (now - this.lastRoamMove < AUTO_ROAM_MOVE_GAP_MS) return;
+
+    if (this.roamHeading === null) {
+      this.roamHeading = Math.random() * Math.PI * 2 - Math.PI;
+    } else if (prev && stalled) {
+      this.roamTurnSign = -this.roamTurnSign;
+      this.roamHeading += this.roamTurnSign * (Math.PI * 0.6 + Math.random() * Math.PI * 0.35);
+    } else {
+      this.roamHeading += (Math.random() - 0.5) * (Math.PI / 3);
+    }
+
+    const mapId = this.host.mapId?.();
+    const map = mapId ? MAPS[mapId] : undefined;
+    let step = AUTO_ROAM_STEP;
+    let destX: number;
+    let destY: number;
+
+    if (map) {
+      const { width, height } = map.raw.size;
+      step = Math.min(AUTO_ROAM_STEP, Math.max(300, Math.min(width, height * 2) * 0.35));
+      const marginX = Math.min(256, width * 0.1);
+      const marginY = Math.min(128, height * 0.1);
+      let rx = self.x + Math.cos(this.roamHeading) * step;
+      let ry = self.y + (Math.sin(this.roamHeading) * step) / 2;
+      if (rx < marginX || rx > width - marginX || ry < marginY || ry > height - marginY) {
+        const toCenter = Math.atan2((height / 2 - self.y) * 2, width / 2 - self.x);
+        this.roamHeading = toCenter + (Math.random() - 0.5) * (Math.PI / 3);
+        rx = self.x + Math.cos(this.roamHeading) * step;
+        ry = self.y + (Math.sin(this.roamHeading) * step) / 2;
+      }
+      destX = Math.round(Math.max(marginX, Math.min(width - marginX, rx)));
+      destY = Math.round(Math.max(marginY, Math.min(height - marginY, ry)));
+    } else {
+      destX = Math.round(self.x + Math.cos(this.roamHeading) * step);
+      destY = Math.round(self.y + (Math.sin(this.roamHeading) * step) / 2);
+    }
+
+    this.roamHeading = Math.atan2(Math.sin(this.roamHeading), Math.cos(this.roamHeading));
+    if (isoDistance(self.x, self.y, destX, destY) > AUTO_MOUNT_TRAVEL_DIST) {
+      this.ensureMount(now, self, true);
+    }
+    this.roam = { x: destX, y: destY, startedAt: now, until: now + AUTO_ROAM_LEG_MAX_MS };
+    this.lastRoamMove = now;
+    this.moved = { x: self.x, y: self.y, at: now };
+    this.host.move(destX, destY);
   }
 
   // ======================= town round =======================
@@ -464,6 +551,7 @@ export class AutoPlay {
    * — one step every TOWN_STEP_MS. With both travel options off, wait in town while retaining the enabled preference.
    */
   private town(now: number, opts: Settings): void {
+    this.roam = null;
     const canSell = opts.autoJunk || opts.autoSellBlue || opts.autoSellAllBlue;
     if (!opts.autoMap && !opts.autoReturnTraining) {
       if (canSell && now - this.lastJunk > JUNK_GAP_MS) { this.lastJunk = now; this.sellJunk(opts); }
