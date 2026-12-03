@@ -4,6 +4,7 @@ import { keyLabel } from '../../input/keymap';
 import { bagCount, inventory } from '../../state/inventory';
 import { skillbar, type BarSlot } from '../../state/skillbar';
 import { $, mount } from '../kit/dom';
+import { quickbarCarry } from '../kit/quickbarCarry';
 import { showItemTip } from '../tips/itemTip';
 import { showSkillTip } from '../tips/skillTip';
 import './quickbar.css';
@@ -66,9 +67,9 @@ export interface QuickbarHandlers {
 }
 
 /**
- * The original quick bar at the bottom: skills on keys 1–9 and the two mouse buttons (state/skillbar.ts; drop a skill
- * from the skill window onto a slot, right click a key slot to clear it), usable items on keys 1–9 (dropped from the
- * bag; the number = pieces left in the bag), cooldowns, and the function buttons.
+ * The original quick bar at the bottom: skills on keys 1–9 and the two mouse buttons (state/skillbar.ts; click a skill
+ * or usable item then click a slot to place it, right click a key slot to clear it), usable items on keys 1–9
+ * (the number = pieces left in the bag), cooldowns, and the function buttons.
  */
 export class Quickbar {
   private readonly el: HTMLElement;
@@ -77,18 +78,19 @@ export class Quickbar {
   constructor(parent: HTMLElement, h: QuickbarHandlers) {
     this.el = mount(parent, HTML);
     this.slots = [...this.el.querySelectorAll<HTMLElement>('.sk-slot')];
+    quickbarCarry.setDropHandler((slot, payload) => {
+      if (payload.kind === 'item') {
+        const err = skillbar.assignItem(slot, payload.defId);
+        if (err) h.notice(err);
+        return;
+      }
+      if (payload.kind === 'skill') {
+        const err = skillbar.assign(slot, payload.skillId);
+        if (err) h.notice(err);
+      }
+    });
     for (const el of this.slots) {
       const slot = slotOf(el);
-      el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('drop'); });
-      el.addEventListener('dragleave', () => el.classList.remove('drop'));
-      el.addEventListener('drop', e => {
-        e.preventDefault();
-        el.classList.remove('drop');
-        const item = e.dataTransfer?.getData('text/item');
-        if (item) { const err = skillbar.assignItem(slot, item); if (err) h.notice(err); return; }
-        const id = Number(e.dataTransfer?.getData('text/skill'));
-        if (id) { const err = skillbar.assign(slot, id); if (err) h.notice(err); }
-      });
       el.addEventListener('contextmenu', e => { e.preventDefault(); if (typeof slot === 'number') skillbar.assign(slot, null); });
       el.addEventListener('click', () => {
         const item = skillbar.itemAt(slot);

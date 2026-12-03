@@ -1,13 +1,15 @@
-import { EFFECTS, PK_MODE_NAMES, attrOf,
-  ELEMENT_NAMES, SLOT_NAMES, wornActiveCount, canWear, getSkill, itemDef, portraitFaction, speedPoints, attackSpeedPct, castSpeedPct, totalSpeedPercents, resolveSpeed, seriesOf, skillDamage, tuningOf,
+import { EFFECTS, KIND_SLOTS, PK_MODE_NAMES, attrOf,
+  ELEMENT_NAMES, SLOT_NAMES, wornActiveCount, canWear, equipError, getSkill, itemDef, portraitFaction, speedPoints, attackSpeedPct, castSpeedPct, totalSpeedPercents, resolveSpeed, seriesOf, skillDamage, tuningOf,
   type EquipSlot, type Gender, type InventoryMsg, type Item, type Potential,
 } from '@vltk/shared';
+import { itemIconUrl } from '../../art/icons';
 import { itemViewer, ownSeries, progress } from '../../state/progress';
 import { BASIC_SKILL, skillbar } from '../../state/skillbar';
 import type { ActorState } from '../../state/actor';
 import { inventory } from '../../state/inventory';
 import { dialogs } from '../kit/dialog';
 import { $, mount } from '../kit/dom';
+import { quickbarCarry } from '../kit/quickbarCarry';
 import { setSlotIcon } from '../kit/slot';
 import type { HudContext } from '../hud/context';
 import { showItemTip } from '../tips/itemTip';
@@ -314,13 +316,54 @@ export class CharacterWindow {
       el.dataset.slot = slot;
       Object.assign(el.style, { left: `${left}px`, top: `${top}px`, width: `${w}px`, height: `${h}px` });
       el.innerHTML = `<span class="slot-name">${SLOT_NAMES[slot]}</span>`;
-      el.addEventListener('click', () => { if (this.inv.equip[slot]) this.ctx.actions()?.unequip(slot); });
-      // Right click takes it off too (USER 2026-11-12: chuột phải mặc / tháo).
+      el.addEventListener('click', e => {
+        const item = this.inv.equip[slot];
+        const def = itemDef(item);
+        if (!item || !def) return;
+        e.stopPropagation();
+        quickbarCarry.start({
+          kind: 'equip',
+          slot,
+          def,
+          uid: item.uid,
+          iconUrl: itemIconUrl(def),
+          label: def.name,
+          sourceEl: el,
+        }, e.clientX, e.clientY);
+      });
+      // Right click takes it off (chuột phải mặc / tháo).
       el.addEventListener('contextmenu', e => { e.preventDefault(); if (this.inv.equip[slot]) this.ctx.actions()?.unequip(slot); });
       el.addEventListener('mouseenter', () => this.tip(this.inv.equip[slot], el, slot));
       el.addEventListener('mouseleave', () => showItemTip(null));
       box.appendChild(el);
     }
+
+    const clearHover = () => box.querySelectorAll<HTMLElement>('.ce-slot.carry-over').forEach(s => s.classList.remove('carry-over'));
+    quickbarCarry.registerTarget({
+      onHover: (payload, _x, _y, hitEl) => {
+        if (payload.kind !== 'item' || payload.source !== 'bag') return false;
+        const slotEl = hitEl?.closest<HTMLElement>('#ce-slots .ce-slot') ?? null;
+        if (!slotEl) return false;
+        const slot = slotEl.dataset.slot as EquipSlot;
+        if (!KIND_SLOTS[payload.def.kind].includes(slot)) return false;
+        clearHover();
+        slotEl.classList.add('carry-over');
+        return true;
+      },
+      onClear: clearHover,
+      onDrop: (payload, _x, _y, hitEl) => {
+        if (payload.kind !== 'item' || payload.source !== 'bag') return false;
+        const slotEl = hitEl?.closest<HTMLElement>('#ce-slots .ce-slot') ?? null;
+        if (!slotEl) return false;
+        const slot = slotEl.dataset.slot as EquipSlot;
+        if (!KIND_SLOTS[payload.def.kind].includes(slot)) return false;
+        const now = itemViewer(this.ctx.self());
+        const err = now ? equipError(payload.def, now) : null;
+        if (err) this.ctx.notice(err);
+        else this.ctx.actions()?.equip(payload.index);
+        return true;
+      },
+    });
   }
 
   private tip(item: Item | undefined, el: HTMLElement, slot: EquipSlot): void {
@@ -328,15 +371,19 @@ export class CharacterWindow {
     const active = wornActiveCount(this.inv.equip, slot, seriesOf(ownSeries(self)));
     showItemTip(itemDef(item), el, {
       item, viewer: itemViewer(self), active, slot,
+      hint: item ? 'Click: di chuyển · Chuột phải: tháo trang bị' : undefined,
     });
   }
 
   private renderEquip(): void {
     const viewer = itemViewer(this.ctx.self());
+    const activeSlot = quickbarCarry.activeEquipSlot();
     document.querySelectorAll<HTMLElement>('#ce-slots .slot').forEach(el => {
-      const item = this.inv.equip[el.dataset.slot as EquipSlot];
+      const slot = el.dataset.slot as EquipSlot;
+      const item = this.inv.equip[slot];
       const def = itemDef(item);
       setSlotIcon(el, def, { quality: item?.q, wearable: def ? canWear(def, viewer) : undefined });
+      el.classList.toggle('carry-source', activeSlot === slot);
     });
   }
 }

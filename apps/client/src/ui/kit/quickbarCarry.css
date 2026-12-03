@@ -1,0 +1,45 @@
+#quickbar-carry-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 36px;
+  height: 36px;
+  pointer-events: none;
+  z-index: 2000;
+  border: 1px solid var(--gold, #ffd94e);
+  background: rgba(8, 12, 10, 0.85);
+  box-shadow: 0 0 10px rgba(243, 194, 70, 0.75), 0 4px 12px rgba(0, 0, 0, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform;
+}
+
+#quickbar-carry-ghost.hidden {
+  display: none;
+}
+
+#quickbar-carry-ghost img {
+  width: 36px;
+  height: 36px;
+  display: block;
+  pointer-events: none;
+}
+
+#quickbar-carry-ghost img.item {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.carry-source {
+  opacity: 0.42;
+  outline: 1px dashed var(--gold, #ffd94e);
+  outline-offset: -1px;
+}
+
+body.quickbar-carrying {
+  cursor: grabbing;
+}

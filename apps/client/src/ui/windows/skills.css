@@ -280,4 +280,5 @@
 .sk-description-body .tip-name,
 .sk-description-body .tip-bad { color: var(--gold); font-weight: 700; }
 .sk-description-body .tip-attr { color: var(--blue); }
+.sk-description-body .tip-next-val { color: #9ab3c8; opacity: 0.55; }
 .sk-description-body .tip-next { color: #fff; }

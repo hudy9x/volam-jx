@@ -134,6 +134,11 @@
   color: var(--blue);
 }
 
+#item-tip.skill-tip .tip-next-val {
+  color: #9ab3c8;
+  opacity: 0.55;
+}
+
 #item-tip.skill-tip .tip-head,
 #item-tip.skill-tip .tip-limit,
 #item-tip.skill-tip .tip-note {

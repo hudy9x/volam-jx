@@ -7,6 +7,7 @@ import { progress } from '../../state/progress';
 import { BASIC_SKILL, skillbar } from '../../state/skillbar';
 import { dialogs } from '../kit/dialog';
 import { $, mount } from '../kit/dom';
+import { quickbarCarry } from '../kit/quickbarCarry';
 import { tooltip } from '../kit/tooltip';
 import type { HudContext } from '../hud/context';
 import { CATEGORY_CLASS, fillSkillTip, showSkillTip } from '../tips/skillTip';
@@ -20,7 +21,7 @@ const HTML = `
   <div id="skill-join" class="hidden"></div>
   <div id="skill-grid"></div>
   <div id="skill-pop" class="hidden"></div>
-  <div class="muted hint">Bấm chiêu: cộng điểm / đặt tay trái, phải. Rê chuột: mô tả. Kéo chiêu xuống ô 1–9, T hoặc P. Cấp màu xanh dương = có
+  <div class="muted hint">Bấm chiêu: cộng điểm / đặt tay trái, phải hoặc bấm Đặt ô 1–9 rồi chọn ô trên thanh phím tắt. Rê chuột: mô tả. Cấp màu xanh dương = có
     cộng thêm từ trang bị.</div>
 </section>
 <section id="skill-description" class="dlg hidden" data-title="Mô tả kỹ năng">
@@ -151,7 +152,6 @@ export class SkillsWindow {
     const el = document.createElement('div');
     el.className = `sk-cell ${CATEGORY_CLASS[skillCategory(s)]}${s.id === this.selected ? ' sel' : ''}${!s.inactive && (level > 0 || isCommon) ? '' : ' unlearned'}${locked ? ' locked' : ''}`;
     el.classList.toggle('blocked', castable && !weaponOk(s, skillbar.weapon));
-    el.draggable = castable;
     el.innerHTML = '<div class="sk-ico"><img alt="" draggable="false"/></div><div class="sk-foot"><span class="lv"></span><button type="button" class="sk-add">+</button></div>';
     const ico = el.querySelector('.sk-ico') as HTMLElement;
     const img = el.querySelector('img') as HTMLImageElement;
@@ -194,7 +194,6 @@ export class SkillsWindow {
     }
     el.addEventListener('click', () => { this.selected = s.id; this.popOpen = true; showSkillTip(null); this.render(); });
     el.addEventListener('dblclick', () => { if (castable) this.assign('left', s.id); });
-    el.addEventListener('dragstart', e => e.dataTransfer?.setData('text/skill', String(s.id)));
     el.addEventListener('mouseenter', () => showSkillTip(s.id, el, tier));
     el.addEventListener('mouseleave', () => showSkillTip(null));
     return el;
@@ -217,7 +216,7 @@ export class SkillsWindow {
     box.innerHTML = `<div class="sk-pop-name"></div>
       <div class="sk-level"><span></span><button type="button" class="btn2 sk-plus" title="Cộng 1 điểm kỹ năng">+</button></div>
       <div class="sk-grow muted"></div>
-      <div class="row"><button type="button" class="btn2" data-to="left">Tay trái</button><button type="button" class="btn2" data-to="right">Tay phải</button></div>
+      <div class="row"><button type="button" class="btn2" data-to="left">Tay trái</button><button type="button" class="btn2" data-to="right">Tay phải</button><button type="button" class="btn2" data-place>Đặt ô 1–9</button></div>
       <div class="row"><button type="button" class="btn2" data-description>Mô tả</button>${canLock ? `<button type="button" class="btn2 sk-lock" data-lock>${locked ? 'Mở khóa' : 'Khóa kỹ năng'}</button>` : ''}</div>
       ${import.meta.env.DEV ? '<div class="row dev"><button type="button" class="btn2" data-d="-1" title="Dev: đổi cấp">−</button><button type="button" class="btn2" data-d="1" title="Dev: đổi cấp">+</button></div>' : ''}`;
     (box.querySelector('.sk-pop-name') as HTMLElement).textContent = locked ? `${s.name} (Đang khóa)` : s.name;
@@ -263,6 +262,22 @@ export class SkillsWindow {
       b.disabled = !castable;
       b.title = b.dataset.to === 'left' ? 'Đặt vào ô chuột trái (T)' : 'Đặt vào ô chuột phải (P)';
       b.addEventListener('click', () => { this.assign(b.dataset.to as 'left' | 'right', s.id); this.popOpen = false; box.classList.add('hidden'); });
+    });
+    const placeBtn = box.querySelector<HTMLButtonElement>('[data-place]')!;
+    placeBtn.disabled = !castable;
+    placeBtn.title = 'Di chuyển chiêu bằng chuột và bấm vào ô 1–9 (hoặc T/P) để đặt';
+    placeBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      if (!castable) return;
+      this.popOpen = false;
+      box.classList.add('hidden');
+      quickbarCarry.start({
+        kind: 'skill',
+        skillId: s.id,
+        iconUrl: skillIconUrl(s),
+        label: s.name,
+        sourceEl: cell,
+      }, e.clientX, e.clientY);
     });
     // Under the cell, inside the window.
     const panel = $(ID), r = cell.getBoundingClientRect();

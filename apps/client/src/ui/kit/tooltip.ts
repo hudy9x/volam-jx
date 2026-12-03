@@ -1,4 +1,5 @@
 import { mount } from './dom';
+import { quickbarCarry } from './quickbarCarry';
 import './tooltip.css';
 import { computeTooltipPosition } from './tooltip-position';
 import { hudSize, localPoint } from './viewport';
@@ -17,7 +18,7 @@ export const tooltip = {
 
   /** Fill the tooltip and show it next to `anchor`. `cls`: extra class of the box (skill-tip: wider; item-tip: centred). */
   show(anchor: HTMLElement, fill: (box: HTMLElement) => void, cls?: string): void {
-    if (!el) return;
+    if (!el || quickbarCarry.isActive()) return;
     el.replaceChildren();
     el.classList.remove(...BOX_CLASSES);
     if (cls) el.classList.add(cls);

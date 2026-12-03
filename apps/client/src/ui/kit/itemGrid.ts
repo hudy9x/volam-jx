@@ -19,9 +19,9 @@ export const setActiveGridDrag = (drag: ActiveGridDrag | null): void => {
   if (!drag) clearGridDropPreview();
 };
 
-/** Compute the target grid slot index under a pointer DragEvent, respecting grab offset. */
-export function gridCellAt(gridEl: HTMLElement, e: DragEvent, grab: [number, number], page: number): number {
-  const [px, py] = localPoint(gridEl, e.clientX, e.clientY);
+/** Compute the target grid slot index under a pointer coordinate, respecting grab offset. */
+export function gridCellAt(gridEl: HTMLElement, point: { clientX: number; clientY: number }, grab: [number, number], page: number): number {
+  const [px, py] = localPoint(gridEl, point.clientX, point.clientY);
   const x = Math.floor((px - grab[0]) / BAG_CELL_PX + 0.5);
   const y = Math.floor((py - grab[1]) / BAG_CELL_PX + 0.5);
   return x < 0 || y < 0 || x >= BAG_COLS || y >= BAG_ROWS ? -1 : page * BAG_PAGE_SIZE + y * BAG_COLS + x;

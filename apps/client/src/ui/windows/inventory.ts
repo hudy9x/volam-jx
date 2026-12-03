@@ -4,17 +4,18 @@ import {
   bagCover, bagPage, canWear, equipError, findPlace, fitsAt, itemDef, itemQty,
   itemSize, moneyText, overlappingAt, sellPrice, usableItem, type InventoryMsg, type Item, type ItemViewer,
 } from '@vltk/shared';
+import { itemIconUrl } from '../../art/icons';
 import { itemViewer, progress } from '../../state/progress';
 import { inventory } from '../../state/inventory';
 import { ownStallTitle } from '../../state/stall';
 import { trade } from '../../state/trade';
 import { dialogs } from '../kit/dialog';
 import { $, mount } from '../kit/dom';
-import { clearGridDropPreview, getActiveGridDrag, gridCellAt, setActiveGridDrag, updateGridDropPreview } from '../kit/itemGrid';
+import { clearGridDropPreview, gridCellAt, updateGridDropPreview } from '../kit/itemGrid';
 import { moneyHtml, setMoney } from '../kit/money';
 import { setSlotIcon } from '../kit/slot';
+import { quickbarCarry } from '../kit/quickbarCarry';
 import { tooltip } from '../kit/tooltip';
-import { localPoint } from '../kit/viewport';
 import type { HudContext } from '../hud/context';
 import { showItemTip } from '../tips/itemTip';
 import { askSell } from './shop';
@@ -54,7 +55,6 @@ export class InventoryWindow {
   private page = 0;
   /** Click mode of the bag's own buttons: throw on the ground / sell / price (USER 2026-11-12). */
   private mode: 'none' | 'throw' | 'sell' | 'announce' | 'split' | 'price' = 'none';
-  private pendingRender = false;
 
   constructor(parent: HTMLElement, private ctx: HudContext, private confirm: TradeConfirm) {
     mount(parent, HTML);
@@ -65,28 +65,6 @@ export class InventoryWindow {
     $('bag-tabs').querySelectorAll<HTMLElement>('.bag-tab').forEach(tab => {
       const page = Number(tab.dataset.page);
       tab.addEventListener('click', () => this.showPage(page));
-      // Do NOT switch page on dragover: replacing the grid DOM mid-drag cancels the browser drag session.
-      tab.addEventListener('dragover', e => {
-        if (!getActiveGridDrag()) return;
-        e.preventDefault();
-        tab.classList.add('drop-over');
-      });
-      tab.addEventListener('dragleave', () => tab.classList.remove('drop-over'));
-      tab.addEventListener('drop', e => {
-        tab.classList.remove('drop-over');
-        const drag = getActiveGridDrag();
-        if (!drag) return;
-        e.preventDefault();
-        e.stopPropagation();
-        if (drag.source === 'stash') {
-          this.ctx.actions()?.stashToBag(drag.index, undefined, page);
-          return;
-        }
-        const from = drag.index;
-        const to = findPlace(this.inv.bag, itemDef(this.inv.bag[from]), from, page, BAG_SIZE);
-        if (to < 0) this.ctx.notice('Trang này không đủ chỗ.');
-        else if (to !== from) this.ctx.actions()?.bagMove(from, to);
-      });
     });
     $('bag-sort').addEventListener('click', () => this.ctx.actions()?.bagSort(this.page, 'bag'));
     $('bag-split').addEventListener('click', () => this.setMode(this.mode === 'split' ? 'none' : 'split'));
@@ -103,7 +81,6 @@ export class InventoryWindow {
     });
     inventory.watch(inv => {
       this.inv = inv;
-      if (getActiveGridDrag()?.source === 'bag') { this.pendingRender = true; return; }
       this.renderBag();
     }, false);
     ownStallTitle.watch(() => this.renderBag(), false);
@@ -165,45 +142,76 @@ export class InventoryWindow {
     return this.mode === 'sell' || (!!t.shop && t.mode === 'sell');
   }
 
-  /** Bag cell under a point of the grid (for drops), with the grab offset of the dragged piece. */
-  private cellAt(e: DragEvent, grab: [number, number]): number {
-    return gridCellAt($('bag-grid'), e, grab, this.page);
-  }
-
   private buildBag(): void {
     const grid = $('bag-grid');
-    grid.addEventListener('dragover', e => {
-      const drag = getActiveGridDrag();
-      if (!drag) return;
-      e.preventDefault();
-      const to = this.cellAt(e, drag.grab);
-      const def = drag.source === 'bag' ? itemDef(this.inv.bag[drag.index]) : drag.def;
-      if (drag.source === 'stash') {
-        const ok = to >= 0 && !!def && fitsAt(this.inv.bag, def, to, -1);
-        updateGridDropPreview(grid, to, def, ok);
-        if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-        return;
-      }
-      const hits = to >= 0 ? overlappingAt(this.inv.bag, def, to, drag.index, BAG_SIZE) : null;
-      const ok = !!hits && (hits.length === 0 || hits.length === 1);
-      updateGridDropPreview(grid, to, def, ok);
-      if (e.dataTransfer) e.dataTransfer.dropEffect = ok ? 'move' : 'none';
-    });
-    grid.addEventListener('dragleave', e => {
-      if (!grid.contains(e.relatedTarget as Node | null)) clearGridDropPreview(grid);
-    });
-    grid.addEventListener('drop', e => {
-      clearGridDropPreview(grid);
-      const drag = getActiveGridDrag();
-      if (!drag) return;
-      e.preventDefault();
-      const to = this.cellAt(e, drag.grab);
-      if (to < 0) return;
-      if (drag.source === 'stash') {
-        this.ctx.actions()?.stashToBag(drag.index, to);
-        return;
-      }
-      if (to !== drag.index) this.ctx.actions()?.bagMove(drag.index, to);
+    const clearTabs = () => $('bag-tabs').querySelectorAll<HTMLElement>('.bag-tab.drop-over').forEach(t => t.classList.remove('drop-over'));
+    quickbarCarry.registerTarget({
+      onHover: (payload, clientX, clientY, hitEl) => {
+        if (payload.kind === 'skill') return false;
+        const tab = hitEl?.closest<HTMLElement>('#bag-tabs .bag-tab') ?? null;
+        if (tab) {
+          clearGridDropPreview(grid);
+          clearTabs();
+          tab.classList.add('drop-over');
+          return true;
+        }
+        clearTabs();
+        if (!hitEl?.closest('#bag-grid')) return false;
+        if (payload.kind === 'equip') {
+          const [w, h] = itemSize(payload.def);
+          const to = gridCellAt(grid, { clientX, clientY }, [(w * BAG_CELL_PX) / 2, (h * BAG_CELL_PX) / 2], this.page);
+          const hasRoom = findPlace(this.inv.bag, payload.def, -1, 0, BAG_SIZE) >= 0;
+          updateGridDropPreview(grid, to, payload.def, hasRoom);
+          return true;
+        }
+        const to = gridCellAt(grid, { clientX, clientY }, payload.grab, this.page);
+        if (payload.source === 'stash') {
+          const ok = to >= 0 && fitsAt(this.inv.bag, payload.def, to, -1);
+          updateGridDropPreview(grid, to, payload.def, ok);
+          return true;
+        }
+        const hits = to >= 0 ? overlappingAt(this.inv.bag, payload.def, to, payload.index, BAG_SIZE) : null;
+        const ok = !!hits && (hits.length === 0 || hits.length === 1);
+        updateGridDropPreview(grid, to, payload.def, ok);
+        return true;
+      },
+      onClear: () => {
+        clearTabs();
+        clearGridDropPreview(grid);
+      },
+      onDrop: (payload, clientX, clientY, hitEl) => {
+        if (payload.kind === 'skill') return false;
+        const tab = hitEl?.closest<HTMLElement>('#bag-tabs .bag-tab') ?? null;
+        if (tab) {
+          const page = Number(tab.dataset.page);
+          if (payload.kind === 'equip') {
+            this.ctx.actions()?.unequip(payload.slot);
+            return true;
+          }
+          if (payload.source === 'stash') {
+            this.ctx.actions()?.stashToBag(payload.index, undefined, page);
+            return true;
+          }
+          const from = payload.index;
+          const to = findPlace(this.inv.bag, itemDef(this.inv.bag[from]), from, page, BAG_SIZE);
+          if (to < 0) this.ctx.notice('Trang này không đủ chỗ.');
+          else if (to !== from) this.ctx.actions()?.bagMove(from, to);
+          return true;
+        }
+        if (!hitEl?.closest('#bag-grid')) return false;
+        if (payload.kind === 'equip') {
+          this.ctx.actions()?.unequip(payload.slot);
+          return true;
+        }
+        const to = gridCellAt(grid, { clientX, clientY }, payload.grab, this.page);
+        if (to < 0) return true;
+        if (payload.source === 'stash') {
+          this.ctx.actions()?.stashToBag(payload.index, to);
+          return true;
+        }
+        if (to !== payload.index) this.ctx.actions()?.bagMove(payload.index, to);
+        return true;
+      },
     });
   }
 
@@ -214,6 +222,7 @@ export class InventoryWindow {
     const el = document.createElement('div');
     el.className = 'slot bag-item';
     el.dataset.uid = item.uid;
+    if (quickbarCarry.activeItemUid() === item.uid) el.classList.add('carry-source');
     const local = i % BAG_PAGE_SIZE;
     el.style.left = `${(local % BAG_COLS) * BAG_CELL_PX}px`;
     el.style.top = `${Math.floor(local / BAG_COLS) * BAG_CELL_PX}px`;
@@ -228,8 +237,7 @@ export class InventoryWindow {
       tag.textContent = item.stallPrice.currency === 'knb' ? `${item.stallPrice.price} KNB` : moneyText(item.stallPrice.price);
       el.appendChild(tag);
     }
-    el.draggable = true;
-    // Wear / use: click or right click (USER 2026-11-12, the original uses items with the right button).
+    // Wear / use: right click (chuột phải mặc / dùng). Left click picks up the item to move or assign to 1–9.
     const wearOrUse = () => {
       if (usableItem(def)) { this.useAt(i, def); return; }
       if (!KIND_SLOTS[def.kind].length) { this.ctx.notice(`${def.name} chưa dùng được.`); return; }
@@ -265,26 +273,33 @@ export class InventoryWindow {
       }
       if (this.mode === 'throw') { tooltip.hide(); this.ctx.actions()?.discard(i); return; }
       if (this.selling()) { askSell(this.confirm, this.ctx, i, def); return; }
-      wearOrUse();
+      e.stopPropagation();
+      quickbarCarry.start({
+        kind: 'item',
+        source: 'bag',
+        index: i,
+        defId: item.def,
+        def,
+        usable: usableItem(def),
+        uid: item.uid,
+        grab: [(w * BAG_CELL_PX) / 2, (h * BAG_CELL_PX) / 2],
+        iconUrl: itemIconUrl(def),
+        label: def.name,
+        sourceEl: el,
+      }, e.clientX, e.clientY);
     });
     el.addEventListener('contextmenu', e => { e.preventDefault(); wearOrUse(); });
-    el.addEventListener('dragstart', e => {
-      tooltip.hide();
-      setActiveGridDrag({ source: 'bag', index: i, grab: localPoint(el, e.clientX, e.clientY), def });
-      e.dataTransfer?.setData('text/bag', String(i));
-      if (usableItem(def)) e.dataTransfer?.setData('text/item', item.def);
-    });
-    el.addEventListener('dragend', () => {
-      if (getActiveGridDrag()?.source === 'bag') setActiveGridDrag(null);
-      if (this.pendingRender) { this.pendingRender = false; this.renderBag(); }
-    });
     el.addEventListener('mouseenter', () => {
       const qty = itemQty(item);
       const hint = this.mode === 'split' ? 'Click: tách vật phẩm'
         : this.mode === 'price' ? 'Click: định giá bày bán'
         : this.mode === 'throw' ? 'Click: vứt xuống đất'
         : this.selling() ? `Click: bán (${moneyText(sellPrice(def))} lượng)`
-          : qty > 1 ? 'Shift+Click: tách · Kéo đè lên cùng loại: gộp' : '';
+          : usableItem(def)
+            ? (qty > 1 ? 'Click: di chuyển / đặt ô 1–9 · Chuột phải: dùng · Shift+Click: tách' : 'Click: di chuyển / đặt ô 1–9 · Chuột phải: dùng')
+            : KIND_SLOTS[def.kind].length > 0
+              ? 'Click: di chuyển · Chuột phải: mặc trang bị'
+              : qty > 1 ? 'Click: di chuyển · Shift+Click: tách' : 'Click: di chuyển';
       this.tip(item, el, hint);
     });
     el.addEventListener('mouseleave', () => showItemTip(null));

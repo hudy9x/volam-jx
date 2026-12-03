@@ -4,6 +4,7 @@ import {
 } from '@vltk/shared';
 import { skillbar } from '../../state/skillbar';
 import { tooltip } from '../kit/tooltip';
+import { mergeSkillTipLines } from './skillTipMerge';
 
 export const CATEGORY_CLASS: Record<SkillCategory, string> = { attack: 'c-attack', support: 'c-support', buff: 'c-buff', debuff: 'c-debuff', passive: 'c-passive' };
 
@@ -44,9 +45,19 @@ export function fillSkillTip(box: HTMLElement, s: SkillDef, tier?: string): void
   put(s1, t.head.slice(1), 'tip-head');
   flush(s1);
 
-  // Section 2: Chỉ số / hiệu quả ở cấp hiện tại
+  // Section 2: Chỉ số / hiệu quả ở cấp hiện tại (kèm giá trị cấp kế tiếp làm mờ ngay bên cạnh)
   const s2 = section();
-  if (t.current.length) put(s2, t.current, 'tip-attr');
+  for (const line of mergeSkillTipLines(t.current, t.next)) {
+    const d = document.createElement('div');
+    d.className = 'tip-attr';
+    for (const span of line) {
+      const e = document.createElement('span');
+      if (span.muted) e.className = 'tip-next-val';
+      e.textContent = span.text;
+      d.appendChild(e);
+    }
+    s2.appendChild(d);
+  }
   flush(s2);
 
   // Section 3: Yêu cầu vũ khí / cưỡi ngựa
@@ -55,22 +66,14 @@ export function fillSkillTip(box: HTMLElement, s: SkillDef, tier?: string): void
   put(s3, t.limits, blocked ? 'tip-bad' : 'tip-limit');
   flush(s3);
 
-  // Section 4: Đẳng cấp kế tiếp
-  if (t.next) {
-    const s4 = section();
-    text(s4, 'tip-next', 'Đẳng cấp kế tiếp');
-    put(s4, t.next.length ? t.next : [[{ text: '(không đổi)' }]], 'tip-attr');
-    flush(s4);
-  }
-
-  // Section 5: Ghi chú / cảnh báo
-  const s5 = section();
+  // Section 4: Ghi chú / cảnh báo
+  const s4 = section();
   const hint = s.inactive ? 'Chưa hỗ trợ (hiện chỉ mở kỹ năng đến cấp 150)'
     : blocked ? 'Vũ khí đang cầm không dùng được chiêu này'
       : s.aura ? 'Đặt vào ô tay trái / phải: hào quang tự bật (phím 1–9: bấm để bật / tắt)'
-        : isCastable(s) ? 'Kéo xuống thanh phím tắt, hoặc chọn rồi bấm Trái / Phải' : 'Bị động: luôn có hiệu lực';
-  text(s5, s.inactive || blocked ? 'tip-bad' : 'tip-note', hint);
-  flush(s5);
+        : isCastable(s) ? 'Bấm chiêu rồi chọn Đặt ô 1–9, hoặc bấm Tay trái / Tay phải' : 'Bị động: luôn có hiệu lực';
+  text(s4, s.inactive || blocked ? 'tip-bad' : 'tip-note', hint);
+  flush(s4);
 }
 
 /** Skill tooltip next to `anchor` (null hides it). */
