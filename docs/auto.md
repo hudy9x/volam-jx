@@ -14,7 +14,7 @@
 
 ## Điều khiển và lưu cài đặt đã triển khai
 
-- Cửa sổ cài đặt rộng tối đa 560px, tự co theo màn hình; chia 4 tab **Chiến đấu / Bãi luyện / Nhặt đồ / Thuốc**. Chạy/Dừng luôn ở phía trên; đổi tab giữ nguyên giá trị. Tab hỗ trợ phím trái/phải, Home/End; nội dung cuộn riêng khi thiếu chiều cao.
+- Cửa sổ cài đặt rộng tối đa 560px, tự co theo màn hình; chia 5 tab **Chiến đấu / Bãi luyện / Nhiệm vụ / Nhặt đồ / Thuốc**. Nút **▶ Chạy auto / ❚❚ Dừng auto** (đổi màu đỏ nổi bật khi đang chạy) và dòng hướng dẫn phím tắt nằm cố định ở footer dưới cùng; đổi tab giữ nguyên giá trị. Tab hỗ trợ phím trái/phải, Home/End; nội dung cuộn riêng khi thiếu chiều cao.
 
 - **Z** hoặc nút AUTO trên thanh chức năng mở hộp thoại; **F** (hoặc **Shift + Z**) bật/tắt nhanh Auto play. **Chạy auto / Dừng auto** trong hộp thoại và nút **▶ / ❚❚ Auto** ngay bên trái ô Cấp, cùng hàng chỉ số trên cùng (nút gọn62×20, viền vuông xanh sẫm; đang chạy màu xanh lá) bật/tắt.
 - Mỗi nhân vật có `CharacterRecord.auto` gồm cài đặt và trạng thái bật. Server xác thực nhân vật từ kết nối, chuẩn hóa giá trị và lưu DB; không lấy ID nhân vật do client gửi.
@@ -142,10 +142,14 @@ WS thật trên2568, DB riêng `/tmp/jx-auto-focus/db.json`: runner Auto đánh 
 - WS thật11phái trên2568/DBriêng: lệnh buff dù thanh phím trống, Thúy Yên đủ100/109, Nga My712+5aura, Côn Lôn173/178 chỉ làvisual. APIconfigure/login→runner/DB xác nhận mặc định bật và bỏ tick tắt cả buff/hào quang. Chromium thật1440/390: template mặc định check/lưu/nạpfalse/readonly, scenariofalse+marker/reload, không tràn ngang; game: hai FX Côn Lôn thực sự đổi frame, Nga My dừngAuto trả về tay86, Thúy Yên thanh trống vẫn buff, không713. Đã xem ảnh.
 - Script/DB/ảnh riêng `/tmp/jx-auto-buffs/`, client5174/tool4578, không tác động DB/game thật. Chưa kiểm wrapper Desktop/Mobile hay điện thoại thật; ba nền tảng dùng chung luật và bộ vẽ.
 
-## Tự động làm Nhiệm vụ Dã Tẩu — USER 2026-12-02
+## Tự động làm Nhiệm vụ (Vượt Ải, Săn Boss Sát Thủ, Dã Tẩu) — cập nhật USER 2026-12-03
 
-- **Tùy chọn cài đặt (`AutoSettings`):** `autoDaTau` (mặc định tắt) và `autoDaTauReward` (`'exp' | 'money' | 'item' | 'random'`, mặc định `'exp'`), cấu hình trong tab **Bãi luyện** của cửa sổ Tự động đánh (dùng chung cho Web/Desktop/Mobile và bot).
-- **Ràng buộc thực tế tại NPC trong thành (`ActivityManager.requireNearDaTauNpc`):** server chỉ cho phép nhận nhiệm vụ (`datauAccept`) và trả nhiệm vụ (`datauComplete`) khi nhân vật đang ở trong thành thị an toàn (`MAPS[id].safe`) có NPC **Bạch Bào Tẩu (Dã Tẩu)** và đứng trong bán kính `DATAU_NPC_RANGE = 180` iso px quanh NPC.
+- **Tùy chọn cài đặt (`AutoSettings`, tab Nhiệm vụ):**
+  - **Vượt Ải:** `autoVuotAi` (mặc định tắt) và `autoVuotAiLimit` (`1..20`, mặc định `20`; `VUOTAI_MAX_PER_DAY = 20`). Chỉ tự tham gia **đúng khung giờ mở báo danh (`phase === 'signup'`)**, kể cả khi bật `devTools`. Khi đủ điều kiện (cấp `≥ 80`, `≥ 30.000` lượng, `≥ 1` Sát Thủ Giản), Auto chạy về thành đứng cạnh **Nhiếp Thí Trần**, tiếp tế đầy đủ rồi gửi `vuotAiEnter`. Trong phòng Vượt Ải (`isVuotAiMap`), Auto dọn toàn bộ 28 ải (không bỏ qua Boss ải 25–28 kể cả khi bật `autoSkipBoss`) và **không tự `goTown()`** khi hết thuốc để tránh mất lượt.
+  - **Săn Boss Sát Thủ:** `autoSatThu` (mặc định tắt) và `autoSatThuLimit` (`1..20`, mặc định `20`). Với nhân vật cấp `≥ 80`, Auto chạy về thành đứng cạnh **Nhiếp Thí Trần** nhận lệnh (`satthuAccept`), tiếp tế rồi dịch chuyển (`satthuTeleport`), chạy tới tọa độ Boss và ưu tiên tiêu diệt đúng Boss mục tiêu (`st_<bossId>_`, không bị `autoSkipBoss` hay `autoPriority: 'blue'` bỏ qua).
+  - **Dã Tẩu:** `autoDaTau` (mặc định tắt) và `autoDaTauReward` (`'exp' | 'money' | 'item' | 'random'`, mặc định `'exp'`), được chuyển từ tab Bãi luyện sang tab **Nhiệm vụ**.
+- **Thứ tự ưu tiên khi bật nhiều nhiệm vụ:** Đang trong phòng Vượt Ải → Vượt Ải (đúng giờ báo danh) → Săn Boss Sát Thủ → Dã Tẩu → Luyện công thường (không kích hoạt khi đang trên thuyền Phong Lăng Độ hoặc trong chiến trường Tống Kim).
+- **Ràng buộc thực tế Dã Tẩu tại NPC trong thành (`ActivityManager.requireNearDaTauNpc`):** server chỉ cho phép nhận (`datauAccept`) và trả (`datauComplete`) khi nhân vật đang ở trong thành thị an toàn (`MAPS[id].safe`) có NPC **Bạch Bào Tẩu (Dã Tẩu)** và đứng trong bán kính `DATAU_NPC_RANGE = 180` iso px quanh NPC.
 - **Vòng đời tự động trong `AutoPlay.handleDaTau()`:**
   1. Nếu chưa có nhiệm vụ hoặc đã hoàn thành tiến độ: tự về thành (`goTown`), chạy tới sát NPC Dã Tẩu (`move`, tự lên ngựa nếu xa), rồi gửi `datauAccept` hoặc `datauComplete` (theo `autoDaTauReward`) với giãn nhịp chống vượt ngưỡng `30 msg/s`.
   2. Nếu đang làm nhiệm vụ chưa xong: tiếp tế trong thành (mua thuốc/bán đồ nếu bật), sau đó tự dịch chuyển tới bản đồ nhiệm vụ (`teleport(q.mapId)`) hoặc ra bãi luyện công (`train`) đối với nhiệm vụ tích lũy EXP/Ngân lượng, tìm quái toàn map nhiệm vụ cho tới khi đủ tiến độ rồi quay về thành trả và nhận tiếp nhiệm vụ mới.

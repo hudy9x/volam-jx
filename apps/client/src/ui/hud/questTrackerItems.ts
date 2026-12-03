@@ -1,0 +1,69 @@
+import {
+  MAPS, SATTHU_BY_ID, SATTHU_MAX_PER_DAY, getDaTauProgress, isVuotAiMap,
+  type ActivityStateMsg,
+} from '@vltk/shared';
+
+export interface QuestTrackerItem {
+  kind: 'vuotai' | 'satthu' | 'datau';
+  category: string;
+  title: string;
+  progress: string;
+  completed?: boolean;
+  active: boolean;
+}
+
+/** Trích danh sách nhiệm vụ đang làm ngắn gọn để hiển thị dưới bản đồ nhỏ. */
+export function buildActiveQuestItems(st: ActivityStateMsg | null, money = 0, mapId = 0): QuestTrackerItem[] {
+  if (!st) return [];
+  const items: QuestTrackerItem[] = [];
+  const inVuotAi = st.vuotAi.inRoom || isVuotAiMap(mapId);
+
+  if (inVuotAi) {
+    const wave = Math.max(1, st.vuotAi.wave);
+    items.push({
+      kind: 'vuotai',
+      category: 'Vượt Ải',
+      title: wave >= 25 ? 'Thách Thức Thời Gian (Boss)' : 'Thách Thức Thời Gian',
+      progress: `Ải ${wave}/${st.vuotAi.totalWaves} · Quái ${st.vuotAi.aliveMobs}`,
+      active: true,
+    });
+  }
+
+  const bossId = st.me.satThu.targetBossId;
+  let satThuActive = false;
+  if (bossId !== null) {
+    const boss = SATTHU_BY_ID[bossId];
+    if (boss) {
+      const mapName = MAPS[boss.mapId]?.name ?? `Map ${boss.mapId}`;
+      satThuActive = !inVuotAi && mapId === boss.mapId;
+      items.push({
+        kind: 'satthu',
+        category: 'Săn Boss',
+        title: `${boss.name} (${mapName})`,
+        progress: `0/1 · Lượt ${st.me.satThu.completedToday}/${SATTHU_MAX_PER_DAY}`,
+        active: satThuActive,
+      });
+    }
+  }
+
+  const dq = st.me.daTau.active;
+  if (dq) {
+    const prog = getDaTauProgress(dq, money);
+    const isSafeMap = Boolean(mapId && MAPS[mapId]?.safe);
+    const daTauActive = !inVuotAi && !satThuActive && (prog.completed
+      ? isSafeMap
+      : (dq.mapId ? mapId === dq.mapId : (mapId > 0 && !isSafeMap)));
+    items.push({
+      kind: 'datau',
+      category: 'Dã Tẩu',
+      title: dq.title,
+      progress: prog.completed
+        ? 'Hoàn thành (về trả)'
+        : `${prog.current.toLocaleString('vi-VN')}/${prog.target.toLocaleString('vi-VN')} ${prog.unit} (${prog.percent}%)`,
+      completed: prog.completed,
+      active: daTauActive,
+    });
+  }
+
+  return items;
+}

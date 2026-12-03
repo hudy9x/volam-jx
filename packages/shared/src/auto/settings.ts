@@ -1,5 +1,7 @@
 // Tùy chọn Auto dùng chung cho client (lưu theo nhân vật) và bot (tools/bots/data/<tên>.json). TS thuần.
+import { SATTHU_MAX_PER_DAY } from '../activities/satthu.js';
 import type { DaTauRewardChoice } from '../activities/types.js';
+import { VUOTAI_MAX_PER_DAY } from '../activities/vuotai.js';
 
 export type AutoHpMode = 'normal' | 'burst';
 
@@ -62,6 +64,14 @@ export interface AutoSettings {
   autoDaTau: boolean;
   /** Phần thưởng ưu tiên khi Auto hoàn thành nhiệm vụ Dã Tẩu. */
   autoDaTauReward: DaTauRewardChoice;
+  /** Tự động nhận, dịch chuyển và săn Boss Sát Thủ tại Nhiếp Thí Trần. */
+  autoSatThu: boolean;
+  /** Số lượt Sát Thủ tối đa mỗi ngày khi chạy Auto (1..20). */
+  autoSatThuLimit: number;
+  /** Tự động báo danh đúng khung giờ và vượt ải tại Nhiếp Thí Trần. */
+  autoVuotAi: boolean;
+  /** Số lượt Vượt Ải tối đa mỗi ngày khi chạy Auto (1..20). */
+  autoVuotAiLimit: number;
 }
 
 export const DEFAULT_AUTO: AutoSettings = {
@@ -72,6 +82,10 @@ export const DEFAULT_AUTO: AutoSettings = {
   autoManualPauseMs: 150,
   autoDaTau: false,
   autoDaTauReward: 'exp',
+  autoSatThu: false,
+  autoSatThuLimit: SATTHU_MAX_PER_DAY,
+  autoVuotAi: false,
+  autoVuotAiLimit: VUOTAI_MAX_PER_DAY,
 };
 
 /** Auto-fight approach: "áp sát" distance, and the range up to which a skill counts as close combat. */
@@ -95,7 +109,10 @@ export function normalizeAuto(raw: unknown): AutoSettings {
   for (const key of Object.keys(out) as (keyof AutoSettings)[]) {
     if (typeof out[key] === 'boolean' && typeof v[key] === 'boolean') (out as unknown as Record<string, unknown>)[key] = v[key];
   }
-  for (const [key, min, max] of [['autoRadius',200,1200],['autoReachPct',30,100],['autoHp',0,90],['autoHpBurstCount',2,3],['autoMp',0,90],['autoManualPauseMs',0,3000]] as const) {
+  for (const [key, min, max] of [
+    ['autoRadius', 200, 1200], ['autoReachPct', 30, 100], ['autoHp', 0, 90], ['autoHpBurstCount', 2, 3], ['autoMp', 0, 90], ['autoManualPauseMs', 0, 3000],
+    ['autoSatThuLimit', 1, SATTHU_MAX_PER_DAY], ['autoVuotAiLimit', 1, VUOTAI_MAX_PER_DAY],
+  ] as const) {
     if (typeof v[key] === 'number' && Number.isFinite(v[key])) out[key] = Math.max(min, Math.min(max, Math.round(v[key])));
   }
   if (v.autoHpMode === 'normal' || v.autoHpMode === 'burst') out.autoHpMode = v.autoHpMode;

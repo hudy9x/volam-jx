@@ -1,6 +1,9 @@
 import {
-  DATAU_MAX_PER_DAY, DATAU_MIN_LEVEL, DATAU_NPC_RANGE, getDaTauProgress, isPldBoatMap,
-  type ActivityActionMsg, type DaTauQuest,
+  DATAU_MAX_PER_DAY, DATAU_MIN_LEVEL, DATAU_NPC_RANGE,
+  SATTHU_BY_ID, SATTHU_MAX_PER_DAY, SATTHU_MIN_LEVEL, SATTHU_NPC_RANGE,
+  VUOTAI_ENTRY_FEE, VUOTAI_MAX_PER_DAY, VUOTAI_MIN_LEVEL,
+  getDaTauProgress, getSatThuNpcRawPos, isPldBoatMap, isVuotAiMap,
+  type ActivityActionMsg, type ActivityStateMsg, type DaTauQuest,
 } from '../activities/index.js';
 import { isTkBattleMap } from '../battle/tongkim.js';
 import { canAttack, isEnmityActive, type Camp } from '../combat/rules.js';
@@ -126,10 +129,12 @@ export interface AutoHost {
   train(quiet: boolean, returnPrevious?: boolean): void;
   goTown(): void;
   respawn(): void;
-  /** Optional hooks for automated Dã Tẩu quest loop. */
+  /** Optional hooks for automated quests (Dã Tẩu, Sát Thủ, Vượt Ải). */
   mapId?(): number;
+  activityState?(): ActivityStateMsg | null;
   daTauState?(): { active: DaTauQuest | null; completedToday: number; shxtPieces: number } | null;
   daTauNpc?(): Point | null;
+  satThuNpc?(): Point | null;
   teleport?(mapId: number): void;
   activityAction?(msg: ActivityActionMsg): void;
   notice(text: string): void;
@@ -273,6 +278,12 @@ export class AutoPlay {
   private lastDaTauAction = -Infinity;
   private lastDaTauMove = -Infinity;
   private daTauCapNotified = false;
+  private lastQuestAction = -Infinity;
+  private lastQuestMove = -Infinity;
+  private satThuCapNotified = false;
+  private vuotAiNoticeKey = '';
+  private activeSatThuBossId: number | null = null;
+  private inVuotAiCombat = false;
   /** Per stat: until when the last auto potion pumps, when it was drunk, "out of potions" already said. */
   private potion = {
     hp: { until: 0, at: -Infinity, warned: false, burst: 0 },
@@ -316,6 +327,12 @@ export class AutoPlay {
     this.lastDaTauAction = -Infinity;
     this.lastDaTauMove = -Infinity;
     this.daTauCapNotified = false;
+    this.lastQuestAction = -Infinity;
+    this.lastQuestMove = -Infinity;
+    this.satThuCapNotified = false;
+    this.vuotAiNoticeKey = '';
+    this.activeSatThuBossId = null;
+    this.inVuotAiCombat = false;
     this.potion.hp.burst = 0;
     this.potion.mp.burst = 0;
   }
@@ -390,8 +407,18 @@ export class AutoPlay {
       this.drink(now, self, 'hp', opts.autoHp, opts, 0, hpNeed);
       this.drink(now, self, 'mp', opts.autoMp, opts, resource?.resource === 'hp' ? 0 : this.costOf(main));
     }
-    const daTau = this.handleDaTau(now, self, opts);
-    if (daTau.handled) return;
+    const curMapId = this.host.mapId?.() ?? 0;
+    this.inVuotAiCombat = Boolean(curMapId && isVuotAiMap(curMapId));
+    this.activeSatThuBossId = null;
+    let daTau = { handled: false, activeQuest: false };
+    if (!this.inVuotAiCombat && !(curMapId && (isPldBoatMap(curMapId) || isTkBattleMap(curMapId)))) {
+      if (this.handleVuotAi(now, self, opts).handled) return;
+      if (this.handleSatThu(now, self, opts).handled) return;
+      if (this.activeSatThuBossId === null) {
+        daTau = this.handleDaTau(now, self, opts);
+        if (daTau.handled) return;
+      }
+    }
     if (this.host.safe()) { this.town(now, opts); return; }
     this.townStep = 0;
 
@@ -399,7 +426,7 @@ export class AutoPlay {
     if (self.state.level !== this.level) {
       const leveledUp = this.level > 0 && self.state.level > this.level;
       this.level = self.state.level;
-      const keepQuestMap = daTau.activeQuest && Boolean(this.host.daTauState?.()?.active?.mapId);
+      const keepQuestMap = this.inVuotAiCombat || this.activeSatThuBossId !== null || (daTau.activeQuest && Boolean(this.getDaTauState()?.active?.mapId));
       if (leveledUp && opts.autoMap && !keepQuestMap && now >= this.nextTravel) { this.nextTravel = now + TRAVEL_GAP_MS; this.host.train(true); return; }
     }
     // Parallel non-blocking pickup: immediately take any eligible drop already in pickupRange, regardless of combat/cast/pause.
@@ -433,7 +460,7 @@ export class AutoPlay {
     }
     const previous = this.focus ? this.find(this.focus) : undefined;
     if (this.focus && (!previous || previous.state.hp <= 0)) this.lootAfterKill = true;
-    const radius = (opts.autoSeek || daTau.activeQuest) ? Infinity : opts.autoRadius;
+    const radius = (opts.autoSeek || daTau.activeQuest || this.inVuotAiCombat) ? Infinity : opts.autoRadius;
     const target = this.pickTarget(now, self, radius, opts);
     // Walk-to-loot for out-of-range drops between kills (or while idle); in-range drops were already picked in parallel above.
     if ((opts.autoPickup || opts.autoMoney) && (!target || this.lootAfterKill)) {
@@ -469,7 +496,9 @@ export class AutoPlay {
       return;
     }
     this.target = null;
-    const canRoam = (opts.autoSeek || daTau.activeQuest) && (opts.autoMonster !== false || !!opts.autoPk);
+    const canRoam = (opts.autoSeek || daTau.activeQuest || this.inVuotAiCombat)
+      && this.activeSatThuBossId === null
+      && (opts.autoMonster !== false || !!opts.autoPk);
     if (canRoam) {
       this.roamForTargets(now, self);
       return;
@@ -582,6 +611,171 @@ export class AutoPlay {
     }
   }
 
+  private getDaTauState(): { active: DaTauQuest | null; completedToday: number; shxtPieces: number } | null {
+    const direct = this.host.daTauState?.();
+    if (direct !== undefined) return direct;
+    const st = this.host.activityState?.();
+    return st ? { active: st.me.daTau.active, completedToday: st.me.daTau.completedToday, shxtPieces: st.shxtPieces } : null;
+  }
+
+  private syncActivities(now: number): void {
+    if (now - this.lastDaTauSync >= 3000) {
+      this.lastDaTauSync = now;
+      this.host.activityAction?.({ op: 'sync' });
+    }
+  }
+
+  /** Di chuyển về thành tới đứng cạnh NPC chỉ định; trả true nếu vẫn đang trên đường đi. */
+  private walkToTownNpc(now: number, self: AutoActor, npc: Point | null, range: number): boolean {
+    if (!this.host.safe() || !npc) {
+      if (now >= this.nextTravel) {
+        this.nextTravel = now + TRAVEL_GAP_MS;
+        this.host.goTown();
+      }
+      return true;
+    }
+    const dist = isoDistance(self.x, self.y, npc.x, npc.y);
+    if (dist > range - 30) {
+      if (dist > AUTO_MOUNT_TRAVEL_DIST) this.ensureMount(now, self, true);
+      if (now - this.lastQuestMove >= 800) {
+        this.lastQuestMove = now;
+        this.host.move(npc.x, npc.y);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  private notifyVuotAiOnce(key: string, text: string): void {
+    if (this.vuotAiNoticeKey === key) return;
+    this.vuotAiNoticeKey = key;
+    this.host.notice(text);
+  }
+
+  /**
+   * Tự động báo danh & vào Vượt Ải (chỉ chạy đúng khung giờ `phase === 'signup'`, kể cả trong môi trường dev):
+   * Về thành đứng cạnh Nhiếp Thí Trần → tiếp tế đầy đủ → gửi `vuotAiEnter`.
+   */
+  private handleVuotAi(now: number, self: AutoActor, opts: Settings): { handled: boolean } {
+    if (!opts.autoVuotAi || !this.host.activityAction) return { handled: false };
+    if (self.state.level < VUOTAI_MIN_LEVEL) return { handled: false };
+
+    const st = this.host.activityState?.() ?? null;
+    if (!st) {
+      this.syncActivities(now);
+      return { handled: true };
+    }
+    const limit = Math.min(VUOTAI_MAX_PER_DAY, Math.max(1, Math.round(opts.autoVuotAiLimit || VUOTAI_MAX_PER_DAY)));
+    if (st.me.vuotAi.completedToday >= limit) {
+      this.notifyVuotAiOnce('cap', `Auto Vượt Ải đã đạt giới hạn ${limit} lượt hôm nay.`);
+      return { handled: false };
+    }
+    // Luôn tuân thủ đúng khung giờ báo danh (không tự bỏ qua giờ khi devTools bật).
+    if (st.vuotAi.phase !== 'signup') {
+      this.vuotAiNoticeKey = '';
+      return { handled: false };
+    }
+    if (this.host.money() < VUOTAI_ENTRY_FEE) {
+      this.notifyVuotAiOnce('money', `Auto Vượt Ải cần tối thiểu ${VUOTAI_ENTRY_FEE.toLocaleString('vi-VN')} lượng.`);
+      return { handled: false };
+    }
+    if (st.satThuTokens < 1) {
+      this.notifyVuotAiOnce('token', 'Auto Vượt Ải cần có 1 Sát Thủ Giản trong hành trang.');
+      return { handled: false };
+    }
+    this.vuotAiNoticeKey = '';
+
+    const curMapId = this.host.mapId?.() ?? 0;
+    const npc = this.host.satThuNpc?.() ?? (curMapId ? getSatThuNpcRawPos(curMapId) : null);
+    if (this.walkToTownNpc(now, self, npc, SATTHU_NPC_RANGE)) return { handled: true };
+    if (this.townResupplyStep(now, opts)) return { handled: true };
+    if (now - this.lastQuestAction >= 2000 && now >= this.nextTravel) {
+      this.lastQuestAction = now;
+      this.nextTravel = now + TRAVEL_GAP_MS;
+      this.host.activityAction({ op: 'vuotAiEnter' });
+    }
+    return { handled: true };
+  }
+
+  /**
+   * Tự động săn Boss Sát Thủ:
+   * - Chưa nhận lệnh → về thành đứng cạnh Nhiếp Thí Trần nhận nhiệm vụ (`satthuAccept`).
+   * - Đã có lệnh → tiếp tế, đứng cạnh Nhiếp Thí Trần dịch chuyển tới map (`satthuTeleport`), chạy tới tọa độ boss và tiêu diệt.
+   */
+  private handleSatThu(now: number, self: AutoActor, opts: Settings): { handled: boolean } {
+    if (!opts.autoSatThu || !this.host.activityAction) return { handled: false };
+    if (self.state.level < SATTHU_MIN_LEVEL) return { handled: false };
+
+    const st = this.host.activityState?.() ?? null;
+    if (!st) {
+      this.syncActivities(now);
+      return { handled: true };
+    }
+    const limit = Math.min(SATTHU_MAX_PER_DAY, Math.max(1, Math.round(opts.autoSatThuLimit || SATTHU_MAX_PER_DAY)));
+    const bossId = st.me.satThu.targetBossId;
+    if (!bossId && st.me.satThu.completedToday >= limit) {
+      if (!this.satThuCapNotified) {
+        this.satThuCapNotified = true;
+        this.host.notice(`Auto Sát Thủ đã đạt giới hạn ${limit} lượt hôm nay.`);
+      }
+      return { handled: false };
+    }
+    this.satThuCapNotified = false;
+
+    const curMapId = this.host.mapId?.() ?? 0;
+    if (!bossId) {
+      const npc = this.host.satThuNpc?.() ?? (curMapId ? getSatThuNpcRawPos(curMapId) : null);
+      if (this.walkToTownNpc(now, self, npc, SATTHU_NPC_RANGE)) return { handled: true };
+      if (now - this.lastQuestAction >= 1200) {
+        this.lastQuestAction = now;
+        this.host.activityAction({ op: 'satthuAccept' });
+      }
+      return { handled: true };
+    }
+
+    const boss = SATTHU_BY_ID[bossId];
+    if (!boss) return { handled: false };
+
+    if (curMapId !== boss.mapId) {
+      const npc = this.host.satThuNpc?.() ?? (curMapId ? getSatThuNpcRawPos(curMapId) : null);
+      if (this.walkToTownNpc(now, self, npc, SATTHU_NPC_RANGE)) return { handled: true };
+      if (this.townResupplyStep(now, opts)) return { handled: true };
+      if (now - this.lastQuestAction >= 2000 && now >= this.nextTravel) {
+        this.lastQuestAction = now;
+        this.nextTravel = now + TRAVEL_GAP_MS;
+        this.host.activityAction({ op: 'satthuTeleport' });
+      }
+      return { handled: true };
+    }
+
+    this.activeSatThuBossId = bossId;
+    const prefix = `st_${bossId}_`;
+    let bossVisible = false;
+    for (const v of this.host.actors()) {
+      if (v.state.kind === 'monster' && v.state.hp > 0 && v.id.startsWith(prefix)) {
+        bossVisible = true;
+        break;
+      }
+    }
+    if (!bossVisible) {
+      const meta = MAPS[boss.mapId];
+      if (meta) {
+        const sx = Math.round(meta.raw.size.width * boss.rx);
+        const sy = Math.round(meta.raw.size.height * boss.ry);
+        const dist = isoDistance(self.x, self.y, sx, sy);
+        if (dist > 350) {
+          if (dist > AUTO_MOUNT_TRAVEL_DIST) this.ensureMount(now, self, true);
+          if (now - this.lastQuestMove >= 1000) {
+            this.lastQuestMove = now;
+            this.host.move(sx, sy);
+          }
+          return { handled: true };
+        }
+      }
+    }
+    return { handled: false };
+  }
+
   /**
    * Tự động làm nhiệm vụ Dã Tẩu:
    * - Cần nhận mới hoặc đã hoàn thành tiến độ → về thành, đi tới sát NPC Dã Tẩu để nhận / trả.
@@ -593,12 +787,9 @@ export class AutoPlay {
     const curMapId = this.host.mapId?.() ?? 0;
     if (curMapId && (isPldBoatMap(curMapId) || isTkBattleMap(curMapId))) return { handled: false, activeQuest: false };
 
-    const dt = this.host.daTauState?.() ?? null;
+    const dt = this.getDaTauState();
     if (!dt) {
-      if (now - this.lastDaTauSync >= 3000) {
-        this.lastDaTauSync = now;
-        this.host.activityAction({ op: 'sync' });
-      }
+      this.syncActivities(now);
       return { handled: true, activeQuest: false };
     }
     if (!dt.active && dt.completedToday >= DATAU_MAX_PER_DAY) {
@@ -714,7 +905,13 @@ export class AutoPlay {
     if (best < 0) {
       if (!p.warned) this.host.notice(`Hết thuốc ${STAT_NAMES[stat]} trong hành trang.`);
       p.warned = true;
-      if (stat === 'hp' && opts.autoBuyPotion && (opts.autoMap || opts.autoReturnTraining) && now >= this.nextTravel) {
+      const curMapId = this.host.mapId?.() ?? 0;
+      const lockedInInstance = Boolean(curMapId && (isVuotAiMap(curMapId) || isPldBoatMap(curMapId)));
+      if (
+        stat === 'hp' && opts.autoBuyPotion && !lockedInInstance
+        && (opts.autoMap || opts.autoReturnTraining || opts.autoDaTau || opts.autoSatThu)
+        && now >= this.nextTravel
+      ) {
         this.nextTravel = now + TRAVEL_GAP_MS;
         this.host.notice('Về thành mua thuốc.');
         this.host.goTown();
@@ -1092,6 +1289,10 @@ export class AutoPlay {
     );
   }
 
+  private isTargetSatThuBoss(v: AutoActor): boolean {
+    return this.activeSatThuBossId !== null && v.state.kind === 'monster' && v.id.startsWith(`st_${this.activeSatThuBossId}_`);
+  }
+
   private candidate(v: AutoActor, opts: Settings, now: number, self = this.host.self()): boolean {
     if (v.isSelf || v.state.hp <= 0 || DUMMY_SPRITES.has(v.state.sprite)) return false;
     if ((this.bans.get(v.id) ?? 0) > now) return false;
@@ -1100,8 +1301,9 @@ export class AutoPlay {
     }
     if (v.state.kind !== 'monster' || opts.autoMonster === false) return false;
     if (self?.state.battleCamp && v.state.battleCamp && self.state.battleCamp === v.state.battleCamp) return false;
-    if (opts.autoSkipBoss && v.state.boss) return false;
-    if (opts.autoPriority === 'blue' && Number(v.state.boss) >= 2) return false;
+    const mustKill = this.inVuotAiCombat || this.isTargetSatThuBoss(v);
+    if (!mustKill && opts.autoSkipBoss && v.state.boss) return false;
+    if (!mustKill && opts.autoPriority === 'blue' && Number(v.state.boss) >= 2) return false;
     return true;
   }
 
@@ -1131,8 +1333,8 @@ export class AutoPlay {
       if (!this.candidate(v, opts, now, self)) continue;
       if (radius !== Infinity && isoDistance(anchor.x, anchor.y, v.x, v.y) > radius) continue;
       const d = isoDistance(self.x, self.y, v.x, v.y);
-      // Đánh người có độ ưu tiên (10) cao hơn mọi loại quái & boss (0..2).
-      const rank = v.state.kind === 'player' ? 10 : opts.autoPriority === 'near' ? 0 : Number(v.state.boss);
+      // Đánh người có độ ưu tiên (10) cao hơn Boss Sát Thủ mục tiêu (5) và quái & boss thường (0..2).
+      const rank = v.state.kind === 'player' ? 10 : this.isTargetSatThuBoss(v) ? 5 : opts.autoPriority === 'near' ? 0 : Number(v.state.boss);
       if (d <= AUTO_NEAR_RADIUS) {
         if (rank > localRank || rank === localRank && d < localD) { local = v; localD = d; localRank = rank; }
       } else if (rank > farRank || rank === farRank && d < farD) { far = v; farD = d; farRank = rank; }

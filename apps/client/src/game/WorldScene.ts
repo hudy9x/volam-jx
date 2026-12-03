@@ -565,12 +565,17 @@ export class WorldScene extends Phaser.Scene {
       goTown: () => this.room.send(C2S.teleport, { mapId: TOWN_MAP_ID }),
       respawn: () => this.actions.respawn(),
       mapId: () => this.meta.id,
+      activityState: () => activityState.get(),
       daTauState: () => {
         const st = activityState.get();
         return st ? { active: st.me.daTau.active, completedToday: st.me.daTau.completedToday, shxtPieces: st.shxtPieces } : null;
       },
       daTauNpc: () => {
         const n = this.npcs.find(it => it.npc.action === 'datau');
+        return n ? { x: n.view.x, y: n.view.y } : null;
+      },
+      satThuNpc: () => {
+        const n = this.npcs.find(it => it.npc.action === 'satthu');
         return n ? { x: n.view.x, y: n.view.y } : null;
       },
       teleport: mapId => this.room.send(C2S.teleport, { mapId }),

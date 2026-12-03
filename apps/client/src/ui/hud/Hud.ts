@@ -49,6 +49,7 @@ import { StatusIcons } from './status';
 import { TongKimHud } from './tongkim';
 import { PhongLangDoHud } from './phongLangDo';
 import { VuotAiHud } from './vuotAi';
+import { QuestTrackerHud } from './questTracker';
 import { Vitals } from './vitals';
 import './hud.css';
 import { bindHudViewport } from '../kit/viewport';
@@ -79,6 +80,7 @@ export class Hud implements WorldUi {
   private readonly tongKimHud: TongKimHud;
   private readonly pldHud: PhongLangDoHud;
   private readonly vuotAiHud: VuotAiHud;
+  private readonly questTracker: QuestTrackerHud;
   private readonly bag: InventoryWindow;
   private readonly stash: StashWindow;
   private readonly team: TeamWindow;
@@ -124,11 +126,13 @@ export class Hud implements WorldUi {
     // DOM order = paint order of the original page: HUD parts, tooltip, then the windows.
     this.vitals = new Vitals(root, () => this.toggleWindow('rankings'));
     this.status = new StatusIcons(root);
-    this.minimap = new MinimapPanel(root, {
+    const topRight = mount(root, '<div id="hud-top-right"></div>');
+    this.minimap = new MinimapPanel(topRight, {
       moveTo: (x, y) => this.actions?.moveTo(x, y),
       openTravel: () => this.toggleWindow('travel'),
       toggleBigMap: () => this.bigmap.toggle(),
     });
+    this.questTracker = new QuestTrackerHud(topRight, tab => this.openActivities(tab));
     this.quickbar = new Quickbar(root, {
       bag: () => this.toggleWindow('bag'),
       character: () => this.toggleWindow('char'),
@@ -227,6 +231,7 @@ export class Hud implements WorldUi {
     this.tongKimHud.bind(meta.id, msg => actions.tkAction(msg));
     this.pldHud.bind(meta.id, msg => actions.activityAction(msg));
     this.vuotAiHud.bind(meta.id);
+    this.questTracker.bind(meta.id);
     this.enteredMap = meta.name;
     this.logMap();
   }
@@ -421,6 +426,7 @@ export class Hud implements WorldUi {
     this.tongKimHud.hide();
     this.pldHud.hide();
     this.vuotAiHud.hide();
+    this.questTracker.hide();
     dialogs.closeAll(true);
     tooltip.hide();
   }

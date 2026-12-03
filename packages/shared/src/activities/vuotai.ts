@@ -10,7 +10,7 @@ export const VUOTAI_SCHEDULE = [
 
 export const VUOTAI_MIN_LEVEL = 80;
 export const VUOTAI_ENTRY_FEE = 30_000;
-export const VUOTAI_MAX_PER_DAY = 4;
+export const VUOTAI_MAX_PER_DAY = 20;
 export const VUOTAI_MAX_TEAM_SIZE = 3;
 export const VUOTAI_TOTAL_WAVES = 28;
 export const VUOTAI_SIGNUP_SEC = 300;

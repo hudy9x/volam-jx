@@ -960,11 +960,11 @@ test('12. Vượt Ải nâng cao: độ khó tăng từ ải 20, ải 25+ giảm
   assert.ok([...boss28.skills.keys()].some(id => VUOTAI_150_SKILLS.includes(id) && getSkill(id)?.reqLevel === 150), 'Boss ải 28 phải có skill 150');
 });
 
-test('13. Vượt Ải tối đa 4 lần/ngày & Lệnh bài Reset số lần Vượt Ải', async () => {
+test('13. Vượt Ải tối đa 20 lần/ngày & Lệnh bài Reset số lần Vượt Ải', async () => {
   const { VUOTAI_MAX_PER_DAY, TOKEN_ITEM_ID } = await import('@vltk/shared');
   const { useToken } = await import('../apps/server/src/world/token.ts');
   const { activities } = await import('../apps/server/src/world/activities.ts');
-  assert.equal(VUOTAI_MAX_PER_DAY, 4);
+  assert.equal(VUOTAI_MAX_PER_DAY, 20);
 
   const { w } = createTestWorld(TOWN_MAP_ID);
   const p = createTestPlayer(w, 'va_reset_tok', 120, 100_000);
@@ -976,11 +976,11 @@ test('13. Vượt Ải tối đa 4 lần/ngày & Lệnh bài Reset số lần V�
     daTau: { active: null, completedToday: 0, streak: 0, totalCompleted: 0, claimedMilestones: [] },
     luckyNumber: { round: 0, picks: [], claimedRound: 0 },
     phongLangDo: { runsToday: 0, bossKills: 0 },
-    vuotAi: { completedToday: 4, totalCleared: 4 },
+    vuotAi: { completedToday: 20, totalCleared: 20 },
   };
-  act.vuotAi.completedToday = 4;
+  act.vuotAi.completedToday = 20;
   db.updateCharacter(p.charId!, { activities: act });
-  assert.equal(activities.snapshotFor(p).me.vuotAi.completedToday, 4);
+  assert.equal(activities.snapshotFor(p).me.vuotAi.completedToday, 20);
 
   useToken(w, p, 'resetVuotAi');
   assert.equal(activities.snapshotFor(p).me.vuotAi.completedToday, 0);
@@ -1248,4 +1248,269 @@ test('18. Tổ đội: tự thoát khi chết / thoát game / đổi nhân vật
 
   teamOffline(p1.charId!, p1, true);
   teamOffline(p2.charId!, p2, true);
+});
+
+test('19. AutoSettings chuẩn hóa Sát Thủ & Vượt Ải (giới hạn 1..20, tương thích bản lưu cũ)', async () => {
+  const { DEFAULT_AUTO, normalizeAuto } = await import('@vltk/shared');
+  assert.equal(DEFAULT_AUTO.autoSatThu, false);
+  assert.equal(DEFAULT_AUTO.autoSatThuLimit, 20);
+  assert.equal(DEFAULT_AUTO.autoVuotAi, false);
+  assert.equal(DEFAULT_AUTO.autoVuotAiLimit, 20);
+
+  const norm = normalizeAuto({
+    autoSatThu: true,
+    autoSatThuLimit: 99,
+    autoVuotAi: true,
+    autoVuotAiLimit: 0,
+  });
+  assert.equal(norm.autoSatThu, true);
+  assert.equal(norm.autoSatThuLimit, 20);
+  assert.equal(norm.autoVuotAi, true);
+  assert.equal(norm.autoVuotAiLimit, 1);
+});
+
+test('20. AutoPlay: luồng Săn Boss Sát Thủ, Vượt Ải đúng giờ tại Nhiếp Thí Trần & không vượt 30 msg/s', async () => {
+  const { AutoPlay, DEFAULT_AUTO, SATTHU_BY_ID, getSatThuNpcRawPos } = await import('@vltk/shared');
+  const npcPos = getSatThuNpcRawPos(TOWN_MAP_ID);
+  assert.ok(npcPos, 'Thành thị mặc định phải có Nhiếp Thí Trần');
+
+  let curMapId = 321;
+  let safeMap = false;
+  let selfX = 1000;
+  let selfY = 1000;
+  let money = 100_000;
+  let bag: ReturnType<typeof createItem>[] = [];
+  const actions: Array<{ op: string }> = [];
+  const moves: Array<{ x: number; y: number }> = [];
+  const casts: Array<{ targetId?: string }> = [];
+  let goTownCount = 0;
+  let sentCount = 0;
+
+  let actState = {
+    me: {
+      dayKey: formatDayKey(),
+      satThu: { targetBossId: null as number | null, completedToday: 0, totalCompleted: 0 },
+      daTau: { active: null, completedToday: 0, streak: 0, totalCompleted: 0, claimedMilestones: [] },
+      luckyNumber: { spinsToday: 0, totalSpins: 0, totalWins: 0 },
+      phongLangDo: { runsToday: 0, bossKills: 0 },
+      vuotAi: { completedToday: 0, totalCleared: 0 },
+    },
+    satThuTokens: 1,
+    shxtPieces: 0,
+    luckyItems: 0,
+    pld: { phase: 'closed' as const, remainSec: 0, boatMapIds: [337], playersOnBoats: 0, aliveMobs: 0, bossSpawned: false, bossAlive: false, schedule: [] },
+    vuotAi: { phase: 'closed' as 'closed' | 'signup' | 'running', remainSec: 0, inRoom: false, wave: 0, totalWaves: 28, aliveMobs: 0, schedule: [] },
+    devTools: true,
+  };
+
+  let actors: any[] = [];
+  const auto = new AutoPlay({
+    learnedSkills: () => [1],
+    aura: () => {},
+    self: () => ({ id: 'self', x: selfX, y: selfY, isSelf: true, state: { kind: 'player', level: 100, hp: 1000, maxHp: 1000, mp: 500, maxMp: 500, boss: false, sprite: '' } }),
+    actors: () => actors,
+    safe: () => safeMap,
+    skillAt: s => (s === 'left' ? 1 : null),
+    usable: () => true,
+    ready: () => true,
+    cost: () => 0,
+    range: () => 80,
+    melee: () => true,
+    cast: (_s, target) => { sentCount++; casts.push({ targetId: target?.id }); },
+    move: (x, y) => { sentCount++; moves.push({ x, y }); },
+    bag: () => bag,
+    money: () => money,
+    use: () => { sentCount++; },
+    sell: () => { sentCount++; },
+    buy: () => { sentCount++; },
+    wearable: () => true,
+    drops: () => [],
+    pickup: () => { sentCount++; },
+    train: () => { sentCount++; },
+    goTown: () => { sentCount++; goTownCount++; },
+    respawn: () => { sentCount++; },
+    mapId: () => curMapId,
+    activityState: () => actState,
+    satThuNpc: () => (safeMap ? npcPos : null),
+    activityAction: msg => { sentCount++; actions.push({ op: msg.op }); },
+    notice: () => {},
+    stop: () => {},
+  });
+
+  const opts = {
+    ...DEFAULT_AUTO,
+    autoVuotAi: true,
+    autoVuotAiLimit: 5,
+    autoSatThu: true,
+    autoSatThuLimit: 5,
+    autoDaTau: true,
+    autoSkipBoss: true, // Kể cả bật bỏ qua boss vẫn phải đánh boss Sát Thủ & boss Vượt Ải
+    autoBuyPotion: true,
+  };
+
+  auto.start();
+  // 1) Dù devTools=true nhưng vuotAi.phase === 'closed' => KHÔNG tự vào Vượt Ải, chuyển sang Sát Thủ -> về thành
+  auto.update(1000, opts);
+  assert.equal(goTownCount, 1);
+  assert.equal(actions.some(a => a.op === 'vuotAiEnter'), false);
+
+  // 2) Đã về thành nhưng đứng xa Nhiếp Thí Trần => chạy lại gần trước rồi mới satthuAccept
+  curMapId = TOWN_MAP_ID;
+  safeMap = true;
+  selfX = npcPos.x + 500;
+  selfY = npcPos.y;
+  auto.update(1100, opts);
+  assert.ok(moves.length >= 1, 'Phải chạy tới gần Nhiếp Thí Trần');
+  assert.equal(actions.some(a => a.op === 'satthuAccept'), false);
+
+  // 3) Đứng cạnh Nhiếp Thí Trần => nhận nhiệm vụ Sát Thủ
+  selfX = npcPos.x + 20;
+  selfY = npcPos.y + 10;
+  auto.update(2500, opts);
+  assert.equal(actions.at(-1)?.op, 'satthuAccept');
+
+  // 4) Đã nhận boss #1 => tiếp tế xong rồi satthuTeleport
+  actState = { ...actState, me: { ...actState.me, satThu: { targetBossId: 1, completedToday: 0, totalCompleted: 0 } } };
+  for (let t = 3000; t <= 12000; t += 450) auto.update(t, opts);
+  assert.ok(actions.some(a => a.op === 'satthuTeleport'));
+
+  // 5) Ở map boss #1: ưu tiên đánh đúng boss st_1_* dù autoSkipBoss=true và có quái thường ở gần
+  const b1 = SATTHU_BY_ID[1];
+  curMapId = b1.mapId;
+  safeMap = false;
+  selfX = 1000;
+  selfY = 1000;
+  actors = [
+    { id: 'mob_near', x: 1030, y: 1000, isSelf: false, state: { kind: 'monster', level: 80, hp: 1000, maxHp: 1000, mp: 0, maxMp: 0, boss: 0, sprite: 'enemy001' } },
+    { id: 'st_1_99', x: 1060, y: 1000, isSelf: false, state: { kind: 'monster', level: 100, hp: 500_000, maxHp: 500_000, mp: 0, maxMp: 0, boss: 1, sprite: 'enemy126' } },
+  ];
+  auto.update(13000, opts);
+  assert.equal(casts.at(-1)?.targetId, 'st_1_99');
+
+  // 6) Khi vuotAi.phase === 'signup', Sát Thủ chưa xong lượt vẫn ưu tiên về Nhiếp Thí Trần để vào Vượt Ải
+  actState = {
+    ...actState,
+    me: { ...actState.me, satThu: { targetBossId: null, completedToday: 1, totalCompleted: 1 } },
+    vuotAi: { ...actState.vuotAi, phase: 'signup', remainSec: 200 },
+  };
+  const townBefore = goTownCount;
+  auto.update(25000, opts);
+  assert.equal(goTownCount, townBefore + 1);
+
+  curMapId = TOWN_MAP_ID;
+  safeMap = true;
+  selfX = npcPos.x + 10;
+  selfY = npcPos.y + 10;
+  for (let t = 25500; t <= 36000; t += 450) auto.update(t, opts);
+  assert.ok(actions.some(a => a.op === 'vuotAiEnter'));
+
+  // 7) Khi đang ở trong map Vượt Ải (464): đánh cả Boss ải 25+ dù autoSkipBoss=true và hết thuốc KHÔNG goTown
+  curMapId = 464;
+  safeMap = false;
+  selfX = 1000;
+  selfY = 1000;
+  bag = [];
+  const townInAi = goTownCount;
+  actors = [
+    { id: 'va_boss_28', x: 1040, y: 1000, isSelf: false, state: { kind: 'monster', level: 110, hp: 2_500_000, maxHp: 2_500_000, mp: 0, maxMp: 0, boss: 2, sprite: 'enemy140' } },
+  ];
+  auto.update(37000, opts);
+  assert.equal(goTownCount, townInAi, 'Trong phòng Vượt Ải không được goTown khi hết thuốc');
+  assert.equal(casts.at(-1)?.targetId, 'va_boss_28');
+
+  // Kiểm chứng tốc độ gửi gói trong 1 giây không vượt ngưỡng 30 msg/s
+  sentCount = 0;
+  for (let t = 38000; t < 39000; t += 50) auto.update(t, opts);
+  assert.ok(sentCount < 30, `Tổng gói trong 1 giây (${sentCount}) phải nhỏ hơn 30`);
+});
+
+test('21. QuestTracker: trích đúng loại hoạt động, tên nhiệm vụ và tiến độ dưới minimap', async () => {
+  const { buildActiveQuestItems } = await import('../apps/client/src/ui/hud/questTrackerItems.ts');
+  assert.deepEqual(buildActiveQuestItems(null), []);
+
+  const emptyState = {
+    me: {
+      dayKey: formatDayKey(),
+      satThu: { targetBossId: null, completedToday: 0, totalCompleted: 0 },
+      daTau: { active: null, completedToday: 0, streak: 0, totalCompleted: 0, claimedMilestones: [] },
+      luckyNumber: { spinsToday: 0, totalSpins: 0, totalWins: 0 },
+      phongLangDo: { runsToday: 0, bossKills: 0 },
+      vuotAi: { completedToday: 0, totalCleared: 0 },
+    },
+    satThuTokens: 0,
+    shxtPieces: 0,
+    luckyItems: 0,
+    pld: { phase: 'closed' as const, remainSec: 0, boatMapIds: [337], playersOnBoats: 0, aliveMobs: 0, bossSpawned: false, bossAlive: false, schedule: [] },
+    vuotAi: { phase: 'closed' as const, remainSec: 0, inRoom: false, wave: 0, totalWaves: 28, aliveMobs: 0, schedule: [] },
+  };
+  assert.deepEqual(buildActiveQuestItems(emptyState), []);
+
+  const activeItems = buildActiveQuestItems({
+    ...emptyState,
+    me: {
+      ...emptyState.me,
+      satThu: { targetBossId: 1, completedToday: 3, totalCompleted: 10 },
+      daTau: {
+        active: {
+          id: 'q1',
+          kind: 'kill',
+          title: 'Tiêu diệt quái tại Trường Bạch sơn Nam',
+          desc: '',
+          mapId: 321,
+          target: 20,
+          progress: 20,
+          rewardExp: 100_000,
+          rewardMoney: 10_000,
+        },
+        completedToday: 2,
+        streak: 2,
+        totalCompleted: 50,
+        claimedMilestones: [],
+      },
+    },
+    vuotAi: { phase: 'running', remainSec: 900, inRoom: true, wave: 25, totalWaves: 28, aliveMobs: 4, schedule: [] },
+  }, 0, 464);
+
+  assert.equal(activeItems.length, 3);
+  assert.equal(activeItems[0].category, 'Vượt Ải');
+  assert.match(activeItems[0].title, /Thách Thức Thời Gian/);
+  assert.equal(activeItems[0].progress, 'Ải 25/28 · Quái 4');
+  assert.equal(activeItems[0].active, true);
+
+  assert.equal(activeItems[1].category, 'Săn Boss');
+  assert.match(activeItems[1].title, /Vạn Hồ Tinh/);
+  assert.equal(activeItems[1].progress, '0/1 · Lượt 3/20');
+  assert.equal(activeItems[1].active, false);
+
+  assert.equal(activeItems[2].category, 'Dã Tẩu');
+  assert.equal(activeItems[2].title, 'Tiêu diệt quái tại Trường Bạch sơn Nam');
+  assert.equal(activeItems[2].progress, 'Hoàn thành (về trả)');
+  assert.equal(activeItems[2].completed, true);
+  assert.equal(activeItems[2].active, false);
+
+  // Khi ở map Boss Sát Thủ (321) và không ở Vượt Ải => Săn Boss active, Dã Tẩu chờ
+  const satThuState = {
+    ...emptyState,
+    me: {
+      ...emptyState.me,
+      satThu: { targetBossId: 1, completedToday: 3, totalCompleted: 10 },
+      daTau: {
+        active: {
+          id: 'q2', kind: 'kill' as const, title: 'Đánh quái', desc: '', mapId: 321,
+          target: 20, progress: 5, rewardExp: 100_000, rewardMoney: 10_000,
+        },
+        completedToday: 2, streak: 2, totalCompleted: 50, claimedMilestones: [],
+      },
+    },
+  };
+  const atBossMap = buildActiveQuestItems(satThuState, 0, 321);
+  assert.equal(atBossMap[0].active, true);
+  assert.equal(atBossMap[1].active, false);
+
+  // Khi không có Săn Boss và đang ở map Dã Tẩu (321) => Dã Tẩu active
+  const onlyDaTauAtMap = buildActiveQuestItems({
+    ...satThuState,
+    me: { ...satThuState.me, satThu: { targetBossId: null, completedToday: 0, totalCompleted: 0 } },
+  }, 0, 321);
+  assert.equal(onlyDaTauAtMap[0].active, true);
 });

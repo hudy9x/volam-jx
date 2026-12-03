@@ -1,3 +1,16 @@
+## 2026-12-03 · Dọn UI Auto 5 tab, chuyển Dã Tẩu sang tab Nhiệm vụ & bổ sung Auto Săn Boss Sát Thủ, Vượt Ải
+
+- **Thay đổi:**
+  - **Shared Activities & Settings (`packages/shared/src/activities/{vuotai,satthu}.ts`, `packages/shared/src/auto/settings.ts`):** nâng `VUOTAI_MAX_PER_DAY` từ `4` lên `20`; thêm `SATTHU_NPC_RANGE = 180` và `getSatThuNpcRawPos()`; bổ sung `autoSatThu`, `autoSatThuLimit` (`1..20`), `autoVuotAi`, `autoVuotAiLimit` (`1..20`) vào `AutoSettings` / `DEFAULT_AUTO` / `normalizeAuto()`.
+  - **Shared AutoPlay (`packages/shared/src/auto/AutoPlay.ts`):**
+    - Mở rộng `AutoHost` với `activityState?` và `satThuNpc?`; thêm `walkToTownNpc()`, `handleVuotAi()` (vào đúng khung giờ `phase === 'signup'` kể cả khi bật `devTools`, đứng cạnh Nhiếp Thí Trần, tiếp tế trước khi vào, không `goTown()` và không bỏ qua Boss ải 25–28 khi đang trong phòng Vượt Ải) và `handleSatThu()` (đứng cạnh Nhiếp Thí Trần nhận/dịch chuyển, ưu tiên hạ đúng `st_<bossId>_` bất chấp `autoSkipBoss`).
+    - Áp dụng thứ tự ưu tiên: Trong phòng Vượt Ải → Vượt Ải (đúng giờ) → Săn Boss Sát Thủ → Dã Tẩu → Luyện công; cập nhật `drink()` cho phép về thành mua thuốc khi bật `autoDaTau` / `autoSatThu` và chặn `goTown()` trong Vượt Ải / thuyền Phong Lăng Độ.
+  - **Client & Bot (`apps/client/src/ui/windows/{auto.ts,auto.css}`, `apps/client/src/game/WorldScene.ts`, `tools/bots/{runner/BotClient.ts,ui/BotPanel.ts}`):**
+    - Dọn lại UI `AutoWindow` thành **5 tab** (`Chiến đấu | Bãi luyện | Nhiệm vụ | Nhặt đồ | Thuốc`), chia nhóm rõ ràng, làm mờ các tùy chọn phụ thuộc, sửa nhãn `autoLoot` và các ghi chú lỗi thời; đưa mô tả phím tắt và nút **▶ Chạy auto / ❚❚ Dừng auto** (đổi màu đỏ nổi bật khi đang chạy) xuống footer dưới cùng.
+    - Nối `activityState` & `satThuNpc` cho `WorldScene` và `BotClient`; thêm nhãn cài đặt mới trong `BotPanel`.
+  - **Tests & Docs (`tests/activities.test.ts`, `docs/auto.md`):** cập nhật test #13 (`VUOTAI_MAX_PER_DAY = 20`), thêm test #19 và #20 kiểm chứng `normalizeAuto`, trọn luồng Auto Sát Thủ / Vượt Ải đúng giờ tại Nhiếp Thí Trần, ưu tiên mục tiêu và giới hạn `< 30 msg/s`.
+  - **HUD Nhiệm vụ dưới bản đồ nhỏ (`apps/client/src/ui/hud/{questTracker.ts,questTrackerItems.ts,questTracker.css,minimap.css,Hud.ts}`):** thêm `QuestTrackerHud` neo trong `#hud-top-right` ngay dưới `#hud-minimap`, hiển thị ngắn gọn loại hoạt động (`Vượt Ải`, `Săn Boss`, `Dã Tẩu`), tên nhiệm vụ và tiến độ; mục đang diễn ra làm sáng nổi bật (`is-active`), mục đang chờ hiển thị màu trắng (`is-waiting`); hỗ trợ thu gọn/mở rộng (collapse, lưu `localStorage`), tự ẩn khi không có nhiệm vụ và thêm test #21 trong `tests/activities.test.ts`.
+
 ## 2026-12-03 · Tự động di chuyển dò tìm quái khi không có quái ở gần (`AutoPlay.roamForTargets`)
 
 - **Thay đổi:**

@@ -1,6 +1,6 @@
 import { Client, type Room } from '@colyseus/sdk';
 import {
-  applyMapRegistry, attr1, canAttack, combatPairRules, combatRulesAt, BOT_TRADE_RULES, C2S, JX_TICK_MS, MAPS, MAP_ROOM, S2C, TOWN_MAP_ID, castRange, equipError, getDaTauNpcRawPos, getSkill, isCastable, isMelee, itemDef, skillCategory, skillResourceCost, canPaySkillCost,
+  applyMapRegistry, attr1, canAttack, combatPairRules, combatRulesAt, BOT_TRADE_RULES, C2S, JX_TICK_MS, MAPS, MAP_ROOM, S2C, TOWN_MAP_ID, castRange, equipError, getDaTauNpcRawPos, getSatThuNpcRawPos, getSkill, isCastable, isMelee, itemDef, skillCategory, skillResourceCost, canPaySkillCost,
   tuningOf, weaponOk, weaponTypeOf, autoAuraSkill, autoBuffSkills, isoDistance,
   type ActivityStateMsg, type AutoSettings, type AutoActor, type AutoDrop, type AutoHost, type BotBehavior, type BotLogin, type BotScenario, type Camp, type InventoryMsg, type Item,
   type SkillDef, type SkillsMsg, type StatsMsg, type TkStateMsg, type TransferMsg, type TeamMsg,
@@ -447,10 +447,12 @@ export class BotClient {
       goTown: () => this.send(C2S.teleport, { mapId: TOWN_MAP_ID }),
       respawn: () => this.send(C2S.respawn, {}),
       mapId: () => this.mapId,
+      activityState: () => this.activityState,
       daTauState: () => this.activityState
         ? { active: this.activityState.me.daTau.active, completedToday: this.activityState.me.daTau.completedToday, shxtPieces: this.activityState.shxtPieces }
         : null,
       daTauNpc: () => getDaTauNpcRawPos(this.mapId),
+      satThuNpc: () => getSatThuNpcRawPos(this.mapId),
       teleport: mapId => this.send(C2S.teleport, { mapId }),
       activityAction: msg => this.send(C2S.activityAction, msg),
       notice: () => undefined,

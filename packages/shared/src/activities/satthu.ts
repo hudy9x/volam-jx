@@ -1,4 +1,6 @@
 import type { Element } from '../characters/factions.js';
+import { MAPS } from '../maps/index.js';
+import { TOWN_NPCS } from '../npcs/towns.js';
 
 export const SATTHU_MIN_LEVEL = 80;
 export const SATTHU_MAX_PER_DAY = 20;
@@ -6,6 +8,21 @@ export const SATTHU_EXP = 150_000;
 export const SATTHU_RESPAWN_MS = 110_000;
 export const SATTHU_BOSS_LEVEL = 100;
 export const SATTHU_BOSS_HP = 500_000;
+/** Khoảng cách isometric tối đa để nhận nhiệm vụ hoặc dịch chuyển tại Nhiếp Thí Trần trong thành. */
+export const SATTHU_NPC_RANGE = 180;
+
+/** Trả về tọa độ gốc (trước khi snap) và tên của NPC Nhiếp Thí Trần nếu `mapId` là thành thị an toàn có NPC này. */
+export function getSatThuNpcRawPos(mapId: number): { x: number; y: number; name: string } | null {
+  const map = MAPS[mapId];
+  if (!map?.safe) return null;
+  const npc = TOWN_NPCS[mapId]?.find(n => n.action === 'satthu');
+  if (!npc) return null;
+  return {
+    x: map.raw.entry.x + npc.dx,
+    y: map.raw.entry.y + npc.dy,
+    name: npc.name,
+  };
+}
 
 export interface SatThuBossSpec {
   id: number;
