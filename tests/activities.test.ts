@@ -1514,3 +1514,67 @@ test('21. QuestTracker: trích đúng loại hoạt động, tên nhiệm vụ v
   }, 0, 321);
   assert.equal(onlyDaTauAtMap[0].active, true);
 });
+
+test('22. Không gửi trùng transfer khi thoát Vượt Ải (thắng ải 28 hoặc bấm vuotAiLeave)', () => {
+  const vaMaps = availableVuotAiMapIds();
+  assert.ok(vaMaps.length > 0);
+  const t0 = Date.now();
+
+  // Kịch bản 1: thắng ải 28 -> sau 4s evacuateVuotAiRoom gọi hooks.transfer, trong đó mô phỏng MapRoom.transfer gọi removeSim + onLeaveVuotAi
+  {
+    const mgr = new ActivityManager();
+    const city = createTestWorld(TOWN_MAP_ID);
+    const room = createTestWorld(vaMaps[0]);
+    mgr.setWorldProvider(() => [city.w, room.w]);
+    const p = createTestPlayer(city.w, 'va_win_single', 120, VUOTAI_ENTRY_FEE + 10_000);
+    addToBag(p.bag!, createItem(ITEMS[SATTHU_GIAN_ID])!);
+    mgr.startVuotAiSignup(t0);
+    assert.equal(mgr.handleAction(city.w, p, { op: 'vuotAiEnter' }).ok, true);
+    room.w.add(p);
+
+    const transfers: string[] = [];
+    room.w.hooks.transfer = (sim, toMap) => {
+      if (!room.w.sims.has(sim.id)) return;
+      transfers.push(`${sim.charId}:${toMap}`);
+      room.w.removeSim(sim.id);
+      if (sim.charId) mgr.onLeaveVuotAi(sim.charId, room.w, room.w.now, true);
+    };
+
+    for (let wv = 1; wv <= 28; wv++) {
+      mgr.tickWorld(room.w, t0 + 2000 + wv * 3000);
+      for (const m of [...room.w.sims.values()].filter(s => !s.dead && s.activityTag?.kind === 'vuotai')) {
+        mgr.onEntityDeath(room.w, m, p);
+        m.dead = true;
+      }
+    }
+    const afterClear = t0 + 2000 + 28 * 3000;
+    mgr.tickWorld(room.w, afterClear + 4500);
+    assert.deepEqual(transfers, [`${p.charId}:${TOWN_MAP_ID}`], 'Thắng ải 28 chỉ được gọi transfer đúng 1 lần');
+    assert.equal(mgr.snapshotFor(p, afterClear + 4600).vuotAi.inRoom, false);
+  }
+
+  // Kịch bản 2: người chơi cuối bấm vuotAiLeave -> cũng chỉ gọi transfer đúng 1 lần
+  {
+    const mgr = new ActivityManager();
+    const city = createTestWorld(TOWN_MAP_ID);
+    const room = createTestWorld(vaMaps[0]);
+    mgr.setWorldProvider(() => [city.w, room.w]);
+    const p = createTestPlayer(city.w, 'va_leave_single', 120, VUOTAI_ENTRY_FEE + 10_000);
+    addToBag(p.bag!, createItem(ITEMS[SATTHU_GIAN_ID])!);
+    mgr.startVuotAiSignup(t0);
+    assert.equal(mgr.handleAction(city.w, p, { op: 'vuotAiEnter' }).ok, true);
+    room.w.add(p);
+
+    const transfers: string[] = [];
+    room.w.hooks.transfer = (sim, toMap) => {
+      if (!room.w.sims.has(sim.id)) return;
+      transfers.push(`${sim.charId}:${toMap}`);
+      room.w.removeSim(sim.id);
+      if (sim.charId) mgr.onLeaveVuotAi(sim.charId, room.w, room.w.now, true);
+    };
+
+    assert.equal(mgr.handleAction(room.w, p, { op: 'vuotAiLeave' }).ok, true);
+    assert.deepEqual(transfers, [`${p.charId}:${TOWN_MAP_ID}`], 'vuotAiLeave chỉ được gọi transfer đúng 1 lần');
+    assert.equal(mgr.snapshotFor(p, t0 + 1000).vuotAi.inRoom, false);
+  }
+});

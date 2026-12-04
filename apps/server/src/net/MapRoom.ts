@@ -891,17 +891,18 @@ export class MapRoom extends Room<{ state: MapState }> {
 
   /** Move a player to another map: persist the destination, drop them here, tell the client to rejoin. */
   private transfer(sim: Sim, mapId: number, x: number, y: number): void {
+    if (!this.world.sims.has(sim.id)) return;
     if (!mapAvailable(mapId, true)) { this.notify(sim, 'Map đích đã tắt hoặc không còn tồn tại.'); return; }
     rememberTrainingReturn(sim, this.state.mapId, mapId);
     const client = this.clients.find(c => c.sessionId === sim.sessionId);
     if (isTkBattleMap(this.state.mapId) && mapId !== this.state.mapId) tongKim.onLeaveBattleMap(sim);
-    if (isVuotAiMap(this.state.mapId) && mapId !== this.state.mapId && sim.charId) {
-      activities.onLeaveVuotAi(sim.charId, this.world);
-    }
     this.saveCharacter(sim, { mapId, x, y });
     marketOffline(sim);
     stallOffline(sim.charId!, sim, true);
     this.world.removeSim(sim.id);
+    if (isVuotAiMap(this.state.mapId) && mapId !== this.state.mapId && sim.charId) {
+      activities.onLeaveVuotAi(sim.charId, this.world, Date.now(), true);
+    }
     if (client) {
       this.aoi.detachClient(client.sessionId, client.view);
       this.lastMarkerNonEmpty.delete(client.sessionId);

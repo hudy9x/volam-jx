@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  AUTO_FOLLOW_LEADER_ARRIVE_DIST,
+  AUTO_FOLLOW_LEADER_EDGE_RATIO,
+  AUTO_FOLLOW_LEADER_MOVE_GAP_MS,
   AUTO_ROAM_ARRIVE_DIST,
   AUTO_ROAM_MOVE_GAP_MS,
   AUTO_ROAM_STALL_MS,
@@ -9,11 +12,22 @@ import {
   DEFAULT_AUTO,
   MAPS,
   isoDistance,
+  normalizeAuto,
   type AutoActor,
   type AutoHost,
+  type Point,
 } from '../packages/shared/src/index.js';
 
-function makeRig(opts: { mapId?: number; horse?: string; mounted?: boolean; x?: number; y?: number } = {}) {
+function makeRig(opts: {
+  mapId?: number;
+  horse?: string;
+  mounted?: boolean;
+  x?: number;
+  y?: number;
+  team?: string;
+  teamLeader?: boolean;
+  teamLeaderPos?: () => Point | null;
+} = {}) {
   const moves: { x: number; y: number; at: number }[] = [];
   const mounts: boolean[] = [];
   const casts: { skill: number; targetId?: string }[] = [];
@@ -34,6 +48,8 @@ function makeRig(opts: { mapId?: number; horse?: string; mounted?: boolean; x?: 
       maxMp: 1000,
       boss: 0,
       sprite: '',
+      team: opts.team ?? '',
+      teamLeader: opts.teamLeader ?? false,
       horse: opts.horse ?? '',
       mounted: opts.mounted ?? false,
     },
@@ -66,6 +82,7 @@ function makeRig(opts: { mapId?: number; horse?: string; mounted?: boolean; x?: 
     goTown: () => {},
     respawn: () => {},
     mapId: opts.mapId !== undefined ? () => opts.mapId! : undefined,
+    teamLeaderPos: opts.teamLeaderPos,
     notice: () => {},
     stop: () => {},
   };
@@ -206,4 +223,127 @@ test('appearing enemy mid-roam immediately stops roaming and attacks the enemy',
   assert.equal(r.moves.length, 1, 'should not send another roam move');
   assert.equal(r.casts.length, 1);
   assert.equal(r.casts[0].targetId, 'mob-1');
+});
+
+test('normalizeAuto validates autoRoam, autoFollowLeader, and autoFollowLeaderRadius', () => {
+  const def = normalizeAuto({});
+  assert.equal(def.autoRoam, true);
+  assert.equal(def.autoFollowLeader, false);
+  assert.equal(def.autoFollowLeaderRadius, 500);
+
+  const custom = normalizeAuto({
+    autoRoam: false,
+    autoFollowLeader: true,
+    autoFollowLeaderRadius: 9000,
+  });
+  assert.equal(custom.autoRoam, false);
+  assert.equal(custom.autoFollowLeader, true);
+  assert.equal(custom.autoFollowLeaderRadius, 1200);
+
+  const low = normalizeAuto({ autoFollowLeaderRadius: 10 });
+  assert.equal(low.autoFollowLeaderRadius, 150);
+});
+
+test('autoRoam=false suppresses roaming when idle, but still attacks visible enemies', () => {
+  const r = makeRig();
+  const opts = { ...r.baseOpts, autoSeek: true, autoRoam: false };
+  for (let t = 1000; t <= 5000; t += 1000) {
+    r.tick(t, opts);
+  }
+  assert.equal(r.moves.length, 0);
+
+  r.setActors([{
+    id: 'mob-1',
+    x: r.self.x + 80,
+    y: r.self.y,
+    isSelf: false,
+    state: { kind: 'monster', level: 50, hp: 500, maxHp: 500, mp: 0, maxMp: 0, boss: 0, sprite: 'mob' },
+  }]);
+  r.tick(5500, opts);
+  assert.equal(r.casts.length, 1);
+  assert.equal(r.casts[0].targetId, 'mob-1');
+});
+
+test('autoFollowLeader fights inside radius, catches up near edge until <=30, then resumes fighting', () => {
+  const followRadius = 400;
+  const edge = Math.round(followRadius * AUTO_FOLLOW_LEADER_EDGE_RATIO); // 340
+  const r = makeRig({ x: 5000, y: 3000, team: 'team-1', horse: 'horse-1', mounted: false });
+  const opts = {
+    ...r.baseOpts,
+    autoSeek: true,
+    autoRoam: true,
+    autoFollowLeader: true,
+    autoFollowLeaderRadius: followRadius,
+  };
+
+  const leader: AutoActor = {
+    id: 'leader',
+    x: 5100,
+    y: 3000,
+    isSelf: false,
+    state: { kind: 'player', level: 95, hp: 1000, maxHp: 1000, mp: 500, maxMp: 500, boss: 0, sprite: '', team: 'team-1', teamLeader: true },
+  };
+  const mobInside: AutoActor = {
+    id: 'mob-in',
+    x: 5060,
+    y: 3000,
+    isSelf: false,
+    state: { kind: 'monster', level: 50, hp: 500, maxHp: 500, mp: 0, maxMp: 0, boss: 0, sprite: 'mob' },
+  };
+  const mobFarOutside: AutoActor = {
+    id: 'mob-far',
+    x: 5800,
+    y: 3000,
+    isSelf: false,
+    state: { kind: 'monster', level: 50, hp: 500, maxHp: 500, mp: 0, maxMp: 0, boss: 0, sprite: 'mob' },
+  };
+
+  // Inside safe range (< edge): fights mobInside, ignores mobFarOutside even when autoSeek=true.
+  r.setActors([leader, mobInside, mobFarOutside]);
+  r.tick(1000, opts);
+  assert.equal(r.casts.length, 1);
+  assert.equal(r.casts[0].targetId, 'mob-in');
+  assert.equal(r.moves.length, 0);
+
+  // Leader moves away so distance reaches edge (5500 - 5000 = 500 >= 340 and > AUTO_MOUNT_TRAVEL_DIST).
+  leader.x = 5500;
+  r.tick(1200, opts);
+  assert.equal(r.moves.length, 1);
+  assert.deepEqual(r.moves[0], { x: 5500, y: 3000, at: 1200 });
+  assert.deepEqual(r.mounts, [true]);
+  assert.equal(r.casts.length, 1, 'should stop fighting and catch up');
+
+  // Still outside 30 (e.g. distance 60): stays in follow mode without casting.
+  r.self.x = 5440;
+  r.tick(1200 + AUTO_FOLLOW_LEADER_MOVE_GAP_MS, opts);
+  assert.equal(r.moves.length, 2);
+  assert.equal(r.casts.length, 1);
+
+  // Arrives within AUTO_FOLLOW_LEADER_ARRIVE_DIST (30): resumes fighting nearby monster in same tick.
+  mobInside.x = 5490;
+  r.self.x = 5500 - AUTO_FOLLOW_LEADER_ARRIVE_DIST;
+  r.tick(1200 + AUTO_FOLLOW_LEADER_MOVE_GAP_MS * 2, opts);
+  assert.equal(r.casts.length, 2);
+  assert.equal(r.casts[1].targetId, 'mob-in');
+});
+
+test('autoFollowLeader ignores self if leader, works via teamLeaderPos outside AOI, and respects move rate limit', () => {
+  // Case 1: Self is team leader -> does not follow anyone, roams normally.
+  const rLeader = makeRig({ x: 5000, y: 3000, team: 'team-1', teamLeader: true, teamLeaderPos: () => ({ x: 6000, y: 3000 }) });
+  rLeader.tick(1000, { ...rLeader.baseOpts, autoSeek: true, autoRoam: true, autoFollowLeader: true, autoFollowLeaderRadius: 200 });
+  assert.equal(rLeader.moves.length, 1);
+  assert.notDeepEqual({ x: rLeader.moves[0].x, y: rLeader.moves[0].y }, { x: 6000, y: 3000 });
+
+  // Case 2: Leader outside AOI, located via teamLeaderPos, rate-limited >= AUTO_FOLLOW_LEADER_MOVE_GAP_MS (< 30 msg/s).
+  let leaderPos: Point = { x: 6500, y: 3000 };
+  const rMember = makeRig({ x: 5000, y: 3000, team: 'team-1', teamLeader: false, teamLeaderPos: () => leaderPos });
+  const opts = { ...rMember.baseOpts, autoFollowLeader: true, autoFollowLeaderRadius: 400 };
+  for (let t = 1000; t <= 4000; t += 50) {
+    rMember.tick(t, opts);
+  }
+  assert.ok(rMember.moves.length >= 6 && rMember.moves.length <= 10, `expected <=10 moves in 3s, got ${rMember.moves.length}`);
+  assert.deepEqual({ x: rMember.moves[0].x, y: rMember.moves[0].y }, leaderPos);
+  for (let i = 1; i < rMember.moves.length; i++) {
+    assert.ok(rMember.moves[i].at - rMember.moves[i - 1].at >= AUTO_FOLLOW_LEADER_MOVE_GAP_MS);
+  }
 });

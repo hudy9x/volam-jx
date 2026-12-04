@@ -57,8 +57,11 @@ export function addState(w: World, sim: Sim, st: StateApply & { reflected?: bool
   // Xuất Ứ Bất Nhiễm (716 đồng đội / 738 bản thân): xóa sạch trạng thái dị thường ngay khi nhận buff.
   if (st.kind === 'buff' && s?.attrs?.ignorenegativestate_p) clearNegativeStates(w, sim);
   const prev = sim.states.get(st.skill);
-  const wasActive = prev !== undefined && prev.until > w.now;
-  if (applyState(sim.states, st, w.now)) w.events.push({ t: 'st', id: sim.id, skill: st.skill, kind: st.kind });
+  const wasActive = prev !== undefined && (prev.until === 0 || prev.until > w.now);
+  const prevLevel = prev?.level;
+  const prevKind = prev?.kind;
+  const prevAttrCount = prev?.attrs.length ?? 0;
+  applyState(sim.states, st, w.now);
   if (s?.attrs?.randmove) {
     sim.pending = null;
     sim.queuedMove = undefined;
@@ -86,8 +89,13 @@ export function addState(w: World, sim: Sim, st: StateApply & { reflected?: bool
       syncVitals(sim);
     }
   }
-  syncStates(sim);
-  statesChanged(w, sim);
+  const next = sim.states.get(st.skill);
+  const unchangedAura = wasActive && !!st.aura && !st.attrs && !!next
+    && next.level === prevLevel && next.kind === prevKind && next.attrs.length === prevAttrCount;
+  if (!unchangedAura) {
+    syncStates(sim);
+    statesChanged(w, sim);
+  }
 }
 
 function hasRandMove(sim: Sim): boolean {

@@ -3,7 +3,7 @@ import {
   applyMapRegistry, attr1, canAttack, combatPairRules, combatRulesAt, BOT_TRADE_RULES, C2S, JX_TICK_MS, MAPS, MAP_ROOM, S2C, TOWN_MAP_ID, castRange, equipError, getDaTauNpcRawPos, getSatThuNpcRawPos, getSkill, isCastable, isMelee, itemDef, skillCategory, skillResourceCost, canPaySkillCost,
   tuningOf, weaponOk, weaponTypeOf, autoAuraSkill, autoBuffSkills, isoDistance,
   type ActivityStateMsg, type AutoSettings, type AutoActor, type AutoDrop, type AutoHost, type BotBehavior, type BotLogin, type BotScenario, type Camp, type InventoryMsg, type Item,
-  type SkillDef, type SkillsMsg, type StatsMsg, type TkStateMsg, type TransferMsg, type TeamMsg,
+  type SkillDef, type SkillsMsg, type StatsMsg, type TkStateMsg, type TransferMsg, type TeamMsg, type MapMarker,
 } from '@vltk/shared';
 import { TeamInviter, type TeamCandidate } from './TeamInviter.js';
 import { LootAnnouncer } from './LootAnnouncer.js';
@@ -72,6 +72,7 @@ export class BotClient {
   private queueAt = 0;
   private leaving = false;
   private activityState: ActivityStateMsg | null = null;
+  private mapMarkers: MapMarker[] = [];
   private actorCache: { at: number; list: AutoActor[] } = { at: -1, list: [] };
 
   constructor(readonly login: BotLogin, private sc: BotScenario, readonly rand: () => number, private run: RunStats) {
@@ -147,7 +148,8 @@ export class BotClient {
       if (this.online && !this.stopped && this.sc.activities.grind && !this.sc.activities.autoInviteTeam && this.sc.activities.autoAcceptTeam && !this.me()?.team && typeof msg?.from === 'string') this.send(C2S.team, { op: 'accept', name: msg.from });
     });
     room.onMessage(S2C.team, (msg: TeamMsg | null) => { this.team = msg; });
-    for (const type of [S2C.notice, S2C.chat, S2C.chatReacts, S2C.chatOlder, S2C.log, S2C.online, S2C.mapMarkers]) {
+    room.onMessage(S2C.mapMarkers, (markers: MapMarker[]) => { this.mapMarkers = markers; });
+    for (const type of [S2C.notice, S2C.chat, S2C.chatReacts, S2C.chatOlder, S2C.log, S2C.online]) {
       room.onMessage(type, () => undefined);
     }
     room.onLeave(() => {
@@ -167,6 +169,7 @@ export class BotClient {
     this.online = false;
     try { await this.room?.leave(true); } catch { /* gone */ }
     this.room = null;
+    this.mapMarkers = [];
     this.mapId = mapId;
     await this.connect();
   }
@@ -455,6 +458,21 @@ export class BotClient {
       satThuNpc: () => getSatThuNpcRawPos(this.mapId),
       teleport: mapId => this.send(C2S.teleport, { mapId }),
       activityAction: msg => this.send(C2S.activityAction, msg),
+      teamLeaderPos: () => {
+        const me = this.me();
+        if (!me || me.teamLeader) return null;
+        if (me.team) {
+          for (const v of this.actors()) {
+            if (!v.isSelf && v.state.kind === 'player' && v.state.team === me.team && v.state.teamLeader && v.state.hp > 0) {
+              return { x: v.x, y: v.y };
+            }
+          }
+        }
+        const leaderName = this.team?.leader;
+        if (!leaderName) return null;
+        const marker = this.mapMarkers.find(m => m.kind === 'team' && m.name === leaderName);
+        return marker ? { x: marker.x, y: marker.y } : null;
+      },
       notice: () => undefined,
       stop: () => { this.autoStopped = performance.now(); },
     };

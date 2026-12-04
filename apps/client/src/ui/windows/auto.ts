@@ -47,8 +47,13 @@ const HTML = `
     <div id="auto-panel-training" role="tabpanel" aria-labelledby="auto-tab-training" tabindex="0" hidden>
       <div class="auto-h">Phạm vi tìm quái</div>
       <label class="check"><input type="checkbox" data-set="autoSeek" /> Tự tìm quái khắp bản đồ khi quanh đây đã hết</label>
+      <label class="check" id="auto-row-roam"><input type="checkbox" data-set="autoRoam" /> Tự động dò đường khi không có quái</label>
       <label class="slider" id="auto-row-radius">Phạm vi quanh chỗ đứng (khi không tự tìm) <input type="range" min="200" max="1200" step="50" data-set="autoRadius" /><span></span></label>
       <label class="check" id="auto-row-return"><input type="checkbox" data-set="autoReturn" /> Hết quái thì quay về chỗ bắt đầu (khi không tự tìm quái)</label>
+
+      <div class="auto-h">Tổ đội</div>
+      <label class="check"><input type="checkbox" data-set="autoFollowLeader" /> Luôn đi theo đội trưởng</label>
+      <label class="slider" id="auto-row-follow-radius">Phạm vi quanh đội trưởng <input type="range" min="150" max="1200" step="50" data-set="autoFollowLeaderRadius" /><span></span></label>
 
       <div class="auto-h">Di chuyển &amp; Hồi sinh</div>
       <label class="check"><input type="checkbox" data-set="autoMap" /> Tự đổi bãi luyện công theo cấp</label>
@@ -156,8 +161,10 @@ export class AutoWindow {
     });
     settings.watch(s => {
       $('auto-row-priority').classList.toggle('is-disabled', s.autoSkipBoss);
+      $('auto-row-roam').classList.toggle('is-disabled', !s.autoSeek && !s.autoDaTau && !s.autoVuotAi);
       $('auto-row-radius').classList.toggle('is-disabled', s.autoSeek);
       $('auto-row-return').classList.toggle('is-disabled', s.autoSeek);
+      $('auto-row-follow-radius').classList.toggle('is-disabled', !s.autoFollowLeader);
       $('auto-row-vuotai-limit').classList.toggle('is-disabled', !s.autoVuotAi);
       $('auto-row-satthu-limit').classList.toggle('is-disabled', !s.autoSatThu);
       $('auto-row-datau-reward').classList.toggle('is-disabled', !s.autoDaTau);

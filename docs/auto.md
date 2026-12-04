@@ -164,11 +164,21 @@ WS thật trên2568, DB riêng `/tmp/jx-auto-focus/db.json`: runner Auto đánh 
 
 - **Bối cảnh:** Server đồng bộ thực thể theo bán kính AOI (`AOI_ACTOR_ENTER = 1850`, `AOI_ACTOR_LEAVE = 2150`), nên khi không có quái trong vùng nhìn thấy, `AutoPlay.pickTarget()` trả về rỗng.
 - **Cơ chế tuần tra có hướng (`AutoPlay.roamForTargets`):**
-  - Kích hoạt khi `(opts.autoSeek || daTau.activeQuest)` và `(opts.autoMonster !== false || !!opts.autoPk)` mà không có mục tiêu hợp lệ trong tầm nhìn.
+  - Có thể bật/tắt bằng tùy chọn **Tự động dò đường khi không có quái** (`autoRoam`, mặc định `true`) trong tab **Bãi luyện** (`AutoWindow`) và `BotPanel`.
+  - Kích hoạt khi `autoRoam !== false`, không đang đi theo đội trưởng (`autoFollowLeader`), `(opts.autoSeek || daTau.activeQuest || inVuotAiCombat)` và `(opts.autoMonster !== false || !!opts.autoPk)` mà không có mục tiêu hợp lệ trong tầm nhìn.
   - Chọn một hướng đi (`roamHeading`) và gửi lệnh di chuyển tới điểm cách nhân vật `AUTO_ROAM_STEP = 1100` iso px (tự lên ngựa nếu `> AUTO_MOUNT_TRAVEL_DIST = 450`), cập nhật `this.anchor` theo vị trí di chuyển để tiếp tục dò nhặt đồ.
   - Khi gần tới điểm đích (`<= AUTO_ROAM_ARRIVE_DIST = 140`) hoặc hết thời gian chặng (`AUTO_ROAM_LEG_MAX_MS = 6500`), giữ hướng tiến tới với độ lệch nhẹ (`±30°`). Nếu đứng kẹt quá `AUTO_ROAM_STALL_MS = 1800` ms, tự đổi hướng gắt (`108°–171°`, luân phiên trái/phải) để tránh tường/vật cản.
   - Nếu có `host.mapId?.()`, tự giới hạn điểm đến trong lề bản đồ `MAPS[mapId].raw.size` và bẻ hướng về phía trung tâm bản đồ khi chạm biên.
   - Giãn nhịp gửi lệnh di chuyển tối thiểu `AUTO_ROAM_MOVE_GAP_MS = 1000` ms (`<= 1 gói/giây`, an toàn tuyệt đối dưới ngưỡng `30 msg/s`). Ngay khi phát hiện mục tiêu hoặc nhặt đồ ưu tiên, trạng thái `roam` tự hủy để đánh/nhặt ngay lập tức.
+
+## Luôn đi theo đội trưởng (`autoFollowLeader`) — USER 2026-12-03
+
+- **Tùy chọn cài đặt (`AutoSettings`, tab Bãi luyện):**
+  - **Luôn đi theo đội trưởng (`autoFollowLeader`, mặc định tắt)** và thanh trượt **Phạm vi quanh đội trưởng (`autoFollowLeaderRadius`, `150..1200`, mặc định `500` iso px)**.
+- **Cách hoạt động (`AutoPlay` + `WorldScene` / `BotClient`):**
+  - Chỉ áp dụng cho thành viên trong tổ đội (tự bỏ qua nếu không có đội hoặc chính mình là đội trưởng `teamLeader`). Xác định tọa độ đội trưởng cùng map từ danh sách thực thể trong AOI hoặc fallback qua `mapMarkers` (`host.teamLeaderPos()`).
+  - Trong phạm vi cho phép quanh đội trưởng, nhân vật đánh quái/nhặt đồ bình thường nhưng giữ `anchor` và bán kính tìm mục tiêu trong `autoFollowLeaderRadius` (tắt `roam` để không đi lạc).
+  - Khi đội trưởng di chuyển khiến khoảng cách tiến sát biên (`>= max(50, round(autoFollowLeaderRadius * 0.85))`), Auto tạm ngưng đánh quái/dò đường, tự lên ngựa nếu xa (`> 450`) và di chuyển về phía đội trưởng (giãn nhịp `AUTO_FOLLOW_LEADER_MOVE_GAP_MS = 350 ms`, xa dưới `30 msg/s`) cho tới khi vào trong phạm vi `<= AUTO_FOLLOW_LEADER_ARRIVE_DIST = 30` iso px, sau đó lập tức tiếp tục đánh quái.
 
 ## Tài liệu liên quan
 

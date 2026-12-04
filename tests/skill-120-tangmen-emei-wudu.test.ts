@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { MapSchema } from '@colyseus/schema';
 import {
-  attr1, castAnim, getMissile, getSkill, JX_TICK_MS, MAPS, registerNav, triggersOf,
+  applyState, attr1, castAnim, getMissile, getSkill, JX_TICK_MS, MAPS, registerNav, triggersOf,
+  type ActiveStates,
 } from '@vltk/shared';
 import { Actor } from '../apps/server/src/net/schema.js';
 import { makeSim, type Sim } from '../apps/server/src/world/entity.js';
+import { refreshStats, restoreProgress } from '../apps/server/src/world/progress.js';
 import { World } from '../apps/server/src/world/World.js';
 import { applyHit } from '../apps/server/src/world/systems/combat.js';
 import { addState } from '../apps/server/src/world/systems/status.js';
@@ -251,4 +253,76 @@ test('Đường Môn 150 (1110 Tích Lịch Loạn Hoàn Kích): 30% đúng mụ
   assert.ok(trapMsl, 'Sau khi quả bom hạ cánh phải đặt bẫy M161 (#1113)');
   assert.equal(trapMsl.x, 2300, 'Bẫy #1113 phải đặt đúng ngay tại tọa độ X của mục tiêu (2300)');
   assert.equal(trapMsl.y, 2000, 'Bẫy #1113 phải đặt đúng ngay tại tọa độ Y của mục tiêu (2000)');
+});
+
+test('Bế Nguyệt Phất Trần (#712) từ nhiều Nga My: giữ cấp cao hơn & không giật maxHp/hp', () => {
+  // 1. Unit check trên applyState: không cho nguồn khác cấp thấp ghi đè hào quang cấp cao còn hạn
+  const states: ActiveStates = new Map();
+  assert.equal(applyState(states, { skill: 92, kind: 'buff', ms: 2500, by: 'em-high', level: 40, aura: true }, 1000), true);
+  assert.equal(states.get(92)?.level, 40);
+
+  // Nguồn khác cấp thấp hơn pulse sau 400ms -> bỏ qua, giữ nguyên level 40 & nguồn 'em-high'
+  assert.equal(applyState(states, { skill: 92, kind: 'buff', ms: 2500, by: 'em-low', level: 10, aura: true }, 1400), false);
+  assert.equal(states.get(92)?.level, 40);
+  assert.equal(states.get(92)?.by, 'em-high');
+
+  // Cùng nguồn 'em-high' giảm cấp (ví dụ tháo đồ cộng kỹ năng) -> vẫn cập nhật đúng
+  assert.equal(applyState(states, { skill: 92, kind: 'buff', ms: 2500, by: 'em-high', level: 20, aura: true }, 1600), false);
+  assert.equal(states.get(92)?.level, 20);
+
+  // Hết hạn tại 1600 + 2500 = 4100 -> nguồn cấp thấp tiếp quản bình thường
+  assert.equal(applyState(states, { skill: 92, kind: 'buff', ms: 2500, by: 'em-low', level: 10, aura: true }, 4200), true);
+  assert.equal(states.get(92)?.level, 10);
+  assert.equal(states.get(92)?.by, 'em-low');
+
+  // 2. Tích hợp World + refreshStats với 3 Nga My cùng team bật #712 lệch pha nhau
+  let progressUpdates = 0;
+  const w = makeWorld(140);
+  w.hooks.progress = () => { progressUpdates++; };
+
+  const setupEmei = (id: string, subLv: number, x: number) => {
+    const sim = addPlayer(w, id, { x, y: 2000, camp: 'justice', pk: 0, team: 'emei-party' });
+    sim.a.faction = 'emei';
+    sim.progress = { series: 'thuy', prog: restoreProgress({ level: 120, exp: 0 }, false), skillExp: new Map() };
+    for (const sid of [86, 89, 92, 282, 332]) sim.skills.set(sid, subLv);
+    sim.skills.set(712, 20);
+    refreshStats(sim, true);
+    return sim;
+  };
+
+  const em1 = setupEmei('emei-low-1', 5, 2000);
+  const em2 = setupEmei('emei-low-2', 12, 2060);
+  const em3 = setupEmei('emei-high', 20, 2100);
+  const baseMaxHp1 = em1.a.maxHp;
+  const baseMaxHp3 = em3.a.maxHp;
+  progressUpdates = 0;
+
+  // Bật #712 lệch pha nhau cho cả 3 Nga My
+  w.engine.holdAura(em3, 712);
+  w.engine.update();
+  const maxHpWithHigh = em1.a.maxHp;
+  const hpAfterHigh = em1.hp;
+  assert.equal(em1.states.get(92)?.level, 20, 'Nga My cấp cao bật trước -> em1 nhận Phật Tâm Từ Hữu lv20');
+  assert.ok(maxHpWithHigh > baseMaxHp1, `maxHp (${maxHpWithHigh}) phải tăng so với gốc (${baseMaxHp1})`);
+
+  w.now += 300;
+  w.engine.holdAura(em1, 712);
+  w.engine.update();
+
+  w.now += 300;
+  w.engine.holdAura(em2, 712);
+  w.engine.update();
+
+  const updatesAfterInitial = progressUpdates;
+
+  // Cho chạy 10 nhịp tiếp theo (mỗi 200ms) để cả 3 Nga My pulse xen kẽ nhau
+  for (let i = 0; i < 10; i++) {
+    w.now += 200;
+    w.engine.update();
+    assert.equal(em1.a.maxHp, maxHpWithHigh, `maxHp không được tụt/nhảy ở nhịp ${i}`);
+    assert.equal(em1.hp, hpAfterHigh, `hp không được bị cắt giảm ở nhịp ${i}`);
+    assert.ok(em3.a.maxHp > baseMaxHp3);
+    assert.equal(em1.states.get(92)?.level, 20);
+  }
+  assert.equal(progressUpdates, updatesAfterInitial, 'Không được spam progress() khi aura chỉ làm mới hoặc bị cấp thấp bỏ qua');
 });

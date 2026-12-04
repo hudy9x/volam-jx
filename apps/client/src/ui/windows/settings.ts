@@ -21,7 +21,6 @@ const HTML = `
   <label class="slider">Độ phóng (%) <input type="range" min="100" max="200" step="50" data-set="zoom" /><span></span></label>
   <label>Hiệu ứng đông người <select data-set="crowdFx"><option value="auto">Tự động (khuyên dùng)</option><option value="full">Đầy đủ</option><option value="minimal">Tối giản (máy yếu / Mobile)</option></select></label>
   <label class="check"><input type="checkbox" data-set="showDamageNumbers" /> Hiện số điểm sát thương</label>
-  <label class="check"><input type="checkbox" data-set="showStateNames" /> Hiện tên kỹ năng phụ trợ</label>
   <label class="check"><input type="checkbox" data-set="showPlayerNames" /> Hiện tên người chơi</label>
   <label class="check"><input type="checkbox" data-set="enemyHpBarsOnly" /> Chỉ hiện thanh máu của địch</label>
   <h4>Bộ nhớ đệm</h4>

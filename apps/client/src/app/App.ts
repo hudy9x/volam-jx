@@ -108,12 +108,19 @@ export async function startApp(root: HTMLElement): Promise<void> {
     startWorld({ room, ui: hud, onTransfer: transfer, onDisconnect: backToCharacters });
   }
 
+  let transferring = false;
   async function transfer(mapId: number): Promise<void> {
-    const old = room;
-    room = null;
-    loading.set(`Đang dịch chuyển tới ${MAPS[mapId]?.name ?? 'bản đồ mới'}…`);
-    await old?.leave().catch(() => undefined);
-    await joinAndStart(mapId);
+    if (transferring) return;
+    transferring = true;
+    try {
+      const old = room;
+      room = null;
+      loading.set(`Đang dịch chuyển tới ${MAPS[mapId]?.name ?? 'bản đồ mới'}…`);
+      await old?.leave().catch(() => undefined);
+      await joinAndStart(mapId);
+    } finally {
+      transferring = false;
+    }
   }
 
   function leaveWorld(): void {

@@ -1,3 +1,37 @@
+## 2026-12-03 · Bỏ hiển thị chữ nổi tên kỹ năng phụ trợ trên đầu nhân vật
+
+- **Thay đổi:**
+  - `apps/client/src/game/fx/Effects.ts`: bỏ `STATE_COLORS`, bỏ `'state'` khỏi `FloatCategory`, bỏ `showStateNames` / `setShowStateNames()`, và đổi `case 'st':` sang bỏ qua không dựng `Phaser.GameObjects.Text`.
+  - `apps/client/src/game/WorldScene.ts`, `apps/client/src/state/settings.ts`, `apps/client/src/ui/windows/settings.ts`: bỏ cấu hình `showStateNames` và checkbox **Hiện tên kỹ năng phụ trợ** trong cửa sổ Cài đặt (các trạng thái vẫn hiển thị đầy đủ icon trên HUD `#hud-states`).
+  - `apps/server/src/world/systems/status.ts`: ngừng phát `FxEvent` `{ t: 'st' }` khi `applyState()` bắt đầu trạng thái mới.
+- **Kiểm chứng:** `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi). Chưa commit/push.
+
+## 2026-12-03 · Fix lỗi văng chọn nhân vật khi thoát Vượt Ải & điều tra lỗi thanh HP nhảy với Bế Nguyệt Phất Trần (#712)
+
+- **Mục 1 (Đã sửa):**
+  - `apps/server/src/world/activities.ts`: `evacuateVuotAiRoom()` xóa phòng (`vuotAiRooms.delete`, `participants.clear()`) trước khi gọi `w.hooks.transfer()`, hỗ trợ `skipCharId` để `onLeaveVuotAi(..., skipTransferSelf = true)` và nhánh `vuotAiLeave` không gửi trùng gói `S2C.transfer`.
+  - `apps/server/src/net/MapRoom.ts`: thêm guard `if (!this.world.sims.has(sim.id)) return;` đầu `transfer()` và chuyển `activities.onLeaveVuotAi(..., true)` xuống sau `this.world.removeSim(sim.id)`.
+  - `apps/client/src/game/WorldScene.ts` & `apps/client/src/app/App.ts`: thêm guard `transferred` / `transferring` chống nhận hoặc chạy trùng `transfer()`.
+  - `tests/activities.test.ts`: thêm test #22 kiểm chứng thắng ải 28 và bấm `vuotAiLeave` chỉ gọi `transfer` đúng 1 lần và dọn sạch phòng.
+- **Mục 2 (Đã sửa):**
+  - `packages/shared/src/status/states.ts`: `applyState()` giữ lại hào quang còn hiệu lực có cấp cao hơn (bỏ qua nhịp pulse cấp thấp hơn từ nguồn khác `st.by !== prev.by && level < prev.level`; vẫn cho phép chính chủ cập nhật, nâng cấp từ người khác hoặc tiếp quản khi hết hạn).
+  - `apps/server/src/world/systems/status.ts`: `addState()` bỏ qua `syncStates` / `statesChanged` dư thừa khi nhịp hào quang không đổi `level`/`kind`/số thuộc tính, tránh tính lại `maxHp` và gửi `S2C.stats` liên tục.
+  - `tests/skill-120-tangmen-emei-wudu.test.ts`: bổ sung test kiểm chứng `applyState` và 3 Nga My cùng team bật **Bế Nguyệt Phất Trần (`#712`)** lệch pha không làm giật `maxHp`/`hp` hay spam `progress()`.
+- **Kiểm chứng:** `node --import tsx --test tests/activities.test.ts` (**22/22 pass**), `node --import tsx --test tests/skill-120-tangmen-emei-wudu.test.ts` (**7/7 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi). Chưa commit/push.
+
+## 2026-12-03 · Điều tra lỗi Vượt Ải văng chọn nhân vật, bật/tắt dò đường & Luôn đi theo đội trưởng trong Auto
+
+- **Mục 1 (Điều tra, chưa sửa code):** Đã xác định nguyên nhân khiến nhân vật vừa thắng Vượt Ải rời map bị đẩy về màn hình chọn nhân vật: `evacuateVuotAiRoom()` (`apps/server/src/world/activities.ts`) gọi `w.hooks.transfer()` → `MapRoom.transfer()` (`apps/server/src/net/MapRoom.ts:898-900`) gọi `onLeaveVuotAi()` **trước** `this.world.removeSim(sim.id)`. Khi `room.participants.size === 0`, `onLeaveVuotAi()` gọi lại `evacuateVuotAiRoom()` khi `sim` vẫn còn trong `w.sims`, làm phát sinh **2 gói `S2C.transfer` liên tiếp** → client chạy 2 `joinMap` song song → lệnh thứ 2 dính `ServerError(409, 'Nhân vật đang ở trong game')` ở `MapRoom.ts:617` và gọi `backToCharacters()`.
+- **Mục 2 & 3 (Đã triển khai):**
+  - `packages/shared/src/auto/settings.ts`: bổ sung `autoRoam` (mặc định `true`), `autoFollowLeader` (mặc định `false`), `autoFollowLeaderRadius` (`150..1200`, mặc định `500`) vào `AutoSettings`, `DEFAULT_AUTO` và `normalizeAuto()`.
+  - `packages/shared/src/auto/AutoPlay.ts`:
+    - Cho phép tắt/bật dò đường tìm quái (`opts.autoRoam !== false` trong `canRoam`).
+    - Bổ sung `resolveTeamLeaderPos()`, `AUTO_FOLLOW_LEADER_ARRIVE_DIST = 30`, `AUTO_FOLLOW_LEADER_EDGE_RATIO = 0.85`, `AUTO_FOLLOW_LEADER_MOVE_GAP_MS = 350`: khi bật `autoFollowLeader` và nhân vật là thành viên (không phải đội trưởng), Auto giữ `anchor` và bán kính đánh quái/nhặt đồ trong `autoFollowLeaderRadius`; khi đội trưởng rời ra tới gần biên (`>= 85%` phạm vi), Auto dừng đánh quái, tự lên ngựa nếu xa và chạy về phía đội trưởng cho tới khi vào trong phạm vi `<= 30` rồi tiếp tục đánh quái ngay.
+  - `apps/client/src/game/WorldScene.ts` & `tools/bots/runner/BotClient.ts`: nối `teamLeaderPos()` từ thực thể AOI và fallback qua `mapMarkers` + tên đội trưởng (`team` / `this.team`) khi đội trưởng ở ngoài AOI.
+  - `apps/client/src/ui/windows/auto.ts` & `tools/bots/ui/BotPanel.ts`: thêm checkbox **Tự động dò đường khi không có quái**, checkbox **Luôn đi theo đội trưởng** và thanh trượt **Phạm vi quanh đội trưởng** trong tab **Bãi luyện** và trang quản lý Bot.
+  - `tests/auto-roam.test.ts` & `docs/auto.md`: bổ sung 4 test kiểm chứng `normalizeAuto`, `autoRoam=false`, `autoFollowLeader` (đánh trong phạm vi, chạy theo khi chạm biên tới `<= 30`, bỏ qua nếu là đội trưởng, hỗ trợ `teamLeaderPos` ngoài AOI, giãn nhịp `< 30 msg/s`) và cập nhật tài liệu.
+- **Kiểm chứng:** `node --import tsx --test tests/auto-roam.test.ts` (**11/11 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi). Chưa commit/push.
+
 ## 2026-12-03 · Dọn UI Auto 5 tab, chuyển Dã Tẩu sang tab Nhiệm vụ & bổ sung Auto Săn Boss Sát Thủ, Vượt Ải
 
 - **Thay đổi:**

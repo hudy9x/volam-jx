@@ -8,6 +8,7 @@ import {
   type FxEvent, type MapMarker, type MapMeta, type NavFile, type NoticeMsg, type TownNpc, type TransferMsg,
 } from '@vltk/shared';
 import { activityState } from '../state/activities';
+import { team } from '../state/team';
 import { ActorView, type ActorState } from './actors/ActorView';
 import { npcState } from './actors/npcs';
 import { GroundView, type GroundState } from './actors/GroundView';
@@ -54,6 +55,7 @@ export class WorldScene extends Phaser.Scene {
   private npcs: { view: ActorView; npc: TownNpc }[] = [];
   private npcLabels: MapLabel[] = [];
   private portalLabels: Phaser.GameObjects.Text[] = [];
+  private mapMarkers: MapMarker[] = [];
   /** Items / money on the ground (MapState.ground). */
   private ground = new Map<string, GroundView>();
   /** Tự động đánh (Hệ thống → Tự động đánh, phím Z). */
@@ -70,6 +72,7 @@ export class WorldScene extends Phaser.Scene {
     this.ui = data.ui;
     this.views = new Map();
     this.cleanups = [];
+    this.mapMarkers = [];
     this.ready = false;
   }
 
@@ -107,7 +110,6 @@ export class WorldScene extends Phaser.Scene {
     this.effects = new Effects(this, this.views, this.room.sessionId, skill => skillbar.startCooldown(skill, !!this.self?.state.mounted));
     this.cleanups.push(settings.watch(s => {
       this.effects.setShowDamageNumbers(s.showDamageNumbers);
-      this.effects.setShowStateNames(s.showStateNames);
     }));
     // Hào quang on a hand slot: the server keeps it on (each map room is new, so send it again here).
     let aura = -1;
@@ -139,7 +141,10 @@ export class WorldScene extends Phaser.Scene {
 
     // ---- messages ----
     this.cleanups.push(this.room.onMessage(S2C.fx, (events: FxEvent[]) => this.effects.handle(events)));
-    this.cleanups.push(this.room.onMessage(S2C.mapMarkers, (markers: MapMarker[]) => this.ui.setMapMarkers?.(markers)));
+    this.cleanups.push(this.room.onMessage(S2C.mapMarkers, (markers: MapMarker[]) => {
+      this.mapMarkers = markers;
+      this.ui.setMapMarkers?.(markers);
+    }));
     this.cleanups.push(this.room.onMessage(S2C.notice, (msg: NoticeMsg) => this.ui.notice(msg.text, msg.tone)));
     // Unexpected disconnects only: our own leave() (map transfer) closes with CONSENTED.
     const onLeave = (code: number) => {
@@ -148,7 +153,10 @@ export class WorldScene extends Phaser.Scene {
     };
     this.room.onLeave(onLeave);
     this.cleanups.push(() => this.room.onLeave.remove(onLeave));
+    let transferred = false;
     this.cleanups.push(this.room.onMessage(S2C.transfer, (msg: TransferMsg) => {
+      if (transferred) return;
+      transferred = true;
       this.room.onLeave.remove(onLeave);
       this.ready = false;
       this.data_.onTransfer(msg.mapId);
@@ -580,6 +588,22 @@ export class WorldScene extends Phaser.Scene {
       },
       teleport: mapId => this.room.send(C2S.teleport, { mapId }),
       activityAction: msg => this.actions.activityAction(msg),
+      teamLeaderPos: () => {
+        const self = this.self;
+        if (!self || self.state.teamLeader) return null;
+        const teamId = self.state.team;
+        if (teamId) {
+          for (const v of this.views.values()) {
+            if (!v.isSelf && v.state.kind === 'player' && v.state.team === teamId && v.state.teamLeader && v.state.hp > 0) {
+              return { x: v.x, y: v.y };
+            }
+          }
+        }
+        const leaderName = team.get()?.leader;
+        if (!leaderName) return null;
+        const marker = this.mapMarkers.find(m => m.kind === 'team' && m.name === leaderName);
+        return marker ? { x: marker.x, y: marker.y } : null;
+      },
       notice: text => this.ui.notice(text),
       stop: why => this.ui.setAuto(false, why),
     });

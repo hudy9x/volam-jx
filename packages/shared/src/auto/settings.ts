@@ -17,9 +17,13 @@ export interface AutoSettings {
   autoPk: boolean;
   autoBuff: boolean;
   autoReturn: boolean;
-  /** Tự tìm quái ở xa khi quanh đây hết quái; tự nhặt đồ / tiền rơi. */
+  /** Tự tìm quái ở xa khi quanh đây hết quái; tự động dò đường khi không có quái; tự nhặt đồ / tiền rơi. */
   autoSeek: boolean;
+  autoRoam: boolean;
   autoPickup: boolean;
+  /** Luôn đi theo đội trưởng trong phạm vi cài đặt. */
+  autoFollowLeader: boolean;
+  autoFollowLeaderRadius: number;
   /** Tự động sắp xếp lại hành trang khi hết chỗ trống để nhặt đồ. */
   autoSort: boolean;
   /**
@@ -75,7 +79,8 @@ export interface AutoSettings {
 }
 
 export const DEFAULT_AUTO: AutoSettings = {
-  autoRadius: 500, autoMonster: true, autoMount: true, autoSkipBoss: false, autoPk: false, autoBuff: true, autoReturn: true, autoSeek: true, autoPickup: true, autoSort: true,
+  autoRadius: 500, autoMonster: true, autoMount: true, autoSkipBoss: false, autoPk: false, autoBuff: true, autoReturn: true, autoSeek: true, autoRoam: true, autoPickup: true, autoSort: true,
+  autoFollowLeader: false, autoFollowLeaderRadius: 500,
   autoPriority: 'boss', autoRotate: true, autoSkill120: true, autoCurse: true, autoMap: true, autoReturnTraining: true, autoRevive: true, autoBuyPotion: true, autoJunk: true,
   autoMoney: true, autoLootPriority: false, autoSellBlue: false, autoSellAllBlue: false, autoKeepValuable: true,
   autoLoot: 'all', autoHp: 50, autoHpMode: 'normal', autoHpBurstCount: 2, autoMp: 20, autoReachPct: 60, autoMeleeClose: true,
@@ -110,7 +115,7 @@ export function normalizeAuto(raw: unknown): AutoSettings {
     if (typeof out[key] === 'boolean' && typeof v[key] === 'boolean') (out as unknown as Record<string, unknown>)[key] = v[key];
   }
   for (const [key, min, max] of [
-    ['autoRadius', 200, 1200], ['autoReachPct', 30, 100], ['autoHp', 0, 90], ['autoHpBurstCount', 2, 3], ['autoMp', 0, 90], ['autoManualPauseMs', 0, 3000],
+    ['autoRadius', 200, 1200], ['autoFollowLeaderRadius', 150, 1200], ['autoReachPct', 30, 100], ['autoHp', 0, 90], ['autoHpBurstCount', 2, 3], ['autoMp', 0, 90], ['autoManualPauseMs', 0, 3000],
     ['autoSatThuLimit', 1, SATTHU_MAX_PER_DAY], ['autoVuotAiLimit', 1, VUOTAI_MAX_PER_DAY],
   ] as const) {
     if (typeof v[key] === 'number' && Number.isFinite(v[key])) out[key] = Math.max(min, Math.min(max, Math.round(v[key])));

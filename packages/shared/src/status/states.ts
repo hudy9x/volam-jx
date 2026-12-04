@@ -58,10 +58,15 @@ export function stateAttrsAt(skillId: number, level: number, stateUntil: number,
 /** Put on or refresh a state; true when it was not active before (worth an fx event). */
 export function applyState(states: ActiveStates, st: StateApply, now: number): boolean {
   const prev = states.get(st.skill);
-  const fresh = !prev || (prev.until > 0 && prev.until <= now);
+  const active = prev !== undefined && (prev.until === 0 || prev.until > now);
+  const fresh = !active;
   const until = st.ms > 0 ? now + st.ms : 0;
   const level = st.level ?? prev?.level ?? 1;
   const aura = st.aura || !!getSkill(st.skill)?.aura;
+  // Do not let a lower-level aura pulse from another caster overwrite an active higher-level aura.
+  if (active && aura && prev.aura && prev.kind === st.kind && !st.visualOnly && st.by !== prev.by && level < prev.level) {
+    return false;
+  }
   states.set(st.skill, {
     until, by: st.by, kind: st.kind, level,
     attrs: st.visualOnly ? [] : st.attrs

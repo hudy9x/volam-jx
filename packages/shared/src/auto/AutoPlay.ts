@@ -41,8 +41,10 @@ export interface AutoActorState {
   boss: boolean | number;
   /** Monsters: original npc res name (training dummies are skipped by it). */
   sprite: string;
-  /** Players: team id ('' = none). */
+  /** Players: name, team id ('' = none), teamLeader flag. */
+  name?: string;
   team?: string;
+  teamLeader?: boolean;
   /** Players: PK mode, camp, Tống Kim battleCamp. */
   pk?: number;
   camp?: string;
@@ -137,6 +139,8 @@ export interface AutoHost {
   satThuNpc?(): Point | null;
   teleport?(mapId: number): void;
   activityAction?(msg: ActivityActionMsg): void;
+  /** Optional fallback to locate the team leader on the same map when outside AOI (e.g. mapMarkers). */
+  teamLeaderPos?(): Point | null;
   notice(text: string): void;
   stop(why: string): void;
 }
@@ -172,6 +176,10 @@ export const AUTO_ROAM_ARRIVE_DIST = 140;
 export const AUTO_ROAM_STALL_MS = 1800;
 export const AUTO_ROAM_LEG_MAX_MS = 6500;
 export const AUTO_ROAM_MOVE_GAP_MS = 1000;
+/** Team leader follow thresholds: trigger near boundary, stop within 30 iso px. */
+export const AUTO_FOLLOW_LEADER_ARRIVE_DIST = 30;
+export const AUTO_FOLLOW_LEADER_EDGE_RATIO = 0.85;
+export const AUTO_FOLLOW_LEADER_MOVE_GAP_MS = 350;
 const AUTO_DISMOUNT_DIST = 300;
 const MOUNT_GAP_MS = 1000;
 /**
@@ -274,6 +282,8 @@ export class AutoPlay {
   private roamHeading: number | null = null;
   private lastRoamMove = -Infinity;
   private roamTurnSign = 1;
+  private followingLeader = false;
+  private lastFollowLeaderMove = -Infinity;
   private lastDaTauSync = -Infinity;
   private lastDaTauAction = -Infinity;
   private lastDaTauMove = -Infinity;
@@ -323,6 +333,8 @@ export class AutoPlay {
     this.roam = null;
     this.roamHeading = null;
     this.lastRoamMove = -Infinity;
+    this.followingLeader = false;
+    this.lastFollowLeaderMove = -Infinity;
     this.lastDaTauSync = -Infinity;
     this.lastDaTauAction = -Infinity;
     this.lastDaTauMove = -Infinity;
@@ -350,6 +362,8 @@ export class AutoPlay {
     this.utility = null;
     this.roam = null;
     this.roamHeading = null;
+    this.followingLeader = false;
+    this.lastFollowLeaderMove = -Infinity;
   }
 
   /** The player clicked / cast by hand: let them finish moving, then carry on. */
@@ -365,6 +379,8 @@ export class AutoPlay {
     this.requestedTargets.clear();
     this.lootAfterKill = false;
     this.roam = null;
+    this.followingLeader = false;
+    this.lastFollowLeaderMove = -Infinity;
   }
 
   update(now: number, opts: Settings): void {
@@ -386,6 +402,8 @@ export class AutoPlay {
         this.focus = this.engaged = this.target = null;
         this.manualFocus = null;
         this.roam = null;
+        this.followingLeader = false;
+        this.lastFollowLeaderMove = -Infinity;
         this.requestedTargets.clear();
         this.buffTried.clear();
         this.lastBuff = -Infinity;
@@ -437,9 +455,38 @@ export class AutoPlay {
       this.manualMoving = false;
     }
     if ((opts.autoJunk || opts.autoSellBlue || opts.autoSellAllBlue) && now - this.lastJunk > JUNK_GAP_MS) { this.lastJunk = now; this.sellJunk(opts); }
+    const leaderPos = opts.autoFollowLeader ? this.resolveTeamLeaderPos(self) : null;
+    const followRadius = Math.max(150, opts.autoFollowLeaderRadius || 500);
+    if (!leaderPos) {
+      this.followingLeader = false;
+    } else {
+      const edgeTrigger = Math.max(AUTO_FOLLOW_LEADER_ARRIVE_DIST + 20, Math.round(followRadius * AUTO_FOLLOW_LEADER_EDGE_RATIO));
+      const leaderDist = isoDistance(self.x, self.y, leaderPos.x, leaderPos.y);
+      this.anchor = { x: leaderPos.x, y: leaderPos.y };
+      if (!this.followingLeader && leaderDist >= edgeTrigger) {
+        this.followingLeader = true;
+        this.target = null;
+        this.focus = null;
+        this.engaged = null;
+        this.requestedTargets.clear();
+        this.roam = null;
+        this.picking = null;
+      } else if (this.followingLeader && leaderDist <= AUTO_FOLLOW_LEADER_ARRIVE_DIST) {
+        this.followingLeader = false;
+      }
+      if (this.followingLeader) {
+        if (leaderDist > AUTO_MOUNT_TRAVEL_DIST) this.ensureMount(now, self, true);
+        if (now - this.lastFollowLeaderMove >= AUTO_FOLLOW_LEADER_MOVE_GAP_MS) {
+          this.lastFollowLeaderMove = now;
+          this.host.move(leaderPos.x, leaderPos.y);
+        }
+        return;
+      }
+    }
     // Priority loot mode (USER 2026-11-20): detect drops within 1200 and prioritize looting over all combat/bosses/buffs.
     if (opts.autoLootPriority && (opts.autoPickup || opts.autoMoney)) {
-      if (this.pick(now, self, AUTO_LOOT_PRIORITY_RADIUS, true, opts)) {
+      const lootRadius = leaderPos ? Math.min(AUTO_LOOT_PRIORITY_RADIUS, followRadius) : AUTO_LOOT_PRIORITY_RADIUS;
+      if (this.pick(now, self, lootRadius, true, opts)) {
         this.target = null;
         this.focus = null;
         this.engaged = null;
@@ -460,11 +507,13 @@ export class AutoPlay {
     }
     const previous = this.focus ? this.find(this.focus) : undefined;
     if (this.focus && (!previous || previous.state.hp <= 0)) this.lootAfterKill = true;
-    const radius = (opts.autoSeek || daTau.activeQuest || this.inVuotAiCombat) ? Infinity : opts.autoRadius;
+    const radius = leaderPos
+      ? followRadius
+      : (opts.autoSeek || daTau.activeQuest || this.inVuotAiCombat) ? Infinity : opts.autoRadius;
     const target = this.pickTarget(now, self, radius, opts);
     // Walk-to-loot for out-of-range drops between kills (or while idle); in-range drops were already picked in parallel above.
     if ((opts.autoPickup || opts.autoMoney) && (!target || this.lootAfterKill)) {
-      const near = target ? LOOT_NEAR : opts.autoSeek ? 600 : opts.autoRadius;
+      const near = target ? LOOT_NEAR : leaderPos ? followRadius : opts.autoSeek ? 600 : opts.autoRadius;
       if (this.pick(now, self, near, !!target, opts)) { this.target = null; this.roam = null; return; }
     }
     this.lootAfterKill = false;
@@ -475,7 +524,7 @@ export class AutoPlay {
     if (opts.autoBuff && this.tactical(now, self, target ?? null, learned, opts)) return;
     if (target) {
       this.roam = null;
-      if (opts.autoSeek) this.anchor = { x: target.x, y: target.y };
+      if (!leaderPos && opts.autoSeek) this.anchor = { x: target.x, y: target.y };
       if (this.stuck(now, self, target, opts)) return;
       const dist = isoDistance(self.x, self.y, target.x, target.y);
       const planned = this.plannedAttackSkill(opts);
@@ -496,7 +545,9 @@ export class AutoPlay {
       return;
     }
     this.target = null;
-    const canRoam = (opts.autoSeek || daTau.activeQuest || this.inVuotAiCombat)
+    const canRoam = opts.autoRoam !== false
+      && !leaderPos
+      && (opts.autoSeek || daTau.activeQuest || this.inVuotAiCombat)
       && this.activeSatThuBossId === null
       && (opts.autoMonster !== false || !!opts.autoPk);
     if (canRoam) {
@@ -505,11 +556,25 @@ export class AutoPlay {
     }
     this.roam = null;
     const anchorDist = isoDistance(self.x, self.y, this.anchor.x, this.anchor.y);
-    if (opts.autoReturn && !opts.autoSeek && anchorDist > 60 && now - this.lastReturn > RETURN_GAP_MS) {
+    if (opts.autoReturn && !opts.autoSeek && !leaderPos && anchorDist > 60 && now - this.lastReturn > RETURN_GAP_MS) {
       if (anchorDist > AUTO_MOUNT_TRAVEL_DIST) this.ensureMount(now, self, true);
       this.lastReturn = now;
       this.host.move(this.anchor.x, this.anchor.y);
     }
+  }
+
+  /** Locate the alive team leader on the current map (AOI actors first, then optional mapMarkers fallback). */
+  private resolveTeamLeaderPos(self: AutoActor): Point | null {
+    if (self.state.teamLeader) return null;
+    const teamId = self.state.team;
+    if (teamId) {
+      for (const v of this.host.actors()) {
+        if (!v.isSelf && v.state.kind === 'player' && v.state.team === teamId && v.state.teamLeader && v.state.hp > 0) {
+          return { x: v.x, y: v.y };
+        }
+      }
+    }
+    return this.host.teamLeaderPos?.() ?? null;
   }
 
   /**

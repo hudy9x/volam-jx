@@ -6,8 +6,6 @@ import { SkillFx } from './SkillFx';
 import type { CrowdLodState } from '../crowdLod';
 import { fxSound } from '../audio/fxSounds';
 
-const STATE_COLORS = { buff: '#7dffa0', debuff: '#d99cff' } as const;
-
 /** Turns server fx events into skill effects (SkillFx) and floating numbers. */
 /** Cold / poison floating labels; stun is drawn as a persistent head glow. */
 const CTL_TEXT = { slow: 'Chậm', poison: 'Trúng độc' } as const;
@@ -82,7 +80,7 @@ function ensureDamageFont(scene: Phaser.Scene): boolean {
   return true;
 }
 
-type FloatCategory = 'dmg' | 'state' | 'other';
+type FloatCategory = 'dmg' | 'other';
 
 interface ActiveFloat {
   obj: Phaser.GameObjects.BitmapText | Phaser.GameObjects.Text;
@@ -100,7 +98,6 @@ export class Effects {
   private bitmapPool: Phaser.GameObjects.BitmapText[] = [];
   private textPool: Phaser.GameObjects.Text[] = [];
   private showDamageNumbers = true;
-  private showStateNames = true;
 
   constructor(
     private scene: Phaser.Scene,
@@ -129,11 +126,6 @@ export class Effects {
   setShowDamageNumbers(on: boolean): void {
     this.showDamageNumbers = on;
     if (!on && this.activeFloats.length > 0) this.clearFloatsByCategory('dmg');
-  }
-
-  setShowStateNames(on: boolean): void {
-    this.showStateNames = on;
-    if (!on && this.activeFloats.length > 0) this.clearFloatsByCategory('state');
   }
 
   handle(events: FxEvent[]): void {
@@ -181,13 +173,7 @@ export class Effects {
           if (view) this.floatText(view, `+${e.v}`, '#5dff7a', 16, 0, view.id === this.selfId, 'dmg');
           break;
         }
-        case 'st': { // a bùa lợi / bùa hại started (recorded only)
-          if (!this.showStateNames) break;
-          const view = this.views.get(e.id);
-          const name = getSkill(e.skill)?.name;
-          if (view && name) this.floatText(view, name, STATE_COLORS[e.kind], 12, -20, view.id === this.selfId, 'state');
-          break;
-        }
+        case 'st': break; // state icons are shown on the HUD without floating world text
         case 'die': break; // the die animation comes from the actor state
         case 'lvup': {
           const view = this.views.get(e.id);

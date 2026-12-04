@@ -656,7 +656,7 @@ export class ActivityManager {
         }
         return this.vuotAiEnter(w, sim, now);
       case 'vuotAiLeave': {
-        if (sim.charId) this.onLeaveVuotAi(sim.charId, w, now);
+        if (sim.charId) this.onLeaveVuotAi(sim.charId, w, now, true);
         this.pushToSim(sim, now);
         const town = MAPS[TOWN_MAP_ID];
         if (town) w.hooks.transfer(sim, TOWN_MAP_ID, town.raw.entry.x, town.raw.entry.y);
@@ -1513,7 +1513,7 @@ export class ActivityManager {
     }
   }
 
-  onLeaveVuotAi(charId: string, w?: World, now = Date.now()): void {
+  onLeaveVuotAi(charId: string, w?: World, now = Date.now(), skipTransferSelf = false): void {
     const roomsToCheck: VuotAiRoomState[] = [];
     if (w && this.vuotAiRooms.has(w.meta.id)) {
       roomsToCheck.push(this.vuotAiRooms.get(w.meta.id)!);
@@ -1532,7 +1532,7 @@ export class ActivityManager {
           }
         }
         if (roomWorld) {
-          this.evacuateVuotAiRoom(roomWorld, room);
+          this.evacuateVuotAiRoom(roomWorld, room, skipTransferSelf ? charId : undefined);
         } else {
           this.vuotAiRooms.delete(room.mapId);
           if (this.vuotAiRooms.size === 0 && this.vuotAiPhase === 'running') {
@@ -1552,17 +1552,18 @@ export class ActivityManager {
     }
   }
 
-  private evacuateVuotAiRoom(w: World, room: VuotAiRoomState): void {
-    for (const sim of [...w.sims.values()]) {
-      if (sim.activityTag?.kind === 'vuotai') w.removeSim(sim.id);
-      else if (sim.kind === 'player') {
-        const town = MAPS[TOWN_MAP_ID];
-        if (town) w.hooks.transfer(sim, TOWN_MAP_ID, town.raw.entry.x, town.raw.entry.y);
-      }
-    }
+  private evacuateVuotAiRoom(w: World, room: VuotAiRoomState, skipCharId?: string): void {
     this.vuotAiRooms.delete(room.mapId);
+    room.participants.clear();
     if (this.vuotAiRooms.size === 0 && this.vuotAiPhase === 'running') {
       this.vuotAiPhase = 'closed';
+    }
+    const town = MAPS[TOWN_MAP_ID];
+    for (const sim of [...w.sims.values()]) {
+      if (sim.activityTag?.kind === 'vuotai') w.removeSim(sim.id);
+      else if (sim.kind === 'player' && (!skipCharId || sim.charId !== skipCharId)) {
+        if (town) w.hooks.transfer(sim, TOWN_MAP_ID, town.raw.entry.x, town.raw.entry.y);
+      }
     }
   }
 }
