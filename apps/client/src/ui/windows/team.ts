@@ -36,8 +36,21 @@ export class TeamWindow {
   constructor(parent: HTMLElement, private ctx: HudContext) {
     mount(parent, HTML);
     dialogs.register(ID, { onClose: () => { clearInterval(this.timer); this.timer = 0; } });
-    $('team-leave').addEventListener('click', () => { if (confirm('Rời tổ đội?')) this.order({ op: 'leave' }); });
-    $('team-disband').addEventListener('click', () => { if (confirm('Giải tán tổ đội? Mọi thành viên sẽ rời đội.')) this.order({ op: 'disband' }); });
+    $('team-leave').addEventListener('click', () => {
+      this.ctx.confirm({
+        title: 'Tổ đội',
+        message: 'Rời tổ đội?',
+        ok: () => this.order({ op: 'leave' }),
+      });
+    });
+    $('team-disband').addEventListener('click', () => {
+      this.ctx.confirm({
+        title: 'Giải tán tổ đội',
+        message: 'Giải tán tổ đội?',
+        detail: 'Mọi thành viên sẽ rời đội.',
+        ok: () => this.order({ op: 'disband' }),
+      });
+    });
     const refuse = $('team-refuse') as HTMLInputElement;
     settings.watch(s => { refuse.checked = s.teamRefuse; });
     refuse.addEventListener('change', () => {
@@ -107,7 +120,13 @@ export class TeamWindow {
         for (const [label, op, ask] of [['Bổ nhiệm', 'lead', `Bổ nhiệm ${m.name} làm đội trưởng?`], ['Mời ra', 'kick', `Mời ${m.name} ra khỏi tổ đội?`]] as const) {
           const b = document.createElement('button');
           b.type = 'button'; b.className = 'btn sm'; b.textContent = label;
-          b.addEventListener('click', () => { if (confirm(ask)) this.order({ op, name: m.name }); });
+          b.addEventListener('click', () => {
+            this.ctx.confirm({
+              title: label,
+              message: ask,
+              ok: () => this.order({ op, name: m.name }),
+            });
+          });
           acts.appendChild(b);
         }
       }

@@ -36,6 +36,7 @@ import { ShopWindow } from '../windows/shop';
 import { SkillsWindow } from '../windows/skills';
 import { StashWindow } from '../windows/stash';
 import { SystemWindow } from '../windows/system';
+import { ConfirmDialog } from '../windows/confirmDialog';
 import { TradeConfirm } from '../windows/tradeConfirm';
 import { TravelWindow } from '../windows/travel';
 import type { HudContext, NearbyPlayer } from './context';
@@ -99,6 +100,7 @@ export class Hud implements WorldUi {
   private readonly gmTool: GmToolWindow;
   private readonly autoWin: AutoWindow;
   private readonly death: DeathWindow;
+  private readonly confirmDlg: ConfirmDialog;
   private actions: WorldActions | null = null;
   private currentMeta: MapMeta | null = null;
   private app: AppActions | null = null;
@@ -116,7 +118,9 @@ export class Hud implements WorldUi {
     bindHudViewport(this.root);
     this.root.addEventListener('viewportchange', () => tooltip.hide());
     const ctx: HudContext = {
-      actions: () => this.actions, self: () => this.self, notice: text => this.notice(text), openBag: () => this.bag.toggle(true),
+      actions: () => this.actions, self: () => this.self, notice: text => this.notice(text),
+      confirm: ask => this.confirmDlg.open(ask),
+      openBag: () => this.bag.toggle(true),
       toggleBag: () => this.bag.toggle(),
       nearbyPlayers: () => this.nearby,
       suggest: kind => this.suggestWin?.open(kind),
@@ -161,6 +165,7 @@ export class Hud implements WorldUi {
     const chatReacts = new ChatReactsWindow(root, () => this.self?.name);
     chatBox.onShowReacts = (id, emoji) => chatReacts.open(id, emoji);
     tooltip.mount(root);
+    this.confirmDlg = new ConfirmDialog(root);
     const trade = new TradeConfirm(root);
     this.bag = new InventoryWindow(root, ctx, trade);
     this.stash = new StashWindow(root, ctx);

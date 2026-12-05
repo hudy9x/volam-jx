@@ -1,0 +1,7 @@
+/* Hộp thoại xác nhận dùng chung (theo style TradeConfirm / .dlg khung ngọc) */
+#confirm-dlg { width: 280px; max-width: calc(var(--hud-w, 100vw) - 24px); }
+.confirm-box { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 2px 2px 0; }
+.confirm-msg { color: rgb(255, 253, 122); font-weight: bold; text-align: center; line-height: 1.45; white-space: pre-line; }
+.confirm-detail { text-align: center; line-height: 1.4; font-size: 12px; white-space: pre-line; }
+.confirm-btns { gap: 8px; justify-content: center; margin-top: 2px; }
+.confirm-btns .btn { white-space: nowrap; min-width: 84px; }

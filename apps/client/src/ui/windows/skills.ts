@@ -87,7 +87,14 @@ export class SkillsWindow {
       b.type = 'button';
       b.className = 'btn';
       b.textContent = f.name;
-      b.addEventListener('click', () => { if (confirm(`Gia nhập ${f.name}? Không đổi được về sau.`)) this.ctx.actions()?.joinFaction(f.id); });
+      b.addEventListener('click', () => {
+        this.ctx.confirm({
+          title: 'Gia nhập môn phái',
+          message: `Gia nhập ${f.name}?`,
+          detail: 'Không đổi được về sau.',
+          ok: () => this.ctx.actions()?.joinFaction(f.id),
+        });
+      });
       row.appendChild(b);
     }
     join.appendChild(row);
