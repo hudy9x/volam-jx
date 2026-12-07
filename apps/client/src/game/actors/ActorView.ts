@@ -96,7 +96,7 @@ export class ActorView {
     runBonus: number;
     totalRun: number;
   } | null = null;
-  /** Blink / dash afterimage trail (Táp Đạp Lưu Tinh 2118 / Mê Ảnh Tung 710). */
+  /** Blink / dash afterimage trail (Đoạn Hồn Thích 40 / Táp Đạp Lưu Tinh 2118 / Mê Ảnh Tung 710). */
   private afterimages: Array<{
     jx: JxSprite;
     x: number;
@@ -647,7 +647,7 @@ export class ActorView {
     this.peaceful = on;
   }
 
-  /** Trigger a high-speed dash with ghostly afterimages from (fx, fy) to current state (s.x, s.y) (Táp Đạp Lưu Tinh / Mê Ảnh Tung). */
+  /** Trigger a high-speed dash with ghostly afterimages from (fx, fy) to current state (s.x, s.y) (Đoạn Hồn Thích / Táp Đạp Lưu Tinh / Mê Ảnh Tung). */
   onBlinkCast(fx: number, fy: number): void {
     const now = this.scene.time.now;
     this.blinkDashUntil = now + 260;

@@ -6,7 +6,7 @@ import {
 } from '../core/category.js';
 import { eventSkill, type SkillEventKind } from '../core/events.js';
 import { attr, attr1 } from '../core/formula.js';
-import { castAnim, cellRadius, isCastable, specialPointLabel, weaponName, weaponOk } from '../core/info.js';
+import { castAnim, cellRadius, isCastable, skillRange, specialPointLabel, weaponName, weaponOk } from '../core/info.js';
 import { canPaySkillCost, skillActionMs, skillResourceCost } from '../core/casting.js';
 import { getMissile, getSkill, tuningOf } from '../core/registry.js';
 import { AURA_PULSE_MS, AURA_STATE_MS, CELL, DAMAGE_SCALE, MAX_EVENT_DEPTH, MIN_CAST_MS } from '../core/tuning.js';
@@ -252,6 +252,33 @@ export class SkillEngine {
         this.launch(c.id, child, level, mid, landed, target?.id, 0, 0, id, angle);
       } else {
         this.port.addState(c, { skill: id, kind: 'buff', ms: 1500, by: c.id, level });
+      }
+      return { anim, ms: 0 };
+    }
+    if (s.style === SkillStyle.Melee && s.form === DASH_FORM) { // Đoạn Hồn Thích / Hám Sơn Kích: lao nhanh tới mục tiêu hoặc hướng chuột
+      const from = { x: c.a.x, y: c.a.y };
+      const reach = skillRange(s, level) || s.radius || 200;
+      const d = isoDistance(from.x, from.y, to.x, to.y);
+      const travel = target ? Math.min(reach, Math.max(0, d - 32)) : Math.min(reach, d);
+      const k = d > 0 ? travel / d : 0;
+      const dest = { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k };
+      if (this.port.blink) this.port.blink(c, dest.x, dest.y);
+      else if (target) this.port.dash?.(c, target);
+      const landed = { x: c.a.x, y: c.a.y };
+      const child = s.child ? getSkill(s.child) : undefined;
+      if (child) {
+        const childLevel = (s.childLevel ?? 0) > 0 ? s.childLevel! : level;
+        const strikeTo = target && !target.dead
+          ? { x: target.a.x, y: target.a.y }
+          : { x: landed.x + (to.x - from.x), y: landed.y + (to.y - from.y) };
+        const hasStrikeDir = Math.abs(strikeTo.x - landed.x) >= 1 || Math.abs(strikeTo.y - landed.y) >= 1;
+        const hasMoveDir = Math.abs(landed.x - from.x) >= 1 || Math.abs(landed.y - from.y) >= 1;
+        const angle = hasStrikeDir
+          ? logicAngle(landed.x, landed.y, strikeTo.x, strikeTo.y)
+          : hasMoveDir
+            ? logicAngle(from.x, from.y, landed.x, landed.y)
+            : facingAngle(c.a.dir);
+        this.launch(c.id, child, childLevel, landed, strikeTo, target?.id, 0, 0, id, angle);
       }
       return { anim, ms: 0 };
     }

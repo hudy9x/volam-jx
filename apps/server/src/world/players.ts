@@ -232,6 +232,7 @@ function processPending(w: World, sim: Sim): void {
 
   const category = skillCategory(s);
   const selfCast = s.style === SkillStyle.State || (s.style === SkillStyle.Melee && (!s.child || s.form === 13)); // bùa on self, aura, jump, blink (710 / 2118)
+  const freeDash = s.style === SkillStyle.Melee && s.form === 11;
   let target: Sim | undefined;
   if (selfCast) target = undefined;
   else if (category === 'support' || category === 'buff') {
@@ -242,8 +243,8 @@ function processPending(w: World, sim: Sim): void {
     if (!target || !attackable(w, sim, target)) { sim.pending = null; return; }
   } else if (s.style === SkillStyle.Melee) {
     target = nearestHostile(w, sim, p.x, p.y, 120);
-    if (!target) { sim.pending = null; return; }
-    p.targetId = target.id;
+    if (!target && !freeDash) { sim.pending = null; return; }
+    if (target) p.targetId = target.id;
   }
   const aim = target ? { x: target.a.x, y: target.a.y } : { x: p.x, y: p.y };
 

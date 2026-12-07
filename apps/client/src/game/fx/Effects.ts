@@ -136,7 +136,8 @@ export class Effects {
     for (const e of events) {
       if (e.t === 'cast') {
         if (e.id === this.selfId) this.onSelfCast(e.skill);
-        if (getSkill(e.skill)?.form === 13) this.views.get(e.id)?.onBlinkCast(e.x, e.y);
+        const castForm = getSkill(e.skill)?.form;
+        if (castForm === 13 || castForm === 11) this.views.get(e.id)?.onBlinkCast(e.x, e.y);
       }
       fxSound(e, actor);
       if (this.skills.handle(e)) continue;
