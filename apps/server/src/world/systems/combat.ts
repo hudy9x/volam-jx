@@ -101,14 +101,14 @@ export function applyHit(w: World, attacker: Sim, target: Sim, hit: HitResult & 
   target.lastDamagedAt = w.now;
   attacker.lastAttackAt = w.now;
   if (target.kind === 'monster' && !target.def?.dummy && !target.target && !target.returning && attacker !== target) target.target = attacker.id;
-  if (attacker.tkTowerTier) {
+  if (attacker.tkTowerTier && target.tkMinionType) {
     // Với NPC binh sĩ: trụ chỉ gây sát thương đơn mục tiêu lên đúng con lính đang khóa (tránh AoE 90/150 quét chết chùm cả đàn)
-    if (target.tkMinionType && attacker.a.tkTarget && attacker.a.tkTarget !== target.id) return;
+    if (attacker.a.tkTarget && attacker.a.tkTarget !== target.id) return;
     const map = (attacker.tkTowerHitMap ??= new Map());
     const prev = map.get(target.id);
-    if (prev && w.now - prev.lastAt < 350) return;
+    if (prev && w.now - prev.lastAt < 300) return;
   }
-  const towerPctMode = Boolean(attacker.tkTowerTier && (target.tkMinionType || towerScaleOf(attacker) > 0));
+  const towerPctMode = Boolean(attacker.tkTowerTier && target.tkMinionType);
   if (hit.miss && !towerPctMode) { w.events.push({ t: 'hit', id: target.id, dmg: 0, miss: true }); return; }
   let dmg = towerPctMode ? towerHitDamage(w, attacker, target) : (hit.dmg > 0 ? Math.floor(hit.dmg) : 0);
 

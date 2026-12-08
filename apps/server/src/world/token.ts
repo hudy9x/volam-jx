@@ -1,11 +1,11 @@
 import {
-  CAMP_NAMES, CANKHON_RING_ID, FACTIONS, GOLD_TIER_CONFIG, ITEMS, LEVEL, MAX_BAG_POTIONS, MAX_MONEY, TOKEN, TOKEN_ITEM, TOKEN_ITEM_ID, TOWN_PORTAL_ID, TRANGBI_LENH_ID, TRANGBI_THACH_ID, addToBag, bagPotionCount, campOf, createGold, createItem, expToNext, factionAllowsGender, factionSuites, findPlace, getSkill,
-  learnTiers, levelCap, pointsAtLevel, roomFor, type Element, type GoldTier, type Item, type TokenOp,
+  CAMP_NAMES, CANKHON_RING_ID, FACTIONS, GOLD_TIER_CONFIG, ITEMS, KIND_SLOTS, LEVEL, MAX_BAG_POTIONS, MAX_MONEY, TOKEN, TOKEN_ITEM, TOKEN_ITEM_ID, TOWN_PORTAL_ID, TRANGBI_LENH_ID, TRANGBI_THACH_ID, addToBag, bagPotionCount, campOf, createGold, createItem, expToNext, factionAllowsGender, factionSuites, findPlace, getSkill,
+  itemDef, learnTiers, levelCap, pointsAtLevel, roomFor, type Element, type GoldTier, type Item, type TokenOp,
 } from '@vltk/shared';
 import { db } from '../account/db.js';
 import { activities } from './activities.js';
 import type { Sim } from './entity.js';
-import { addMoney, makeItem, newItemUid } from './inventory.js';
+import { addMoney, makeItem, newItemUid, sellItems } from './inventory.js';
 import { gainExp, refreshStats, unlockSkills, washPoints } from './progress.js';
 import { refreshCamp } from './teams.js';
 import type { World } from './World.js';
@@ -33,7 +33,7 @@ export function useToken(
   fortune?: number | null,
 ): boolean {
   if (sim.dead || !sim.progress) return false;
-  if (!sim.bag?.some(it => it?.def === TOKEN_ITEM_ID)) { w.hooks.notify(sim, 'Không có Lệnh bài trong hành trang.'); return false; }
+  if (!sim.bag?.some(it => it?.def === TOKEN_ITEM_ID)) { w.hooks.notify(sim, 'Không có Lệnh bài tân thủ trong hành trang.'); return false; }
   const p = sim.progress.prog;
   switch (op) {
     case 'level': {
@@ -136,8 +136,29 @@ export function useToken(
       return false;
     case 'graduate':
       return toggleGraduate(w, sim);
+    case 'sellAllEquip':
+      return sellAllBagEquip(w, sim, false);
+    case 'sellAllEquipAndTk':
+      return sellAllBagEquip(w, sim, true);
   }
   return false;
+}
+
+/** Bán toàn bộ trang bị (và tùy chọn vật phẩm Tống Kim) đang nằm trong Hành trang. */
+function sellAllBagEquip(w: World, sim: Sim, includeTk: boolean): boolean {
+  if (sim.a.stallTitle) { w.hooks.notify(sim, 'Hãy ngưng bày bán trước khi bán trang bị.'); return false; }
+  const bag = sim.bag;
+  if (!bag) return false;
+  const indices: number[] = [];
+  for (let i = 0; i < bag.length; i++) {
+    const def = itemDef(bag[i]);
+    if (def && (KIND_SLOTS[def.kind].length > 0 || (includeTk && !!def.tkItem))) indices.push(i);
+  }
+  if (!indices.length) {
+    w.hooks.notify(sim, includeTk ? 'Không có trang bị hoặc vật phẩm Tống Kim nào trong hành trang để bán.' : 'Không có trang bị nào trong hành trang để bán.');
+    return false;
+  }
+  return sellItems(w, sim, indices);
 }
 
 /** Cấp Trang Bị Lệnh & Trang Bị Thạch (dùng chung cho mọi bậc Hoàng Kim) vào hành trang. */

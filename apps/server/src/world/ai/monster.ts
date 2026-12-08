@@ -1,6 +1,6 @@
-import { TK_SIEGE, TK_TOWER_SKILLS, chooseSkill, getSkill, isWalkable, isoDistance, tkTowerDamageScale } from '@vltk/shared';
+import { TK_SIEGE, TK_TOWER_SKILLS, chooseSkill, isWalkable, isoDistance } from '@vltk/shared';
 import type { Sim } from '../entity.js';
-import { applyHit, castNow } from '../systems/combat.js';
+import { castNow } from '../systems/combat.js';
 import { face, followPath, setPath, updateConfusedMove } from '../systems/movement.js';
 import { syncVitals } from '../systems/sync.js';
 import { attackable, isConfused, nearestBattleEnemy, nearestPlayer } from '../targeting.js';
@@ -143,24 +143,10 @@ function updateTkTower(w: World, sim: Sim): void {
   const idx = sim.skills.size ? (sim.plan?.id ?? 0) : 0;
   const skillId = TK_TOWER_SKILLS[idx % TK_TOWER_SKILLS.length];
   sim.plan = { id: idx + 1, range: TK_SIEGE.towerRange };
-  const sk = getSkill(skillId);
-  const towerScale = tkTowerDamageScale(sim.tkCampAliveTowers ?? TK_SIEGE.towersPerCamp);
   for (const t of targets) {
     sim.mp = sim.a.maxMp;
     sim.cooldowns.delete(skillId);
-    w.engine.cast(sim, skillId, t, { x: t.a.x, y: t.a.y }, 500);
-    if (towerScale > 0 && sk?.form === 1 && isoDistance(sim.a.x, sim.a.y, t.a.x, t.a.y) > 450) {
-      applyHit(w, sim, t, { dmg: 1, crit: false, skill: skillId });
-    }
-    // Nổ lan AoE 200 px khi trụ bắn người chơi để chống đứng tụm đông người (tắt khi còn <= 3 trụ cuối)
-    if (towerScale > 0 && t.kind === 'player') {
-      for (const nearby of w.sims.values()) {
-        if (nearby === t || nearby.dead || nearby.kind !== 'player' || !attackable(w, sim, nearby)) continue;
-        if (isoDistance(t.a.x, t.a.y, nearby.a.x, nearby.a.y) <= TK_SIEGE.towerSplashRadius) {
-          applyHit(w, sim, nearby, { dmg: 1, crit: false, skill: skillId });
-        }
-      }
-    }
+    w.engine.cast(sim, skillId, t, { x: t.a.x, y: t.a.y }, TK_SIEGE.towerAttackMs);
   }
 }
 

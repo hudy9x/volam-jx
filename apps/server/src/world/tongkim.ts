@@ -30,6 +30,7 @@ import {
   isInTkSafeCamp,
   isoDistance,
   maxLevelOf,
+  monsterDamage,
   nearestWalkable,
   tkBattleMapOptions,
   tkBotRewardMultiplier,
@@ -41,8 +42,6 @@ import {
   tkRespawnDelayMs,
   tkTitleOf,
   tkTop3Ranks,
-  tkTowerDamageScale,
-  tkTowerHpScale,
   tkTowerKillDamageMul,
   tkTowerSkillForElement,
   tkTowerSpriteFor,
@@ -928,14 +927,9 @@ class TongKimManager {
         w.hooks.announce(`${target.a.name} đã bị ${killerName} phá hủy! Phe ${TK_CAMP_NAMES[winCamp]} giành chiến thắng!`);
         this.finishMatch(w, winCamp, `Phe ${TK_CAMP_NAMES[winCamp]} đã phá hủy Nhà Chính quân địch!`, Date.now());
       } else {
-        const aliveLeft = [...this.siegeTowers.values()].filter(t => t.camp === towerCamp && t.alive).length;
-        const dmgScale = tkTowerDamageScale(aliveLeft);
-        const dmgNote = dmgScale <= 0
-          ? ` Phe ${TK_CAMP_NAMES[towerCamp]} chỉ còn ${aliveLeft} trụ — sát thương trụ trở về bình thường!`
-          : ` Sát thương trụ còn lại của phe ${TK_CAMP_NAMES[towerCamp]} giảm còn ${Math.round(dmgScale * 100)}%!`;
         const winBonusPct = Math.round((tkTowerKillDamageMul(this.siegeDestroyedEnemyTowers(winCamp)) - 1) * 100);
         const bonusNote = winBonusPct > 0 ? ` Phe ${TK_CAMP_NAMES[winCamp]} được tăng +${winBonusPct}% sát thương toàn quân!` : '';
-        w.hooks.announce(`${target.a.name} đã bị ${killerName} phá hủy!${dmgNote}${bonusNote}`);
+        w.hooks.announce(`${target.a.name} đã bị ${killerName} phá hủy!${bonusNote}`);
         for (const sim of w.sims.values()) {
           if (sim.kind !== 'player') continue;
           if (sim.a.battleCamp === towerCamp) w.hooks.notify(sim, `${target.a.name} của phe ta đã bị phá hủy!`, 'danger');
@@ -1329,25 +1323,23 @@ class TongKimManager {
     this.npcsSpawned = true;
     this.siegeTowers.clear();
     const layout = this.layout();
-    const hpScale = tkTowerHpScale(this.entries.size);
     for (const camp of ['tong', 'kim'] as const) {
       const siege = layout[camp].siege;
       if (!siege) continue;
       for (const spec of siege.towers) {
         const [x, y] = nearestWalkable(w.grid, spec.x, spec.y);
-        const maxHp = spec.tier === 'nexus'
-          ? TK_SIEGE.towerBaseHp.nexus
-          : Math.round(TK_SIEGE.towerBaseHp[spec.tier] * hpScale);
+        const maxHp = TK_SIEGE.towerBaseHp[spec.tier];
         const sprite = tkTowerSpriteFor(camp, spec.tier, spec.element);
         const skillId = tkTowerSkillForElement(spec.element);
         const def: MonsterDef = {
           id: (camp === 'tong' ? 9100 : 9200) + (spec.tier === 'nexus' ? 9 : spec.tier === 'guard' ? 5 : 1),
           name: this.towerTitle(camp, spec),
           sprite,
-          level: 100,
+          level: TK_SIEGE.towerLevel,
           element: spec.element,
           hp: maxHp,
-          damage: [1000, 1200],
+          damage: monsterDamage(TK_SIEGE.towerLevel),
+          damagePercent: TK_SIEGE.towerDamagePercent,
           resist: 0,
           boss: spec.tier === 'nexus' ? 2 : 1,
           scale: spec.tier === 'nexus' ? 1.1 : 1.0,
@@ -1355,6 +1347,7 @@ class TongKimManager {
           vision: TK_SIEGE.towerRange,
           leash: 0,
           attackCooldown: TK_SIEGE.towerAttackMs / 1000,
+          attackCycleMs: TK_SIEGE.towerAttackMs,
           skills: TK_TOWER_SKILLS.map(sid => [sid, 20] as [number, number]),
           expOverride: 0,
           hitRecover: 100,
@@ -1365,7 +1358,7 @@ class TongKimManager {
         a.name = def.name;
         a.sprite = sprite;
         a.series = spec.element;
-        a.level = 100;
+        a.level = TK_SIEGE.towerLevel;
         a.x = Math.round(x);
         a.y = Math.round(y);
         a.dir = camp === 'tong' ? 1 : 5;

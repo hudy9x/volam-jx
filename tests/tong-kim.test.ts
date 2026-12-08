@@ -1629,7 +1629,12 @@ test('Chế độ Phá Trụ (Mode 3): thông số dùng chung, scale HP, hồi 
 
   assert.equal(TK_MODE_NAMES[3], 'Phá Trụ');
   assert.equal(TK_SIEGE.towerRange, 750, 'Tầm bắn trụ phải > 600px (chiêu xa nhất) để chống góc lag');
-  assert.deepEqual(TK_SIEGE.towerBaseHp, { outer: 1_500_000, guard: 2_250_000, nexus: 500_000 });
+  assert.deepEqual(TK_SIEGE.towerBaseHp, { outer: 5_000_000, guard: 5_000_000, nexus: 5_000_000 });
+  assert.equal(TK_SIEGE.towerLevel, 150);
+  assert.equal(TK_SIEGE.towerDamagePercent, 200);
+  assert.equal(TK_SIEGE.towerAttackSpeed, 240);
+  assert.equal(TK_SIEGE.towerAttackMs, 357);
+  assert.equal(TK_SIEGE.towerMaxMultiTargets, 1);
   assert.equal(tkTowerHpScale(10), 1);
   assert.ok(tkTowerHpScale(50) > 3, 'Sĩ số đông phải nhân HP trụ lên');
   assert.equal(tkRespawnDelayMs(3, 1), 30_000);
@@ -1729,7 +1734,7 @@ test('Chế độ Phá Trụ (Mode 3): Backdoor Protection, DPS Cap, cấm hồi
   applyHit(w, player, tower, { dmg: 1_000_000, crit: false, skill: 1 });
   assert.equal(2_000_000 - expectedBackdoorCap - tower.hp, Math.floor(3_000_000 * TK_SIEGE.towerDpsCapPct.withMinion), 'Có lính -> trần DPS là 5%/s');
 
-  // 5. Tách sát thương trụ lên lính (đơn mục tiêu cố định 2%–5% maxHP) vs lên người chơi (ramping 50% -> 75% -> 100%)
+  // 5. Tách sát thương trụ lên lính (đơn mục tiêu cố định 2%–5% maxHP) vs lên người chơi (không còn % maxHP)
   assert.equal(towerHitDamage(w, tower, minion), Math.floor(60_000 * 0.04), 'Lính cận chiến chịu 4% maxHP');
   const minion2 = makeActorSim('m-tong-2', 'monster', 'tong', 10820, 4800, 60_000);
   minion2.tkCamp = 'tong';
@@ -1744,21 +1749,19 @@ test('Chế độ Phá Trụ (Mode 3): Backdoor Protection, DPS Cap, cấm hồi
   w.now += 1000;
   applyHit(w, tower, minion2, { dmg: 1, crit: false, skill: 362 });
   assert.equal(minion2.hp, 60_000, 'AoE 90/150 của trụ không được gây sát thương chùm lên lính không bị khóa');
-  assert.equal(towerHitDamage(w, tower, player), 5000, 'Hit 1 lên người chơi = 50% maxHP');
-  assert.equal(towerHitDamage(w, tower, player), 7500, 'Hit 2 lên người chơi = 75% maxHP');
-  assert.equal(towerHitDamage(w, tower, player), 10000, 'Hit 3+ lên người chơi = 100% maxHP');
+  assert.equal(towerHitDamage(w, tower, player), 0, 'Trụ không còn gây sát thương % maxHP lên người chơi');
 
-  // 5b. Đòn trụ xuyên thẳng Hộ Thuẫn Nội Lực (staticmagicshield_p & manashield_p), và Lính giảm 50% dmg từ người chơi
+  // 5b. Đòn trụ lên người chơi là sát thương chiêu thức bình thường (khiên nội lực hấp thụ như thường), và Lính giảm 50% dmg từ người chơi
   player.hp = 10_000;
   player.dead = false;
   player.shieldHp = 5000;
   player.combat.bag = { manashield_p: 80 };
   tower.tkTowerHitMap?.clear();
   w.now += 1000;
-  const hpBeforePierce = player.hp;
-  applyHit(w, tower, player, { dmg: 1, crit: false, skill: 362 });
-  assert.equal(hpBeforePierce - player.hp, 5000, 'Đòn trụ phải xuyên hoàn toàn khiên nội lực');
-  assert.equal(player.shieldHp, 5000, 'Không trừ vào shieldHp');
+  const hpBeforeNormalHit = player.hp;
+  applyHit(w, tower, player, { dmg: 1200, crit: false, skill: 362 });
+  assert.equal(hpBeforeNormalHit - player.hp, 0, 'Đòn trụ 1200 phải bị khiên nội lực 5000 hấp thụ hoàn toàn');
+  assert.equal(player.shieldHp, 3800, 'Khiên nội lực phải trừ đúng 1200 sát thương');
   player.hp = 10_000;
   player.dead = false;
   player.shieldHp = 0;
@@ -1768,28 +1771,23 @@ test('Chế độ Phá Trụ (Mode 3): Backdoor Protection, DPS Cap, cấm hồi
   applyHit(w, player, minion, { dmg: 1000, crit: false, skill: 1 });
   assert.equal(minionHpBefore - minion.hp, 500, 'Lính đẩy đường giảm 50% sát thương nhận từ người chơi');
 
-  // 6. Call for Help + chiêu cố định 90/150 (TK_TOWER_SKILLS) + debounce 350ms + Sóng Xung Chấn mốc 75% HP
+  // 6. Call for Help + chiêu cố định 90/150 (TK_TOWER_SKILLS) + không còn Sóng Xung Chấn mốc 75% HP
   applyHit(w, player, allyKim, { dmg: 100, crit: false, skill: 1 });
   tower.nextAttack = 0;
   w.now += 1000;
-  const hpBeforeTowerShot = player.hp;
   updateMonster(w, tower, 0.05);
   assert.equal(tower.a.tkTarget, player.id, 'Call for Help phải khiến trụ khóa ngay kẻ đánh đồng minh');
   assert.ok(events.some(e => e.t === 'engineCast' && e.id === tower.id && [362, 1076, 365, 1078, 375, 1081].includes(e.skill)), 'Trụ phải dùng chiêu 90/150 nội công cố định qua SkillEngine');
-  const dmgAfterShot1 = hpBeforeTowerShot - player.hp;
-  w.now += 100;
-  applyHit(w, tower, player, { dmg: 1, crit: false, skill: 362 });
-  assert.equal(hpBeforeTowerShot - player.hp, dmgAfterShot1, 'Tia thứ 2 trong vòng 350ms cùng đợt bắn không được cộng dồn sát thương');
 
-  // Sóng Xung Chấn mốc 75% HP trụ -> gây 40% maxHP + choáng 1.5s cho người chơi địch trong tầm
+  // Kiểm tra không còn Sóng Xung Chấn mốc 75% HP trụ
   player.hp = 10_000;
   player.dead = false;
   tower.tkTowerPulseStage = 0;
   tower.hp = 2_260_000; // > 75%
   w.now += 1100;
   applyHit(w, player, tower, { dmg: 50_000, crit: false, skill: 1 });
-  assert.equal(player.hp, 6000, 'Sóng Xung Chấn mốc 75% HP phải gây 40% maxHP xuyên khiên');
-  assert.ok((player.effects?.stunUntil ?? 0) >= w.now + 1500, 'Sóng Xung Chấn phải gây choáng 1.5s');
+  assert.equal(player.hp, 10_000, 'Không còn Sóng Xung Chấn gây 40% maxHP khi trụ tụt mốc 75% HP');
+  assert.ok((player.effects?.stunUntil ?? 0) <= w.now, 'Không còn gây choáng 1.5s từ Sóng Xung Chấn');
 });
 
 test('Toàn bộ skill bẫy Đường Môn (gồm 90 #351/#352 và 150 #1110/#1113) không gây phản đòn hoặc phản độc', async () => {
@@ -2042,17 +2040,105 @@ test('Chế độ Phá Trụ (Mode 3): Bot tách quân bỏ địch công trụ 
   assert.ok(holdCasts[0]?.targetId?.startsWith('enemy-'), 'Nhóm chặn địch (1/3 quân) phải giữ chân bot địch trong lúc đồng đội phá trụ');
 });
 
-test('Chế độ Phá Trụ (Mode 3): Sát thương trụ giảm khi mất trụ (5->70%, 4->45%) và còn <=3 trụ về sát thương thường', async () => {
-  const { TK_BATTLE_MAP_ID, MAPS, tkTowerDamageScale } = await import('../packages/shared/src/index.js');
+test('Chế độ Phá Trụ (Mode 3): Sát thương trụ bằng 2x Boss Đại Hoàng Kim, máu 5 triệu & tốc độ đánh 240', async () => {
+  const { TK_BATTLE_MAP_ID, TK_SIEGE, MAPS, monsterDamage, SkillEngine, tkTowerDamageScale } = await import('../packages/shared/src/index.js');
   const { applyHit } = await import('../apps/server/src/world/systems/combat.js');
+  const { refreshMonsterCombat } = await import('../apps/server/src/world/systems/effects.js');
   const { makeSim } = await import('../apps/server/src/world/entity.js');
   const { Actor } = await import('../apps/server/src/net/schema.js');
+  const { tongKim } = await import('../apps/server/src/world/tongkim.js');
 
-  assert.equal(tkTowerDamageScale(6), 1);
-  assert.equal(tkTowerDamageScale(5), 0.7);
-  assert.equal(tkTowerDamageScale(4), 0.45);
-  assert.equal(tkTowerDamageScale(3), 0);
-  assert.equal(tkTowerDamageScale(1), 0);
+  for (const alive of [6, 5, 4, 3, 1]) {
+    assert.equal(tkTowerDamageScale(alive), 0, `tkTowerDamageScale(${alive}) phải bằng 0 (bỏ % maxHP)`);
+  }
+
+  // Kiểm chứng spawnSiegeTowers tạo trụ 5 triệu HP, cấp 150, damagePercent 200, attackCycleMs 357
+  const addedTowers: any[] = [];
+  const fakeWorld: any = {
+    grid: null,
+    nextMonsterId: 1,
+    sims: new Map(),
+    add: (s: any) => { addedTowers.push(s); fakeWorld.sims.set(s.id, s); },
+  };
+  const prevMode = (tongKim as any).mode;
+  const prevBattleMapId = (tongKim as any).battleMapId;
+  const prevTowers = new Map((tongKim as any).siegeTowers);
+  try {
+    (tongKim as any).mode = 3;
+    (tongKim as any).battleMapId = TK_BATTLE_MAP_ID;
+    (tongKim as any).spawnSiegeTowers(fakeWorld);
+    assert.equal(addedTowers.length, 12);
+    for (const tw of addedTowers) {
+      assert.equal(tw.a.maxHp, 5_000_000, `${tw.a.name} phải có 5.000.000 HP`);
+      assert.equal(tw.def.level, 150);
+      assert.equal(tw.def.damagePercent, 200);
+      assert.equal(tw.def.attackCycleMs, 357);
+      assert.equal(tw.combat.outgoingDamageMultiplier, 2);
+    }
+  } finally {
+    (tongKim as any).mode = prevMode;
+    (tongKim as any).battleMapId = prevBattleMapId;
+    (tongKim as any).siegeTowers = prevTowers;
+  }
+
+  // Kiểm chứng sát thương trụ qua SkillEngine bằng đúng 2x Boss Đại Hoàng Kim (damagePercent 200 vs 100)
+  const runSkillHit = (damagePercent: number) => {
+    const hits: number[] = [];
+    let now = 10_000;
+    let atkSim: any;
+    let defSim: any;
+    const engine = new SkillEngine({
+      now: () => now,
+      random: () => 0.5,
+      get: (id: string) => id === 'atk' ? atkSim : id === 'def' ? defSim : undefined,
+      combatants: () => [atkSim, defSim],
+      hostile: () => true,
+      stats: (c: any) => c.combat,
+      damage: (_a, _t, hit) => { hits.push(hit.dmg); },
+      heal: () => {},
+      addState: () => {},
+      removeState: () => {},
+      emit: () => {},
+      onSpChanged: () => {},
+    });
+    const atkActor = new Actor();
+    atkActor.kind = 'monster';
+    atkActor.level = 150;
+    atkActor.boss = 2;
+    atkActor.x = 10000;
+    atkActor.y = 5000;
+    atkSim = makeSim('atk', 'monster', atkActor, 'hoa', 0);
+    atkSim.def = {
+      id: 9201, name: 'Test', sprite: 'enemy227', level: 150, element: 'hoa',
+      hp: 5_000_000, damage: monsterDamage(150), damagePercent, resist: 0.25,
+      speed: 0, vision: 750, leash: 0, attackCooldown: 0.357, attackCycleMs: 357,
+      skills: [[362, 20]], scale: 1, boss: 2,
+    };
+    atkSim.skills.set(362, 20);
+    refreshMonsterCombat(atkSim);
+
+    const defActor = new Actor();
+    defActor.kind = 'player';
+    defActor.x = 10120;
+    defActor.y = 5000;
+    defActor.hp = 100_000;
+    defActor.maxHp = 100_000;
+    defSim = makeSim('def', 'player', defActor, 'tho', 200);
+    defSim.combat = {
+      level: 150, series: 'tho', ar: 500, def: 100, lifeMax: 100_000, manaMax: 5000,
+      attackSpeed: 0, castSpeed: 0, runSpeed: 1,
+      resist: { phys: 0, cold: 0, fire: 0, light: 0, poison: 0 },
+      resistMax: { phys: 75, cold: 75, fire: 75, light: 75, poison: 75 }, bag: {},
+    } as any;
+
+    engine.cast(atkSim, 362, defSim, { x: defActor.x, y: defActor.y }, TK_SIEGE.towerAttackMs);
+    for (let step = 0; step < 40; step++) { now += 50; engine.update(now); }
+    return hits[0] ?? 0;
+  };
+  const bossDmg = runSkillHit(100);
+  const towerDmg = runSkillHit(TK_SIEGE.towerDamagePercent);
+  assert.ok(bossDmg > 0, 'Boss Đại Hoàng Kim phải gây sát thương > 0');
+  assert.equal(towerDmg, bossDmg * 2, 'Sát thương trụ phải bằng đúng 2x Boss Đại Hoàng Kim');
 
   const sims = new Map<string, any>();
   const w: any = {
@@ -2065,43 +2151,23 @@ test('Chế độ Phá Trụ (Mode 3): Sát thương trụ giảm khi mất tr�
     engine: { ready: () => true, cancel: () => {}, onDeath: () => {}, cast: () => {} },
     hooks: { notify: () => {}, announce: () => {}, inventory: () => {}, log: () => {}, transfer: () => {} },
   };
-
   const makeActorSim = (id: string, kind: 'player' | 'monster', camp: 'tong' | 'kim', maxHp: number) => {
     const a = new Actor();
-    a.kind = kind;
-    a.name = id;
-    a.battleCamp = camp;
-    a.x = 10000;
-    a.y = 5000;
-    a.hp = maxHp;
-    a.maxHp = maxHp;
-    a.pk = 1;
+    a.kind = kind; a.name = id; a.battleCamp = camp; a.x = 10000; a.y = 5000; a.hp = maxHp; a.maxHp = maxHp; a.pk = 1;
     const s = makeSim(id, kind, a, 'hoa', 200);
     s.combat = { level: 100, series: 'hoa', ar: 500, def: 100, lifeMax: maxHp, manaMax: 5000, attackSpeed: 0, castSpeed: 0, runSpeed: 1, resist: { phys: 0, cold: 0, fire: 0, light: 0, poison: 0 }, resistMax: { phys: 75, cold: 75, fire: 75, light: 75, poison: 75 }, bag: {} } as any;
     sims.set(id, s);
     return s;
   };
-
-  const tower = makeActorSim('kim-tower', 'monster', 'kim', 3_000_000);
+  const tower = makeActorSim('kim-tower', 'monster', 'kim', 5_000_000);
   tower.tkCamp = 'kim';
   tower.tkTowerTier = 'outer';
-
-  const testHit = (aliveTowers: number, shieldHp = 0) => {
-    w.now += 5_000; // reset ramp & debounce
-    tower.tkCampAliveTowers = aliveTowers;
-    const p = makeActorSim(`p-${aliveTowers}`, 'player', 'tong', 10_000);
-    p.shieldHp = shieldHp;
-    applyHit(w, tower, p, { dmg: 1200, crit: false, skill: 362 });
-    return { lost: 10_000 - p.hp, shieldLeft: p.shieldHp };
-  };
-
-  assert.equal(testHit(6, 2000).lost, 5000, 'Còn 6 trụ: hit 1 gây 50% maxHP và xuyên qua khiên');
-  assert.equal(testHit(5, 2000).lost, 3500, 'Còn 5 trụ: giảm còn 70% của 50% = 35% maxHP');
-  assert.equal(testHit(4, 2000).lost, 2250, 'Còn 4 trụ: giảm còn 45% của 50% = 22.5% maxHP');
-
-  const res3 = testHit(3, 500);
-  assert.equal(res3.lost, 700, 'Còn <= 3 trụ: trở về sát thương chiêu thức thường (1200 - 500 khiên = 700)');
-  assert.equal(res3.shieldLeft, 0, 'Còn <= 3 trụ: khiên nội lực hấp thụ đòn trụ như bình thường');
+  tower.tkCampAliveTowers = 6;
+  const p = makeActorSim('p-6', 'player', 'tong', 10_000);
+  p.shieldHp = 500;
+  applyHit(w, tower, p, { dmg: 1200, crit: false, skill: 362 });
+  assert.equal(10_000 - p.hp, 700, 'Còn 6 trụ vẫn dùng sát thương chiêu thức thường (1200 - 500 khiên = 700)');
+  assert.equal(p.shieldHp, 0, 'Khiên nội lực hấp thụ đòn trụ như bình thường');
 });
 
 test('Chế độ Phá Trụ (Mode 3): Hết giờ phân định thắng thua theo tổng HP 6 trụ, bỏ qua điểm tích lũy', async () => {
@@ -2123,7 +2189,7 @@ test('Chế độ Phá Trụ (Mode 3): Hết giờ phân định thắng thua th
   assert.ok(snap.winReason.includes('tổng HP công trình'), 'Lý do thắng phải nêu rõ dựa trên tổng HP công trình');
 });
 
-test('Chế độ Phá Trụ (Mode 3): Long Trụ 500k HP (trần 10%/s), buff +10%/trụ (tối đa +30%) & Bot không kẹt ở trụ trống', async () => {
+test('Chế độ Phá Trụ (Mode 3): Long Trụ 5M HP (trần 10%/s), buff +10%/trụ (tối đa +30%) & Bot không kẹt ở trụ trống', async () => {
   const { TK_BATTLE_MAP_ID, TK_MAPS, MAPS, tkTowerKillDamageMul, DEFAULT_BOT_SCENARIO } = await import('../packages/shared/src/index.js');
   const { tongKim } = await import('../apps/server/src/world/tongkim.js');
   const { applyHit } = await import('../apps/server/src/world/systems/combat.js');
@@ -2170,12 +2236,12 @@ test('Chế độ Phá Trụ (Mode 3): Long Trụ 500k HP (trần 10%/s), buff +
     applyHit(w, pTong, pKim, { dmg: 1000, crit: false, skill: 1 });
     assert.equal(10_000 - pKim.hp, 1300, 'Phá 4 trụ địch vẫn cap tối đa +30% sát thương (1000 -> 1300)');
 
-    const nexus = makeActor('kim-nexus', 'monster', 'kim', 10100, 5000, 500_000);
+    const nexus = makeActor('kim-nexus', 'monster', 'kim', 10100, 5000, 5_000_000);
     nexus.tkCamp = 'kim'; nexus.tkTowerTier = 'nexus'; nexus.tkTowerInvuln = false;
     const minion = makeActor('m-tong', 'monster', 'tong', 10150, 5000, 100_000);
     minion.tkCamp = 'tong'; minion.tkMinionType = 'melee';
-    applyHit(w, pTong, nexus, { dmg: 200_000, crit: false, skill: 1 });
-    assert.equal(500_000 - nexus.hp, 50_000, 'Long Trụ 500k HP có trần mất máu 10%/s khi có lính (50.000/s)');
+    applyHit(w, pTong, nexus, { dmg: 2_000_000, crit: false, skill: 1 });
+    assert.equal(5_000_000 - nexus.hp, 500_000, 'Long Trụ 5M HP có trần mất máu 10%/s khi có lính (500.000/s)');
   } finally {
     (tongKim as any).mode = prevMode;
     (tongKim as any).phase = prevPhase;

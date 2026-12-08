@@ -165,8 +165,8 @@ export function forgeItem(w: World, sim: Sim, defId: string, series: number, lin
   if (magic.length) { item.magic = magic; item.q = QUALITY.magic; }
   if (!addToBag(sim.bag!, item)) { w.hooks.notify(sim, 'Hành trang không đủ chỗ.'); return false; }
   sim.money = (sim.money ?? 0) - cost;
-  w.hooks.notify(sim, viaToken ? `Nhận ${def.name} (Lệnh bài).` : `Chế tạo ${def.name}: ${moneyText(cost)} lượng.`);
-  w.hooks.log(sim, 'buy', viaToken ? `Nhận ${def.name} (Lệnh bài).` : `Chế tạo ${def.name}: −${moneyText(cost)} lượng.`);
+  w.hooks.notify(sim, viaToken ? `Nhận ${def.name} (Lệnh bài tân thủ).` : `Chế tạo ${def.name}: ${moneyText(cost)} lượng.`);
+  w.hooks.log(sim, 'buy', viaToken ? `Nhận ${def.name} (Lệnh bài tân thủ).` : `Chế tạo ${def.name}: −${moneyText(cost)} lượng.`);
   return true;
 }
 
@@ -201,7 +201,7 @@ export function forgeItems(
   for (const b of built) addToBag(sim.bag, b.item);
   sim.money = (sim.money ?? 0) - totalCost;
   const summary = viaToken
-    ? `Nhận ${built.length} trang bị ngũ hành (Lệnh bài).`
+    ? `Nhận ${built.length} trang bị ngũ hành (Lệnh bài tân thủ).`
     : `Chế tạo ${built.length} trang bị ngũ hành: ${moneyText(totalCost)} lượng.`;
   w.hooks.notify(sim, summary);
   w.hooks.log(sim, 'buy', summary);
@@ -404,7 +404,10 @@ export function useItem(w: World, sim: Sim, index: number): boolean {
   const def = itemDef(item);
   if (!item || !def || sim.dead) return false;
   if (!usableItem(def)) { w.hooks.notify(sim, `${def.name} chưa dùng được.`); return false; }
-  if (def.kind === 'token') { w.hooks.notify(sim, 'Mở Lệnh bài trong hành trang (chuột phải).'); return false; }
+  if (def.kind === 'token') {
+    w.hooks.notify(sim, def.id === TOKEN_ITEM_ID ? 'Mở Lệnh bài tân thủ trong hành trang (chuột phải).' : `${def.name} chưa dùng được.`);
+    return false;
+  }
   if (def.kind === 'portal') { useTownPortal(w, sim); return false; } // vĩnh cửu: never used up
   if (def.tkItem) {
     if (!tongKim.useBattleItem(w, sim, def)) return false;

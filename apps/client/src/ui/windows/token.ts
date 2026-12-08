@@ -1,4 +1,5 @@
-import { FACTIONS, GOLD_TIER_CONFIG, TOKEN, factionAllowsGender, factionSuites, type TokenOp } from '@vltk/shared';
+import { FACTIONS, GOLD_TIER_CONFIG, KIND_SLOTS, TOKEN, factionAllowsGender, factionSuites, itemDef, type TokenOp } from '@vltk/shared';
+import { inventory } from '../../state/inventory';
 import { progress } from '../../state/progress';
 import { dialogs } from '../kit/dialog';
 import { $, mount } from '../kit/dom';
@@ -18,7 +19,7 @@ function itemBtn(op: TokenOp | 'forge', title: string, desc?: string, arrow = fa
 }
 
 const HTML = `
-<section id="${ID}" class="dlg hidden" data-title="Lệnh bài">
+<section id="${ID}" class="dlg hidden" data-title="Lệnh bài tân thủ">
   <div id="token-main">
     <div class="token-group-title">Nhân vật &amp; Tài nguyên</div>
     <div class="token-grid">
@@ -39,6 +40,7 @@ const HTML = `
       ${itemBtn('ring', 'Nhận Càn Khôn Giới Chỉ', 'Kích hoạt toàn bộ thuộc tính ẩn')}
       ${itemBtn('horse150', 'Mua ngựa 150', 'Ngẫu nhiên: Bôn Tiêu / Phiên Vũ / Dương Sa')}
       ${itemBtn('potionMax', 'Mua Ngũ Hoa Ngọc Lộ Hoàn', `Tối đa ${TOKEN.potionMax} lọ`)}
+      ${itemBtn('sellAllEquip', 'Bán toàn bộ trang bị trong Hành trang', 'Mở xác nhận bán sạch trang bị (tùy chọn bán luôn vật phẩm Tống Kim)', true)}
     </div>
 
     <div class="token-group-title">Môn phái &amp; Tẩy tủy</div>
@@ -76,9 +78,29 @@ export class TokenWindow {
       if (op === 'forge') { dialogs.close(ID); this.onForge?.(); } else if (op === 'gold') this.suites();
       else if (op === 'faction') this.factions();
       else if (op === 'fortune') this.fortuneEditor();
-      else if (op === 'gender') { if (confirm('Đổi giới tính? Điểm tiềm năng và kỹ năng sẽ trả về mặc định.')) this.send({ op: 'gender' }); }
-      else if (op === 'washPotential' || op === 'washSkills') {
-        if (confirm(op === 'washPotential' ? 'Tẩy tủy toàn bộ điểm tiềm năng?' : 'Tẩy tủy toàn bộ điểm kỹ năng (reset mọi kỹ năng kể cả 90 / 120 / 150 về 0)?')) this.send({ op });
+      else if (op === 'gender') {
+        this.confirmSub(
+          'Xác nhận đổi giới tính?',
+          'Đồng ý đổi giới tính',
+          'Điểm tiềm năng và kỹ năng sẽ trả về mặc định.',
+          () => this.send({ op: 'gender' }),
+        );
+      } else if (op === 'washPotential') {
+        this.confirmSub(
+          'Xác nhận tẩy tủy tiềm năng?',
+          'Đồng ý tẩy tủy toàn bộ điểm tiềm năng',
+          'Toàn bộ điểm tiềm năng đã cộng sẽ được trả lại.',
+          () => this.send({ op: 'washPotential' }),
+        );
+      } else if (op === 'washSkills') {
+        this.confirmSub(
+          'Xác nhận tẩy tủy kỹ năng?',
+          'Đồng ý tẩy tủy toàn bộ điểm kỹ năng',
+          'Reset mọi kỹ năng (kể cả 90 / 120 / 150) về 0.',
+          () => this.send({ op: 'washSkills' }),
+        );
+      } else if (op === 'sellAllEquip') {
+        this.sellAllMenu();
       } else this.send({ op: op as TokenOp });
     }));
     $('token-back').addEventListener('click', () => this.back());
@@ -148,12 +170,62 @@ export class TokenWindow {
     }));
   }
 
+  private confirmSub(title: string, actionTitle: string, desc: string, onYes: () => void): void {
+    this.sub(title, [{
+      title: actionTitle,
+      desc,
+      pick: () => { onYes(); this.back(); },
+    }]);
+  }
+
+  private sellAllMenu(): void {
+    const bag = inventory.get().bag;
+    let equipCount = 0;
+    let tkCount = 0;
+    for (const it of bag) {
+      const def = itemDef(it);
+      if (!def) continue;
+      if (KIND_SLOTS[def.kind].length > 0) equipCount++;
+      else if (def.tkItem) tkCount++;
+    }
+    if (!equipCount && !tkCount) {
+      this.ctx.notice('Không có trang bị nào trong hành trang để bán.');
+      return;
+    }
+    const items: { title: string; desc?: string; pick: () => void }[] = [];
+    if (equipCount > 0) {
+      items.push({
+        title: `Xác nhận bán toàn bộ ${equipCount} trang bị`,
+        desc: 'Bao gồm đồ trắng, xanh, Hoàng Kim, Vân Lộc, Huyền Viên, ngựa, mặt nạ...',
+        pick: () => { this.send({ op: 'sellAllEquip' }); this.back(); },
+      });
+    }
+    if (tkCount > 0) {
+      items.push({
+        title: equipCount > 0
+          ? `Bán luôn cả vật phẩm Tống Kim (${equipCount} trang bị + ${tkCount} vật phẩm TK)`
+          : `Xác nhận bán ${tkCount} vật phẩm Tống Kim`,
+        desc: 'Gồm Chiến Cổ, Lệnh Bài Chiến Trường, Hoàn, Bí Bảo, Hiệu Phù trong túi.',
+        pick: () => { this.send({ op: 'sellAllEquipAndTk' }); this.back(); },
+      });
+    }
+    this.sub('Xác nhận bán trong Hành trang (giữ lại thuốc thường, bí kíp, nguyên liệu, Lệnh bài tân thủ, Thổ Địa Phù & đồ đang mặc):', items);
+  }
+
   private factions(): void {
     const self = this.ctx.self();
     const gender = self?.gender === 'female' ? 'female' : 'male';
     this.sub('Chọn môn phái mới (điểm tiềm năng / kỹ năng trả về mặc định):', Object.values(FACTIONS)
       .filter(f => f.id !== self?.faction && factionAllowsGender(f.id, gender))
-      .map(f => ({ title: f.name, pick: () => { if (confirm(`Chuyển sang ${f.name}?`)) { this.send({ op: 'faction', faction: f.id }); this.back(); } } })));
+      .map(f => ({
+        title: f.name,
+        pick: () => this.confirmSub(
+          `Xác nhận chuyển sang ${f.name}?`,
+          `Đồng ý chuyển sang ${f.name}`,
+          'Điểm tiềm năng và kỹ năng sẽ trả về mặc định, giữ nguyên trang bị và cấp.',
+          () => this.send({ op: 'faction', faction: f.id }),
+        ),
+      })));
   }
 
   private fortuneEditor(): void {

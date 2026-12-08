@@ -260,7 +260,7 @@ export class InventoryWindow {
       }
       if (this.mode === 'announce') {
         tooltip.hide();
-        if (item.def === TOKEN_ITEM_ID) { this.ctx.notice('Lệnh bài không thể rao bán.'); return; }
+        if (item.def === TOKEN_ITEM_ID) { this.ctx.notice('Lệnh bài tân thủ không thể rao bán.'); return; }
         openMarketPost(item); this.setMode('none'); return;
       }
       if (this.mode === 'price') {

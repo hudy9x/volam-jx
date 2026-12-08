@@ -1,6 +1,7 @@
 // Chiến trường Tống Kim (theo tài liệu volam-3005/documents/tong-kim, map báo danh 323 -> chiến trường tùy chọn, mặc định 378).
 // TS thuần, dùng chung cho server, client và bot runner.
 import { isoDistance } from '../geometry.js';
+import { resolveSpeed } from '../formulas/speed.js';
 import type { Element } from '../characters/factions.js';
 import type { MapMeta } from '../maps/types.js';
 import tkMapsSource from './tk-maps.json' with { type: 'json' };
@@ -92,10 +93,16 @@ export const TK_MODE_NAMES: Record<TkMode, string> = {
 export const TK_SIEGE = {
   /** Tầm bắn trụ (iso px), lớn hơn tầm đánh xa nhất của người chơi (600 px) để chống góc lag. */
   towerRange: 750,
+  /** Cấp chuẩn của trụ (tương đương Boss Đại Hoàng Kim cấp 150). */
+  towerLevel: 150,
+  /** Hệ số sát thương (%) của trụ so với Boss Đại Hoàng Kim chuẩn (200% = nhân đôi sát thương). */
+  towerDamagePercent: 200,
+  /** Tốc độ đánh của trụ (240% -> 56 fps / 20 frames = ~357 ms/nhịp). */
+  towerAttackSpeed: 240,
   /** Nhịp bắn của trụ (ms). */
-  towerAttackMs: 500,
-  /** Số mục tiêu người chơi tối đa trụ bắn cùng lúc khi bị băng trụ đông. */
-  towerMaxMultiTargets: 6,
+  towerAttackMs: Math.round(resolveSpeed('attack', 240).cycleMs),
+  /** Số mục tiêu người chơi tối đa trụ bắn cùng lúc (1 mục tiêu giống Boss Đại Hoàng Kim). */
+  towerMaxMultiTargets: 1,
   /** Bán kính nổ lan AoE quanh mục tiêu khi trụ bắn người chơi (iso px). */
   towerSplashRadius: 200,
   /** Sóng xung chấn 360° mỗi mốc mất 25% HP trụ: gây % maxHP + choáng. */
@@ -111,8 +118,8 @@ export const TK_SIEGE = {
   towerCallForHelpMs: 3000,
   /** Sát thương trụ lên lính (% maxHP mỗi phát, đơn mục tiêu cố định 2%–5%). */
   towerMinionHitPct: { melee: 0.04, ranged: 0.05, siege: 0.03, super: 0.02 } as Record<TkMinionType, number>,
-  /** Máu gốc trụ (Trụ Đường & Bảo Vệ nhân theo sĩ số; Long Trụ cố định 500.000 HP). */
-  towerBaseHp: { outer: 1_500_000, guard: 2_250_000, nexus: 500_000 } as Record<TkTowerTier, number>,
+  /** Máu gốc trụ (cố định 5.000.000 HP cho mọi trụ Đường, Bảo Vệ và Long Trụ). */
+  towerBaseHp: { outer: 5_000_000, guard: 5_000_000, nexus: 5_000_000 } as Record<TkTowerTier, number>,
   /** Trần sát thương tối đa trụ nhận mỗi giây (% maxHP/s). */
   towerDpsCapPct: { withMinion: 0.05, backdoor: 0.015 },
   /** Trần sát thương tối đa Long Trụ nhận mỗi giây (% maxHP/s). */
@@ -138,12 +145,9 @@ export const TK_SIEGE = {
   towerDmgScaleByDestroyed: [1.0, 0.70, 0.45] as readonly number[],
 } as const;
 
-/** Hệ số sát thương % maxHP của Trụ theo số trụ còn sống của phe đó (0 = dùng sát thương chiêu thức bình thường). */
-export function tkTowerDamageScale(aliveTowers: number): number {
-  if (aliveTowers <= TK_SIEGE.towerNormalDamageThreshold) return 0;
-  const destroyed = Math.max(0, TK_SIEGE.towersPerCamp - aliveTowers);
-  const steps = TK_SIEGE.towerDmgScaleByDestroyed;
-  return steps[Math.min(destroyed, steps.length - 1)];
+/** Hệ số sát thương % maxHP của Trụ (0 = dùng sát thương chiêu thức Boss Đại Hoàng Kim × 2). */
+export function tkTowerDamageScale(_aliveTowers: number): number {
+  return 0;
 }
 
 /** Hệ số tăng sát thương toàn phe dựa trên số trụ địch đã phá hủy (+10%/trụ, tối đa +30%). */

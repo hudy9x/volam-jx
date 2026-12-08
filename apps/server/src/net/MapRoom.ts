@@ -464,7 +464,7 @@ export class MapRoom extends Room<{ state: MapState }> {
     this.onMessage(C2S.token, (client, msg: TokenMsg) => {
       const sim = this.simOf(client);
       if (!sim || typeof msg?.op !== 'string') return;
-      if (isTkBattleMap(this.state.mapId)) { this.notify(sim, 'Không thể dùng Lệnh bài trong chiến trường Tống Kim.'); return; }
+      if (isTkBattleMap(this.state.mapId)) { this.notify(sim, 'Không thể dùng Lệnh bài tân thủ trong chiến trường Tống Kim.'); return; }
       const gender = sim.a.gender;
       const changed = useToken(
         this.world,

@@ -29,7 +29,7 @@ export const BOOK_ITEMS = TIERS.flatMap(t => [book(t, 'learn'), book(t, 'master'
 export const TOKEN_ITEM_ID = 'token-lenhbai';
 
 export const TOKEN_ITEM: ItemDef = {
-  id: TOKEN_ITEM_ID, kind: 'token', type: 0, level: 1, name: 'Lệnh bài', icon: 'items/taskobj126', price: 1, size: [1, 1],
+  id: TOKEN_ITEM_ID, kind: 'token', type: 0, level: 1, name: 'Lệnh bài tân thủ', icon: 'items/taskobj126', price: 1, size: [1, 1],
   desc: 'Chuột phải để mở: thăng cấp 150, nhận kinh nghiệm, học kỹ năng cấp 90 / 120 / 150, nhận ngân lượng, nhận bộ hoàng kim môn phái.',
   base: [], req: [],
 };

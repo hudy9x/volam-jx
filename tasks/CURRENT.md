@@ -1,3 +1,46 @@
+## 2026-12-08 · Cân bằng chế độ Phá Trụ (Mode 3) Chiến trường Tống Kim: sát thương 2× Boss Đại Hoàng Kim, máu trụ 5 triệu & tốc độ đánh 240
+
+- **Thay đổi:**
+  - `packages/shared/src/battle/tongkim.ts`:
+    - Cập nhật `TK_SIEGE`: thêm `towerLevel: 150`, `towerDamagePercent: 200`, `towerAttackSpeed: 240`, đổi `towerAttackMs` sang `Math.round(resolveSpeed('attack', 240).cycleMs)` (`357` ms), `towerMaxMultiTargets: 1` và `towerBaseHp` cố định `{ outer: 5_000_000, guard: 5_000_000, nexus: 5_000_000 }`.
+    - Cho `tkTowerDamageScale()` trả về `0` để tắt cơ chế `% maxHP` xuyên khiên và Sóng Xung Chấn lên người chơi.
+  - `apps/server/src/world/tongkim.ts`: `spawnSiegeTowers()` tạo trụ cố định `5.000.000` HP, `level: 150`, `damage: monsterDamage(150)`, `damagePercent: 200`, `attackCycleMs: 357`; bỏ thông báo giảm sát thương trụ `% maxHP` khi phá trụ.
+  - `apps/server/src/world/ai/monster.ts`: `updateTkTower()` truyền `TK_SIEGE.towerAttackMs` (`357` ms) vào `w.engine.cast()` và bỏ các nhánh bắn `% maxHP` / nổ lan `towerSplashRadius`.
+  - `apps/server/src/world/systems/combat.ts`: `applyHit()` chỉ áp dụng `towerPctMode` (`2%–5%` maxHP, đơn mục tiêu, debounce `< 300` ms) cho lính đẩy đường; đòn trụ lên người chơi đi qua sát thương chiêu thức bình thường (`2×` Boss Đại Hoàng Kim) và được khiên nội lực hấp thụ.
+  - `tests/tong-kim.test.ts`: cập nhật các test Mode 3 Phá Trụ và bổ sung kiểm chứng `spawnSiegeTowers()` + `SkillEngine` (`damagePercent: 200` bằng đúng `2×` `damagePercent: 100`).
+- **Kiểm chứng:** `node --import tsx --test --test-name-pattern="Phá Trụ" tests/tong-kim.test.ts` (**8/8 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi). Chưa commit/push.
+
+## 2026-12-05 · Fix kỹ năng Đoạn Hồn Thích (`#40`, Thiên Vương Bang)
+
+- **Nguyên nhân:** `players.ts` không cho `DASH_FORM = 11` lao khi bấm ra đất trống không có quái; `SkillEngine.cast()` chờ hết `pose` (~500 ms) mới gọi `dash()` (chỉ chạy khi có `targetId` và `clearSegment` thông hoàn toàn); `Effects.ts` chỉ gọi `onBlinkCast()` cho `form === 13` nên không có hiệu ứng lao nhanh + tàn ảnh như Mê Ảnh Tung (`#710`).
+- **Thay đổi:**
+  - `packages/shared/src/skills/engine/SkillEngine.ts`: xử lý `DASH_FORM = 11` ngay trong `cast()` (dùng `skillRange(s, level)` = `352..480` px cho `#40`, gọi `port.blink()` lao tới trước mặt mục tiêu ~32 px hoặc tới điểm chuột, sau đó `launch()` chiêu con `#224` → đạn `#284` theo hướng lao).
+  - `apps/server/src/world/players.ts`: cho phép `form === 11` (`freeDash`) lao tự do ra đất trống hoặc áp sát mục tiêu.
+  - `apps/client/src/game/fx/Effects.ts` & `apps/client/src/game/actors/ActorView.ts`: bật `onBlinkCast()` tạo hiệu ứng lướt nhanh + tàn ảnh cho cả `form === 11` và `form === 13`.
+  - `tests/doan-hon-thich.test.ts`: bổ sung 4 unit/integration test kiểm chứng lao tới mục tiêu gây sát thương `#284`, lao ra đất trống đúng `skillRange`, `commandCast + World.update`, và `Effects.ts`.
+- **Kiểm chứng:** `node --import tsx --test tests/doan-hon-thich.test.ts tests/xiaoyao.test.ts tests/skill-120-tangmen-emei-wudu.test.ts tests/bot-tactical-skills.test.ts` (**29/29 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi). Đã commit trên `main`, chưa push.
+
+## 2026-12-05 · Thay toàn bộ `confirm()` native bằng `ConfirmDialog` theo style game
+
+- **Thay đổi:**
+  - `apps/client/src/ui/windows/{confirmDialog.ts,confirmDialog.css}`: tạo `ConfirmDialog` (`#confirm-dlg`, giao diện `.dlg` khung ngọc, tiêu đề đá, thông báo chính + mô tả phụ, 2 nút `Đồng ý` / `Hủy`, hỗ trợ `Esc` / `✕` hủy) đồng bộ phong cách `TradeConfirm`.
+  - `apps/client/src/ui/hud/{context.ts,Hud.ts}`: đăng ký `ConfirmDialog` vào `Hud` và cung cấp `ctx.confirm(ask)` qua `HudContext`.
+  - `apps/client/src/ui/windows/skills.ts`: thay `confirm()` khi **Gia nhập môn phái** bằng `this.ctx.confirm(...)`.
+  - `apps/client/src/ui/windows/team.ts`: thay 3 lời gọi `confirm()` (**Rời tổ đội**, **Giải tán tổ đội**, **Bổ nhiệm** / **Mời ra**) bằng `this.ctx.confirm(...)`.
+  - `tests/confirm-dialog.test.ts`: kiểm chứng toàn bộ `apps/client/src/**/*.ts` không còn lời gọi `confirm()` native và `SkillsWindow` / `TeamWindow` đều dùng `this.ctx.confirm(...)`.
+- **Kiểm chứng:** `node --import tsx --test tests/confirm-dialog.test.ts` (**2/2 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi). Đã commit trên `main`, chưa push.
+
+## 2026-12-04 · Đổi tên Lệnh bài tân thủ & thêm bán toàn bộ trang bị trong Hành trang
+
+- **Thay đổi:**
+  - **Đổi tên `Lệnh bài` (`token-lenhbai`) → `Lệnh bài tân thủ`:** cập nhật `TOKEN_ITEM` (`packages/shared/src/items/books.ts`), tiêu đề `TokenWindow` (`apps/client/src/ui/windows/token.ts`), tiêu đề/nhãn chế tạo miễn phí (`apps/client/src/ui/windows/forge.ts`), thông báo chặn rao bán (`apps/client/src/ui/windows/inventory.ts`) và các thông báo server (`apps/server/src/world/{token.ts,inventory.ts}`, `apps/server/src/net/MapRoom.ts`); giữ nguyên `id = 'token-lenhbai'`, `KIND_NAMES.token` và `tk-token` (`Lệnh Bài Chiến Trường` Tống Kim).
+  - **Bán toàn bộ trang bị trong Hành trang (chỉ trong Lệnh bài tân thủ):**
+    - `packages/shared/src/items/token.ts`: thêm `'sellAllEquip'` và `'sellAllEquipAndTk'` vào `TokenOp`.
+    - `apps/server/src/world/token.ts`: thêm `sellAllBagEquip(w, sim, includeTk)` (gọi `sellItems(w, sim, indices)` trong 1 gói `C2S.token` duy nhất; lọc mọi ô trong `sim.bag` có `KIND_SLOTS[def.kind].length > 0`, và khi `includeTk = true` bán luôn vật phẩm Tống Kim `def.tkItem`; chặn khi đang bày bán `stallTitle`, giữ nguyên thuốc thường/bí kíp/nguyên liệu/lệnh bài tân thủ/thổ địa phù và đồ đang mặc `sim.equip`).
+    - `apps/client/src/ui/windows/token.ts`: bỏ toàn bộ `window.confirm()` (vốn âm thầm trả `false` trong Tauri WKWebView của `JXLauncher_v0_2_0.app`), thay bằng màn hình xác nhận nội bộ (`confirmSub` / `sellAllMenu`) cho `sellAllEquip`, `sellAllEquipAndTk`, `gender`, `washPotential`, `washSkills` và `faction`.
+  - `tests/token.test.ts`: bổ sung 5 unit test kiểm chứng đổi tên `Lệnh bài tân thủ` (không đụng `tk-token`), `sellAllEquip`, `sellAllEquipAndTk` (Vân Lộc, Huyền Viên, vật phẩm Tống Kim), xử lý túi trống / bày bán / > 30 món trong 1 gói lệnh, và đảm bảo `TokenWindow` không gọi `confirm()`.
+- **Kiểm chứng:** `node --import tsx --test tests/token.test.ts tests/token-fortune.test.ts tests/high-gold-tiers.test.ts tests/vanloc.test.ts` (**26/26 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi). Chưa commit/push.
+
 ## 2026-12-03 · Bỏ hiển thị chữ nổi tên kỹ năng phụ trợ trên đầu nhân vật
 
 - **Thay đổi:**
