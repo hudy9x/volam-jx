@@ -4,10 +4,11 @@ import path from 'node:path';
 import test from 'node:test';
 import {
   BAG_PAGE_SIZE, BAG_SIZE, CANKHON_RING_ID, ITEMS, MAX_BAG_POTIONS, QUALITY, TOKEN, TOKEN_ITEM, TOKEN_ITEM_ID,
-  TOWN_PORTAL_ID, bagPotionCount, itemQty, sellPrice,
+  TOWN_PORTAL_ID, bagPotionCount, isoDistance, itemQty, sellPrice,
   type Item,
 } from '@vltk/shared';
-import { useToken } from '../apps/server/src/world/token.js';
+import { db } from '../apps/server/src/account/db.js';
+import { arrangeVisibleBots, useToken } from '../apps/server/src/world/token.js';
 import type { Sim } from '../apps/server/src/world/entity.js';
 import type { World } from '../apps/server/src/world/World.js';
 
@@ -179,4 +180,80 @@ test('sellAllEquipAndTk clears Vân Lộc/Huyền Viên equipment and Tống Kim
 test('TokenWindow does not rely on native window.confirm() which fails silently in Tauri WKWebView', () => {
   const src = fs.readFileSync(path.resolve('apps/client/src/ui/windows/token.ts'), 'utf8');
   assert.equal(/\bconfirm\s*\(/.test(src), false);
+  assert.ok(src.includes("itemBtn('arrangeBots'"), 'TokenWindow phải có nút Sắp xếp bot');
+  assert.ok(src.includes("itemBtn('vanloc'"), 'TokenWindow phải có nút Mở tiệm rèn Hoàng Kim');
+});
+
+test('arrangeVisibleBots: xếp gọn bot trong tầm nhìn, không đè nhau & tránh xa portal', () => {
+  const origGet = db.getCharacter.bind(db);
+  const origUpdate = db.updateCharacter.bind(db);
+  const botIds = new Set(['bot-1', 'bot-2', 'bot-3', 'bot-far']);
+  const dbUpdates: { id: string; x: number; y: number }[] = [];
+  (db as any).getCharacter = (id: string) => (botIds.has(id) ? { id, bot: true } : undefined);
+  (db as any).updateCharacter = (id: string, patch: { x?: number; y?: number }) => {
+    if (patch.x !== undefined && patch.y !== undefined) dbUpdates.push({ id, x: patch.x, y: patch.y });
+  };
+
+  try {
+    const notices: string[] = [];
+    const portal = { x: 5200, y: 5000, radius: 96, toMap: 78, toX: 1000, toY: 1000 };
+    const mkPlayer = (id: string, charId: string, x: number, y: number) => ({
+      id,
+      charId,
+      kind: 'player',
+      dead: false,
+      bag: Array(BAG_SIZE).fill(null),
+      progress: { prog: { level: 150, exp: 0 } },
+      path: [{ x: 1, y: 1 }],
+      a: { x, y, faction: 'shaolin', gender: 'male', stallTitle: '' },
+    }) as unknown as Sim;
+
+    const owner = mkPlayer('s-owner', 'owner-1', 5000, 5000);
+    owner.bag![0] = { uid: 'u-tk', def: TOKEN_ITEM_ID };
+    const b1 = mkPlayer('s-b1', 'bot-1', 5000, 5000);
+    const b2 = mkPlayer('s-b2', 'bot-2', 5005, 5002);
+    const b3 = mkPlayer('s-b3', 'bot-3', 5010, 5005);
+    const bFar = mkPlayer('s-far', 'bot-far', 9500, 9500);
+    const otherPlayer = mkPlayer('s-p', 'player-2', 5000, 5000);
+
+    const sims = new Map<string, Sim>([
+      [owner.id, owner],
+      [b1.id, b1],
+      [b2.id, b2],
+      [b3.id, b3],
+      [bFar.id, bFar],
+      [otherPlayer.id, otherPlayer],
+    ]);
+    const world = {
+      sims,
+      grid: null,
+      meta: { id: 53, portals: [portal] },
+      hooks: {
+        notify: (_s: Sim, text: string) => { notices.push(text); },
+        log: () => {},
+        skills: () => {},
+        progress: () => {},
+      },
+    } as unknown as World;
+
+    const changed = useToken(world, owner, 'arrangeBots');
+    assert.equal(changed, false);
+    assert.equal(dbUpdates.length, 3, 'Chỉ sắp xếp 3 bot trong tầm nhìn');
+    assert.equal(bFar.a.x, 9500, 'Bot ngoài tầm nhìn không bị di chuyển');
+    assert.equal(otherPlayer.a.x, 5000, 'Người chơi thường không bị di chuyển');
+
+    const bots = [b1, b2, b3];
+    for (let i = 0; i < bots.length; i++) {
+      assert.equal(bots[i].path.length, 0);
+      assert.ok(isoDistance(bots[i].a.x, bots[i].a.y, owner.a.x, owner.a.y) >= 96, 'Bot không đè lên người chơi');
+      assert.ok(isoDistance(bots[i].a.x, bots[i].a.y, portal.x, portal.y) > Math.max(portal.radius, 64) + 260, 'Bot phải tránh xa portal');
+      for (let j = i + 1; j < bots.length; j++) {
+        assert.ok(isoDistance(bots[i].a.x, bots[i].a.y, bots[j].a.x, bots[j].a.y) >= 96, 'Các bot không được đứng đè lên nhau');
+      }
+    }
+    assert.match(notices[0] ?? '', /Đã sắp xếp lại 3\/3 bot/);
+  } finally {
+    (db as any).getCharacter = origGet;
+    (db as any).updateCharacter = origUpdate;
+  }
 });

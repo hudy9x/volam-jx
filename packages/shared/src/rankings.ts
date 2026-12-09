@@ -7,6 +7,8 @@ export interface RankingEntry {
   level: number;
   exp: number;
   money: number;
+  isBot?: boolean;
+  online?: boolean;
 }
 export interface RankingResponse {
   updatedAt: number;

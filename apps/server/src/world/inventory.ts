@@ -3,11 +3,11 @@ import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  BAG_SIZE, BUY_MAX, HORSES, ITEMS, MAPS, MAX_BAG_POTIONS, STALL_SIZE, STASH_SIZE, TOKEN_ITEM_ID, combatRulesAt, isPldBoatMap, isTkBattleMap, nearestTown, KIND_SLOTS, MAX_MONEY, QUALITY, SHOP_OF,
-  addToBag, bagPotionCount, bagValid, createGold, createItem, equipError, findPlace, fitsAt, forgeError, forgePrice, forgedMagic, fortuneRequirement,
-  getExpElixirMultiplier, isStackablePotion, itemDef, itemQty, lookOf, maxStackOf, moveOrSwapInGrid, overlappingAt, packBag, restoreItem, roomFor, sellPrice,
-  sortGridPage, splitStackInGrid, usableItem, weaponTypeOf,
-  type Bag, type EquipSlot, type Equipment, type ForgeLines, type Item, type Outfit,
+  BAG_SIZE, BUY_MAX, FACTIONS, HORSES, ITEMS, MAGIC_SLOTS, MAPS, MAX_BAG_POTIONS, SERIES_KEYS, SHOP_ITEMS, STALL_SIZE, STASH_SIZE, TOKEN_ITEM_ID, combatRulesAt, isPldBoatMap, isTkBattleMap, nearestTown, KIND_SLOTS, MAX_MONEY, QUALITY, SHOP_OF,
+  addToBag, bagPotionCount, bagValid, botGreenLines, createGold, createItem, equipError, factionSuites, findPlace, fitsAt, forgeError, forgePrice, forgedMagic, fortuneRequirement,
+  getExpElixirMultiplier, goldTierSuites, isStackablePotion, itemDef, itemQty, lookOf, maxStackOf, moveOrSwapInGrid, overlappingAt, packBag, restoreItem, roomFor, sellPrice, seriesPlan, sexOf,
+  sortGridPage, splitStackInGrid, starterEquipment, usableItem, weaponTypeOf,
+  type Bag, type EquipSlot, type Equipment, type ForgeLines, type GoldTier, type Item, type ItemDef, type Outfit,
 } from '@vltk/shared';
 import type { Sim } from './entity.js';
 import { updateSpeed } from './systems/movement.js';
@@ -65,6 +65,189 @@ export function unequipItem(w: World, sim: Sim, slot: string): boolean {
   if (!addToBag(sim.bag!, item)) { w.hooks.notify(sim, 'Hành trang không đủ chỗ.'); return false; }
   delete sim.equip![slot as EquipSlot];
   applyEquipment(sim);
+  return true;
+}
+
+/**
+ * Dev: chuyển trang bị từ Hành trang của GM sang mặc cho nhân vật khác / bot (bỏ qua điều kiện tiềm năng
+ * `requirestr`/`requiredex`, giữ nguyên giới tính/môn phái/ngũ hành/cấp/tài phú). Nếu ô mục tiêu đang có đồ,
+ * món cũ được tráo về Hành trang của GM. Không ảnh hưởng chỉ số GM ngoài việc mất/tráo món trong túi.
+ */
+export function devEquipFromGmBag(w: World, gm: Sim, target: Sim, bagIndex: number, wanted?: string): boolean {
+  if (gm === target || !gm.bag || !target.equip || !target.progress || gm.a.stallTitle) return false;
+  const item = gm.bag[bagIndex];
+  const def = itemDef(item);
+  if (!item || !def || gm.dead || target.dead) return false;
+  const slots = KIND_SLOTS[def.kind];
+  if (!slots.length) {
+    w.hooks.notify(gm, `${def.name} không phải trang bị.`);
+    return false;
+  }
+  const err = equipError(def, viewerOf(target), { ignorePotentials: true });
+  if (err) {
+    w.hooks.notify(gm, `${target.a.name}: ${err}`);
+    return false;
+  }
+  const slot = slots.includes(wanted as EquipSlot) ? wanted as EquipSlot : slots.find(s => !target.equip![s]) ?? slots[0];
+  const old = target.equip[slot];
+  const gmBag = gm.bag;
+  gmBag[bagIndex] = null;
+  if (old) {
+    const oldDef = itemDef(old);
+    const at = fitsAt(gmBag, oldDef, bagIndex) ? bagIndex : findPlace(gmBag, oldDef);
+    if (at < 0) {
+      gmBag[bagIndex] = item;
+      w.hooks.notify(gm, 'Hành trang của bạn không đủ chỗ để nhận lại trang bị cũ.');
+      return false;
+    }
+    delete old.stallPrice;
+    gmBag[at] = old;
+  }
+  delete item.stallPrice;
+  target.equip[slot] = item;
+  applyEquipment(target);
+  return true;
+}
+
+/**
+ * Dev: tháo trang bị từ nhân vật khác / bot về Hành trang của GM (hỗ trợ chỉ định ô đích `to` hoặc trang `page`).
+ */
+export function devUnequipToGmBag(w: World, gm: Sim, target: Sim, slot: string, to?: number, page?: number): boolean {
+  if (gm === target || !gm.bag || !target.equip || !target.progress || gm.a.stallTitle) return false;
+  const item = target.equip[slot as EquipSlot];
+  const def = itemDef(item);
+  if (!item || !def || gm.dead || target.dead) return false;
+  const gmBag = gm.bag;
+  let dest = -1;
+  if (typeof to === 'number' && Number.isInteger(to) && to >= 0 && to < BAG_SIZE && fitsAt(gmBag, def, to)) {
+    dest = to;
+  } else if (typeof page === 'number' && Number.isInteger(page) && page >= 0) {
+    dest = findPlace(gmBag, def, -1, page, BAG_SIZE);
+  }
+  if (dest < 0) dest = findPlace(gmBag, def, -1, 0, BAG_SIZE);
+  if (dest < 0) {
+    w.hooks.notify(gm, 'Hành trang của bạn không đủ chỗ.');
+    return false;
+  }
+  delete target.equip[slot as EquipSlot];
+  delete item.stallPrice;
+  gmBag[dest] = item;
+  applyEquipment(target);
+  return true;
+}
+
+const reqLevelOf = (d: ItemDef): number => d.req.find(r => r[0] === 'requirelevel')?.[1] ?? 0;
+
+/**
+ * Dev: đổi toàn bộ trang bị (10 ô MAGIC_SLOTS) của bot / người chơi khác sang Đồ xanh (mapping theo vũ khí),
+ * Hoàng Kim môn phái hoặc bậc Hoàng Kim (Vân Lộc → Tinh Sương); xóa trang bị cũ trên các ô đó và giữ nguyên túi GM.
+ */
+export function devReplaceEquipmentPreset(
+  w: World,
+  gm: Sim,
+  target: Sim,
+  preset: 'green' | 'hkmp' | GoldTier,
+  suite?: number,
+  weaponId?: string,
+): boolean {
+  if (gm === target || !target.equip || !target.progress || gm.dead || target.dead) return false;
+  const faction = target.a.faction;
+  const f = FACTIONS[faction];
+  if (!faction || !f) {
+    w.hooks.notify(gm, `${target.a.name} chưa gia nhập môn phái.`);
+    return false;
+  }
+  const gender = target.a.gender === 'female' ? 'female' : 'male';
+  const sx = sexOf(gender);
+  const level = target.progress.prog.level;
+  const element = SERIES_KEYS.indexOf(f.element);
+  const plan = seriesPlan(element, element);
+  const outfit = starterEquipment(faction, gender);
+
+  const makeGreenSlot = (slot: EquipSlot, explicitDef?: ItemDef): Item | null => {
+    let def = explicitDef;
+    if (!def) {
+      const base = ITEMS[outfit[slot] ?? ''];
+      const baseOk = SHOP_ITEMS.smith.filter(d =>
+        KIND_SLOTS[d.kind]?.includes(slot)
+        && !equipError(d, { faction, gender, series: f.element, level }, { ignorePotentials: true }),
+      );
+      const typed = slot !== 'weapon' && base
+        ? baseOk.filter(d => d.kind === base.kind && d.type === base.type)
+        : baseOk;
+      const candidates = typed.length ? typed : baseOk;
+      def = candidates.sort((a, b) => reqLevelOf(b) - reqLevelOf(a) || b.level - a.level)[0];
+    }
+    if (!def) return null;
+    const item = makeItem(def.id);
+    if (!item) return null;
+    item.series = plan.series[slot] ?? element;
+    item.magic = forgedMagic(botGreenLines(def, item.series));
+    item.q = QUALITY.magic;
+    return item;
+  };
+
+  const nextSlots: Partial<Record<EquipSlot, Item>> = {};
+  const assignGoldPieces = (pieces: ItemDef[]) => {
+    for (const def of pieces) {
+      const slots = KIND_SLOTS[def.kind];
+      if (!slots?.length) continue;
+      const slot = slots.find(s => !nextSlots[s]) ?? slots[0];
+      nextSlots[slot] = createGold(def, newItemUid(), 5);
+    }
+  };
+
+  if (preset === 'green') {
+    const wDef = weaponId ? ITEMS[weaponId] : undefined;
+    if (wDef && KIND_SLOTS[wDef.kind]?.includes('weapon')) {
+      const err = equipError(wDef, viewerOf(target), { ignorePotentials: true });
+      if (err) {
+        w.hooks.notify(gm, `${target.a.name}: ${err}`);
+        return false;
+      }
+      const wItem = makeGreenSlot('weapon', wDef);
+      if (wItem) nextSlots.weapon = wItem;
+    }
+    for (const slot of MAGIC_SLOTS) {
+      if (nextSlots[slot]) continue;
+      const it = makeGreenSlot(slot);
+      if (it) nextSlots[slot] = it;
+    }
+  } else if (preset === 'hkmp') {
+    const suites = factionSuites(faction, gender, false);
+    const chosen = (suite !== undefined ? suites.find(s => s.suite === suite) : undefined) ?? suites[0];
+    if (!chosen) {
+      w.hooks.notify(gm, `Không tìm thấy bộ Hoàng Kim môn phái cho ${f.name}.`);
+      return false;
+    }
+    assignGoldPieces(chosen.pieces);
+    for (const slot of MAGIC_SLOTS) {
+      if (nextSlots[slot]) continue;
+      const it = makeGreenSlot(slot);
+      if (it) nextSlots[slot] = it;
+    }
+  } else {
+    const suites = goldTierSuites(preset, faction).filter(s =>
+      s.pieces.every(p => !p.sex || p.sex === sx),
+    );
+    const chosen = (suite !== undefined ? suites.find(s => s.suite === suite) : undefined) ?? suites[0];
+    if (!chosen) {
+      w.hooks.notify(gm, `Không tìm thấy bộ trang bị bậc ${preset} cho ${f.name}.`);
+      return false;
+    }
+    assignGoldPieces(chosen.pieces);
+  }
+
+  if (!Object.keys(nextSlots).length) {
+    w.hooks.notify(gm, 'Không tạo được trang bị phù hợp.');
+    return false;
+  }
+
+  for (const slot of MAGIC_SLOTS) delete target.equip[slot];
+  for (const [slot, item] of Object.entries(nextSlots)) {
+    if (item) target.equip[slot as EquipSlot] = item;
+  }
+  applyEquipment(target);
   return true;
 }
 

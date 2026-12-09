@@ -36,6 +36,8 @@ export interface CharacterRecord {
   faction: string;
   /** Xuất sư (camp 'free', red name colour); false / missing uses the faction's own camp. */
   graduated?: boolean;
+  /** Bot/nhân vật đã được Dev chỉnh trang bị tay: không tự mặc đè lại đồ mặc định. */
+  manualGear?: boolean;
   gender: Gender;
   level: number;
   mapId: number;

@@ -517,6 +517,7 @@ export class WorldScene extends Phaser.Scene {
       tkAction: msg => this.room.send(C2S.tkAction, msg),
       activityAction: msg => this.room.send(C2S.activityAction, msg),
       inspect: targetId => this.room.send(C2S.inspect, { targetId }),
+      devEditChar: msg => this.room.send(C2S.devEditChar, msg),
       enmity: targetId => this.room.send(C2S.enmity, { targetId: targetId ?? '' }),
       follow: targetId => {
         if (targetId) this.auto?.pause(this.time.now, null);

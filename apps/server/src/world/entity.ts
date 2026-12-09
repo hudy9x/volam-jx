@@ -103,6 +103,8 @@ export interface Sim {
   fortune?: number;
   /** Điểm Tài phú tùy chỉnh từ Lệnh bài (undefined = tính theo trang bị). */
   fortuneOverride?: number;
+  /** Bot/nhân vật đã được Dev chỉnh trang bị tay: không tự mặc đè lại đồ mặc định. */
+  manualGear?: boolean;
   sessionId?: string;
   /** Hành trang (BAG_SIZE slots) and worn items; server-authoritative, sent to the owner only. */
   bag?: Bag;

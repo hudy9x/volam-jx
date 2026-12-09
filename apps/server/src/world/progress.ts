@@ -206,6 +206,53 @@ export function gainExp(w: World, sim: Sim, gain: number): number {
   return r.levels;
 }
 
+/**
+ * Dev: tăng trực tiếp cấp độ của nhân vật lên `targetLevel`, đưa EXP về 0% và bù đủ điểm tiềm năng + kỹ năng.
+ * Chỉ cho tăng (`targetLevel > currentLevel`, kẹp trần `LEVEL.max`).
+ */
+export function setLevelDirect(w: World, sim: Sim, targetLevel: number): boolean {
+  if (!sim.progress || !Number.isFinite(targetLevel)) return false;
+  const p = sim.progress.prog;
+  const next = Math.min(LEVEL.max, Math.floor(targetLevel));
+  if (next <= p.level) return false;
+  const before = pointsAtLevel(p.level);
+  const after = pointsAtLevel(next);
+  p.level = next;
+  p.exp = 0;
+  p.potentialPoints += Math.max(0, after.potential - before.potential);
+  p.skillPoints += Math.max(0, after.skill - before.skill);
+  unlockSkills(sim);
+  refreshStats(sim, true);
+  w.events.push({ t: 'lvup', id: sim.id, level: p.level });
+  w.hooks.progress(sim);
+  w.hooks.skills(sim);
+  return true;
+}
+
+/** Dev: học và nâng tối đa (cấp 20) toàn bộ kỹ năng tầng 90, 120, 150 của môn phái hiện tại. */
+export function learnHighTierSkills(w: World, sim: Sim): boolean {
+  if (!sim.progress || !sim.a.faction) return false;
+  let changed = false;
+  for (const t of learnTiers(sim.a.faction)) {
+    if (!TIER_BOOKS.includes(t.level) || !t.label.startsWith('Cấp')) continue;
+    for (const id of t.skills) {
+      const s = getSkill(id);
+      if (!s || s.inactive) continue;
+      const cap = Math.min(20, s.maxLevel ?? 20);
+      if ((sim.skills.get(id) ?? 0) < cap) {
+        sim.skills.set(id, cap);
+        changed = true;
+      }
+      sim.progress.skillExp.delete(id);
+    }
+  }
+  if (!changed) return false;
+  refreshStats(sim);
+  w.hooks.progress(sim);
+  w.hooks.skills(sim);
+  return true;
+}
+
 /** Record damage dealt to a monster (its exp is shared by damage when it dies). */
 export function recordDamage(target: Sim, attacker: Sim, dmg: number): void {
   if (target.kind !== 'monster' || attacker.kind !== 'player' || dmg <= 0) return;

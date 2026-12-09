@@ -1,5 +1,6 @@
 import { FACTIONS, expToNext, moneyText, type RankingKind } from '@vltk/shared';
 import { Api } from '../../net/api';
+import { progress } from '../../state/progress';
 import { dialogs } from '../kit/dialog';
 import { mount } from '../kit/dom';
 import type { HudContext } from '../hud/context';
@@ -19,7 +20,7 @@ export class RankingsWindow {
       </div>
       <label class="ranking-filter">Môn phái <select aria-label="Lọc môn phái"><option value="">Tất cả</option></select></label>
       <p class="muted ranking-rule"></p>
-      <div id="ranking-panel" role="tabpanel"><div class="ranking-scroll"><table><thead><tr><th>Hạng</th><th>Nhân vật</th><th>Môn phái</th><th class="ranking-value"></th></tr></thead><tbody></tbody></table></div></div>
+      <div id="ranking-panel" role="tabpanel"><div class="ranking-scroll"><table><thead><tr><th>Hạng</th><th>Nhân vật</th><th>Môn phái</th><th class="ranking-value"></th><th>Thao tác</th></tr></thead><tbody></tbody></table></div></div>
       <p class="ranking-status muted" role="status" aria-live="polite"></p>
     </section>`);
     const filter = this.el.querySelector('select')!;
@@ -59,15 +60,71 @@ export class RankingsWindow {
     try {
       const result = await Api.rankings(kind, this.el.querySelector('select')!.value);
       if (request !== this.request) return;
+      const isDev = Boolean(progress.get()?.devTools);
+      const selfName = this.ctx.self()?.name;
       result.rows.forEach((r, i) => {
+        const isSelf = r.name === selfName;
         const row = document.createElement('tr');
-        row.classList.toggle('ranking-self', r.name === this.ctx.self()?.name);
+        row.classList.toggle('ranking-self', isSelf);
+        row.classList.toggle('ranking-row-clickable', !isSelf);
         const next = expToNext(r.level);
         const percent = Number.isFinite(next) && next > 0 ? Math.min(100, r.exp / next * 100).toFixed(1) + '%' : 'Tối đa';
-        for (const value of [String(i + 1), r.name, FACTIONS[r.faction]?.name ?? 'Chưa nhập phái',
-          kind === 'level' ? `${r.level} · ${percent}` : moneyText(r.money)]) {
-          const cell = document.createElement('td'); cell.textContent = value; row.append(cell);
+
+        const rankCell = document.createElement('td');
+        rankCell.textContent = String(i + 1);
+
+        const nameCell = document.createElement('td');
+        const dot = document.createElement('span');
+        dot.className = `ranking-dot ${r.online ? 'on' : 'off'}`;
+        dot.title = r.online ? 'Đang online' : 'Đang offline';
+        nameCell.append(dot, document.createTextNode(r.name));
+        if (r.isBot) {
+          const badge = document.createElement('span');
+          badge.className = 'ranking-bot-tag';
+          badge.textContent = 'Bot';
+          nameCell.append(badge);
         }
+
+        const facCell = document.createElement('td');
+        facCell.textContent = FACTIONS[r.faction]?.name ?? 'Chưa nhập phái';
+
+        const valCell = document.createElement('td');
+        valCell.className = 'ranking-num';
+        valCell.textContent = kind === 'level' ? `${r.level} · ${percent}` : moneyText(r.money);
+
+        const actCell = document.createElement('td');
+        actCell.className = 'ranking-actions';
+        if (!isSelf) {
+          const viewBtn = document.createElement('button');
+          viewBtn.type = 'button';
+          viewBtn.className = 'btn sm';
+          viewBtn.textContent = 'Xem';
+          viewBtn.addEventListener('click', e => {
+            e.stopPropagation();
+            this.ctx.actions()?.inspect(r.id);
+          });
+          actCell.append(viewBtn);
+
+          if (isDev) {
+            const editBtn = document.createElement('button');
+            editBtn.type = 'button';
+            editBtn.className = 'btn sm';
+            editBtn.textContent = 'Sửa';
+            editBtn.disabled = !r.online;
+            editBtn.title = r.online ? 'Chỉnh sửa tiềm năng, kỹ năng & trang bị (Dev)' : 'Đang offline — chỉ chỉnh sửa được khi online';
+            editBtn.addEventListener('click', e => {
+              e.stopPropagation();
+              if (!r.online) return;
+              this.ctx.openBag();
+              this.ctx.actions()?.devEditChar({ op: 'open', targetId: r.id });
+            });
+            actCell.append(editBtn);
+          }
+
+          row.addEventListener('click', () => this.ctx.actions()?.inspect(r.id));
+        }
+
+        row.append(rankCell, nameCell, facCell, valCell, actCell);
         body.append(row);
       });
       status.textContent = result.rows.length

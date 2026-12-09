@@ -1,4 +1,5 @@
-import type { Item, StallPrice, TradeCurrency } from './items/items.js';
+import type { EquipSlot, Item, StallPrice, TradeCurrency } from './items/items.js';
+import type { GoldTier } from './items/gold.js';
 export type { StallPrice, TradeCurrency };
 import type { Progress } from './characters/progression.js';
 import type { CharacterStats, Potential } from './formulas/character.js';
@@ -320,6 +321,7 @@ export const C2S = {
   tkAction: 'tkAction',
   activityAction: 'activityAction',
   inspect: 'inspect',
+  devEditChar: 'devEditChar',
   enmity: 'enmity',
   follow: 'follow',
 } as const;
@@ -382,6 +384,44 @@ export interface StatsMsg {
   fortune?: number;
   /** Combat stats (attribute bag, skill bonuses): F3 shows the lực tay of the skills on the bar with formulas/damage.ts. */
   combat?: CombatStats;
+  /** Server bật DEV_TOOLS: cho phép GM dùng các công cụ Dev. */
+  devTools?: boolean;
+  /** Bot/nhân vật đã được Dev chỉnh trang bị tay: không tự mặc đè lại đồ mặc định. */
+  manualGear?: boolean;
+}
+
+/** Dev: chỉnh sửa trực tiếp nhân vật khác / bot (chỉ hoạt động khi server bật DEV_TOOLS). */
+export type DevEditCharMsg =
+  | { op: 'open'; targetId: string }
+  | { op: 'addPotential'; targetId: string; stat: Potential; n: number }
+  | { op: 'raiseSkill'; targetId: string; skill: number }
+  | { op: 'suggest'; targetId: string; kind: 'skills' | 'potential'; route?: string }
+  | { op: 'wash'; targetId: string; what: 'potential' | 'skills' }
+  | { op: 'equipFromBag'; targetId: string; bagIndex: number; slot?: EquipSlot }
+  | { op: 'unequipToBag'; targetId: string; slot: EquipSlot; to?: number; page?: number }
+  | { op: 'addFortune'; targetId: string; amount: number | null }
+  | { op: 'addMoney'; targetId: string; amount: number }
+  | { op: 'addKnb'; targetId: string; amount: number }
+  | { op: 'setLevel'; targetId: string; level: number }
+  | { op: 'learnHighSkills'; targetId: string }
+  | { op: 'replaceGear'; targetId: string; preset: 'green' | 'hkmp' | GoldTier; suite?: number; weaponId?: string };
+
+export interface DevEditCharStateMsg {
+  targetId: string;
+  name: string;
+  faction: string;
+  series: Element;
+  gender: 'male' | 'female';
+  level: number;
+  camp: string;
+  fortune: number;
+  money: number;
+  knb: number;
+  progress: Progress;
+  stats: CharacterStats;
+  equip: Partial<Record<string, Item>>;
+  skills: Record<number, number>;
+  skillBonus: Record<number, number>;
 }
 /** Owner-only: levels of the skills the character knows (id -> level). */
 export interface SkillsMsg {
@@ -438,6 +478,8 @@ export const S2C = {
   activityState: 'activityState',
   /** InspectResultMsg: another player's profile & equipped gear. */
   inspect: 'inspect',
+  /** DevEditCharStateMsg: full editable state of another player / bot for DEV_TOOLS. */
+  devEditChar: 'devEditChar',
   /** MapMarker[]: low-cadence map-wide markers (teammates, golden bosses). */
   mapMarkers: 'mapMarkers',
 } as const;

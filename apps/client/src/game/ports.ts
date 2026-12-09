@@ -91,8 +91,9 @@ export interface WorldActions {
   tkAction: (msg: import('@vltk/shared').TkActionMsg) => void;
   /** 5 Nhiệm vụ & Hoạt động actions. */
   activityAction: (msg: import('@vltk/shared').ActivityActionMsg) => void;
-  /** Context menu: Xem thông tin (trang bị), Cừu sát, Theo sau. */
+  /** Context menu: Xem thông tin (trang bị), Chỉnh sửa (Dev), Cừu sát, Theo sau. */
   inspect: (targetId: string) => void;
+  devEditChar: (msg: import('@vltk/shared').DevEditCharMsg) => void;
   enmity: (targetId?: string) => void;
   follow: (targetId?: string) => void;
 }

@@ -8,7 +8,7 @@ import './token.css';
 
 const ID = 'token-dlg';
 
-function itemBtn(op: TokenOp | 'forge', title: string, desc?: string, arrow = false): string {
+function itemBtn(op: TokenOp | 'forge' | 'vanloc', title: string, desc?: string, arrow = false): string {
   return `<button type="button" class="token-item" data-op="${op}">`
     + `<span class="token-item-body">`
     + `<span class="token-item-title">${title}</span>`
@@ -29,6 +29,7 @@ const HTML = `
       ${itemBtn('money', `Nhận ${TOKEN.money / 10_000} vạn lượng`)}
       ${itemBtn('tkAccum', `Nhận ${TOKEN.tkAccum.toLocaleString('vi-VN')} điểm tích lũy`)}
       ${itemBtn('resetVuotAi', 'Reset số lần Vượt Ải', 'Đặt lại lượt Vượt Ải hôm nay về 0/4')}
+      ${itemBtn('arrangeBots', 'Sắp xếp bot', 'Xếp gọn bot trong tầm nhìn, không đè nhau & tránh portal')}
       ${itemBtn('fortune', 'Chỉnh sửa điểm Tài phú', 'Đặt điểm Tài phú tùy ý hoặc về mặc định', true)}
     </div>
 
@@ -37,6 +38,7 @@ const HTML = `
       ${itemBtn('gold', 'Nhận bộ Hoàng Kim môn phái', 'Chọn bộ HKMP 5 món hoặc Hoàng Kim 10 món (Vân Lộc → Tinh Sương)', true)}
       ${itemBtn('trangbiThach', 'Nhận Trang Bị Lệnh &amp; Thạch', `${TOKEN.trangbiLenhQty} Trang Bị Lệnh &amp; ${TOKEN.trangbiThachQty} Trang Bị Thạch — dùng cho mọi bậc Hoàng Kim`)}
       ${itemBtn('forge', 'Nhận đồ xanh', 'Mở Chế tạo miễn phí ở mọi nơi', true)}
+      ${itemBtn('vanloc', 'Mở tiệm rèn Hoàng Kim', 'Đổi / ghép / trùng luyện trang bị Hoàng Kim', true)}
       ${itemBtn('ring', 'Nhận Càn Khôn Giới Chỉ', 'Kích hoạt toàn bộ thuộc tính ẩn')}
       ${itemBtn('horse150', 'Mua ngựa 150', 'Ngẫu nhiên: Bôn Tiêu / Phiên Vũ / Dương Sa')}
       ${itemBtn('potionMax', 'Mua Ngũ Hoa Ngọc Lộ Hoàn', `Tối đa ${TOKEN.potionMax} lọ`)}
@@ -69,13 +71,17 @@ const HTML = `
 export class TokenWindow {
   /** "Nhận đồ xanh": opens the Thợ rèn forge in lệnh bài mode (set by the Hud). */
   onForge: (() => void) | null = null;
+  /** "Mở tiệm rèn Hoàng Kim": opens the Hoàng Kim tab of Thợ rèn (set by the Hud). */
+  onVanLoc: (() => void) | null = null;
 
   constructor(parent: HTMLElement, private ctx: HudContext) {
     mount(parent, HTML);
     dialogs.register(ID, { onClose: () => this.back() });
     $('token-main').querySelectorAll<HTMLButtonElement>('button[data-op]').forEach(b => b.addEventListener('click', () => {
       const op = b.dataset.op!;
-      if (op === 'forge') { dialogs.close(ID); this.onForge?.(); } else if (op === 'gold') this.suites();
+      if (op === 'forge') { dialogs.close(ID); this.onForge?.(); }
+      else if (op === 'vanloc') { dialogs.close(ID); this.onVanLoc?.(); }
+      else if (op === 'gold') this.suites();
       else if (op === 'faction') this.factions();
       else if (op === 'fortune') this.fortuneEditor();
       else if (op === 'gender') {

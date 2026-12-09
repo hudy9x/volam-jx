@@ -1,3 +1,26 @@
+## 2026-12-09 · Lệnh bài tân thủ: thêm Sắp xếp bot & Mở tiệm rèn Hoàng Kim
+
+- **Thay đổi:**
+  - `packages/shared/src/items/token.ts` & `apps/server/src/world/token.ts`: thêm `TokenOp = 'arrangeBots'` và `arrangeVisibleBots(w, sim)` tìm các bot đang sống trong phạm vi nhìn thấy (`AOI_ACTOR_ENTER`), xếp lại vị trí đứng trên lưới đi được sao cho cách nhau và cách người chơi `>= 96` iso px, đồng thời tránh xa mọi cổng chuyển map (`> max(radius, 64) + 260` iso px) và cập nhật xuống `db`.
+  - `apps/client/src/ui/windows/token.ts` & `apps/client/src/ui/hud/Hud.ts`: thêm nút **Sắp xếp bot** và nút **Mở tiệm rèn Hoàng Kim** (`onVanLoc -> vanlocWin.open()`) trong `TokenWindow`.
+  - `tests/token.test.ts`: bổ sung kiểm chứng `arrangeVisibleBots` (giãn cách bot, tránh portal, giữ nguyên bot ngoài tầm và người chơi thường) và 2 nút mới trong `TokenWindow`.
+- **Kiểm chứng:** `node --import tsx --test tests/token.test.ts` (**10/10 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi). Chưa commit/push.
+
+## 2026-12-08 · Chỉnh sửa Tiềm năng, Kỹ năng & Trang bị nhân vật khác / bot (Dev, `DEV_TOOLS=1`)
+
+- **Thay đổi:**
+  - `packages/shared/src/items/equip.ts`: mở rộng `equipError(..., { ignorePotentials?: boolean })` chỉ bỏ qua `requirestr`/`requiredex`, giữ nguyên điều kiện giới tính, môn phái, ngũ hành, cấp và tài phú.
+  - `packages/shared/src/protocol.ts`: thêm `devTools?: boolean` vào `StatsMsg`; thêm `C2S.devEditChar` / `S2C.devEditChar` (`DevEditCharMsg`, `DevEditCharStateMsg`).
+  - `apps/server/src/world/progress.ts`, `apps/server/src/world/inventory.ts` & `apps/server/src/net/MapRoom.ts`:
+    - Thêm `setLevelDirect()` (tăng trực tiếp cấp, reset EXP về `0%`, bù đủ điểm tiềm năng/kỹ năng), `learnHighTierSkills()` (học & max cấp 20 toàn bộ kỹ năng 90/120/150), `devEquipFromGmBag()`, `devUnequipToGmBag()` và `devReplaceEquipmentPreset()` (đổi nhanh Đồ xanh theo vũ khí, HKMP, Vân Lộc → Tinh Sương, xóa đồ cũ).
+    - Nối `C2S.devEditChar` (chỉ bật khi `devTools()` và mục tiêu khác GM) xử lý `open`, `addPotential`, `raiseSkill`, `suggest`, `wash`, `equipFromBag`, `unequipToBag`, `addFortune`, `addMoney`, `addKnb`, `setLevel`, `learnHighSkills`, `replaceGear`; tự động `saveCharacter(target)` (lưu vĩnh viễn vào `db.json` cho cả bot lẫn người chơi khác), đồng bộ về client mục tiêu và `sendInventory`/`saveCharacter` cho GM khi đổi đồ.
+  - `apps/client/src/state/devEdit.ts`, `apps/client/src/net/room.ts`, `apps/client/src/game/{ports.ts,WorldScene.ts}`, `apps/client/src/ui/hud/playerMenu.ts`: thêm mục **Chỉnh sửa (Dev)** trên menu `Ctrl + Chuột phải` (chỉ hiện khi `devTools` bật), tự mở Hành trang kèm cửa sổ chỉnh sửa.
+  - `apps/client/src/ui/kit/quickbarCarry.ts`, `apps/client/src/ui/windows/{inventory.ts,devEdit.ts,devEdit.css}`, `apps/client/src/ui/hud/Hud.ts`: tạo `DevEditWindow` chia **3 tab sát nhau kiểu Auto** (`Tiềm năng` | `Kỹ năng` | `Trang bị`); tab Tiềm năng có nút `+`, `Gợi ý`, `Tẩy điểm`, kèm khối dọc tăng trực tiếp **Cấp** (EXP về `0%`), **Tài phú**, **Ngân lượng** và **Kim nguyên bảo**; tab Kỹ năng dùng lưới cột cấp `0, 10..180` giống `SkillsWindow` kèm nút `Học 90/120/150` (max 20), `+`, `Gợi ý`, `Tẩy điểm`; tab Trang bị có 15 ô hỗ trợ kéo thả trực tiếp qua lại với Hành trang GM (hoặc chuột phải tháo nhanh) và nút **Đổi trang bị** (kèm **Preview** danh sách món trước khi áp dụng).
+  - `packages/shared/src/rankings.ts`, `apps/server/src/account/rankings.ts`, `apps/server/src/net/MapRoom.ts`, `apps/client/src/ui/windows/{rankings.ts,rankings.css}`: mở rộng Bảng xếp hạng hiển thị trạng thái online/offline + nhãn `Bot`, hỗ trợ click **Xem** (kể cả khác map hoặc offline) và nút **Sửa** (khi `DEV_TOOLS=1` & đang online, hỗ trợ xuyên map qua `LIVE_ROOMS`).
+  - `packages/shared/src/protocol.ts`, `apps/server/src/{account/db.ts,world/entity.ts,world/players.ts,net/MapRoom.ts}`, `tools/bots/runner/TongKimBehavior.ts`: thêm cờ bền `manualGear` khi Dev đổi/tráo/tháo trang bị cho bot để `TongKimBehavior.upgradeTkGoldGear()` ở map `323` không tự mua/đổi/mặc đè lại trang bị mặc định.
+  - `tests/dev-edit-char.test.ts`: kiểm chứng `equipError({ ignorePotentials: true })`, `devEquipFromGmBag`/`devUnequipToGmBag`, `devReplaceEquipmentPreset`, `addPotential`/`raiseSkill`/`applySuggestion`/`washPoints`, `setLevelDirect`/`learnHighTierSkills`/`fortuneOverride`, `rankingSnapshot`/`rankCharacters` (`isBot` & `online`) và `TongKimBehavior` tôn trọng `manualGear`.
+- **Kiểm chứng:** `node --import tsx --test tests/dev-edit-char.test.ts` (**7/7 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi). Chưa commit/push.
+
 ## 2026-12-08 · Cân bằng chế độ Phá Trụ (Mode 3) Chiến trường Tống Kim: sát thương 2× Boss Đại Hoàng Kim, máu trụ 5 triệu & tốc độ đánh 240
 
 - **Thay đổi:**

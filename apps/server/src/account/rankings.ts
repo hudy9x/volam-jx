@@ -7,8 +7,13 @@ export function rankingSnapshot(records: CharacterRecord[], online: Iterable<Ran
     id: c.id, name: c.name, faction: c.faction,
     level: c.progress?.level ?? c.level, exp: c.progress?.exp ?? 0,
     money: c.money ?? START_MONEY,
+    isBot: Boolean(c.bot),
+    online: false,
   }]));
-  for (const row of online) if (rows.has(row.id)) rows.set(row.id, { ...row });
+  for (const row of online) {
+    const prev = rows.get(row.id);
+    if (prev) rows.set(row.id, { ...row, isBot: prev.isBot, online: true });
+  }
   return [...rows.values()];
 }
 

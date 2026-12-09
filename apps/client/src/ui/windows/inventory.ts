@@ -157,7 +157,7 @@ export class InventoryWindow {
         }
         clearTabs();
         if (!hitEl?.closest('#bag-grid')) return false;
-        if (payload.kind === 'equip') {
+        if (payload.kind === 'equip' || payload.kind === 'dev-equip') {
           const [w, h] = itemSize(payload.def);
           const to = gridCellAt(grid, { clientX, clientY }, [(w * BAG_CELL_PX) / 2, (h * BAG_CELL_PX) / 2], this.page);
           const hasRoom = findPlace(this.inv.bag, payload.def, -1, 0, BAG_SIZE) >= 0;
@@ -188,6 +188,10 @@ export class InventoryWindow {
             this.ctx.actions()?.unequip(payload.slot);
             return true;
           }
+          if (payload.kind === 'dev-equip') {
+            this.ctx.actions()?.devEditChar({ op: 'unequipToBag', targetId: payload.targetId, slot: payload.slot, page });
+            return true;
+          }
           if (payload.source === 'stash') {
             this.ctx.actions()?.stashToBag(payload.index, undefined, page);
             return true;
@@ -201,6 +205,18 @@ export class InventoryWindow {
         if (!hitEl?.closest('#bag-grid')) return false;
         if (payload.kind === 'equip') {
           this.ctx.actions()?.unequip(payload.slot);
+          return true;
+        }
+        if (payload.kind === 'dev-equip') {
+          const [w, h] = itemSize(payload.def);
+          const to = gridCellAt(grid, { clientX, clientY }, [(w * BAG_CELL_PX) / 2, (h * BAG_CELL_PX) / 2], this.page);
+          this.ctx.actions()?.devEditChar({
+            op: 'unequipToBag',
+            targetId: payload.targetId,
+            slot: payload.slot,
+            to: to >= 0 ? to : undefined,
+            page: this.page,
+          });
           return true;
         }
         const to = gridCellAt(grid, { clientX, clientY }, payload.grab, this.page);

@@ -19,13 +19,13 @@ export interface ItemViewer {
 export const MENPAI = ['shaolin', 'tianwang', 'tangmen', 'wudu', 'emei', 'cuiyan', 'gaibang', 'tianren', 'wudang', 'kunlun', 'huashan', 'vuhontang', 'xiaoyao'];
 
 /** Whether `viewer` misses requirement [name, value] of a row (level / potentials only when the viewer has them). */
-export function missesReq(name: string, value: number, viewer: ItemViewer): boolean {
+export function missesReq(name: string, value: number, viewer: ItemViewer, opts?: { ignorePotentials?: boolean }): boolean {
   if (name === 'requiresex') return (value ? 'f' : 'm') !== sexOf(viewer.gender);
   if (name === 'requiremenpai') return MENPAI[value] !== viewer.faction;
   if (name === 'requireseries') return SERIES_KEYS[value] !== (viewer.series ?? FACTIONS[viewer.faction]?.element);
   if (name === 'requirelevel') return viewer.level !== undefined && viewer.level < value;
-  if (name === 'requirestr') return viewer.str !== undefined && viewer.str < value;
-  if (name === 'requiredex') return viewer.dex !== undefined && viewer.dex < value;
+  if (name === 'requirestr') return !opts?.ignorePotentials && viewer.str !== undefined && viewer.str < value;
+  if (name === 'requiredex') return !opts?.ignorePotentials && viewer.dex !== undefined && viewer.dex < value;
   if (name === 'require_fortune_value') return viewer.fortune !== undefined && viewer.fortune < value;
   return false;
 }
@@ -38,12 +38,12 @@ const REQ_TEXT: Record<string, (v: number) => string> = {
 };
 
 /** Why an item can't be worn, or null when it can. */
-export function equipError(item: ItemDef, viewer: ItemViewer): string | null {
+export function equipError(item: ItemDef, viewer: ItemViewer, opts?: { ignorePotentials?: boolean }): string | null {
   if (item.sex && item.sex !== sexOf(viewer.gender)) return item.sex === 'm' ? 'Chỉ nhân vật nam mặc được.' : 'Chỉ nhân vật nữ mặc được.';
   for (const [name, value] of item.req) {
-    if (name === 'requiremenpai' && missesReq(name, value, viewer)) return 'Môn phái không phù hợp.';
-    if (name === 'requireseries' && missesReq(name, value, viewer)) return 'Ngũ hành không phù hợp.';
-    if (REQ_TEXT[name] && missesReq(name, value, viewer)) return REQ_TEXT[name](value);
+    if (name === 'requiremenpai' && missesReq(name, value, viewer, opts)) return 'Môn phái không phù hợp.';
+    if (name === 'requireseries' && missesReq(name, value, viewer, opts)) return 'Ngũ hành không phù hợp.';
+    if (REQ_TEXT[name] && missesReq(name, value, viewer, opts)) return REQ_TEXT[name](value);
   }
   return null;
 }

@@ -1397,6 +1397,7 @@ export class TongKimBehavior implements Behavior {
   }
 
   private upgradeTkGoldGear(now: number): boolean {
+    if (this.bot.stats?.manualGear) return false;
     if (
       this.bot.invVersion <= this.mapEntryInvVer
       || this.bot.tkStateVersion <= this.mapEntryTkVer

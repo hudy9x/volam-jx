@@ -1,12 +1,13 @@
 import {
-  CAMP_NAMES, CANKHON_RING_ID, FACTIONS, GOLD_TIER_CONFIG, ITEMS, KIND_SLOTS, LEVEL, MAX_BAG_POTIONS, MAX_MONEY, TOKEN, TOKEN_ITEM, TOKEN_ITEM_ID, TOWN_PORTAL_ID, TRANGBI_LENH_ID, TRANGBI_THACH_ID, addToBag, bagPotionCount, campOf, createGold, createItem, expToNext, factionAllowsGender, factionSuites, findPlace, getSkill,
-  itemDef, learnTiers, levelCap, pointsAtLevel, roomFor, type Element, type GoldTier, type Item, type TokenOp,
+  CAMP_NAMES, CANKHON_RING_ID, FACTIONS, GOLD_TIER_CONFIG, ITEMS, KIND_SLOTS, LEVEL, MAX_BAG_POTIONS, MAX_MONEY, TOKEN, TOKEN_ITEM, TOKEN_ITEM_ID, TOWN_PORTAL_ID, TRANGBI_LENH_ID, TRANGBI_THACH_ID, addToBag, bagPotionCount, campOf, canStandAt, createGold, createItem, expToNext, factionAllowsGender, factionSuites, findPlace, getSkill,
+  isoDistance, itemDef, learnTiers, levelCap, pointsAtLevel, roomFor, type Element, type GoldTier, type Item, type TokenOp,
 } from '@vltk/shared';
 import { db } from '../account/db.js';
 import { activities } from './activities.js';
 import type { Sim } from './entity.js';
 import { addMoney, makeItem, newItemUid, sellItems } from './inventory.js';
 import { gainExp, refreshStats, unlockSkills, washPoints } from './progress.js';
+import { AOI_ACTOR_ENTER } from './systems/aoi.js';
 import { refreshCamp } from './teams.js';
 import type { World } from './World.js';
 
@@ -140,8 +141,63 @@ export function useToken(
       return sellAllBagEquip(w, sim, false);
     case 'sellAllEquipAndTk':
       return sellAllBagEquip(w, sim, true);
+    case 'arrangeBots':
+      arrangeVisibleBots(w, sim);
+      return false;
   }
   return false;
+}
+
+/** Sắp xếp lại vị trí các bot đang đứng trong phạm vi nhìn thấy của người chơi, không đè lên nhau và tránh xa portal. */
+export function arrangeVisibleBots(w: World, sim: Sim): number {
+  const bots: { bot: Sim; dist: number }[] = [];
+  for (const s of w.sims.values()) {
+    if (s === sim || s.kind !== 'player' || s.dead || !s.charId) continue;
+    if (!db.getCharacter(s.charId)?.bot) continue;
+    const dist = isoDistance(sim.a.x, sim.a.y, s.a.x, s.a.y);
+    if (dist <= AOI_ACTOR_ENTER) bots.push({ bot: s, dist });
+  }
+  if (!bots.length) {
+    w.hooks.notify(sim, 'Không có bot nào trong phạm vi nhìn thấy.');
+    return 0;
+  }
+  bots.sort((a, b) => a.dist - b.dist);
+
+  const portals = w.meta?.portals ?? [];
+  const stepX = 112;
+  const stepY = 56;
+  const maxRadius = 1200;
+  const cols = Math.ceil(maxRadius / stepX);
+  const rows = Math.ceil(maxRadius / stepY);
+  const candidates: { x: number; y: number; dist: number }[] = [];
+
+  for (let iy = -rows; iy <= rows; iy++) {
+    for (let ix = -cols; ix <= cols; ix++) {
+      const x = Math.round(sim.a.x + ix * stepX);
+      const y = Math.round(sim.a.y + iy * stepY);
+      const dist = isoDistance(sim.a.x, sim.a.y, x, y);
+      if (dist < 96 || dist > maxRadius) continue;
+      if (!canStandAt(w.grid, x, y)) continue;
+      if (portals.some(p => isoDistance(x, y, p.x, p.y) <= Math.max(p.radius, 64) + 260)) continue;
+      candidates.push({ x, y, dist });
+    }
+  }
+  candidates.sort((a, b) => a.dist - b.dist);
+
+  const placed: { x: number; y: number }[] = [];
+  let moved = 0;
+  for (const { bot } of bots) {
+    const spot = candidates.find(c => placed.every(p => isoDistance(c.x, c.y, p.x, p.y) >= 96));
+    if (!spot) break;
+    placed.push({ x: spot.x, y: spot.y });
+    bot.a.x = spot.x;
+    bot.a.y = spot.y;
+    bot.path = [];
+    if (bot.charId) db.updateCharacter(bot.charId, { mapId: w.meta.id, x: spot.x, y: spot.y });
+    moved++;
+  }
+  w.hooks.notify(sim, `Đã sắp xếp lại ${moved}/${bots.length} bot xung quanh (tránh cổng chuyển map).`);
+  return moved;
 }
 
 /** Bán toàn bộ trang bị (và tùy chọn vật phẩm Tống Kim) đang nằm trong Hành trang. */

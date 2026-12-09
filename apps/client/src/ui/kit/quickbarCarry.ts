@@ -26,6 +26,16 @@ export type QuickbarCarryPayload =
       iconUrl: string;
       label: string;
       sourceEl?: HTMLElement | null;
+    }
+  | {
+      kind: 'dev-equip';
+      targetId: string;
+      slot: EquipSlot;
+      def: ItemDef;
+      uid?: string;
+      iconUrl: string;
+      label: string;
+      sourceEl?: HTMLElement | null;
     };
 
 export interface CarryDropTarget {
@@ -79,7 +89,7 @@ class QuickbarCarryController {
   }
 
   activeItemUid(): string | null {
-    if (this.active?.kind === 'item' || this.active?.kind === 'equip') {
+    if (this.active?.kind === 'item' || this.active?.kind === 'equip' || this.active?.kind === 'dev-equip') {
       return this.active.uid ?? null;
     }
     return null;
@@ -129,7 +139,7 @@ class QuickbarCarryController {
       document.querySelectorAll<HTMLElement>(`.bag-item.carry-source[data-uid="${CSS.escape(this.active.uid)}"]`)
         .forEach(el => el.classList.remove('carry-source'));
     }
-    document.querySelectorAll<HTMLElement>('#ce-slots .slot.carry-source')
+    document.querySelectorAll<HTMLElement>('#ce-slots .slot.carry-source, #dev-edit-slots .slot.carry-source')
       .forEach(el => el.classList.remove('carry-source'));
 
     this.clearHover();

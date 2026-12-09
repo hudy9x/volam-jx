@@ -2,6 +2,7 @@ import { CAMP_COLORS, FACTIONS, combatRulesAt, isTkBattleMap, type Camp } from '
 import type { PlayerMenuTarget } from '../../game/ports';
 import { $, mount } from '../kit/dom';
 import { hudSize, localPoint } from '../kit/viewport';
+import { progress } from '../../state/progress';
 import type { HudContext } from './context';
 import './playerMenu.css';
 
@@ -15,6 +16,7 @@ const HTML = `
   <div class="pcm-list">
     <button type="button" class="pcm-item" id="pcm-team" role="menuitem">Mời tổ đội</button>
     <button type="button" class="pcm-item" id="pcm-inspect" role="menuitem">Xem thông tin</button>
+    <button type="button" class="pcm-item hidden" id="pcm-dev-edit" role="menuitem">Chỉnh sửa (Dev)</button>
     <button type="button" class="pcm-item danger" id="pcm-enmity" role="menuitem">Cừu sát</button>
     <button type="button" class="pcm-item" id="pcm-follow" role="menuitem">Theo sau</button>
   </div>
@@ -42,6 +44,13 @@ export class PlayerContextMenu {
       const t = this.target;
       this.close();
       if (t) this.ctx.actions()?.inspect(t.id);
+    });
+    $('pcm-dev-edit').addEventListener('click', () => {
+      const t = this.target;
+      this.close();
+      if (!t) return;
+      this.ctx.openBag();
+      this.ctx.actions()?.devEditChar({ op: 'open', targetId: t.id });
     });
     $('pcm-enmity').addEventListener('click', () => {
       const t = this.target;
@@ -92,6 +101,11 @@ export class PlayerContextMenu {
     teamBtn.textContent = sameTeam ? 'Đã cùng tổ đội' : 'Mời tổ đội';
     teamBtn.title = notLeader ? 'Chỉ đội trưởng mới mời được người vào đội'
       : targetHasTeam && !sameTeam ? 'Người này đã ở trong tổ đội khác' : '';
+
+    // 2b. Chỉnh sửa (Dev) — chỉ hiện khi server bật DEV_TOOLS và mục tiêu là nhân vật khác / bot
+    const devEditBtn = $('pcm-dev-edit') as HTMLButtonElement;
+    const showDevEdit = Boolean(progress.get()?.devTools && target.name !== self?.name);
+    devEditBtn.classList.toggle('hidden', !showDevEdit);
 
     // 3. Cừu sát (ẩn/khóa trong chiến trường Tống Kim)
     const enmityBtn = $('pcm-enmity') as HTMLButtonElement;

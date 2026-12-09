@@ -9,7 +9,7 @@ import { Room, ServerError, type Client } from 'colyseus';
 import { StateView } from '@colyseus/schema';
 import {
   bestTrainingMap, trainingMaps, type TrainingMap, type TrainMsg, type TeamOrderMsg, type SuggestMsg, type TokenMsg,
-  BAG_SIZE, STASH_SIZE, C2S, MAPS, PLD_DOCK_MAP_ID, PROGRESS_VERSION, S2C, TK_SIGNUP_MAP_ID, expToNext, TICK_MS, TOWN_MAP_ID, TOWN_NPCS, combatRulesAt, getExpElixirMultiplier, getGrid, isPldBoatMap, isTkBattleMap, isVuotAiMap, nearestWalkable,
+  BAG_SIZE, STASH_SIZE, C2S, MAPS, MAX_MONEY, PLD_DOCK_MAP_ID, PROGRESS_VERSION, S2C, TK_SIGNUP_MAP_ID, TOKEN, expToNext, TICK_MS, TOWN_MAP_ID, TOWN_NPCS, combatRulesAt, getExpElixirMultiplier, getGrid, isPldBoatMap, isTkBattleMap, isVuotAiMap, nearestWalkable,
   DEFAULT_SPEED, setActiveSpeedConfig,
   type BagMoveMsg, type BagSortMsg, type BagSplitMsg, type BagStashTransferMsg, type StashCurrencyMsg, type StashMoveMsg, type StashMsg,
   type BuyMsg, type CastMsg, type DevMoneyMsg, type DevLevelMsg, type DevSpeedMsg, type DiscardMsg, type EquipMsg, type ForgeMsg, type InventoryMsg, type MountMsg, type AuraMsg, type ChatMsg, type ChatMoreMsg, type ChatReactMsg, type MoveMsg,
@@ -18,7 +18,7 @@ import {
   type StallBuyMsg, type StallInspectMsg, type StallOpenMsg, type StallPriceMsg,
   type TkActionMsg,
   type ActivityActionMsg,
-  type InspectMsg, type InspectResultMsg, type EnmityMsg, type FollowMsg, type VanLocMsg,
+  type InspectMsg, type InspectResultMsg, type DevEditCharMsg, type DevEditCharStateMsg, type EnmityMsg, type FollowMsg, type VanLocMsg,
 } from '@vltk/shared';
 import { verifyToken } from '../account/auth.js';
 import { db } from '../account/db.js';
@@ -26,7 +26,7 @@ import { clearFollow, commandCast, commandEnmity, commandFollow, commandMove, se
 import { isHidden } from '../world/targeting.js';
 import type { Sim } from '../world/entity.js';
 import {
-  addMoney, buyItem, discardItem, equipItem, forgeItem, forgeItems, moveBagItem, moveStashItem, restoreStash, sellItem, sellItems, sortGrid, splitGridItem, transferBetweenGrids, transferStashCurrency, unequipItem, useItem,
+  addMoney, buyItem, devEquipFromGmBag, devReplaceEquipmentPreset, devUnequipToGmBag, discardItem, equipItem, forgeItem, forgeItems, moveBagItem, moveStashItem, restoreEquipment, restoreStash, sellItem, sellItems, sortGrid, splitGridItem, transferBetweenGrids, transferStashCurrency, unequipItem, useItem,
 } from '../world/inventory.js';
 import { useToken } from '../world/token.js';
 import { handleVanLoc } from '../world/vanloc.js';
@@ -35,7 +35,7 @@ import { chatHistoryFor, chatOffline, chatOlder, chatOnline, onlineCount, chatRe
 import { addPlayer, revive } from '../world/players.js';
 import { applyBotSetup } from '../world/botSetup.js';
 import { configureBotBuffs } from '../world/botBuffs.js';
-import { applySuggestion, addPotential, expNext, gainExp, joinFaction, raiseSkill, toggleSkillLock } from '../world/progress.js';
+import { applySuggestion, addPotential, expNext, gainExp, joinFaction, learnHighTierSkills, raiseSkill, refreshStats, setLevelDirect, toggleSkillLock, washPoints } from '../world/progress.js';
 import { refreshMoveScale } from '../world/systems/effects.js';
 import { pickup } from '../world/systems/drops.js';
 import { tongKim, scatterTkPoint } from '../world/tongkim.js';
@@ -118,6 +118,8 @@ export const isOnline = (charId: string): boolean => online.has(charId);
 
 /** Live maps (dev tool: reload spawns after saving them). */
 export const LIVE_WORLDS = new Map<number, World>();
+/** Live rooms (cross-map inspect & DevEditChar). */
+const LIVE_ROOMS = new Map<number, MapRoom>();
 
 function accountStash(sim: Sim) {
   const user = sim.owner ? db.getUser(sim.owner) : undefined;
@@ -157,6 +159,7 @@ export class MapRoom extends Room<{ state: MapState }> {
     });
     this.world.groundSync = this.state.ground;
     LIVE_WORLDS.set(mapId, this.world);
+    LIVE_ROOMS.set(mapId, this);
 
     this.onMessage(C2S.move, (client, msg: MoveMsg) => {
       const sim = this.simOf(client);
@@ -429,28 +432,135 @@ export class MapRoom extends Room<{ state: MapState }> {
         stallBuy(sim.charId, msg.sellerCharId, msg.uid, Number(msg?.price), msg?.currency);
       }
     });
-    // Context menu người chơi: Xem thông tin (trang bị), Cừu sát, Theo sau.
+    // Context menu người chơi / Bảng xếp hạng: Xem thông tin (trang bị), Cừu sát, Theo sau.
     this.onMessage(C2S.inspect, (client, msg: InspectMsg) => {
       const sim = this.simOf(client);
       if (!sim || typeof msg?.targetId !== 'string') return;
-      const target = this.world.sims.get(msg.targetId);
-      if (!target || target.kind !== 'player' || isHidden(target)) {
+      const found = this.findLiveTarget(msg.targetId);
+      if (found) {
+        const { sim: target } = found;
+        if (isHidden(target)) {
+          this.notify(sim, 'Không tìm thấy nhân vật để xem thông tin.');
+          return;
+        }
+        const payload: InspectResultMsg = {
+          targetId: target.id,
+          name: target.a.name,
+          faction: target.a.faction,
+          series: target.element,
+          gender: target.a.gender === 'female' ? 'female' : 'male',
+          level: target.a.level,
+          camp: target.a.camp || 'new',
+          pk: target.a.pk,
+          fortune: target.fortune ?? 0,
+          equip: target.equip ? { ...target.equip } : {},
+        };
+        client.send(S2C.inspect, payload);
+        return;
+      }
+      const off = db.getCharacter(msg.targetId);
+      if (!off) {
         this.notify(sim, 'Không tìm thấy nhân vật để xem thông tin.');
         return;
       }
       const payload: InspectResultMsg = {
-        targetId: target.id,
-        name: target.a.name,
-        faction: target.a.faction,
-        series: target.element,
-        gender: target.a.gender === 'female' ? 'female' : 'male',
-        level: target.a.level,
-        camp: target.a.camp || 'new',
-        pk: target.a.pk,
-        fortune: target.fortune ?? 0,
-        equip: target.equip ? { ...target.equip } : {},
+        targetId: off.id,
+        name: off.name,
+        faction: off.faction,
+        series: off.series ?? 'kim',
+        gender: off.gender === 'female' ? 'female' : 'male',
+        level: off.progress?.level ?? off.level,
+        camp: off.faction ? 'neutral' : 'new',
+        pk: 0,
+        fortune: 0,
+        equip: restoreEquipment(off.equip),
       };
       client.send(S2C.inspect, payload);
+    });
+    // Dev: chỉnh sửa trực tiếp tiềm năng / kỹ năng / trang bị của người chơi khác hoặc bot (DEV_TOOLS=1, hỗ trợ xuyên map).
+    this.onMessage(C2S.devEditChar, (client, msg: DevEditCharMsg) => {
+      if (!devTools()) return;
+      const gm = this.simOf(client);
+      if (!gm || typeof msg?.op !== 'string' || typeof msg?.targetId !== 'string') return;
+      const found = this.findLiveTarget(msg.targetId);
+      if (!found) {
+        const off = db.getCharacter(msg.targetId);
+        this.notify(gm, off ? 'Nhân vật/bot đang offline — chỉ chỉnh sửa được khi đang online.' : 'Không tìm thấy nhân vật mục tiêu để chỉnh sửa.');
+        return;
+      }
+      const { sim: target, room: targetRoom } = found;
+      if (target.kind !== 'player' || target.id === gm.id || (gm.charId && target.charId === gm.charId) || !target.progress || !target.stats) {
+        this.notify(gm, 'Không tìm thấy nhân vật mục tiêu để chỉnh sửa.');
+        return;
+      }
+      if (msg.op === 'open') {
+        this.sendDevEditState(client, target);
+        return;
+      }
+      let changedTarget = false;
+      let changedGmBag = false;
+      if (msg.op === 'addPotential') {
+        changedTarget = addPotential(targetRoom.world, target, msg.stat, Number(msg.n));
+      } else if (msg.op === 'raiseSkill') {
+        changedTarget = raiseSkill(targetRoom.world, target, Number(msg.skill));
+      } else if (msg.op === 'suggest') {
+        if (msg.kind === 'skills' || msg.kind === 'potential') {
+          changedTarget = applySuggestion(targetRoom.world, target, msg.kind, typeof msg.route === 'string' ? msg.route : undefined);
+        }
+      } else if (msg.op === 'wash') {
+        if (msg.what === 'potential' || msg.what === 'skills') {
+          changedTarget = washPoints(targetRoom.world, target, msg.what);
+        }
+      } else if (msg.op === 'equipFromBag') {
+        changedTarget = devEquipFromGmBag(this.world, gm, target, Number(msg.bagIndex), msg.slot);
+        changedGmBag = changedTarget;
+      } else if (msg.op === 'unequipToBag') {
+        changedTarget = devUnequipToGmBag(this.world, gm, target, msg.slot, msg.to, msg.page);
+        changedGmBag = changedTarget;
+      } else if (msg.op === 'addFortune') {
+        if (msg.amount === null) {
+          target.fortuneOverride = undefined;
+          refreshStats(target);
+          changedTarget = true;
+        } else {
+          const add = Math.floor(Number(msg.amount));
+          if (Number.isFinite(add) && add > 0) {
+            target.fortuneOverride = Math.max(0, Math.min(TOKEN.fortuneMax, (target.fortune ?? 0) + add));
+            refreshStats(target);
+            changedTarget = true;
+          }
+        }
+      } else if (msg.op === 'addMoney') {
+        const add = Math.floor(Number(msg.amount));
+        if (Number.isFinite(add) && add > 0) {
+          target.money = Math.min(MAX_MONEY, (target.money ?? 0) + add);
+          changedTarget = true;
+        }
+      } else if (msg.op === 'addKnb') {
+        const add = Math.floor(Number(msg.amount));
+        if (Number.isFinite(add) && add > 0) {
+          target.knb = Math.min(MAX_MONEY, (target.knb ?? 0) + add);
+          changedTarget = true;
+        }
+      } else if (msg.op === 'setLevel') {
+        changedTarget = setLevelDirect(targetRoom.world, target, Number(msg.level));
+      } else if (msg.op === 'learnHighSkills') {
+        changedTarget = learnHighTierSkills(targetRoom.world, target);
+      } else if (msg.op === 'replaceGear') {
+        changedTarget = devReplaceEquipmentPreset(this.world, gm, target, msg.preset, msg.suite, msg.weaponId);
+      }
+      if (changedTarget) {
+        if (msg.op === 'replaceGear' || msg.op === 'equipFromBag' || msg.op === 'unequipToBag') {
+          target.manualGear = true;
+        }
+        targetRoom.saveCharacter(target);
+        targetRoom.syncTargetClient(target);
+      }
+      if (changedGmBag) {
+        this.sendInventory(client, gm);
+        this.saveCharacter(gm);
+      }
+      this.sendDevEditState(client, target);
     });
     this.onMessage(C2S.enmity, (client, msg: EnmityMsg) => {
       const sim = this.simOf(client);
@@ -713,7 +823,51 @@ export class MapRoom extends Room<{ state: MapState }> {
       expBuff: sim.expBuff && sim.expBuff.until > Date.now()
         ? { ...sim.expBuff, mul: getExpElixirMultiplier(sim.expBuff.tier) }
         : undefined,
+      devTools: devTools() || undefined,
+      manualGear: sim.manualGear || undefined,
     } satisfies StatsMsg);
+  }
+
+  private findLiveTarget(targetId: string): { sim: Sim; room: MapRoom } | null {
+    const direct = this.world.sims.get(targetId);
+    if (direct?.kind === 'player') return { sim: direct, room: this };
+    for (const room of LIVE_ROOMS.values()) {
+      for (const s of room.world.sims.values()) {
+        if (s.kind === 'player' && (s.id === targetId || s.charId === targetId)) {
+          return { sim: s, room };
+        }
+      }
+    }
+    return null;
+  }
+
+  private syncTargetClient(target: Sim): void {
+    const targetClient = this.clientOf(target);
+    if (!targetClient) return;
+    this.sendInventory(targetClient, target);
+    this.sendStats(targetClient, target);
+  }
+
+  private sendDevEditState(client: Client, target: Sim): void {
+    if (!target.progress || !target.stats) return;
+    const payload: DevEditCharStateMsg = {
+      targetId: target.charId ?? target.id,
+      name: target.a.name,
+      faction: target.a.faction,
+      series: target.progress.series,
+      gender: target.a.gender === 'female' ? 'female' : 'male',
+      level: target.progress.prog.level,
+      camp: target.a.camp || 'new',
+      fortune: target.fortune ?? 0,
+      money: target.money ?? 0,
+      knb: target.knb ?? 0,
+      progress: target.progress.prog,
+      stats: target.stats,
+      equip: target.equip ? { ...target.equip } : {},
+      skills: Object.fromEntries(target.skills),
+      skillBonus: Object.fromEntries(target.skillBonus ?? []),
+    };
+    client.send(S2C.devEditChar, payload);
   }
 
   private clientOf(sim: Sim): Client | undefined {
@@ -763,6 +917,7 @@ export class MapRoom extends Room<{ state: MapState }> {
     }
     this.closeChat?.();
     if (LIVE_WORLDS.get(this.state.mapId) === this.world) LIVE_WORLDS.delete(this.state.mapId);
+    if (LIVE_ROOMS.get(this.state.mapId) === this) LIVE_ROOMS.delete(this.state.mapId);
     db.flush();
   }
 
@@ -881,6 +1036,7 @@ export class MapRoom extends Room<{ state: MapState }> {
         money: sim.money ?? 0, knb: sim.knb ?? 0,
         expBuff: sim.expBuff && sim.expBuff.until > Date.now() ? sim.expBuff : undefined,
         fortuneOverride: sim.fortuneOverride,
+        manualGear: sim.manualGear || undefined,
         ...(sim.progress ? {
           faction: sim.a.faction, graduated: !!sim.graduated, series: sim.progress.series, level: sim.progress.prog.level, progress: sim.progress.prog,
           progressVersion: PROGRESS_VERSION, skillExp: Object.fromEntries(sim.progress.skillExp),

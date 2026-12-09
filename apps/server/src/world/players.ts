@@ -38,6 +38,8 @@ export interface PlayerRecord {
   series?: Element; progress?: Partial<Progress>; progressVersion?: number; skillExp?: Record<string, number>;
   /** Điểm Tài phú tùy chỉnh từ Lệnh bài. */
   fortuneOverride?: number;
+  /** Bot/nhân vật đã được Dev chỉnh trang bị tay. */
+  manualGear?: boolean;
 }
 
 /** A locked target with a `reach` (auto-fight) may step this far out of it before we walk after it again (no stutter). */
@@ -87,6 +89,7 @@ export function addPlayer(w: World, sessionId: string, char: PlayerRecord): Sim 
   sim.fortuneOverride = typeof char.fortuneOverride === 'number' && Number.isFinite(char.fortuneOverride) && char.fortuneOverride >= 0
     ? Math.floor(char.fortuneOverride)
     : undefined;
+  if (char.manualGear) sim.manualGear = true;
   sim.equip = char.equip ? restoreEquipment(char.equip) : outfitItems(starterEquipment(faction, char.gender));
   // Older builds kept the horse outside the equipment.
   const legacy = char.horse ? (HORSES[char.horse] ? char.horse : LEGACY_HORSES[char.horse]) : undefined;
