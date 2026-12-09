@@ -49,8 +49,25 @@ interface JoinOptions { mapId: number; token: string; charId: string }
 interface AuthData { username: string; charId: string }
 
 
-/** charId -> roomId for every character currently in the world (one session per character). */
-const online = new Map<string, string>();
+export const KICK_DUPLICATE_CODE = 4001;
+
+interface OnlineSession {
+  roomId: string;
+  room: MapRoom;
+  sessionId: string;
+  owner: string;
+}
+
+/** charId -> active session for every character currently in the world (one session per character). */
+const online = new Map<string, OnlineSession>();
+
+function clearOnlineSession(charId: string | undefined, roomId: string, sessionId?: string): void {
+  if (!charId) return;
+  const cur = online.get(charId);
+  if (!cur || cur.roomId !== roomId) return;
+  if (sessionId && cur.sessionId !== sessionId) return;
+  online.delete(charId);
+}
 /** Bãi luyện công (maps/training.ts) of the maps this machine has (map art + grid), computed once. */
 export interface TrainingTargetResult {
   targetMapId?: number;
@@ -116,6 +133,49 @@ export const trainingList = (): TrainingMap[] => { refreshMapRegistry(); return 
 /** Whether a character is in the game on some map (bot dev API: reset / delete only offline bots). */
 export const isOnline = (charId: string): boolean => online.has(charId);
 
+/** Kick and clean up any active session of a character (also sweeps stale sims across live rooms). */
+export function evictCharacterSession(charId: string, reason = 'Nhân vật đã được đăng nhập ở nơi khác.'): boolean {
+  let evicted = false;
+  const prev = online.get(charId);
+  if (prev) {
+    evicted = true;
+    try {
+      prev.room.kickSession(prev.sessionId, charId, reason);
+    } finally {
+      if (online.get(charId) === prev) online.delete(charId);
+    }
+  }
+  for (const room of LIVE_ROOMS.values()) {
+    for (const sim of [...room.liveSims()]) {
+      if (sim.kind === 'player' && sim.charId === charId) {
+        evicted = true;
+        room.kickSession(sim.id, charId, reason);
+      }
+    }
+  }
+  return evicted;
+}
+
+/** Kick and clean up all active character sessions belonging to an account on login. */
+export function evictAccountSessions(username: string, reason = 'Tài khoản đã được đăng nhập ở nơi khác.'): number {
+  const charIds = new Set<string>();
+  for (const [charId, sess] of online) {
+    if (sess.owner === username) charIds.add(charId);
+  }
+  for (const room of LIVE_ROOMS.values()) {
+    for (const sim of room.liveSims()) {
+      if (sim.kind !== 'player' || !sim.charId) continue;
+      const owner = sim.owner ?? db.getCharacter(sim.charId)?.owner;
+      if (owner === username) charIds.add(sim.charId);
+    }
+  }
+  let count = 0;
+  for (const charId of charIds) {
+    if (evictCharacterSession(charId, reason)) count++;
+  }
+  return count;
+}
+
 /** Live maps (dev tool: reload spawns after saving them). */
 export const LIVE_WORLDS = new Map<number, World>();
 /** Live rooms (cross-map inspect & DevEditChar). */
@@ -133,7 +193,7 @@ function accountStash(sim: Sim) {
  */
 export class MapRoom extends Room<{ state: MapState }> {
   maxClients = 200;
-  maxMessagesPerSecond = 30;
+  maxMessagesPerSecond = 60;
   private world!: World;
   private saveTimer = 0;
   private aoi = new AoiManager();
@@ -722,9 +782,9 @@ export class MapRoom extends Room<{ state: MapState }> {
     const char = db.getCharacter(String(options.charId));
     if (!char || char.owner !== username) throw new ServerError(403, 'Không tìm thấy nhân vật');
     if (!mapAvailable(this.state.mapId, true) || this.world.meta.customBuild !== MAPS[this.state.mapId]?.customBuild) throw new ServerError(403, 'Map đã tắt hoặc được thay bằng bản mới.');
+    evictCharacterSession(char.id, 'Nhân vật đã được đăng nhập ở nơi khác.');
     resolveCharacterMap(char);
     if (char.mapId !== this.state.mapId) throw new ServerError(409, 'Nhân vật không ở bản đồ này');
-    if (online.has(char.id)) throw new ServerError(409, 'Nhân vật đang ở trong game');
     return { username, charId: char.id };
   }
 
@@ -738,7 +798,8 @@ export class MapRoom extends Room<{ state: MapState }> {
 
   onJoin(client: Client, _options: JoinOptions, auth: AuthData): void {
     const char = db.getCharacter(auth.charId)!;
-    online.set(char.id, this.roomId);
+    online.set(char.id, { roomId: this.roomId, room: this, sessionId: client.sessionId, owner: char.owner });
+    try {
     const sim = addPlayer(this.world, client.sessionId, char);
     sim.a.stealth = tongKim.isDevStealth(char.id);
     sim.a.tkTopAura = tongKim.getTopAura(char.id, Date.now());
@@ -797,6 +858,10 @@ export class MapRoom extends Room<{ state: MapState }> {
     }
     activities.registerClient(char.id, msg => client.send(S2C.activityState, msg));
     client.send(S2C.activityState, activities.snapshotFor(sim, this.world.now));
+    } catch (err) {
+      this.cleanupPlayer(client.sessionId, char.id, client.view);
+      throw err;
+    }
   }
 
   private sendInventory(client: Client, sim: Sim): void {
@@ -874,46 +939,73 @@ export class MapRoom extends Room<{ state: MapState }> {
     return this.clients.find(c => c.sessionId === sim.sessionId);
   }
 
+  liveSims(): IterableIterator<Sim> {
+    return this.world.sims.values();
+  }
+
+  private cleanupPlayer(sessionId: string, charId?: string, view?: StateView): void {
+    const sim = this.world.sims.get(sessionId);
+    const resolvedCharId = sim?.charId ?? charId;
+    try {
+      this.aoi.detachClient(sessionId, view);
+      this.lastMarkerNonEmpty.delete(sessionId);
+      if (!sim) return;
+      const mapId = this.state.mapId;
+      if (isTkBattleMap(mapId)) tongKim.onLeaveBattleMap(sim);
+      marketOffline(sim);
+      if (sim.charId) {
+        stallOffline(sim.charId, sim, false);
+        activities.unregisterClient(sim.charId);
+      }
+      this.saveCharacter(sim);
+      if (isPldBoatMap(mapId) && sim.charId) {
+        activities.onLeavePldBoat(sim.charId);
+        const dock = MAPS[PLD_DOCK_MAP_ID]?.raw.entry;
+        if (dock) db.updateCharacter(sim.charId, { mapId: PLD_DOCK_MAP_ID, x: dock.x, y: dock.y });
+      }
+      if (isVuotAiMap(mapId) && sim.charId) {
+        activities.onLeaveVuotAi(sim.charId, this.world);
+      }
+      this.world.removeSim(sessionId);
+      if (resolvedCharId) teamOffline(resolvedCharId, sim, true);
+      const owner = resolvedCharId ? db.getCharacter(resolvedCharId)?.owner : undefined;
+      if (owner) chatOffline(owner);
+    } catch (err) {
+      console.error('[MapRoom cleanup]', err);
+    } finally {
+      if (this.world.sims.has(sessionId)) {
+        this.world.sims.delete(sessionId);
+        this.world.actors.delete(sessionId);
+      }
+      this.updatePlayerCount();
+      clearOnlineSession(resolvedCharId, this.roomId, sessionId);
+    }
+  }
+
+  kickSession(sessionId: string, charId: string, reason: string): void {
+    const client = this.clients?.find(c => c.sessionId === sessionId);
+    if (client) {
+      try { client.send(S2C.notice, { text: reason } satisfies NoticeMsg); } catch { /* ignore */ }
+    }
+    this.cleanupPlayer(sessionId, charId, client?.view);
+    if (client) {
+      try { client.leave(KICK_DUPLICATE_CODE, reason); } catch { /* ignore */ }
+    }
+  }
+
   onLeave(client: Client): void {
-    this.aoi.detachClient(client.sessionId, client.view);
-    this.lastMarkerNonEmpty.delete(client.sessionId);
-    const sim = this.world.sims.get(client.sessionId);
-    if (!sim) { this.updatePlayerCount(); return; } // already transferred
-    if (isTkBattleMap(this.state.mapId)) tongKim.onLeaveBattleMap(sim);
-    marketOffline(sim);
-    if (sim.charId) {
-      stallOffline(sim.charId, sim, false);
-      activities.unregisterClient(sim.charId);
-    }
-    this.saveCharacter(sim);
-    if (isPldBoatMap(this.state.mapId) && sim.charId) {
-      activities.onLeavePldBoat(sim.charId);
-      const dock = MAPS[PLD_DOCK_MAP_ID]?.raw.entry;
-      if (dock) db.updateCharacter(sim.charId, { mapId: PLD_DOCK_MAP_ID, x: dock.x, y: dock.y });
-    }
-    if (isVuotAiMap(this.state.mapId) && sim.charId) {
-      activities.onLeaveVuotAi(sim.charId, this.world);
-    }
-    this.world.removeSim(client.sessionId);
-    this.updatePlayerCount();
-    teamOffline(sim.charId!, sim, true);
-    const owner = db.getCharacter(sim.charId!)?.owner;
-    if (owner) chatOffline(owner);
-    if (online.get(sim.charId!) === this.roomId) online.delete(sim.charId!);
+    const authCharId = (client.auth as AuthData | undefined)?.charId;
+    this.cleanupPlayer(client.sessionId, authCharId, client.view);
   }
 
   onDispose(): void {
-    for (const sim of this.world.sims.values()) {
-      if (sim.charId) {
-        marketOffline(sim);
-        stallOffline(sim.charId, sim, false);
-        this.saveCharacter(sim);
-        if (isPldBoatMap(this.state.mapId)) {
-          activities.onLeavePldBoat(sim.charId);
-          const dock = MAPS[PLD_DOCK_MAP_ID]?.raw.entry;
-          if (dock) db.updateCharacter(sim.charId, { mapId: PLD_DOCK_MAP_ID, x: dock.x, y: dock.y });
-        }
+    for (const sim of [...this.world.sims.values()]) {
+      if (sim.kind === 'player' || sim.charId) {
+        this.cleanupPlayer(sim.id, sim.charId);
       }
+    }
+    for (const [charId, sess] of [...online.entries()]) {
+      if (sess.roomId === this.roomId) online.delete(charId);
     }
     this.closeChat?.();
     if (LIVE_WORLDS.get(this.state.mapId) === this.world) LIVE_WORLDS.delete(this.state.mapId);
@@ -1067,7 +1159,7 @@ export class MapRoom extends Room<{ state: MapState }> {
     teamOffline(sim.charId!, sim);
     const owner = db.getCharacter(sim.charId!)?.owner;
     if (owner) chatOffline(owner);
-    online.delete(sim.charId!);
+    clearOnlineSession(sim.charId, this.roomId, sim.sessionId);
     client?.send(S2C.transfer, { mapId } satisfies TransferMsg);
   }
 

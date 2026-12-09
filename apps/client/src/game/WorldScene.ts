@@ -149,7 +149,11 @@ export class WorldScene extends Phaser.Scene {
     // Unexpected disconnects only: our own leave() (map transfer) closes with CONSENTED.
     const onLeave = (code: number) => {
       if (code === CloseCode.CONSENTED || code === 1000) return;
-      this.data_.onDisconnect('Mất kết nối tới máy chủ.');
+      this.data_.onDisconnect(
+        code === 4001
+          ? 'Tài khoản hoặc nhân vật đã được đăng nhập ở nơi khác.'
+          : 'Mất kết nối tới máy chủ.',
+      );
     };
     this.room.onLeave(onLeave);
     this.cleanups.push(() => this.room.onLeave.remove(onLeave));

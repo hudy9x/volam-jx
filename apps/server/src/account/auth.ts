@@ -80,7 +80,11 @@ const summary = (c: CharacterRecord): CharacterSummary => ({
 
 const USERNAME_RE = /^[a-zA-Z0-9_]{3,20}$/;
 
-export function registerAuthRoutes(app: Application): void {
+export interface AuthRouteHooks {
+  onLogin?: (username: string) => void;
+}
+
+export function registerAuthRoutes(app: Application, hooks?: AuthRouteHooks): void {
   // The Vite dev server runs on another port: allow cross-origin calls to the REST API.
   app.use('/api', (req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', req.headers.origin ?? '*');
@@ -111,6 +115,7 @@ export function registerAuthRoutes(app: Application): void {
         !timingSafeEqual(Buffer.from(hashPassword(password, user.salt)), Buffer.from(user.hash))) {
       res.status(401).json({ error: 'Sai tài khoản hoặc mật khẩu' }); return;
     }
+    hooks?.onLogin?.(user.username);
     res.json({ token: issueToken(user.username), username: user.username } satisfies AuthResponse);
   });
 

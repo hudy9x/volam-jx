@@ -1,3 +1,25 @@
+## 2026-12-09 · Bots UI: click thẻ kịch bản xem danh sách & loại bỏ bot khỏi kịch bản
+
+- **Thay đổi:**
+  - `tools/bots/RunManager.ts` & `tools/bots/server.ts`: thêm `RunManager.unassign(scenario, usernames)` và route `POST /api/runner/unassign` để gỡ bot khỏi `.assignments.json` theo đúng kịch bản và tự động dừng bot nếu bot đó đang chạy trong kịch bản tương ứng.
+  - `tools/bots/ui/BotPanel.ts` & `tools/bots/ui/botPanel.css`: biến thẻ kịch bản ở section **Kịch bản** thành nút mở/đóng **dialog** `#bot-scenario-dialog` (dùng `dialogs` chung) hiển thị danh sách bot được gán (tên, giới tính, phái/hệ, cấp, bản đồ, trạng thái), hỗ trợ lọc tìm kiếm, chọn nhanh (**Chọn 10**, **Chọn 20**, ô nhập số lượng + **Chọn**, checkbox **Cân đối theo phái**), checkbox chọn tất cả / chọn nhiều bot và nút **Loại bỏ** từng bot hoặc **Loại bỏ đã chọn**; hỗ trợ nút **Đóng**, click nền ngoài và phím `Esc`.
+  - `tests/bot-scenario-assignment.test.ts` & `tools/bots/README.md`: bổ sung test `manager.unassign()` (bot đang chạy, bot đã dừng, sai kịch bản, tham số lỗi) và cập nhật hướng dẫn sử dụng.
+- **Kiểm chứng:** `node --import tsx --test tests/bot-scenario-assignment.test.ts` (**1/1 pass**), `npm run test:bots` (**25/28 pass**, 3 lỗi có sẵn ở `bot-roster`, `bot-social` và thiếu file `cap-40-69.json`), `npm run typecheck`, `npm run build`, `git diff --check`. Chưa commit/push.
+
+## 2026-12-09 · Tăng `maxMessagesPerSecond = 60` & tự động xóa/đá phiên cũ khi thoát hoặc đăng nhập
+
+- **Thay đổi:**
+  - `apps/server/src/net/MapRoom.ts`:
+    - Tăng `maxMessagesPerSecond` từ `30` lên `60`.
+    - Thay `online: Map<string, string>` bằng `Map<string, OnlineSession>` (lưu `roomId`, `room`, `sessionId`, `owner`) và `clearOnlineSession()` đối chiếu đúng `roomId` + `sessionId` để `onLeave` trễ của phiên cũ không xóa nhầm phiên mới.
+    - Tách `cleanupPlayer()` bọc `try/finally` cho `onLeave()` (kể cả khi lỗi hoặc `!sim`) và `onDispose()` (dọn sạch mọi `online` thuộc `roomId` của phòng bị hủy).
+    - Thêm `KICK_DUPLICATE_CODE = 4001`, `kickSession()`, `evictCharacterSession()` và `evictAccountSessions()`: `onAuth()` tự động đá phiên cũ của nhân vật thay vì trả lỗi `ServerError(409, 'Nhân vật đang ở trong game')`.
+  - `apps/server/src/account/auth.ts` & `apps/server/src/index.ts`: thêm `AuthRouteHooks.onLogin` trên `POST /api/login` để gọi `evictAccountSessions(username)` xóa sạch mọi phiên cũ của tài khoản ngay khi đăng nhập.
+  - `apps/client/src/game/WorldScene.ts`: hiển thị rõ thông báo `'Tài khoản hoặc nhân vật đã được đăng nhập ở nơi khác.'` khi nhận close code `4001`.
+  - `AGENTS.md`: cập nhật mục 3.8 ghi nhận `maxMessagesPerSecond = 60` (giữ nguyên nguyên tắc batch/giãn nhịp `< 30 msg/s` ở client/shared).
+  - `tests/session-cleanup.test.ts`: kiểm chứng `maxMessagesPerSecond = 60`, `onLeave` vẫn dọn `online` khi lỗi/`!sim`, `onDispose` dọn sạch `online`, `onAuth` đá phiên cũ (`4001`) không xóa nhầm phiên mới, và `POST /api/login` xóa toàn bộ phiên cũ của tài khoản.
+- **Kiểm chứng:** `node --import tsx --test tests/session-cleanup.test.ts tests/activities.test.ts` (**27/27 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi). Đã commit trên `main`, chưa push.
+
 ## 2026-12-09 · Lệnh bài tân thủ: thêm Sắp xếp bot & Mở tiệm rèn Hoàng Kim
 
 - **Thay đổi:**

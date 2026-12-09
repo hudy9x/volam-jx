@@ -11,8 +11,7 @@ import { registerDevRoutes } from './dev/devtools.js';
 import { registerBotRoutes } from './dev/botAdmin.js';
 import { MAPS_DIR, PORT, SPAWNS_DIR, devTools } from './env.js';
 import { registerRankingRoutes } from './account/rankingRoutes.js';
-import { LIVE_WORLDS } from './net/MapRoom.js';
-import { MapRoom } from './net/MapRoom.js';
+import { LIVE_WORLDS, MapRoom, evictAccountSessions } from './net/MapRoom.js';
 import { tongKim } from './world/tongkim.js';
 import { setExpGainHook } from './world/progress.js';
 import { activities } from './world/activities.js';
@@ -38,7 +37,7 @@ const server = new Server({
   transport: new WebSocketTransport(),
   greet: false,
   express: app => {
-    registerAuthRoutes(app);
+    registerAuthRoutes(app, { onLogin: username => { evictAccountSessions(username); } });
     registerRankingRoutes(app, function* () {
       for (const world of LIVE_WORLDS.values()) for (const sim of world.sims.values()) {
         if (!sim.charId) continue;
