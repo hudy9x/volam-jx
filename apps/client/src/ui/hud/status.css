@@ -1,5 +1,5 @@
 /* bùa lợi / bùa hại + Tiên Thảo Lộ */
-#hud-top-status { position: absolute; top: 112px; left: 8px; display: flex; flex-direction: column; gap: 4px; max-width: 300px; }
+#hud-top-status { position: absolute; top: 8px; left: 8px; display: flex; flex-direction: column; gap: 4px; max-width: 214px; }
 #hud-states { display: flex; flex-wrap: wrap; gap: 3px; }
 #hud-states:empty, #hud-elixir:empty { display: none; }
 #hud-elixir { display: flex; gap: 3px; }
@@ -12,6 +12,6 @@
 .st-icon span { position: absolute; right: 1px; bottom: 0; font-size: 10px; line-height: 1; color: #fff; text-shadow: var(--outline); }
 .st-icon span.sp-count { font-size: 11px; font-weight: 700; color: #7be3ff; }
 
-@container (max-width: 720px) {
-  #hud-top-status { top: 112px; }
+@container (max-width: 960px) {
+  #hud-top-status { top: 44px; max-width: 300px; }
 }

@@ -16,6 +16,7 @@ import { devEditState } from '../state/devEdit';
 import { progress } from '../state/progress';
 import { skillbar } from '../state/skillbar';
 import { SERVER_URL, currentToken, Api, syncMapRegistry } from './api';
+import { logDiag } from '../app/diagLog';
 
 // WebSocket side: one Colyseus room per map. Messages about the own character go into state/; the world scene
 // listens to the rest (fx, notices, transfer) itself.
@@ -26,6 +27,8 @@ export async function joinMap(mapId: number, charId: string): Promise<Room> {
   await syncMapRegistry();
   mapId = (await Api.enterMap(charId)).mapId;
   const room = await colyseus.joinOrCreate(MAP_ROOM, { mapId, charId, token: currentToken() });
+  room.onError((code, message) => logDiag('room:error', { mapId, charId, code, message }));
+  room.onLeave(code => logDiag('room:leave', { mapId, charId, code }));
   beginCharacterAuto(charId, value => room.send(C2S.autoConfig, value));
   room.onMessage(S2C.autoConfig, (msg: CharacterAuto) => receiveCharacterAuto(msg));
   // The server sends the bag right after joining, before the scene exists: listen immediately.

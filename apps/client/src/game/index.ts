@@ -4,6 +4,7 @@ import { DPR } from './display';
 import { computeViewport, publishViewport, RENDER_SCALE } from '../platform/viewport';
 import { settings } from '../state/settings';
 import { patchPhaserSetTextureFilter } from './textureQueue';
+import { logDiag } from '../app/diagLog';
 
 // The Phaser game: one canvas for the whole session, the world scene restarted for every map.
 
@@ -53,6 +54,14 @@ export function bootGame(onProgress: (p: number) => void, fixedViewport = true):
     if (!patchPhaserSetTextureFilter(game.renderer)) {
       game.events.once(Phaser.Core.Events.BOOT, () => patchPhaserSetTextureFilter(game?.renderer));
     }
+    const attachCanvasListeners = () => {
+      const canvas = game?.canvas;
+      if (!canvas) return;
+      canvas.addEventListener('webglcontextlost', () => logDiag('webgl:contextlost'));
+      canvas.addEventListener('webglcontextrestored', () => logDiag('webgl:contextrestored'));
+    };
+    if (game.canvas) attachCanvasListeners();
+    else game.events.once(Phaser.Core.Events.BOOT, attachCanvasListeners);
     const resize = () => {
       if (!game?.isBooted) return;
       const v = placeHost();

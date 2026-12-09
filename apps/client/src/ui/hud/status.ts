@@ -27,12 +27,28 @@ function fmtFullTime(sec: number): string {
   return [h, m, s].map(v => String(v).padStart(2, '0')).join(':');
 }
 
+interface StateNode {
+  el: HTMLElement;
+  img?: HTMLImageElement;
+  badge?: HTMLSpanElement;
+  src: string;
+}
+
+interface ElixirNode {
+  el: HTMLElement;
+  img: HTMLImageElement;
+  badge: HTMLSpanElement;
+  src: string;
+}
+
 /** Own bùa lợi / bùa hại under the portrait: icon + seconds left, and active Tiên Thảo Lộ countdown below them. */
 export class StatusIcons {
   private readonly el: HTMLElement;
   private readonly elixirEl: HTMLElement;
   private sig = '';
   private elixirSig = '';
+  private stateNodes = new Map<string, StateNode>();
+  private elixirNode: ElixirNode | null = null;
 
   constructor(parent: HTMLElement) {
     const wrap = mount(parent, '<div id="hud-top-status"><div id="hud-states"></div><div id="hud-elixir"></div></div>');
@@ -62,53 +78,106 @@ export class StatusIcons {
     const sig = `${ids.join(',')}|${left.join(',')}|${passives.map(p => `${p.id}:${p.lv}`).join(',')}|${sp}/${spMax}`;
     if (sig !== this.sig) {
       this.sig = sig;
-      const nodes: HTMLElement[] = [];
+      const items: Array<{
+        key: string;
+        className: string;
+        src: string;
+        alt: string;
+        badgeText: string;
+        badgeClass: string;
+        title: string;
+      }> = [];
 
       for (const { id, lv } of passives) {
         const s = getSkill(id)!;
-        const el = document.createElement('div');
         const hasSp = !!s.attrs?.special_point_base;
-        el.className = `st-icon passive${hasSp ? ' sp' : ''}`;
-        if (s.icon) {
-          const img = document.createElement('img');
-          img.src = assetUrl(`${s.icon}.webp`);
-          img.alt = s.name;
-          el.appendChild(img);
-        }
-        if (hasSp && spMax > 0) {
-          const t = document.createElement('span');
-          t.className = 'sp-count';
-          t.textContent = String(sp);
-          el.appendChild(t);
-        }
         const lines = [
           `${s.name} · Bị động (cấp ${lv})`,
           ...(hasSp && spMax > 0 ? [`${specialPointLabel(s.id)} hiện có: ${sp} / ${spMax} tầng`] : []),
           ...stateLines(s, lv),
         ];
-        el.title = lines.join('\n');
-        nodes.push(el);
+        items.push({
+          key: `p:${id}`,
+          className: `st-icon passive${hasSp ? ' sp' : ''}`,
+          src: s.icon ? assetUrl(`${s.icon}.webp`) : '',
+          alt: s.name,
+          badgeText: hasSp && spMax > 0 ? String(sp) : '',
+          badgeClass: 'sp-count',
+          title: lines.join('\n'),
+        });
       }
 
       for (let i = 0; i < ids.length; i++) {
         const id = ids[i];
         const s = getSkill(id);
         const tkItem = s ? undefined : TK_BUFF_BY_STATE.get(id);
-        const el = document.createElement('div');
         const cat = s ? skillCategory(s) : 'buff';
-        el.className = `st-icon${cat === 'buff' || cat === 'support' ? '' : ' debuff'}`;
         const iconPath = s?.icon ?? tkItem?.icon;
-        if (iconPath) { const img = document.createElement('img'); img.src = assetUrl(`${iconPath}.webp`); img.alt = ''; el.appendChild(img); }
-        if (left[i] >= 0) { const t = document.createElement('span'); t.textContent = `${left[i]}`; el.appendChild(t); }
-        el.title = s
-          ? [`${s.name} · ${cat === 'debuff' || cat === 'attack' ? 'Bùa hại' : SKILL_CATEGORY_NAMES[cat]}`, ...stateLines(s, 10)].join('\n')
-          : tkItem
-            ? `${tkItem.name}\n${tkItem.desc}`
-            : `#${id}`;
-        nodes.push(el);
+        items.push({
+          key: `s:${id}`,
+          className: `st-icon${cat === 'buff' || cat === 'support' ? '' : ' debuff'}`,
+          src: iconPath ? assetUrl(`${iconPath}.webp`) : '',
+          alt: '',
+          badgeText: left[i] >= 0 ? `${left[i]}` : '',
+          badgeClass: '',
+          title: s
+            ? [`${s.name} · ${cat === 'debuff' || cat === 'attack' ? 'Bùa hại' : SKILL_CATEGORY_NAMES[cat]}`, ...stateLines(s, 10)].join('\n')
+            : tkItem
+              ? `${tkItem.name}\n${tkItem.desc}`
+              : `#${id}`,
+        });
       }
 
-      this.el.replaceChildren(...nodes);
+      const activeKeys = new Set(items.map(it => it.key));
+      for (const [key, node] of this.stateNodes) {
+        if (!activeKeys.has(key)) {
+          node.el.remove();
+          this.stateNodes.delete(key);
+        }
+      }
+
+      for (let idx = 0; idx < items.length; idx++) {
+        const item = items[idx];
+        let node = this.stateNodes.get(item.key);
+        if (!node) {
+          node = { el: document.createElement('div'), src: '' };
+          this.stateNodes.set(item.key, node);
+        }
+        if (node.el.className !== item.className) node.el.className = item.className;
+        if (node.el.title !== item.title) node.el.title = item.title;
+
+        if (item.src) {
+          if (!node.img) {
+            node.img = document.createElement('img');
+            node.el.prepend(node.img);
+          }
+          if (node.src !== item.src) {
+            node.src = item.src;
+            node.img.src = item.src;
+          }
+          if (node.img.alt !== item.alt) node.img.alt = item.alt;
+        } else if (node.img) {
+          node.img.remove();
+          node.img = undefined;
+          node.src = '';
+        }
+
+        if (item.badgeText) {
+          if (!node.badge) {
+            node.badge = document.createElement('span');
+            node.el.appendChild(node.badge);
+          }
+          if (node.badge.className !== item.badgeClass) node.badge.className = item.badgeClass;
+          if (node.badge.textContent !== item.badgeText) node.badge.textContent = item.badgeText;
+        } else if (node.badge) {
+          node.badge.remove();
+          node.badge = undefined;
+        }
+
+        if (this.el.children[idx] !== node.el) {
+          this.el.insertBefore(node.el, this.el.children[idx] ?? null);
+        }
+      }
     }
 
     const exp = progress.get()?.expBuff;
@@ -117,21 +186,35 @@ export class StatusIcons {
     if (nextElixirSig !== this.elixirSig) {
       this.elixirSig = nextElixirSig;
       if (remSec <= 0) {
-        this.elixirEl.replaceChildren();
+        if (this.elixirNode) {
+          this.elixirNode.el.remove();
+          this.elixirNode = null;
+        }
         return;
       }
       const iconName = exp!.tier === 'special' ? 'items/xiancaolu-sp.webp' : 'items/xiancaolu.webp';
       const label = exp!.tier === 'special' ? 'Tiên Thảo Lộ đặc biệt' : 'Tiên Thảo Lộ';
-      const box = document.createElement('div');
-      box.className = 'st-icon elixir';
-      const img = document.createElement('img');
-      img.src = assetUrl(iconName);
-      img.alt = label;
-      const t = document.createElement('span');
-      t.textContent = fmtBadge(remSec);
-      box.append(img, t);
-      box.title = `${label} (×${exp!.mul} kinh nghiệm)\nCòn lại: ${fmtFullTime(remSec)}`;
-      this.elixirEl.replaceChildren(box);
+      const src = assetUrl(iconName);
+      if (!this.elixirNode) {
+        const box = document.createElement('div');
+        box.className = 'st-icon elixir';
+        const img = document.createElement('img');
+        img.src = src;
+        img.alt = label;
+        const badge = document.createElement('span');
+        box.append(img, badge);
+        this.elixirEl.appendChild(box);
+        this.elixirNode = { el: box, img, badge, src };
+      }
+      if (this.elixirNode.src !== src) {
+        this.elixirNode.src = src;
+        this.elixirNode.img.src = src;
+      }
+      if (this.elixirNode.img.alt !== label) this.elixirNode.img.alt = label;
+      const badgeText = fmtBadge(remSec);
+      if (this.elixirNode.badge.textContent !== badgeText) this.elixirNode.badge.textContent = badgeText;
+      const title = `${label} (×${exp!.mul} kinh nghiệm)\nCòn lại: ${fmtFullTime(remSec)}`;
+      if (this.elixirNode.el.title !== title) this.elixirNode.el.title = title;
     }
   }
 }

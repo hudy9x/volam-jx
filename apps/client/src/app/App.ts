@@ -13,6 +13,7 @@ import { LoginScreen } from '../ui/screens/login';
 import { CreateScreen } from '../ui/screens/create';
 import { assetCache } from '../platform/assetCache';
 import { storage } from '../platform/storage';
+import { dumpPreviousDiagLog, installDiagListeners, logDiag, readDiagLog } from './diagLog';
 
 /** Id of the character played last on this device (start-up enters it directly). */
 const LAST_KEY = 'vltk.lastCharacter';
@@ -26,6 +27,15 @@ const lastCharacter = {
  * travelling between maps, leaving the world. Wires net/, game/ and ui/ together; none of them knows the others.
  */
 export async function startApp(root: HTMLElement): Promise<void> {
+  dumpPreviousDiagLog();
+  installDiagListeners();
+  const navEntry = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+  logDiag('app:boot', {
+    href: location.href,
+    navType: navEntry?.type ?? 'unknown',
+    hasToken: Boolean(session.token),
+    lastChar: lastCharacter.get(),
+  });
   const manifest = await loadManifest();
   initAssets(manifest);
   assetCache.start(manifest);
@@ -96,10 +106,12 @@ export async function startApp(root: HTMLElement): Promise<void> {
 
   async function joinAndStart(mapId: number): Promise<void> {
     loading.set(`Đang vào ${MAPS[mapId]?.name ?? 'bản đồ'}…`);
+    logDiag('room:join', { mapId, charId: current?.id });
     try {
       room = await joinMap(mapId, current!.id);
       await firstState(room);
     } catch (err) {
+      logDiag('room:joinError', { mapId, error: (err as Error).message });
       backToCharacters(`Không vào được bản đồ: ${(err as Error).message}`);
       return;
     }
@@ -112,6 +124,10 @@ export async function startApp(root: HTMLElement): Promise<void> {
   async function transfer(mapId: number): Promise<void> {
     if (transferring) return;
     transferring = true;
+    logDiag('room:transfer', {
+      fromMapId: Number((room?.state as { mapId?: number } | undefined)?.mapId) || 0,
+      toMapId: mapId,
+    });
     try {
       const old = room;
       room = null;
@@ -133,6 +149,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
   }
 
   function backToCharacters(message: string): void {
+    logDiag('app:backToCharacters', { message });
     leaveWorld();
     void openCharacters(message || undefined);
   }
@@ -152,7 +169,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
 
   if (import.meta.env.DEV) {
     // Dev-only handle for debugging / automated browser tests.
-    Object.assign(window, { __vltk: { room: () => room, game: getGame } });
+    Object.assign(window, { __vltk: { room: () => room, game: getGame, diag: readDiagLog } });
     const params = new URLSearchParams(location.search);
     // `?bots`: bot dev page (no game, no login; docs/bots.md).
     if (params.has('bots')) {

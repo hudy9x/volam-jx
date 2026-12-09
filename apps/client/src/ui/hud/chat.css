@@ -1,9 +1,9 @@
 /* Khung chat (ui/hud/chat.ts): bottom left above the quick bar, in the look of the original windows — the original tab
    art (tab.webp, like .tab in kit/theme.css), the dark jade body and teal lines, Tahoma with the black outline. */
 /* One block: a header strip (tabs · online · fold) on the body; folded = the strip alone, as wide as its content.
-   Sits right on the quick bar (92 px, scaled by --qb like it). */
+   Sits right above the quickbar key slots (54 px from bottom, scaled by --qb like it). */
 #hud-chat {
-  position: absolute; left: 8px; bottom: calc(92px * var(--qb, 1) + 4px); width: min(400px, calc(var(--hud-w, 100vw) - 16px));
+  position: absolute; left: 8px; bottom: calc(54px * var(--qb, 1) + 2px); width: min(400px, calc(var(--hud-w, 100vw) - 16px));
   display: flex; flex-direction: column; pointer-events: auto;
   font: 12px Tahoma, sans-serif; color: var(--text);
 }

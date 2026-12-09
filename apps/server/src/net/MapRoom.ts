@@ -983,6 +983,7 @@ export class MapRoom extends Room<{ state: MapState }> {
   }
 
   kickSession(sessionId: string, charId: string, reason: string): void {
+    console.warn(`[MapRoom:kick] map=${this.state.mapId} session=${sessionId} charId=${charId} reason=${reason}`);
     const client = this.clients?.find(c => c.sessionId === sessionId);
     if (client) {
       try { client.send(S2C.notice, { text: reason } satisfies NoticeMsg); } catch { /* ignore */ }
@@ -993,8 +994,18 @@ export class MapRoom extends Room<{ state: MapState }> {
     }
   }
 
-  onLeave(client: Client): void {
+  onLeave(client: Client, code?: number): void {
     const authCharId = (client.auth as AuthData | undefined)?.charId;
+    if (code !== undefined && code !== 4000 && code !== 1000) {
+      const sim = this.world.sims.get(client.sessionId);
+      const charId = sim?.charId ?? authCharId;
+      const char = charId ? db.getCharacter(charId) : undefined;
+      const name = sim?.a.name ?? char?.name ?? charId ?? client.sessionId;
+      const numMsg = (client as { _numMessagesLastSecond?: number })._numMessagesLastSecond;
+      console.warn(
+        `[MapRoom:leave] map=${this.state.mapId} session=${client.sessionId} char=${name}${char?.bot ? ' (bot)' : ''} code=${code} msgsLastSec=${numMsg ?? '?'}/${this.maxMessagesPerSecond}`,
+      );
+    }
     this.cleanupPlayer(client.sessionId, authCharId, client.view);
   }
 

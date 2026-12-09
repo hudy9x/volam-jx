@@ -152,7 +152,7 @@ export class WorldScene extends Phaser.Scene {
       this.data_.onDisconnect(
         code === 4001
           ? 'Tài khoản hoặc nhân vật đã được đăng nhập ở nơi khác.'
-          : 'Mất kết nối tới máy chủ.',
+          : `Mất kết nối tới máy chủ (mã ${code}).`,
       );
     };
     this.room.onLeave(onLeave);

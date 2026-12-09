@@ -1,3 +1,11 @@
+## 2026-12-09 · Tối ưu DOM icon trạng thái, chỉnh vị trí HUD chat/status & thêm log chẩn đoán kết nối
+
+- **Thay đổi:**
+  - `apps/client/src/app/{diagLog.ts,App.ts}`, `apps/client/src/game/{index.ts,WorldScene.ts}`, `apps/client/src/net/room.ts` & `apps/server/src/net/MapRoom.ts`: bổ sung `diagLog` ghi nhật ký sự kiện boot/reload/disconnect/WebGL context trên client và log chi tiết `kickSession` / `onLeave` (kèm close code và `msgsLastSec`) trên `MapRoom`, hiển thị mã ngắt kết nối ở client.
+  - `apps/client/src/ui/hud/chat.css`: hạ vị trí khung chat `#hud-chat` sát lên trên dãy ô phím tắt quickbar (`bottom: calc(54px * var(--qb, 1) + 2px)`).
+  - `apps/client/src/ui/hud/{status.css,status.ts}`: tinh chỉnh vị trí `#hud-top-status` (`top: 8px; left: 8px; max-width: 214px`, breakpoint `@container (max-width: 960px)`) và tái sử dụng các DOM node trong `StatusIcons` thay vì `replaceChildren()` mỗi lần cập nhật.
+- **Kiểm chứng:** `npm run typecheck` (0 lỗi), `git diff --check` (0 lỗi).
+
 ## 2026-12-09 · Cài đặt Tống Kim (dialog riêng): thời gian trận, thời gian Nguyên Soái xuất hiện & sát thương Boss 2 phe (lưu DB)
 
 - **Thay đổi:**
