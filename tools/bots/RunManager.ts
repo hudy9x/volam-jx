@@ -143,5 +143,21 @@ export class RunManager {
       if(run.child.connected)run.child.send({type:'stop',usernames:ids});
     }
   }
+  unassign(scenario:unknown, users:unknown): { removed: string[]; stopped: string[] } {
+    if (typeof scenario !== 'string' || !BOT_FILE_RE.test(scenario)) throw Error('Kịch bản không hợp lệ.');
+    if (!Array.isArray(users) || !users.length || users.length > BOT_ROSTER.length || users.some(id => typeof id !== 'string' || !BOT_IDENTITIES.has(id))) {
+      throw Error('Chọn nhân vật hợp lệ.');
+    }
+    const ids = [...new Set(users as string[])];
+    const removed = ids.filter(u => this.assignments[u] === scenario);
+    if (removed.length > 0) {
+      const previous = { ...this.assignments };
+      for (const u of removed) delete this.assignments[u];
+      try { this.saveAssignments(); } catch (error) { this.assignments = previous; throw error; }
+    }
+    const stopped = ids.filter(u => [...this.runs.values()].some(run => run.scenario === scenario && run.bots.has(u)));
+    if (stopped.length > 0) this.stop(stopped);
+    return { removed, stopped };
+  }
   close(): void {for(const run of this.runs.values()){run.child.kill('SIGTERM');setTimeout(()=>{if(run.child.exitCode===null)run.child.kill('SIGKILL');},5000).unref();}}
 }

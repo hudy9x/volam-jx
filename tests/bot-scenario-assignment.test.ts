@@ -32,5 +32,31 @@ test('real runner IPC: stop retains assignment, reload restores, resume groups, 
     await assert.rejects(manager.start('one',[users[0]],url),/đang chạy/);
     await assert.rejects(manager.resume([BOT_ROSTER[2].id],url),/chưa có/);
     assert.deepEqual(store.list().scenarios,['one','two'],'assignments never appear as a scenario');
+
+    // Unassign: wrong scenario leaves assignment and running bot untouched
+    const wrongUnassign = manager.unassign('two', [users[1]]);
+    assert.deepEqual(wrongUnassign, { removed: [], stopped: [] });
+    assert.equal(manager.status().assignments[users[1]], 'one');
+
+    // Unassign running bot: removes assignment, persists to .assignments.json, and stops the bot without affecting others
+    const runningUnassign = manager.unassign('one', [users[1]]);
+    assert.deepEqual(runningUnassign, { removed: [users[1]], stopped: [users[1]] });
+    await until(() => !manager.status().bots.some(b => b.username === users[1]));
+    assert.equal(manager.status().assignments[users[1]], undefined);
+    assert.equal(new RunManager(dir, dir).status().assignments[users[1]], undefined);
+    assert.ok(manager.status().bots.some(b => b.username === users[0]));
+
+    // Unassign stopped bot: removes assignment and persists
+    manager.stop([users[0]]);
+    await until(() => manager.status().bots.length === 0);
+    const stoppedUnassign = manager.unassign('two', [users[0]]);
+    assert.deepEqual(stoppedUnassign, { removed: [users[0]], stopped: [] });
+    assert.equal(manager.status().assignments[users[0]], undefined);
+    assert.equal(new RunManager(dir, dir).status().assignments[users[0]], undefined);
+
+    // Invalid inputs throw
+    assert.throws(() => manager.unassign('bad/name', [users[0]]), /không hợp lệ/);
+    assert.throws(() => manager.unassign('one', []), /hợp lệ/);
+    assert.throws(() => manager.unassign('one', ['not_in_roster']), /hợp lệ/);
   } finally {manager.close();await new Promise<void>(r=>server.close(()=>r()));fs.rmSync(dir,{recursive:true,force:true});}
 });

@@ -184,6 +184,9 @@ class BotPanel {
   private tkLiveTactics: { all: BotTongKimTactic | null; tong: BotTongKimTactic | null; kim: BotTongKimTactic | null } = { all: null, tong: null, kim: null };
   private tkTacticBusy = false;
   private picked = new Set<string>();
+  private inspectedScenario = '';
+  private lastInspectedScenario = '';
+  private inspectedPicked = new Set<string>();
   private rosterTab: 'all' | 'online' | 'offline' | 'new' = 'online';
   private loadedSelection?: string[];
   private rosterLoaded = false;
@@ -238,6 +241,54 @@ class BotPanel {
     for (const id of ['sc-grind', 'sc-tongkim', 'sc-chat', 'sc-sell']) this.$(id).addEventListener('change', () => this.showActivities());
     this.on('sc-save', () => void this.saveScenario());
     this.on('sc-delete', () => void this.deleteFile('scenarios'));
+    this.on('sc-detail-close', () => this.closeScenarioDetail(true));
+    this.on('sc-detail-x', () => this.closeScenarioDetail(true));
+    this.$('bp-scenario-modal').addEventListener('click', e => {
+      if (e.target === this.$('bp-scenario-modal')) this.closeScenarioDetail(true);
+    });
+    window.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && this.isScenarioModalOpen()) {
+        e.preventDefault();
+        this.closeScenarioDetail(true);
+      }
+    });
+    this.$('sc-detail-filter').addEventListener('input', () => {
+      this.$('sc-detail-quick-status').textContent = '';
+      this.renderScenarioDetail();
+    });
+    this.root.querySelectorAll<HTMLButtonElement>('[data-detail-count]').forEach(button => {
+      button.addEventListener('click', () => {
+        const count = Number(button.dataset.detailCount);
+        this.set('sc-detail-count-input', count);
+        this.selectScenarioDetailCount(count);
+      });
+    });
+    this.$('sc-detail-quick').addEventListener('submit', e => {
+      e.preventDefault();
+      this.selectScenarioDetailCount(this.$<HTMLInputElement>('sc-detail-count-input').valueAsNumber);
+    });
+    this.$('sc-detail-all').addEventListener('change', () => {
+      const checked = this.on_('sc-detail-all');
+      for (const b of this.scenarioBotsFiltered()) checked ? this.inspectedPicked.add(b.username) : this.inspectedPicked.delete(b.username);
+      this.renderScenarioDetail();
+    });
+    this.$('sc-detail-body').addEventListener('change', e => {
+      const box = e.target as HTMLInputElement;
+      if (!box.dataset.detailUser) return;
+      box.checked ? this.inspectedPicked.add(box.dataset.detailUser) : this.inspectedPicked.delete(box.dataset.detailUser);
+      this.updateScenarioDetailSelection();
+    });
+    this.$('sc-detail-body').addEventListener('click', e => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-unassign-user]');
+      if (!btn || !this.inspectedScenario) return;
+      const username = btn.dataset.unassignUser;
+      if (username) void this.unassignFromScenario(this.inspectedScenario, [username]);
+    });
+    this.on('sc-detail-remove', () => {
+      if (this.inspectedScenario && this.inspectedPicked.size) {
+        void this.unassignFromScenario(this.inspectedScenario, [...this.inspectedPicked]);
+      }
+    });
     this.on('bl-run', () => void this.runSelected());
     this.on('bl-resume', () => void this.resumeSelected());
     this.on('bl-stop', () => void this.stopSelected());
@@ -478,6 +529,51 @@ class BotPanel {
         ${tkTacticGuide('tk-live-tactic-guide')}
       </div>`;
     list.before(overview);
+    const scenarioModal = document.createElement('div');
+    scenarioModal.innerHTML = `<div class="bp-modal-backdrop" id="bp-scenario-modal" hidden>
+      <section class="bp-modal-card" id="bot-scenario-dialog" role="dialog" aria-modal="true" aria-labelledby="sc-detail-title">
+        <header class="bp-modal-head">
+          <h2 id="sc-detail-title">Danh sách bot trong kịch bản</h2>
+          <button type="button" id="sc-detail-x" class="bp-modal-x" aria-label="Đóng" title="Đóng (Esc)">✕</button>
+        </header>
+        <div class="bp-modal-body">
+          <div class="bp-row bp-scenario-detail-actions">
+            <input id="sc-detail-filter" placeholder="Tìm bot trong kịch bản (tên, phái, bản đồ)…" aria-label="Tìm bot trong kịch bản">
+            <button type="button" id="sc-detail-remove" class="bp-danger" disabled>Loại bỏ đã chọn</button>
+          </div>
+          <form id="sc-detail-quick" class="bp-row bp-quick-select" aria-label="Chọn nhanh bot trong kịch bản">
+            <span>Chọn nhanh</span>
+            <button type="button" data-detail-count="10">Chọn 10</button>
+            <button type="button" data-detail-count="20">Chọn 20</button>
+            <label class="bp-f"><span>Số lượng nhân vật</span><input id="sc-detail-count-input" type="number" min="1" step="1" value="10" required aria-describedby="sc-detail-quick-status"></label>
+            <button type="submit" id="sc-detail-select-count">Chọn</button>
+            <label class="bp-c bp-quick-balance"><input id="sc-detail-balance" type="checkbox" checked> Cân đối theo phái</label>
+          </form>
+          <p id="sc-detail-quick-status" class="bp-note" role="status"></p>
+          <div class="bp-table">
+            <table>
+              <thead>
+                <tr>
+                  <th><label class="bp-select-cell" title="Chọn hoặc bỏ chọn kết quả lọc trong kịch bản"><input id="sc-detail-all" type="checkbox" aria-label="Chọn tất cả bot đang hiển thị trong kịch bản"></label></th>
+                  <th>Nhân vật</th>
+                  <th>Phái / Hệ</th>
+                  <th>Cấp</th>
+                  <th>Bản đồ</th>
+                  <th>Trạng thái</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="sc-detail-body"></tbody>
+            </table>
+          </div>
+        </div>
+        <footer class="bp-modal-foot">
+          <p id="sc-detail-summary" class="bp-note" role="status"></p>
+          <button type="button" id="sc-detail-close">Đóng</button>
+        </footer>
+      </section>
+    </div>`;
+    this.root.append(scenarioModal);
     for (const input of this.root.querySelectorAll<HTMLInputElement>('input:not([type=checkbox])')) if (!input.closest('label')) input.setAttribute('aria-label', input.placeholder || input.id);
     for (const select of this.root.querySelectorAll('select')) if (!select.closest('label') && !select.hasAttribute('aria-label')) select.setAttribute('aria-label', select.id);
   }
@@ -511,6 +607,9 @@ class BotPanel {
         if (option.value === name) option.remove();
       }
       this.set(id, ''); this.remember(kind, '');
+      if (kind === 'scenarios' && name === this.inspectedScenario) {
+        this.closeScenarioDetail(false);
+      }
       if (kind === 'templates') await this.chooseTemplate(); else await this.chooseScenario();
       await this.refreshFiles();
       this.status(`Đã xóa mẫu ${label} “${title}”. Dữ liệu trên form được giữ ở Tự cài đặt.`);
@@ -616,6 +715,7 @@ class BotPanel {
       if (this.loadedSelection) { const [prefix, count] = this.loadedSelection; const matches = existing.filter(b => b.username.startsWith(`${prefix}_`)); this.picked = new Set((Number(count) ? matches.slice(0, Number(count)) : matches).map(b => b.username)); this.loadedSelection = undefined; }
       this.renderSummary();
       this.renderList();
+      this.renderScenarioDetail();
     } catch (e) {
       if (!quiet || !this.bots.length) {
         this.status(`Không gọi được API bot ở ${SERVER_URL}: ${(e as Error).message}. Server phải đang chạy, DEV_TOOLS bật, cùng máy.`, true);
@@ -709,19 +809,170 @@ class BotPanel {
       const count=Object.values(this.assignments).filter(s=>s===name).length;
       const running=[...this.running.values()].filter(bot=>this.assignments[bot.username]===name);
       const active=running.length>0;
+      const selected=this.inspectedScenario===name;
       const phase=!active?'Đã dừng':running.every(bot=>bot.phase==='stopping')?'Đang dừng':running.some(bot=>bot.phase==='online')?'Đang chạy':'Đang chuẩn bị';
-      return `<article class="bp-scenario-item"><div><strong>${esc(title)}</strong><div class="bp-note">${count} bot · ${phase}</div></div><button data-toggle-scenario="${esc(name)}" class="${active?'active':''}" aria-pressed="${active}" aria-label="${active?'Dừng':'Chạy'} ${esc(title)}" title="${active?'Dừng':'Chạy'} ${esc(title)}" ${!count||this.runBusy?'disabled':''}>${active?'❚❚':'▶'}</button></article>`;
+      return `<article class="bp-scenario-item${selected?' is-selected':''}"><button type="button" class="bp-scenario-open" data-open-scenario="${esc(name)}" aria-expanded="${selected}" aria-controls="bot-scenario-dialog"><strong>${esc(title)}</strong><span class="bp-note">${count} bot · ${phase}</span></button><button type="button" class="bp-scenario-toggle ${active?'active':''}" data-toggle-scenario="${esc(name)}" aria-pressed="${active}" aria-label="${active?'Dừng':'Chạy'} ${esc(title)}" title="${active?'Dừng':'Chạy'} ${esc(title)}" ${!count||this.runBusy?'disabled':''}>${active?'❚❚':'▶'}</button></article>`;
     }).join('')||'<p class="bp-note">Chưa có kịch bản. Lưu kịch bản bên dưới để bắt đầu.</p>';
+    host.querySelectorAll<HTMLButtonElement>('[data-open-scenario]').forEach(button=>button.onclick=()=>{
+      const name=button.dataset.openScenario??'';
+      if(this.inspectedScenario===name&&this.isScenarioModalOpen()){this.closeScenarioDetail(true);return;}
+      this.openScenarioDetail(name);
+    });
     host.querySelectorAll<HTMLButtonElement>('[data-toggle-scenario]').forEach(button=>button.onclick=async()=>{
       if(this.runBusy)return;this.runBusy=true;this.updateRunActions();this.renderScenarioCards();
       try {await this.runnerCall('toggle',{scenario:button.dataset.toggleScenario,server:SERVER_URL});await this.refreshRuns();}
       catch(error){this.status((error as Error).message,true);}finally{this.runBusy=false;this.updateRunActions();this.renderScenarioCards();}
     });
+    this.renderScenarioDetail();
+  }
+  private isScenarioModalOpen(): boolean {
+    return !this.$('bp-scenario-modal').hidden;
+  }
+  private openScenarioDetail(name: string): void {
+    this.inspectedScenario = name;
+    this.lastInspectedScenario = name;
+    this.inspectedPicked.clear();
+    this.set('sc-detail-filter', '');
+    this.$('sc-detail-quick-status').textContent = '';
+    this.$('bp-scenario-modal').hidden = false;
+    this.renderScenarioCards();
+    this.$('sc-detail-filter').focus();
+  }
+  private closeScenarioDetail(restoreFocus = false): void {
+    this.$('bp-scenario-modal').hidden = true;
+    const prev = this.lastInspectedScenario;
+    this.inspectedScenario = '';
+    this.inspectedPicked.clear();
+    this.renderScenarioCards();
+    if (restoreFocus && prev) {
+      this.$('bl-scenario-cards')?.querySelector<HTMLButtonElement>(`[data-open-scenario="${CSS.escape(prev)}"]`)?.focus();
+    }
+  }
+  private scenarioBots(): BotInfo[] {
+    if (!this.inspectedScenario) return [];
+    const byId = new Map(this.bots.map(b => [b.username, b]));
+    return Object.entries(this.assignments)
+      .filter(([, s]) => s === this.inspectedScenario)
+      .map(([username]) => {
+        const found = byId.get(username);
+        if (found) return found;
+        const id = BOT_IDENTITIES.get(username);
+        return { username, name: id?.name ?? username, gender: id?.gender ?? 'male', faction: id?.faction ?? 'shaolin', charId: '', level: 0, mapId: 0, online: false, pending: false, template: '' };
+      });
+  }
+  private scenarioBotsFiltered(): BotInfo[] {
+    const q = this.normalizeSearch(this.val('sc-detail-filter'));
+    const list = this.scenarioBots();
+    if (!q) return list;
+    return list.filter(b => [b.username, b.name, FACTIONS[b.faction]?.name ?? '', MAPS[b.mapId]?.name ?? '', String(b.mapId)].some(s => this.normalizeSearch(s).includes(q)));
+  }
+  private updateScenarioDetailSelection(): void {
+    const shown = this.scenarioBotsFiltered();
+    const selected = shown.filter(b => this.inspectedPicked.has(b.username)).length;
+    const all = this.$<HTMLInputElement>('sc-detail-all');
+    all.checked = shown.length > 0 && selected === shown.length;
+    all.indeterminate = selected > 0 && selected < shown.length;
+    all.disabled = shown.length === 0;
+    const removeBtn = this.$<HTMLButtonElement>('sc-detail-remove');
+    removeBtn.disabled = this.runBusy || !this.inspectedPicked.size;
+    removeBtn.textContent = this.inspectedPicked.size ? `Loại bỏ đã chọn (${this.inspectedPicked.size})` : 'Loại bỏ đã chọn';
+  }
+  private renderScenarioDetail(): void {
+    const modal = this.$('bp-scenario-modal');
+    if (!modal) return;
+    if (!this.inspectedScenario || !Object.hasOwn(this.scenarioTitles, this.inspectedScenario)) {
+      if (this.isScenarioModalOpen()) this.closeScenarioDetail(false);
+      else {
+        this.inspectedScenario = '';
+        this.inspectedPicked.clear();
+      }
+      return;
+    }
+    const allAssigned = this.scenarioBots();
+    const valid = new Set(allAssigned.map(b => b.username));
+    for (const u of [...this.inspectedPicked]) if (!valid.has(u)) this.inspectedPicked.delete(u);
+    const title = this.scenarioTitles[this.inspectedScenario] || this.inspectedScenario;
+    this.$('sc-detail-title').textContent = `Danh sách bot trong kịch bản “${title}” (${allAssigned.length} bot)`;
+    const shown = this.scenarioBotsFiltered();
+    this.root.querySelectorAll<HTMLButtonElement>('#sc-detail-quick button').forEach(button => {
+      button.disabled = shown.length === 0 || this.runBusy;
+    });
+    const rows = shown.map(b => `<tr class="${b.online ? 'on' : ''}">
+      <td><label class="bp-select-cell"><input type="checkbox" aria-label="Chọn ${esc(b.name)}" data-detail-user="${esc(b.username)}" ${this.inspectedPicked.has(b.username) ? 'checked' : ''}></label></td>
+      <td class="bp-name" title="${esc(b.username)}">${esc(b.name)} <span class="bp-gender ${b.gender === 'female' ? 'female' : 'male'}" role="img" aria-label="${b.gender === 'female' ? 'Nữ' : 'Nam'}" title="${b.gender === 'female' ? 'Nữ' : 'Nam'}">${b.gender === 'female' ? '♀' : '♂'}</span></td>
+      <td>${esc(FACTIONS[b.faction]?.name ?? '—')} / ${ELEMENT_NAMES[FACTIONS[b.faction]?.element] ?? '—'}</td>
+      <td>${b.level || '—'}</td>
+      <td>${esc(MAPS[b.mapId]?.name ?? (b.mapId ? String(b.mapId) : '—'))}</td>
+      <td>${this.botStatusLabel(b)}</td>
+      <td><button type="button" class="bp-danger bp-btn-sm" data-unassign-user="${esc(b.username)}" ${this.runBusy ? 'disabled' : ''}>Loại bỏ</button></td>
+    </tr>`);
+    const emptyMsg = allAssigned.length === 0 ? 'Chưa có bot nào được gán cho kịch bản này.' : 'Không có bot nào khớp bộ lọc.';
+    this.$('sc-detail-body').innerHTML = rows.join('') || `<tr><td colspan="7" class="bp-empty">${emptyMsg}</td></tr>`;
+    this.$('sc-detail-summary').textContent = allAssigned.length
+      ? `Hiển thị ${shown.length} / ${allAssigned.length} bot trong kịch bản${this.inspectedPicked.size ? ` · Đã chọn ${this.inspectedPicked.size}` : ''}.`
+      : 'Chọn nhân vật ở mục 1 rồi bấm Chạy kịch bản để gán bot vào kịch bản này.';
+    this.updateScenarioDetailSelection();
+  }
+  private selectScenarioDetailCount(count: number): void {
+    if (!Number.isSafeInteger(count) || count < 1) {
+      this.$('sc-detail-quick-status').textContent = 'Nhập số lượng nguyên dương hợp lệ.';
+      return;
+    }
+    const shown = this.scenarioBotsFiltered();
+    if (!shown.length) {
+      this.$('sc-detail-quick-status').textContent = 'Không có bot trong kết quả lọc hiện tại.';
+      return;
+    }
+    const balanced = this.on_('sc-detail-balance');
+    const chosen = balanced ? selectBotsBalanced(shown, count) : shown.slice(0, count);
+    for (const b of shown) this.inspectedPicked.delete(b.username);
+    for (const b of chosen) this.inspectedPicked.add(b.username);
+    this.renderScenarioDetail();
+    this.$('sc-detail-quick-status').textContent = this.formatQuickSelectStatus(shown.length, count, chosen, balanced);
+  }
+  private async unassignFromScenario(scenario: string, usernames: string[]): Promise<void> {
+    if (!scenario || !usernames.length || this.runBusy) return;
+    const stoppingCount = usernames.filter(u => this.running.has(u)).length;
+    this.runBusy = true;
+    this.updateRunActions();
+    this.renderScenarioDetail();
+    try {
+      const state = await this.runnerCall('unassign', { scenario, usernames });
+      this.running = new Map(state.bots.map(bot => [bot.username, bot]));
+      this.assignments = state.assignments;
+      for (const u of usernames) this.inspectedPicked.delete(u);
+      this.$('sc-detail-quick-status').textContent = '';
+      this.renderScenarioCards();
+      this.renderList();
+      const title = this.scenarioTitles[scenario] || scenario;
+      this.status(`Đã loại bỏ ${usernames.length} bot khỏi kịch bản “${title}”${stoppingCount ? ` (đã gửi lệnh dừng ${stoppingCount} bot đang chạy)` : ''}.`);
+    } catch (error) {
+      this.status((error as Error).message, true);
+    } finally {
+      this.runBusy = false;
+      this.updateRunActions();
+      this.renderScenarioCards();
+    }
   }
   private async stopSelected(): Promise<void> {
     if(!this.picked.size||this.runBusy)return;this.runBusy=true;this.updateRunActions();
     try{await this.runnerCall('stop',{usernames:[...this.picked]});this.status('Đang dừng các bot đã chọn; những bot khác tiếp tục chạy.');await this.refreshRuns();}
     catch(error){this.status((error as Error).message,true);}finally{this.runBusy=false;this.updateRunActions();}
+  }
+
+  private formatQuickSelectStatus(shownCount: number, count: number, chosen: BotInfo[], balanced: boolean): string {
+    const byFaction = new Map<string, number>();
+    for (const b of chosen) byFaction.set(b.faction, (byFaction.get(b.faction) ?? 0) + 1);
+    const counts = [...byFaction.values()];
+    const minPer = Math.min(...counts), maxPer = Math.max(...counts);
+    const rangeText = minPer === maxPer ? `${minPer} bot/phái` : `${minPer}–${maxPer} bot/phái`;
+    if (chosen.length < count) {
+      return `Chỉ có ${shownCount} nhân vật khớp bộ lọc; đã chọn ${chosen.length} nhân vật (${byFaction.size} phái).`;
+    }
+    if (balanced) {
+      return `Đã chọn ${chosen.length} nhân vật cân đối trên ${byFaction.size} phái (${rangeText}).`;
+    }
+    return `Đã chọn ${chosen.length} nhân vật đầu tiên trong kết quả lọc.`;
   }
 
   private selectCount(count: number): void {
@@ -735,18 +986,7 @@ class BotPanel {
     for (const b of shown) this.picked.delete(b.username);
     for (const b of chosen) this.picked.add(b.username);
     this.savedScenario = ''; this.showCommand(); this.renderList();
-    const byFaction = new Map<string, number>();
-    for (const b of chosen) byFaction.set(b.faction, (byFaction.get(b.faction) ?? 0) + 1);
-    const counts = [...byFaction.values()];
-    const minPer = Math.min(...counts), maxPer = Math.max(...counts);
-    const rangeText = minPer === maxPer ? `${minPer} bot/phái` : `${minPer}–${maxPer} bot/phái`;
-    if (chosen.length < count) {
-      this.$('bl-quick-status').textContent = `Chỉ có ${shown.length} nhân vật khớp bộ lọc; đã chọn ${chosen.length} nhân vật (${byFaction.size} phái).`;
-    } else if (balanced) {
-      this.$('bl-quick-status').textContent = `Đã chọn ${chosen.length} nhân vật cân đối trên ${byFaction.size} phái (${rangeText}).`;
-    } else {
-      this.$('bl-quick-status').textContent = `Đã chọn ${chosen.length} nhân vật đầu tiên trong kết quả lọc.`;
-    }
+    this.$('bl-quick-status').textContent = this.formatQuickSelectStatus(shown.length, count, chosen, balanced);
   }
 
   private botTab(b: BotInfo): 'online' | 'offline' | 'new' {
@@ -767,10 +1007,23 @@ class BotPanel {
     if (select.innerHTML !== html) { select.innerHTML = html; select.value = selected; }
   }
 
+  private normalizeSearch(value: string): string {
+    return value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+  }
+
+  private botStatusLabel(b: BotInfo): string {
+    if (b.online) return '🟢 Online';
+    if (this.running.has(b.username)) {
+      return { preparing: 'Đang chuẩn bị', queued: 'Chờ vào game', reconnecting: 'Đang vào lại', stopping: 'Đang dừng' }[this.running.get(b.username)!.phase] ?? 'Đang vào game';
+    }
+    if (!b.charId) return 'Chưa thiết lập';
+    return b.pending ? '🔴 Offline · Chờ áp mẫu' : '🔴 Offline';
+  }
+
   private filtered(): BotInfo[] {
-    const q = this.val('bl-filter').toLowerCase();
+    const q = this.normalizeSearch(this.val('bl-filter'));
     return this.bots.filter(b => (!this.val('bl-faction') || b.faction === this.val('bl-faction')) && (!this.val('bl-gender') || b.gender === this.val('bl-gender')) && (!this.val('bl-setup') || this.setupKey(b) === this.val('bl-setup')) && (this.rosterTab === 'all' || this.botTab(b) === this.rosterTab)).filter(b => [b.username, b.name, FACTIONS[b.faction]?.name ?? '', MAPS[b.mapId]?.name ?? '', String(b.mapId), b.template]
-      .some(s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').includes(q.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd'))));
+      .some(s => this.normalizeSearch(s).includes(q)));
   }
 
   private renderSummary(): void {
@@ -791,7 +1044,7 @@ class BotPanel {
     const rows = this.filtered().slice(0, 1000).map(b => `<tr class="${b.online ? 'on' : ''}">
       <td><label class="bp-select-cell"><input type="checkbox" aria-label="Chọn ${esc(b.name)}" data-user="${esc(b.username)}" ${this.picked.has(b.username) ? 'checked' : ''}></label></td>
       <td class="bp-name" title="${esc(b.username)}">${esc(b.name)} <span class="bp-gender ${b.gender === 'female' ? 'female' : 'male'}" role="img" aria-label="${b.gender === 'female' ? 'Nữ' : 'Nam'}" title="${b.gender === 'female' ? 'Nữ' : 'Nam'}">${b.gender === 'female' ? '♀' : '♂'}</span></td><td>${esc(FACTIONS[b.faction]?.name ?? '—')} / ${ELEMENT_NAMES[FACTIONS[b.faction]?.element] ?? '—'}</td><td>${b.level || '—'}</td>
-      <td>${esc(MAPS[b.mapId]?.name ?? (b.mapId ? String(b.mapId) : '—'))}</td><td>${b.gear === 'green' ? 'Đồ xanh' : b.gear === 'gold' ? 'Hoàng kim' : '—'}</td><td>${esc(b.horse === 'random' ? 'Theo cấp' : HORSES[b.horse ?? '']?.name ?? '—')}</td><td>${b.online ? '🟢 Online' : this.running.has(b.username) ? ({preparing:'Đang chuẩn bị',queued:'Chờ vào game',reconnecting:'Đang vào lại',stopping:'Đang dừng'}[this.running.get(b.username)!.phase] ?? 'Đang vào game') : !b.charId ? 'Chưa thiết lập' : b.pending ? '🔴 Offline · Chờ áp mẫu' : '🔴 Offline'}</td><td>${esc(b.templateTitle || b.template || (b.charId ? 'Tự cài đặt' : '—'))}</td><td>${esc(this.scenarioTitles[this.assignments[b.username]] ?? this.running.get(b.username)?.title ?? this.assignments[b.username] ?? '—')}</td></tr>`);
+      <td>${esc(MAPS[b.mapId]?.name ?? (b.mapId ? String(b.mapId) : '—'))}</td><td>${b.gear === 'green' ? 'Đồ xanh' : b.gear === 'gold' ? 'Hoàng kim' : '—'}</td><td>${esc(b.horse === 'random' ? 'Theo cấp' : HORSES[b.horse ?? '']?.name ?? '—')}</td><td>${this.botStatusLabel(b)}</td><td>${esc(b.templateTitle || b.template || (b.charId ? 'Tự cài đặt' : '—'))}</td><td>${esc(this.scenarioTitles[this.assignments[b.username]] ?? this.running.get(b.username)?.title ?? this.assignments[b.username] ?? '—')}</td></tr>`);
     this.$('bl-body').innerHTML = rows.join('') || '<tr><td colspan="10" class="bp-empty">Không có nhân vật khớp bộ lọc.</td></tr>';
   }
 }

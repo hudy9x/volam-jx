@@ -17,7 +17,7 @@ Mở **http://localhost:4568/**. Đây là app riêng, không có Vite/HMR và k
 4. Tích chọn bot cần dừng và bấm **Dừng bot đã chọn**; những bot khác tiếp tục chạy. Bot chuyển Offline, vẫn giữ kịch bản.
 5. Chọn lại bot rồi bấm **Chạy tiếp** để chạy theo kịch bản đã gán cho từng bot; có thể chọn bot thuộc nhiều kịch bản. Chọn kịch bản mới và **Chạy kịch bản** sẽ ghi đè kịch bản của các bot được chọn. Nếu đang chạy trong công cụ, bot được dừng và chờ Offline trước khi chạy bản mới.
 
-Section **Kịch bản** phía trên danh sách nhân vật hiển thị tên, tổng bot được gán và trạng thái. **▶** chạy toàn bộ bot được gán; **❚❚** dừng các bot đang chạy của kịch bản đó. Kịch bản chưa có bot khóa nút chạy. Chạy/Dừng giữ dữ liệu nhân vật và không xóa file kịch bản.
+Section **Kịch bản** phía trên danh sách nhân vật hiển thị tên, tổng bot được gán và trạng thái. **▶** chạy toàn bộ bot được gán; **❚❚** dừng các bot đang chạy của kịch bản đó. Kịch bản chưa có bot khóa nút chạy. Chạy/Dừng giữ dữ liệu nhân vật và không xóa file kịch bản. Click vào thẻ kịch bản để mở **dialog** danh sách bot đang được gán, lọc theo tên/phái/bản đồ, chọn nhanh (**Chọn 10**, **Chọn 20**, nhập số lượng + **Chọn**, bật/tắt **Cân đối theo phái**) và **Loại bỏ** từng bot hoặc hàng loạt bot được tích chọn (nếu bot đang chạy thuộc kịch bản đó sẽ tự động dừng).
 
 Gán kịch bản lưu riêng tại `BOTS_DIR/.assignments.json`, tồn tại qua tải lại trang và khởi động lại công cụ. File này không phải mẫu kịch bản và không vào git. Các lượt đã dừng trước bản cập nhật chưa có dữ liệu gán: chọn và chạy kịch bản một lần để lưu. Xóa mẫu kịch bản vẫn giữ tham chiếu tên cũ ở bot; cần gán kịch bản khác trước khi chạy tiếp. Chạy tiếp dùng nội dung mới nhất của mẫu đã lưu, không lưu bản sao bất biến theo bot.
 
