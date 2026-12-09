@@ -1,10 +1,22 @@
+## 2026-12-09 · Cài đặt Tống Kim (dialog riêng): thời gian trận, thời gian Nguyên Soái xuất hiện & sát thương Boss 2 phe (lưu DB)
+
+- **Thay đổi:**
+  - `packages/shared/src/battle/tongkim.ts` & `packages/shared/src/protocol.ts`: thêm `TkSettingsConfig` (`durationSec`, `marshalDelaySec`, `bossDamagePercent`), `TK_SETTINGS_LIMITS` (`durationSec: 60..7200`, `marshalDelaySec: 5..3600`, `bossDamagePercent: 10..10000`), `TK_DEFAULT_SETTINGS` và `normalizeTkSettings()`; bổ sung `op: 'devConfig'`, `bossDamagePercent?` vào `TkActionMsg` và `config?` vào `TkStateMsg`.
+  - `apps/server/src/account/db.ts`: thêm `DbShape.tongKim`, `db.getTongKimConfig()` và `db.setTongKimConfig()` để lưu bền cài đặt xuống `db.json`.
+  - `apps/server/src/world/tongkim.ts` & `apps/server/src/index.ts`:
+    - `TongKimManager` tự nạp cấu hình từ DB khi khởi tạo (`getSettings()`, `reloadSettings()`, `updateSettings()`), trả `config` trong `snapshotFor()`, dùng `settings.durationSec` và `settings.marshalDelaySec` làm mặc định khi mở trận (`startMatch()` / `devStart`) và áp dụng `settings.bossDamagePercent` cho Nguyên Soái & Đại Tướng 2 phe (`makeTkMonsterDef()` + cập nhật tức thì qua `refreshMonsterCombat()` cho boss/trụ đang sống); ở Mode 3 Phá Trụ nhân theo tỉ lệ `TK_SIEGE.towerDamagePercent * (bossDamagePercent / 100)`.
+    - Xử lý `C2S.tkAction` (`op: 'devConfig'`) và bổ sung `PUT /api/dev/tongkim/config`.
+  - `apps/client/src/ui/hud/{tongkim.ts,tongkim.css}`: tách phần cài đặt khỏi dialog chính `#tk-board` (chỉ đặt 1 nút **Cài đặt** khi `devTools` bật) sang dialog riêng `#tk-config` (`.tk-config-dlg`) gồm 3 trường dọc gọn gàng (**Thời gian trận đấu (phút)**, **Nguyên Soái xuất hiện tại phút:** (nhập theo phút, quy đổi sang giây), **Sát thương Boss 2 phe (%)**) và 2 nút **Hủy** / **Lưu cài đặt**, hỗ trợ `Esc`/click nền đóng và responsive Web / Desktop / Mobile.
+  - `tests/tong-kim.test.ts`: bổ sung test kiểm chứng `normalizeTkSettings`, lưu/nạp DB đủ 3 trường qua `devConfig` + `reloadSettings()`, áp dụng `durationSec`/`marshalDelaySec` cho `devStart`/`startMatch()`, `damagePercent` + `outgoingDamageMultiplier` cho Boss 2 phe (kể cả cập nhật live) và trụ Mode 3.
+- **Kiểm chứng:** `node --import tsx --test --test-name-pattern="cài đặt thời gian" tests/tong-kim.test.ts` (**1/1 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi). Chưa commit/push.
+
 ## 2026-12-09 · Bots UI: click thẻ kịch bản xem danh sách & loại bỏ bot khỏi kịch bản
 
 - **Thay đổi:**
   - `tools/bots/RunManager.ts` & `tools/bots/server.ts`: thêm `RunManager.unassign(scenario, usernames)` và route `POST /api/runner/unassign` để gỡ bot khỏi `.assignments.json` theo đúng kịch bản và tự động dừng bot nếu bot đó đang chạy trong kịch bản tương ứng.
   - `tools/bots/ui/BotPanel.ts` & `tools/bots/ui/botPanel.css`: biến thẻ kịch bản ở section **Kịch bản** thành nút mở/đóng **dialog** `#bot-scenario-dialog` (dùng `dialogs` chung) hiển thị danh sách bot được gán (tên, giới tính, phái/hệ, cấp, bản đồ, trạng thái), hỗ trợ lọc tìm kiếm, chọn nhanh (**Chọn 10**, **Chọn 20**, ô nhập số lượng + **Chọn**, checkbox **Cân đối theo phái**), checkbox chọn tất cả / chọn nhiều bot và nút **Loại bỏ** từng bot hoặc **Loại bỏ đã chọn**; hỗ trợ nút **Đóng**, click nền ngoài và phím `Esc`.
   - `tests/bot-scenario-assignment.test.ts` & `tools/bots/README.md`: bổ sung test `manager.unassign()` (bot đang chạy, bot đã dừng, sai kịch bản, tham số lỗi) và cập nhật hướng dẫn sử dụng.
-- **Kiểm chứng:** `node --import tsx --test tests/bot-scenario-assignment.test.ts` (**1/1 pass**), `npm run test:bots` (**25/28 pass**, 3 lỗi có sẵn ở `bot-roster`, `bot-social` và thiếu file `cap-40-69.json`), `npm run typecheck`, `npm run build`, `git diff --check`. Chưa commit/push.
+- **Kiểm chứng:** `node --import tsx --test tests/bot-scenario-assignment.test.ts` (**1/1 pass**), `npm run test:bots` (**25/28 pass**, 3 lỗi có sẵn ở `bot-roster`, `bot-social` và thiếu file `cap-40-69.json`), `npm run typecheck`, `npm run build`, `git diff --check`. Đã commit trên `main`, chưa push.
 
 ## 2026-12-09 · Tăng `maxMessagesPerSecond = 60` & tự động xóa/đá phiên cũ khi thoát hoặc đăng nhập
 

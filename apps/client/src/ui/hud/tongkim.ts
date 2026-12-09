@@ -2,9 +2,12 @@ import {
   MAPS,
   TK_BATTLE_MAP_ID,
   TK_CAMP_NAMES,
+  TK_DEFAULT_SETTINGS,
   TK_MODE_NAMES,
+  TK_SETTINGS_LIMITS,
   TK_SIGNUP_MAP_ID,
   isTkBattleMap,
+  normalizeTkSettings,
   tkBattleMapOptions,
   tkTitleOf,
   type TkActionMsg,
@@ -54,12 +57,23 @@ export class TongKimHud {
   private readonly kimHpFill: HTMLElement;
   private readonly kimHpPct: HTMLElement;
   private readonly boardModal: HTMLElement;
+  private readonly titleEl: HTMLElement;
+  private readonly summarySlot: HTMLElement;
+  private readonly actionsSlot: HTMLElement;
+  private readonly rankSlot: HTMLElement;
+  private readonly configModal: HTMLElement;
+  private readonly cfgDurationInput: HTMLInputElement;
+  private readonly cfgMarshalInput: HTMLInputElement;
+  private readonly cfgBossDmgInput: HTMLInputElement;
   private readonly endModal: HTMLElement;
   private mapId = 0;
   private selectedBattleMapId = TK_BATTLE_MAP_ID;
   private send: ((msg: TkActionMsg) => void) | null = null;
   private panelOpen = false;
-  private lastBoardHtml = '';
+  private lastTitleText = '';
+  private lastSummaryHtml = '';
+  private lastActionsHtml = '';
+  private lastRankHtml = '';
   private unsub: () => void;
   private readonly onKeyDown: (e: KeyboardEvent) => void;
 
@@ -86,8 +100,84 @@ export class TongKimHud {
     this.kimHpBox = this.topBar.querySelector('.tk-siege-hp-kim') as HTMLElement;
     this.kimHpFill = this.kimHpBox.querySelector('.tk-siege-fill') as HTMLElement;
     this.kimHpPct = this.kimHpBox.querySelector('.tk-siege-pct') as HTMLElement;
-    this.boardModal = mount(parent, '<div id="tk-board" class="hidden"></div>');
+    this.boardModal = mount(parent, `
+      <div id="tk-board" class="hidden">
+        <div class="dlg tk-board-box">
+          <div class="dlg-head">
+            <span class="coin"></span>
+            <h3 class="dlg-title">Tống Kim</h3>
+            <span class="coin"></span>
+            <button type="button" class="dlg-x" data-tk-close="1" title="Đóng (phím \`)"></button>
+          </div>
+          <div class="dlg-body">
+            <div class="tk-board-summary">
+              <div class="tk-summary-slot"></div>
+              <div class="tk-actions-slot"></div>
+            </div>
+            <div class="tk-rank-slot"></div>
+          </div>
+        </div>
+      </div>
+    `);
+    this.titleEl = this.boardModal.querySelector('.dlg-title') as HTMLElement;
+    this.summarySlot = this.boardModal.querySelector('.tk-summary-slot') as HTMLElement;
+    this.actionsSlot = this.boardModal.querySelector('.tk-actions-slot') as HTMLElement;
+    this.rankSlot = this.boardModal.querySelector('.tk-rank-slot') as HTMLElement;
+
+    const minMin = Math.ceil(TK_SETTINGS_LIMITS.minDurationSec / 60);
+    const maxMin = Math.floor(TK_SETTINGS_LIMITS.maxDurationSec / 60);
+    const minMarshalMin = Math.max(1, Math.ceil(TK_SETTINGS_LIMITS.minMarshalDelaySec / 60));
+    const maxMarshalMin = Math.floor(TK_SETTINGS_LIMITS.maxMarshalDelaySec / 60);
+    this.configModal = mount(parent, `
+      <div id="tk-config" class="hidden">
+        <div class="dlg tk-config-dlg" role="dialog" aria-modal="true" aria-labelledby="tk-cfg-title">
+          <div class="dlg-head">
+            <span class="coin"></span>
+            <h3 class="dlg-title" id="tk-cfg-title">Cài đặt Tống Kim</h3>
+            <span class="coin"></span>
+            <button type="button" class="dlg-x" data-tk-cfg-close="1" title="Đóng (Esc)"></button>
+          </div>
+          <div class="dlg-body">
+            <div class="tk-cfg-form">
+              <label class="tk-cfg-field" for="tk-cfg-duration">
+                <span>Thời gian trận đấu (phút)</span>
+                <input id="tk-cfg-duration" type="number" min="${minMin}" max="${maxMin}" step="1" value="${Math.round(TK_DEFAULT_SETTINGS.durationSec / 60)}">
+                <span class="tk-cfg-hint">Giới hạn ${minMin}–${maxMin} phút (lưu vào database).</span>
+              </label>
+              <label class="tk-cfg-field" for="tk-cfg-marshal-delay">
+                <span>Nguyên Soái xuất hiện tại phút:</span>
+                <input id="tk-cfg-marshal-delay" type="number" min="${minMarshalMin}" max="${maxMarshalMin}" step="1" value="${Math.max(1, Math.round(TK_DEFAULT_SETTINGS.marshalDelaySec / 60))}">
+                <span class="tk-cfg-hint">Giới hạn ${minMarshalMin}–${maxMarshalMin} phút sau khi khai chiến.</span>
+              </label>
+              <label class="tk-cfg-field" for="tk-cfg-boss-dmg">
+                <span>Sát thương Boss 2 phe (%)</span>
+                <input id="tk-cfg-boss-dmg" type="number" min="${TK_SETTINGS_LIMITS.minBossDamagePercent}" max="${TK_SETTINGS_LIMITS.maxBossDamagePercent}" step="10" value="${TK_DEFAULT_SETTINGS.bossDamagePercent}">
+                <span class="tk-cfg-hint">Áp dụng cho Nguyên Soái, Đại Tướng &amp; Trụ (${TK_SETTINGS_LIMITS.minBossDamagePercent}%–${TK_SETTINGS_LIMITS.maxBossDamagePercent}%).</span>
+              </label>
+            </div>
+            <div class="tk-cfg-foot">
+              <button type="button" class="btn2" data-tk-cfg-close="1">Hủy</button>
+              <button type="button" class="btn sm" data-tk-cfg-save="1">Lưu cài đặt</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `);
+    this.cfgDurationInput = this.configModal.querySelector('#tk-cfg-duration') as HTMLInputElement;
+    this.cfgMarshalInput = this.configModal.querySelector('#tk-cfg-marshal-delay') as HTMLInputElement;
+    this.cfgBossDmgInput = this.configModal.querySelector('#tk-cfg-boss-dmg') as HTMLInputElement;
     this.endModal = mount(parent, '<div id="tk-end" class="hidden"></div>');
+
+    this.configModal.addEventListener('click', e => {
+      const target = e.target as HTMLElement | null;
+      if (target === this.configModal || target?.closest('[data-tk-cfg-close]')) {
+        this.closeConfigDialog();
+        return;
+      }
+      if (target?.closest('[data-tk-cfg-save]')) {
+        this.saveConfigDialog();
+      }
+    });
 
     this.toggleBtn.addEventListener('click', () => {
       this.panelOpen = !this.panelOpen;
@@ -111,6 +201,11 @@ export class TongKimHud {
     });
 
     this.onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !this.configModal.classList.contains('hidden')) {
+        e.preventDefault();
+        this.closeConfigDialog();
+        return;
+      }
       if (e.code !== 'Backquote' && e.key !== '`') return;
       if (this.mapId !== TK_SIGNUP_MAP_ID && !isTkBattleMap(this.mapId) && this.mapId !== tkState.get()?.battleMapId) return;
       const el = document.activeElement as HTMLElement | null;
@@ -128,8 +223,12 @@ export class TongKimHud {
     this.send = send;
     // Mặc định luôn thu gọn khi vào map báo danh (323) hoặc chiến trường; nhấn phím ` hoặc nút Tống Kim để mở.
     this.panelOpen = false;
-    this.lastBoardHtml = '';
+    this.lastTitleText = '';
+    this.lastSummaryHtml = '';
+    this.lastActionsHtml = '';
+    this.lastRankHtml = '';
     this.boardModal.classList.add('hidden');
+    this.configModal.classList.add('hidden');
     this.endModal.classList.add('hidden');
     this.render();
   }
@@ -138,6 +237,7 @@ export class TongKimHud {
     this.mapId = 0;
     this.topBar.classList.add('hidden');
     this.boardModal.classList.add('hidden');
+    this.configModal.classList.add('hidden');
     this.endModal.classList.add('hidden');
   }
 
@@ -146,7 +246,48 @@ export class TongKimHud {
     this.unsub();
     this.toggleBtn.remove();
     this.boardModal.remove();
+    this.configModal.remove();
     this.endModal.remove();
+  }
+
+  private openConfigDialog(): void {
+    const cfg = normalizeTkSettings(tkState.get()?.config ?? TK_DEFAULT_SETTINGS);
+    this.cfgDurationInput.value = String(Math.max(1, Math.round(cfg.durationSec / 60)));
+    this.cfgMarshalInput.value = String(Math.max(1, Math.round(cfg.marshalDelaySec / 60)));
+    this.cfgBossDmgInput.value = String(cfg.bossDamagePercent);
+    this.configModal.classList.remove('hidden');
+  }
+
+  private closeConfigDialog(): void {
+    this.configModal.classList.add('hidden');
+  }
+
+  private saveConfigDialog(): void {
+    if (!this.send) return;
+    const minMin = Math.ceil(TK_SETTINGS_LIMITS.minDurationSec / 60);
+    const maxMin = Math.floor(TK_SETTINGS_LIMITS.maxDurationSec / 60);
+    const durMinRaw = Number(this.cfgDurationInput.value);
+    const durMin = Number.isFinite(durMinRaw)
+      ? Math.max(minMin, Math.min(maxMin, Math.round(durMinRaw)))
+      : Math.round(TK_DEFAULT_SETTINGS.durationSec / 60);
+    const minMarshalMin = Math.max(1, Math.ceil(TK_SETTINGS_LIMITS.minMarshalDelaySec / 60));
+    const maxMarshalMin = Math.floor(TK_SETTINGS_LIMITS.maxMarshalDelaySec / 60);
+    const marshalMinRaw = Number(this.cfgMarshalInput.value);
+    const marshalMin = Number.isFinite(marshalMinRaw)
+      ? Math.max(minMarshalMin, Math.min(maxMarshalMin, Math.round(marshalMinRaw)))
+      : Math.max(1, Math.round(TK_DEFAULT_SETTINGS.marshalDelaySec / 60));
+    const cfg = normalizeTkSettings({
+      durationSec: durMin * 60,
+      marshalDelaySec: marshalMin * 60,
+      bossDamagePercent: Number(this.cfgBossDmgInput.value),
+    });
+    this.send({
+      op: 'devConfig',
+      durationSec: cfg.durationSec,
+      marshalDelaySec: cfg.marshalDelaySec,
+      bossDamagePercent: cfg.bossDamagePercent,
+    });
+    this.closeConfigDialog();
   }
 
   private onClick(e: Event): void {
@@ -165,9 +306,10 @@ export class TongKimHud {
     if (act === 'scout') this.send({ op: 'scout' });
     else if (act === 'exitGate') this.send({ op: 'exitGate' });
     else if (act === 'leave') this.send({ op: 'leave' });
-    else if (act === 'devStart1') this.send({ op: 'devStart', mode: 1, battleMapId: this.selectedBattleMapId, signupSec: 20, durationSec: 600, marshalDelaySec: 45 });
-    else if (act === 'devStart2') this.send({ op: 'devStart', mode: 2, battleMapId: this.selectedBattleMapId, signupSec: 20, durationSec: 600 });
-    else if (act === 'devStart3') this.send({ op: 'devStart', mode: 3, battleMapId: this.selectedBattleMapId, signupSec: 20, durationSec: 900 });
+    else if (act === 'openConfig') this.openConfigDialog();
+    else if (act === 'devStart1') this.send({ op: 'devStart', mode: 1, battleMapId: this.selectedBattleMapId, signupSec: 20 });
+    else if (act === 'devStart2') this.send({ op: 'devStart', mode: 2, battleMapId: this.selectedBattleMapId, signupSec: 20 });
+    else if (act === 'devStart3') this.send({ op: 'devStart', mode: 3, battleMapId: this.selectedBattleMapId, signupSec: 20 });
     else if (act === 'devStop') this.send({ op: 'devStop' });
     else if (act === 'devStealth') this.send({ op: 'devStealth' });
     else if (act === 'regTong') this.send({ op: 'register', camp: 'tong' });
@@ -181,6 +323,7 @@ export class TongKimHud {
     if (!activeMap || !st) {
       this.topBar.classList.add('hidden');
       this.boardModal.classList.add('hidden');
+      this.configModal.classList.add('hidden');
       this.endModal.classList.add('hidden');
       return;
     }
@@ -260,6 +403,7 @@ export class TongKimHud {
         }
         const stealthOn = !!me?.stealth;
         actions.push(`<button type="button" class="${stealthOn ? 'btn sm' : 'btn2'}" data-tk-act="devStealth" aria-pressed="${stealthOn}">${stealthOn ? 'Tàng hình: Đang bật' : 'Tàng hình: Tắt'}</button>`);
+        actions.push(`<button type="button" class="btn2" data-tk-act="openConfig">Cài đặt</button>`);
       }
 
       const meRow = isBattle && me?.camp
@@ -314,34 +458,34 @@ export class TongKimHud {
         ? `Tống Kim · ${phaseLabel(st.phase)}`
         : `Tống Kim · ${TK_MODE_NAMES[st.mode]} · ${phaseLabel(st.phase)} (${fmtTime(st.remainSec)})`;
 
-      const nextHtml = `
-        <div class="dlg tk-board-box">
-          <div class="dlg-head">
-            <span class="coin"></span>
-            <h3 class="dlg-title">${titleText}</h3>
-            <span class="coin"></span>
-            <button type="button" class="dlg-x" data-tk-close="1" title="Đóng (phím \`)"></button>
-          </div>
-          <div class="dlg-body">
-            <div class="tk-board-summary">
-              ${st.phase !== 'closed' ? `
-              <div class="tk-scores">
-                <span class="tk-camp-tong">Tống (${st.tongCount}): <b>${st.tongScore.toLocaleString('vi-VN')}</b></span>
-                <span class="tk-vs">VS</span>
-                <span class="tk-camp-kim">Kim (${st.kimCount}): <b>${st.kimScore.toLocaleString('vi-VN')}</b></span>
-              </div>` : ''}
-              ${marshalRow}
-              ${meRow}
-              ${mapPickerHtml}
-              ${actions.length ? `<div class="tk-actions">${actions.join('')}</div>` : ''}
-            </div>
-            ${boardSection}
-          </div>
-        </div>
+      const summaryHtml = `
+        ${st.phase !== 'closed' ? `
+        <div class="tk-scores">
+          <span class="tk-camp-tong">Tống (${st.tongCount}): <b>${st.tongScore.toLocaleString('vi-VN')}</b></span>
+          <span class="tk-vs">VS</span>
+          <span class="tk-camp-kim">Kim (${st.kimCount}): <b>${st.kimScore.toLocaleString('vi-VN')}</b></span>
+        </div>` : ''}
+        ${marshalRow}
+        ${meRow}
+        ${mapPickerHtml}
       `;
-      if (nextHtml !== this.lastBoardHtml) {
-        this.lastBoardHtml = nextHtml;
-        this.boardModal.innerHTML = nextHtml;
+      const actionsHtml = actions.length ? `<div class="tk-actions">${actions.join('')}</div>` : '';
+
+      if (titleText !== this.lastTitleText) {
+        this.lastTitleText = titleText;
+        this.titleEl.textContent = titleText;
+      }
+      if (summaryHtml !== this.lastSummaryHtml) {
+        this.lastSummaryHtml = summaryHtml;
+        this.summarySlot.innerHTML = summaryHtml;
+      }
+      if (actionsHtml !== this.lastActionsHtml) {
+        this.lastActionsHtml = actionsHtml;
+        this.actionsSlot.innerHTML = actionsHtml;
+      }
+      if (boardSection !== this.lastRankHtml) {
+        this.lastRankHtml = boardSection;
+        this.rankSlot.innerHTML = boardSection;
       }
     }
 

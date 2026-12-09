@@ -85,6 +85,16 @@ const server = new Server({
       if (!devTools()) { res.status(403).json({ error: 'DEV_TOOLS tắt.' }); return; }
       res.json(tongKim.stopMatch(LIVE_WORLDS.get(tongKim.battleMapId)));
     });
+    app.put('/api/dev/tongkim/config', (req, res) => {
+      if (!devTools()) { res.status(403).json({ error: 'DEV_TOOLS tắt.' }); return; }
+      const b = (req.body ?? {}) as { durationSec?: number; marshalDelaySec?: number; bossDamagePercent?: number };
+      const config = tongKim.updateSettings({
+        durationSec: b.durationSec,
+        marshalDelaySec: b.marshalDelaySec,
+        bossDamagePercent: b.bossDamagePercent,
+      });
+      res.json({ ok: true, config });
+    });
   },
 });
 

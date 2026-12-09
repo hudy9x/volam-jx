@@ -64,6 +64,43 @@ export const TK_DEFAULT_TIMING = {
   endSec: 60,
 } as const;
 
+export interface TkSettingsConfig {
+  durationSec: number;
+  marshalDelaySec: number;
+  bossDamagePercent: number;
+}
+
+export const TK_SETTINGS_LIMITS = {
+  minDurationSec: 60,
+  maxDurationSec: 7200,
+  minMarshalDelaySec: 5,
+  maxMarshalDelaySec: 3600,
+  minBossDamagePercent: 10,
+  maxBossDamagePercent: 10000,
+} as const;
+
+export const TK_DEFAULT_SETTINGS: TkSettingsConfig = {
+  durationSec: TK_DEFAULT_TIMING.durationSec,
+  marshalDelaySec: TK_DEFAULT_TIMING.marshalDelaySec,
+  bossDamagePercent: 100,
+};
+
+export function normalizeTkSettings(raw?: Partial<TkSettingsConfig> | null): TkSettingsConfig {
+  const durRaw = Number(raw?.durationSec);
+  const marshalRaw = Number(raw?.marshalDelaySec);
+  const dmgRaw = Number(raw?.bossDamagePercent);
+  const durationSec = Number.isFinite(durRaw)
+    ? Math.max(TK_SETTINGS_LIMITS.minDurationSec, Math.min(TK_SETTINGS_LIMITS.maxDurationSec, Math.round(durRaw)))
+    : TK_DEFAULT_SETTINGS.durationSec;
+  const marshalDelaySec = Number.isFinite(marshalRaw)
+    ? Math.max(TK_SETTINGS_LIMITS.minMarshalDelaySec, Math.min(TK_SETTINGS_LIMITS.maxMarshalDelaySec, Math.round(marshalRaw)))
+    : TK_DEFAULT_SETTINGS.marshalDelaySec;
+  const bossDamagePercent = Number.isFinite(dmgRaw)
+    ? Math.max(TK_SETTINGS_LIMITS.minBossDamagePercent, Math.min(TK_SETTINGS_LIMITS.maxBossDamagePercent, Math.round(dmgRaw)))
+    : TK_DEFAULT_SETTINGS.bossDamagePercent;
+  return { durationSec, marshalDelaySec, bossDamagePercent };
+}
+
 /** Hằng số tính điểm gốc (volam-3005 Server/script/header/tongkim.lua + cân bằng cho trận 10 phút). */
 export const TK_POINTS = {
   killPlayerBase: 60,

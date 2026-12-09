@@ -32,6 +32,7 @@ import {
   maxLevelOf,
   monsterDamage,
   nearestWalkable,
+  normalizeTkSettings,
   tkBattleMapOptions,
   tkBotRewardMultiplier,
   tkHalfwayReached,
@@ -61,6 +62,7 @@ import {
   type TkNpcRole,
   type TkPhase,
   type TkRank,
+  type TkSettingsConfig,
   type TkStateMsg,
   type TkTopAuraRank,
   type TkTowerSpec,
@@ -156,7 +158,7 @@ const TK_NPC_ID_OFFSET: Record<TkNpcRole, number> = {
 
 const TK_ELEMENTS: readonly Element[] = ['kim', 'moc', 'thuy', 'hoa', 'tho'];
 
-function makeTkMonsterDef(camp: TkCamp, role: TkNpcRole, element: Element): MonsterDef {
+function makeTkMonsterDef(camp: TkCamp, role: TkNpcRole, element: Element, bossDamagePercent = 100): MonsterDef {
   const s = TK_NPC_STATS[role];
   const sprite = TK_NPC_SPRITES[camp][role];
   const isMarshal = role === 'marshal';
@@ -169,6 +171,7 @@ function makeTkMonsterDef(camp: TkCamp, role: TkNpcRole, element: Element): Mons
     element,
     hp: s.hp,
     damage: s.damage,
+    ...(isMarshal || isGeneral ? { damagePercent: bossDamagePercent } : {}),
     // Chỉ Nguyên Soái và Đại tướng mới có kháng và giảm hiệu ứng (tăng dần theo cấp bậc).
     resist: isMarshal ? 0.75 : isGeneral ? 0.40 : 0,
     ...(isMarshal ? {
@@ -247,10 +250,43 @@ class TongKimManager {
   private activeTopAuras = new Map<string, 1 | 2 | 3>();
   private postMatchTopAuras = new Map<string, 1 | 2 | 3>();
   private postMatchAuraEndsAt = 0;
+  private settings: TkSettingsConfig = normalizeTkSettings(db.getTongKimConfig());
   private worldProvider: () => Iterable<World> = () => [];
 
   setWorldProvider(fn: () => Iterable<World>): void {
     this.worldProvider = fn;
+  }
+
+  getSettings(): TkSettingsConfig {
+    return { ...this.settings };
+  }
+
+  reloadSettings(): TkSettingsConfig {
+    this.settings = normalizeTkSettings(db.getTongKimConfig());
+    return { ...this.settings };
+  }
+
+  updateSettings(patch: Partial<TkSettingsConfig>): TkSettingsConfig {
+    const next = normalizeTkSettings({
+      durationSec: patch.durationSec ?? this.settings.durationSec,
+      marshalDelaySec: patch.marshalDelaySec ?? this.settings.marshalDelaySec,
+      bossDamagePercent: patch.bossDamagePercent ?? this.settings.bossDamagePercent,
+    });
+    this.settings = next;
+    db.setTongKimConfig(next);
+    for (const world of this.worldProvider()) {
+      for (const sim of world.sims.values()) {
+        if (sim.kind !== 'monster' || !sim.tkCamp || !sim.def) continue;
+        if ((sim.tkRole === 'marshal' || sim.tkRole === 'general') && !sim.tkMinionType) {
+          sim.def.damagePercent = next.bossDamagePercent;
+          refreshMonsterCombat(sim);
+        } else if (sim.tkTowerId) {
+          sim.def.damagePercent = Math.max(1, Math.round(TK_SIEGE.towerDamagePercent * (next.bossDamagePercent / 100)));
+          refreshMonsterCombat(sim);
+        }
+      }
+    }
+    return { ...this.settings };
   }
 
   getTopAura(charId?: string, now = Date.now()): TkTopAuraRank {
@@ -373,10 +409,12 @@ class TongKimManager {
     const customSteps = Array.isArray(opts.respawnStepsSec)
       ? opts.respawnStepsSec.map(v => Math.round(Number(v))).filter(v => Number.isFinite(v) && v >= 1 && v <= 600)
       : [];
+    const durationSec = Math.max(30, Math.min(7200, Math.floor(opts.durationSec ?? this.settings.durationSec)));
+    const defaultMarshalDelay = Math.min(this.settings.marshalDelaySec, Math.max(5, durationSec - 5));
     this.timing = {
       signupSec: Math.max(5, Math.min(1800, Math.floor(opts.signupSec ?? TK_DEFAULT_TIMING.signupSec))),
-      marshalDelaySec: Math.max(5, Math.min(3600, Math.floor(opts.marshalDelaySec ?? TK_DEFAULT_TIMING.marshalDelaySec))),
-      durationSec: Math.max(30, Math.min(7200, Math.floor(opts.durationSec ?? TK_DEFAULT_TIMING.durationSec))),
+      marshalDelaySec: Math.max(5, Math.min(3600, Math.floor(opts.marshalDelaySec ?? defaultMarshalDelay))),
+      durationSec,
       endSec: Math.max(5, Math.min(300, Math.floor(opts.endSec ?? TK_DEFAULT_TIMING.endSec))),
       respawnStepsSec: customSteps.length ? customSteps : [...TK_SIEGE.respawnStepsSec],
     };
@@ -1263,7 +1301,7 @@ class TongKimManager {
   private spawnOneNpc(w: World, camp: TkCamp, role: TkNpcRole, x: number, y: number, summoned = false): Sim {
     const idx = w.nextMonsterId++;
     const element = TK_ELEMENTS[idx % TK_ELEMENTS.length];
-    const def = makeTkMonsterDef(camp, role, element);
+    const def = makeTkMonsterDef(camp, role, element, this.settings.bossDamagePercent);
     const s = TK_NPC_STATS[role];
     const id = `tk_${camp}_${role}_${idx}`;
     const a = new Actor();
@@ -1339,7 +1377,7 @@ class TongKimManager {
           element: spec.element,
           hp: maxHp,
           damage: monsterDamage(TK_SIEGE.towerLevel),
-          damagePercent: TK_SIEGE.towerDamagePercent,
+          damagePercent: Math.max(1, Math.round(TK_SIEGE.towerDamagePercent * (this.settings.bossDamagePercent / 100))),
           resist: 0,
           boss: spec.tier === 'nexus' ? 2 : 1,
           scale: spec.tier === 'nexus' ? 1.1 : 1.0,
@@ -1681,6 +1719,7 @@ class TongKimManager {
       winReason: this.winReason,
       nextSchedule: this.nextScheduleLabel(now),
       devTools: devTools(),
+      config: this.getSettings(),
       me: charId ? {
         camp: entry?.camp ?? '',
         points: entry?.points ?? 0,
@@ -1746,13 +1785,29 @@ class TongKimManager {
           mode: msg.mode === 3 ? 3 : msg.mode === 2 ? 2 : 1,
           battleMapId: msg.battleMapId,
           signupSec: msg.signupSec ?? 30,
-          durationSec: msg.durationSec ?? 600,
-          marshalDelaySec: msg.marshalDelaySec ?? 60,
+          durationSec: msg.durationSec ?? this.settings.durationSec,
+          marshalDelaySec: msg.marshalDelaySec,
           endSec: 10,
           allowSolo: true,
           respawnStepsSec: msg.respawnStepsSec,
         });
         w.hooks.notify(sim, res.message);
+        return {};
+      }
+      case 'devConfig': {
+        if (!devTools()) {
+          w.hooks.notify(sim, 'Chỉ cho phép cài đặt chiến trường khi bật DEV_TOOLS.');
+          return {};
+        }
+        const next = this.updateSettings({
+          durationSec: msg.durationSec,
+          marshalDelaySec: msg.marshalDelaySec,
+          bossDamagePercent: msg.bossDamagePercent,
+        });
+        w.hooks.notify(
+          sim,
+          `Đã lưu cài đặt Tống Kim: Thời gian ${Math.round(next.durationSec / 60)} phút, Nguyên Soái xuất hiện tại phút ${Math.max(1, Math.round(next.marshalDelaySec / 60))}, Sát thương Boss 2 phe ${next.bossDamagePercent}%.`,
+        );
         return {};
       }
       case 'devStop': {

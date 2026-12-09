@@ -86,6 +86,7 @@ interface DbShape {
   marketSales?: import('@vltk/shared').MarketSale[];
   expElixir?: import('@vltk/shared').ExpElixirConfig;
   luckyNumber?: import('@vltk/shared').LuckyNumberDbState;
+  tongKim?: import('@vltk/shared').TkSettingsConfig;
   users: Record<string, UserRecord>;
   characters: Record<string, CharacterRecord>;
   /** Kênh chat lines (with their reactions), newest last; accounts keep the ids they saw (UserRecord.chat). */
@@ -126,6 +127,12 @@ export const db = {
     data.luckyNumber ? { ...data.luckyNumber, results: [...data.luckyNumber.results], prevResults: data.luckyNumber.prevResults ? [...data.luckyNumber.prevResults] : undefined } : undefined,
   setLuckyNumber(state: import('@vltk/shared').LuckyNumberDbState): void {
     data.luckyNumber = { ...state, results: [...state.results], prevResults: state.prevResults ? [...state.prevResults] : undefined };
+    scheduleSave();
+  },
+  getTongKimConfig: (): import('@vltk/shared').TkSettingsConfig | undefined =>
+    data.tongKim ? { ...data.tongKim } : undefined,
+  setTongKimConfig(cfg: import('@vltk/shared').TkSettingsConfig): void {
+    data.tongKim = { ...cfg };
     scheduleSave();
   },
   getUser: (username: string): UserRecord | undefined => data.users[username.toLowerCase()],

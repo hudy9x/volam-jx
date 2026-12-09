@@ -2273,3 +2273,103 @@ test('Chế độ Phá Trụ (Mode 3): Long Trụ 5M HP (trần 10%/s), buff +10
   beh.update(10_000);
   assert.ok(moves.length >= 1, 'Trụ Bảo Vệ mất máu nhưng không có địch -> bot phải tiếp tục tiến lên đẩy đường thay vì đứng tụm giữ trụ');
 });
+
+test('Tống Kim: cài đặt thời gian trận đấu & sát thương Boss 2 phe lưu DB và áp dụng tức thì', async () => {
+  const { TK_DEFAULT_SETTINGS, TK_SIEGE, normalizeTkSettings } = await import('../packages/shared/src/index.js');
+
+  assert.deepEqual(normalizeTkSettings(), TK_DEFAULT_SETTINGS);
+  assert.deepEqual(normalizeTkSettings({ durationSec: 10, marshalDelaySec: 1, bossDamagePercent: 1 }), { durationSec: 60, marshalDelaySec: 5, bossDamagePercent: 10 });
+  assert.deepEqual(normalizeTkSettings({ durationSec: 99999, marshalDelaySec: 99999, bossDamagePercent: 99999 }), { durationSec: 7200, marshalDelaySec: 3600, bossDamagePercent: 10000 });
+  assert.deepEqual(normalizeTkSettings({ durationSec: Number.NaN, bossDamagePercent: 250.6 }), {
+    durationSec: TK_DEFAULT_SETTINGS.durationSec,
+    marshalDelaySec: TK_DEFAULT_SETTINGS.marshalDelaySec,
+    bossDamagePercent: 251,
+  });
+
+  const prevSaved = db.getTongKimConfig();
+  const prevSettings = tongKim.getSettings();
+  try {
+    tongKim.stopMatch();
+    const notices: string[] = [];
+    const sims = new Map<string, any>();
+    const meta = MAPS[TK_BATTLE_MAP_ID];
+    const fakeWorld: any = {
+      now: 10_000,
+      nextMonsterId: 1,
+      sims,
+      meta,
+      grid: null,
+      hooks: {
+        notify: (_sim: any, msg: string) => notices.push(msg),
+        announce: () => {},
+        inventory: () => {},
+        log: () => {},
+        transfer: () => {},
+      },
+      add: (sim: any) => sims.set(sim.id, sim),
+      removeSim: (id: string) => sims.delete(id),
+    };
+    tongKim.setWorldProvider(() => [fakeWorld]);
+
+    const gmActor = new Actor();
+    gmActor.kind = 'player';
+    gmActor.name = 'GMTest';
+    const gmSim = makeSim('gm_tk_cfg', 'player', gmActor, 'kim', 200);
+    gmSim.charId = 'gm_tk_cfg';
+
+    // Lưu cài đặt qua C2S.tkAction (op: 'devConfig') -> lưu DB & snapshotFor trả về đúng config
+    tongKim.handleAction(fakeWorld, gmSim, { op: 'devConfig', durationSec: 1200, marshalDelaySec: 180, bossDamagePercent: 250 });
+    assert.deepEqual(db.getTongKimConfig(), { durationSec: 1200, marshalDelaySec: 180, bossDamagePercent: 250 });
+    assert.deepEqual(tongKim.snapshotFor().config, { durationSec: 1200, marshalDelaySec: 180, bossDamagePercent: 250 });
+    assert.ok(notices.some(m => m.includes('20 phút') && m.includes('phút 3') && m.includes('250%')));
+
+    // Giả lập reload từ DB (như khi khởi động lại server)
+    assert.deepEqual(tongKim.reloadSettings(), { durationSec: 1200, marshalDelaySec: 180, bossDamagePercent: 250 });
+
+    // Mở trận qua devStart không truyền durationSec / marshalDelaySec -> phải dùng cấu hình đã lưu trong DB
+    tongKim.handleAction(fakeWorld, gmSim, { op: 'devStart', mode: 1, signupSec: 10 });
+    assert.equal((tongKim as any).timing.durationSec, 1200);
+    assert.equal((tongKim as any).timing.marshalDelaySec, 180);
+
+    // Chuyển sang fighting và spawn Nguyên Soái + Đại Tướng 2 phe -> damagePercent === 250 & outgoingDamageMultiplier === 2.5
+    (tongKim as any).phaseEndsAt = 0;
+    tongKim.tickBattleWorld(fakeWorld, 20_000);
+    assert.equal(tongKim.currentPhase, 'fighting');
+    (tongKim as any).spawnMarshals(fakeWorld);
+
+    const bosses = [...sims.values()].filter(
+      s => s.kind === 'monster' && s.tkCamp && (s.tkRole === 'marshal' || s.tkRole === 'general'),
+    );
+    assert.ok(bosses.length >= 2, 'Phải có Nguyên Soái / Đại Tướng 2 phe');
+    for (const b of bosses) {
+      assert.equal(b.def.damagePercent, 250);
+      assert.equal(b.combat.outgoingDamageMultiplier, 2.5);
+    }
+
+    // Cập nhật live bossDamagePercent -> boss đang sống phải cập nhật ngay outgoingDamageMultiplier
+    tongKim.handleAction(fakeWorld, gmSim, { op: 'devConfig', durationSec: 1500, bossDamagePercent: 180 });
+    for (const b of bosses) {
+      assert.equal(b.def.damagePercent, 180);
+      assert.equal(b.combat.outgoingDamageMultiplier, 1.8);
+    }
+
+    // Kiểm tra Mode 3 Phá Trụ nhân tỉ lệ bossDamagePercent lên towerDamagePercent
+    tongKim.stopMatch(fakeWorld);
+    tongKim.startMatch({ mode: 3, signupSec: 10, allowSolo: true });
+    assert.equal((tongKim as any).timing.durationSec, 1500);
+    (tongKim as any).spawnSiegeTowers(fakeWorld);
+    const towers = [...sims.values()].filter(s => s.kind === 'monster' && s.tkTowerId);
+    assert.ok(towers.length > 0);
+    const expectedTowerPct = Math.round(TK_SIEGE.towerDamagePercent * 1.8);
+    for (const tw of towers) {
+      assert.equal(tw.def.damagePercent, expectedTowerPct);
+      assert.equal(tw.combat.outgoingDamageMultiplier, expectedTowerPct / 100);
+    }
+    tongKim.stopMatch(fakeWorld);
+  } finally {
+    tongKim.stopMatch();
+    tongKim.setWorldProvider(() => []);
+    db.setTongKimConfig(prevSaved ?? prevSettings);
+    tongKim.reloadSettings();
+  }
+});

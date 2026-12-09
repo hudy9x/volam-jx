@@ -70,7 +70,7 @@ export interface StallOpenMsg { title: string }
 export interface StallBuyMsg { sellerCharId: string; uid: string; price: number; currency: TradeCurrency }
 /** Chiến trường Tống Kim actions (client -> server). */
 export interface TkActionMsg {
-  op: 'register' | 'exitGate' | 'scout' | 'leave' | 'exchangeExp' | 'devStart' | 'devStop' | 'devStealth';
+  op: 'register' | 'exitGate' | 'scout' | 'leave' | 'exchangeExp' | 'devStart' | 'devStop' | 'devStealth' | 'devConfig';
   camp?: 'tong' | 'kim';
   mode?: 1 | 2 | 3;
   /** Map chiến trường muốn mở (chỉ dùng với devStart; mặc định 378). */
@@ -81,6 +81,7 @@ export interface TkActionMsg {
   signupSec?: number;
   durationSec?: number;
   marshalDelaySec?: number;
+  bossDamagePercent?: number;
   respawnStepsSec?: number[];
 }
 export interface TkTowerStatus {
@@ -128,6 +129,7 @@ export interface TkStateMsg {
   winReason?: string;
   nextSchedule?: string;
   devTools?: boolean;
+  config?: { durationSec: number; marshalDelaySec: number; bossDamagePercent: number };
   me?: {
     camp: 'tong' | 'kim' | '';
     points: number;
