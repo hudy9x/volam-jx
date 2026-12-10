@@ -1,3 +1,20 @@
+## 2026-12-10 · Bot Thiếu Lâm Đao & Thiên Nhẫn Kích tự lên ngựa đánh trong Tống Kim
+
+- **Thay đổi:**
+  - `tools/bots/runner/BotClient.ts`: ưu tiên chiêu khớp vũ khí đang cầm trong `learnedDefs()`, mở rộng `prepareCombat()` nhận diện người chơi địch trên chiến trường Tống Kim, đồng bộ lại thanh phím ở đầu `attacks()` khi trạng thái cưỡi ngựa thay đổi, đồng thời bổ sung `prefersMountedCombat()` và `requestMount()` (giãn nhịp `>= 1000 ms`).
+  - `tools/bots/runner/TongKimBehavior.ts`: thêm `ensureBattleMount()` tự động gọi `requestMount()` trong Hậu doanh và ngoài chiến trường (tránh lên ngựa khi đang chờ xuống ngựa nhảy Khinh Công ở `tryEscapeJump()`).
+  - `tests/tong-kim.test.ts`: bổ sung test kiểm chứng `prefersMountedCombat()` (Thiếu Lâm Đao / Thiên Nhẫn Kích = `true`, Thiếu Lâm Côn = `false`), `attacks()` loại bỏ chiêu `noHorse` khi `mounted = true`, giãn nhịp `C2S.mount` `< 30 msg/s` và `TongKimBehavior.ensureBattleMount()`.
+- **Kiểm chứng:** `node --import tsx --test --test-name-pattern="Bot Thiếu Lâm Đao|Điểm báo danh map 323" tests/tong-kim.test.ts` (**2/2 pass**), `node --import tsx --test tests/bot-tactical-skills.test.ts` (**7/7 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi). Chưa commit/push.
+
+## 2026-12-10 · Xa phu hỗ trợ chọn thẳng Điểm báo danh Tống Kim (Phe Tống / Phe Kim)
+
+- **Thay đổi:**
+  - `packages/shared/src/protocol.ts` & `packages/shared/src/battle/tongkim.ts`: thêm `tkCamp?: 'tong' | 'kim'` vào `TeleportMsg` và hàm `resolveTkSignupCamp(x, y)` xác định trại báo danh gần nhất trên map `323`.
+  - `apps/server/src/net/MapRoom.ts`: cập nhật `C2S.teleport` dùng `TK_SIGNUP_ENTRY[tkCamp]` khi `mapId === TK_SIGNUP_MAP_ID` và cho phép chuyển qua lại giữa Trại Tống ↔ Trại Kim ngay khi đang đứng trên map `323`.
+  - `apps/client/src/game/{ports.ts,WorldScene.ts}` & `apps/client/src/ui/windows/travel.ts`: truyền `tkCamp` qua `WorldActions.teleport()`, tách map `323` trong Xa phu thành 2 thẻ **Điểm báo danh Tống Kim (sơ cấp) · Phe Tống** và **Điểm báo danh Tống Kim (sơ cấp) · Phe Kim** (tìm kiếm & đánh dấu `Đang ở đây` theo trại hiện tại).
+  - `tests/tong-kim.test.ts`: bổ sung test kiểm chứng `resolveTkSignupCamp()`, độ đi được của 2 điểm đến trên `nav.json` map `323`, `TravelWindow` và `MapRoom`.
+- **Kiểm chứng:** `node --import tsx --test --test-name-pattern="Điểm báo danh map 323" tests/tong-kim.test.ts` (**1/1 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi). Chưa commit/push.
+
 ## 2026-12-10 · Chuyển thông báo mặc định về tab Hệ thống, chỉ hiện banner nổi cho sự kiện quan trọng
 
 - **Thay đổi:**

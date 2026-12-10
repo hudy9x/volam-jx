@@ -9,14 +9,14 @@ import { Room, ServerError, type Client } from 'colyseus';
 import { StateView } from '@colyseus/schema';
 import {
   bestTrainingMap, trainingMaps, type TrainingMap, type TrainMsg, type TeamOrderMsg, type SuggestMsg, type TokenMsg,
-  BAG_SIZE, STASH_SIZE, C2S, MAPS, MAX_MONEY, PLD_DOCK_MAP_ID, PROGRESS_VERSION, S2C, TK_SIGNUP_MAP_ID, TOKEN, expToNext, TICK_MS, TOWN_MAP_ID, TOWN_NPCS, combatRulesAt, getExpElixirMultiplier, getGrid, isPldBoatMap, isTkBattleMap, isVuotAiMap, nearestWalkable,
+  BAG_SIZE, STASH_SIZE, C2S, MAPS, MAX_MONEY, PLD_DOCK_MAP_ID, PROGRESS_VERSION, S2C, TK_SIGNUP_ENTRY, TK_SIGNUP_MAP_ID, TOKEN, expToNext, TICK_MS, TOWN_MAP_ID, TOWN_NPCS, combatRulesAt, getExpElixirMultiplier, getGrid, isPldBoatMap, isTkBattleMap, isVuotAiMap, nearestWalkable,
   DEFAULT_SPEED, setActiveSpeedConfig,
   type BagMoveMsg, type BagSortMsg, type BagSplitMsg, type BagStashTransferMsg, type StashCurrencyMsg, type StashMoveMsg, type StashMsg,
   type BuyMsg, type CastMsg, type DevMoneyMsg, type DevLevelMsg, type DevSpeedMsg, type DiscardMsg, type EquipMsg, type ForgeMsg, type InventoryMsg, type MountMsg, type AuraMsg, type ChatMsg, type ChatMoreMsg, type ChatReactMsg, type MoveMsg,
   type AddPotentialMsg, type PickupMsg, type JoinFactionMsg, type Potential, type RaiseSkillMsg, type ToggleSkillLockMsg, type StatsMsg, type LogMsg, type NoticeMsg, type OnlineMsg, type PkMsg, type SellMsg, type SkillLevelMsg, type SkillsMsg, type TeleportMsg, type TransferMsg,
   type UnequipMsg, type UseMsg,
   type StallBuyMsg, type StallInspectMsg, type StallOpenMsg, type StallPriceMsg,
-  type TkActionMsg,
+  type TkActionMsg, type TkCamp,
   type ActivityActionMsg,
   type InspectMsg, type InspectResultMsg, type DevEditCharMsg, type DevEditCharStateMsg, type EnmityMsg, type FollowMsg, type VanLocMsg,
 } from '@vltk/shared';
@@ -704,7 +704,9 @@ export class MapRoom extends Room<{ state: MapState }> {
     this.onMessage(C2S.teleport, (client, msg: TeleportMsg) => {
       const sim = this.simOf(client);
       const mapId = Number(msg?.mapId);
-      if (!sim || mapId === this.state.mapId) return;
+      const tkCamp: TkCamp | undefined = msg?.tkCamp === 'tong' || msg?.tkCamp === 'kim' ? msg.tkCamp : undefined;
+      const switchTkSignupCamp = mapId === TK_SIGNUP_MAP_ID && this.state.mapId === TK_SIGNUP_MAP_ID && !!tkCamp;
+      if (!sim || (mapId === this.state.mapId && !switchTkSignupCamp)) return;
       if (isPldBoatMap(this.state.mapId)) { this.notify(sim, 'Đang ở trên thuyền Phong Lăng Độ, không thể chuyển bản đồ! Chỉ có thể xuống thuyền trong thời gian đếm ngược trước khi khởi hành.'); return; }
       if (isPldBoatMap(mapId)) { this.notify(sim, 'Hãy đến bến Phong Lăng Độ (336) gặp Thuyền phu để lên thuyền.'); return; }
       if (isTkBattleMap(this.state.mapId)) { this.notify(sim, 'Hãy dùng nút Rời chiến trường để về Điểm báo danh.'); return; }
@@ -716,7 +718,8 @@ export class MapRoom extends Room<{ state: MapState }> {
       try { destGrid = getGrid(mapId); } catch { this.notify(sim, `Bản đồ ${MAPS[mapId].name} chưa được tạo trên máy chủ.`); return; }
       const entry = MAPS[mapId].raw.entry;
       if (mapId === TK_SIGNUP_MAP_ID) {
-        const p = scatterTkPoint(entry, 60, 240);
+        const targetEntry = tkCamp ? TK_SIGNUP_ENTRY[tkCamp] : entry;
+        const p = scatterTkPoint(targetEntry, 60, 240);
         const [sx, sy] = nearestWalkable(destGrid, p.x, p.y);
         this.transfer(sim, mapId, sx, sy);
         return;

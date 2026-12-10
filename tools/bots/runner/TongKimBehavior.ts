@@ -151,6 +151,7 @@ export class TongKimBehavior implements Behavior {
   private nextGearActionAt = 0;
   private gearActionPending: { sentAt: number; invVer: number; tkVer: number; waitTk: boolean } | null = null;
   private gearFailStreak = 0;
+  private escapeDismountUntil = 0;
 
   constructor(
     private bot: BotClient,
@@ -284,6 +285,7 @@ export class TongKimBehavior implements Behavior {
       this.assignedLane = -1;
       this.wasInCamp = true;
       this.restockPotionsInCamp(now);
+      this.ensureBattleMount(me, now);
       if (!st || st.phase !== 'fighting' || (st.me?.gateWaitSec ?? 0) > 0) return;
       if (now >= this.nextCampExitAt) {
         this.nextCampExitAt = now + 2200 + this.bot.rand() * 800;
@@ -337,6 +339,7 @@ export class TongKimBehavior implements Behavior {
 
     // 3c. Khinh công thoát vây công (>= 3 địch gần) hoặc bị đánh mất máu liên tục trong 2s.
     if (this.tryEscapeJump(me, myCamp, now)) return;
+    this.ensureBattleMount(me, now);
 
     // 3d. Còn ít bình máu (<= 2) và có tiền + chỗ trống -> chạy về cổng Hậu doanh mua máu rồi quay lại (bỏ qua khi đang cảm tử diệt Soái).
     if (this.retreatToBuyPotions(myCamp, endgame, now)) return;
@@ -573,6 +576,15 @@ export class TongKimBehavior implements Behavior {
     if (isoDistance(me.x, me.y, dest.x, dest.y) > 110 && now >= this.nextMoveAt) {
       this.nextMoveAt = now + 900;
       this.bot.send(C2S.move, dest);
+    }
+  }
+
+  /** Đảm bảo bot tự lên ngựa lại (trong Hậu doanh và ngoài chiến trường) nếu chiêu chính đánh được trên ngựa. */
+  private ensureBattleMount(me: any, now: number): void {
+    if (!me?.horse || me.mounted || me.hp <= 0) return;
+    if ((me.jumpMs ?? 0) > 0 || me.anim === 'jump' || now < this.escapeDismountUntil) return;
+    if ((this.bot as { prefersMountedCombat?: () => boolean }).prefersMountedCombat?.()) {
+      (this.bot as { requestMount?: (at: number) => boolean }).requestMount?.(now);
     }
   }
 
@@ -1307,7 +1319,8 @@ export class TongKimBehavior implements Behavior {
 
     if (me.mounted) {
       this.nextEscapeJumpAt = now + 220;
-      this.bot.send(C2S.mount, {});
+      this.escapeDismountUntil = now + 600;
+      this.bot.send(C2S.mount, { on: false });
       return true;
     }
     if (!this.bot.ready(KHINH_CONG_ID, now)) return false;

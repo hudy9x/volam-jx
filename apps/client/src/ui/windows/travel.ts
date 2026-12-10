@@ -1,5 +1,5 @@
 import { syncMapRegistry } from '../../net/api';
-import { isMapEnabled, MAPS, mapLevelBand, mapTypeLabel, type MapMeta } from '@vltk/shared';
+import { isMapEnabled, MAPS, mapLevelBand, mapTypeLabel, resolveTkSignupCamp, TK_SIGNUP_MAP_ID, type MapMeta, type TkCamp } from '@vltk/shared';
 import { dialogs } from '../kit/dialog';
 import { $, mount } from '../kit/dom';
 import type { HudContext } from '../hud/context';
@@ -79,18 +79,28 @@ export class TravelWindow {
       btn.addEventListener('click', () => { this.type = k; this.render(); });
       return btn;
     }));
-    const list = all.filter(m => (!this.type || mapTypeLabel(m) === this.type)
-      && (!this.query || fold(m.name).includes(this.query) || String(m.id) === this.query));
-    $('travel-list').replaceChildren(...list.map(m => {
-      const here = m.id === this.meta?.id;
+    const self = this.ctx.self();
+    const currentTkCamp: TkCamp | null = this.meta?.id === TK_SIGNUP_MAP_ID && self
+      ? resolveTkSignupCamp(self.x, self.y)
+      : null;
+    const entries = all.flatMap(m => m.id === TK_SIGNUP_MAP_ID
+      ? [
+          { meta: m, name: `${m.name} · Phe Tống`, tkCamp: 'tong' as TkCamp },
+          { meta: m, name: `${m.name} · Phe Kim`, tkCamp: 'kim' as TkCamp },
+        ]
+      : [{ meta: m, name: m.name, tkCamp: undefined as TkCamp | undefined }]);
+    const list = entries.filter(e => (!this.type || mapTypeLabel(e.meta) === this.type)
+      && (!this.query || fold(e.name).includes(this.query) || String(e.meta.id) === this.query));
+    $('travel-list').replaceChildren(...list.map(({ meta: m, name, tkCamp }) => {
+      const here = m.id === this.meta?.id && (!tkCamp || !currentTkCamp || currentTkCamp === tkCamp);
       const el = document.createElement('div');
       el.className = `map-card${here ? ' here' : ''}`;
-      el.title = here ? 'Bạn đang ở đây' : `Đi tới ${m.name}`;
+      el.title = here ? 'Bạn đang ở đây' : `Đi tới ${name}`;
       el.innerHTML = '<div class="map-thumb"><img alt="" loading="lazy" /></div><div class="fname"></div><div class="muted"></div>';
       const img = el.querySelector('img') as HTMLImageElement;
       img.src = assetUrl(`${m.assets}/thumb.webp`);
       img.onerror = () => { img.onerror = null; img.src = assetUrl(`${m.assets}/minimap.webp`); };
-      (el.querySelector('.fname') as HTMLElement).textContent = m.name;
+      (el.querySelector('.fname') as HTMLElement).textContent = name;
       const band = mapLevelBand(m.id);
       const above = !!band && level > 0 && band[0] > level;
       const detail = el.querySelector('.muted') as HTMLElement;
@@ -99,7 +109,7 @@ export class TravelWindow {
         : 'Chưa có dữ liệu cấp quái';
       if (here) detail.textContent += ' · Đang ở đây';
       detail.classList.toggle('map-level-high', above);
-      if (!here) el.addEventListener('click', () => { dialogs.close(ID); this.ctx.actions()?.teleport(m.id); });
+      if (!here) el.addEventListener('click', () => { dialogs.close(ID); this.ctx.actions()?.teleport(m.id, tkCamp); });
       return el;
     }));
   }

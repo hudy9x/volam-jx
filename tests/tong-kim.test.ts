@@ -10,13 +10,17 @@ import {
   TK_BATTLE_MAP_ID,
   TK_MAP_LAYOUT,
   TK_POINTS,
+  TK_SIGNUP_ENTRY,
   TK_SIGNUP_MAP_ID,
   canAttack,
   combatPairRules,
   combatRulesAt,
+  decodeGrid,
   isInTkSafeCamp,
+  isWalkable,
   maxStackOf,
   normalizeBotScenario,
+  resolveTkSignupCamp,
   tkBotRewardMultiplier,
   tkHomeCampAt,
   tkKillPlayerPoints,
@@ -2372,4 +2376,131 @@ test('Tống Kim: cài đặt thời gian trận đấu & sát thương Boss 2 p
     db.setTongKimConfig(prevSaved ?? prevSettings);
     tongKim.reloadSettings();
   }
+});
+
+test('Điểm báo danh map 323: phân biệt trại Tống / trại Kim & hỗ trợ teleport sang phe Kim', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+
+  assert.equal(resolveTkSignupCamp(TK_SIGNUP_ENTRY.tong.x, TK_SIGNUP_ENTRY.tong.y), 'tong');
+  assert.equal(resolveTkSignupCamp(TK_SIGNUP_ENTRY.kim.x, TK_SIGNUP_ENTRY.kim.y), 'kim');
+  assert.notEqual(
+    resolveTkSignupCamp(TK_SIGNUP_ENTRY.tong.x, TK_SIGNUP_ENTRY.tong.y),
+    resolveTkSignupCamp(TK_SIGNUP_ENTRY.kim.x, TK_SIGNUP_ENTRY.kim.y),
+  );
+
+  const navPath = path.join(process.cwd(), 'apps/client/public/assets/maps/323/nav.json');
+  if (fs.existsSync(navPath)) {
+    const raw = JSON.parse(fs.readFileSync(navPath, 'utf8'));
+    const grid = decodeGrid(raw.navigation, raw.size);
+    assert.equal(isWalkable(grid, TK_SIGNUP_ENTRY.tong.x, TK_SIGNUP_ENTRY.tong.y), true);
+    assert.equal(isWalkable(grid, TK_SIGNUP_ENTRY.kim.x, TK_SIGNUP_ENTRY.kim.y), true);
+  }
+
+  const travelSrc = fs.readFileSync(path.join(process.cwd(), 'apps/client/src/ui/windows/travel.ts'), 'utf8');
+  assert.match(travelSrc, /Phe Tống/);
+  assert.match(travelSrc, /Phe Kim/);
+  assert.match(travelSrc, /teleport\(m\.id,\s*tkCamp\)/);
+
+  const mapRoomSrc = fs.readFileSync(path.join(process.cwd(), 'apps/server/src/net/MapRoom.ts'), 'utf8');
+  assert.match(mapRoomSrc, /switchTkSignupCamp/);
+  assert.match(mapRoomSrc, /TK_SIGNUP_ENTRY\[tkCamp\]/);
+});
+
+test('Bot Thiếu Lâm Đao & Thiên Nhẫn Kích ưu tiên đánh trên ngựa, tự lên ngựa lại trong Tống Kim và giãn nhịp < 30 msg/s', async () => {
+  const { BotClient } = await import('../tools/bots/runner/BotClient.js');
+
+  function makeFakeBotClient(opts: {
+    faction: 'shaolin' | 'tianren';
+    weaponDef: string;
+    levels: Record<number, number>;
+    mounted?: boolean;
+  }) {
+    const sent: Array<{ type: string; msg: any }> = [];
+    const actor = {
+      id: 'bot-1',
+      x: 3000,
+      y: 9000,
+      hp: 10000,
+      maxHp: 10000,
+      mp: 5000,
+      maxMp: 5000,
+      level: 160,
+      faction: opts.faction,
+      horse: 'horse-290',
+      mounted: !!opts.mounted,
+      battleCamp: 'tong',
+      states: [],
+      ctl: 0,
+      jumpMs: 0,
+      anim: 'idle',
+    };
+    const client = new BotClient(
+      { username: 'bot-test', password: '1', mapId: TK_BATTLE_MAP_ID, autoBuff: true, faction: opts.faction } as any,
+      { ...DEFAULT_BOT_SCENARIO, scenario: 'tongkim' } as any,
+    );
+    (client as any).levels = { ...opts.levels };
+    (client as any).equip = { weapon: { def: opts.weaponDef } };
+    (client as any).room = {
+      sessionId: 'bot-1',
+      state: { actors: new Map([['bot-1', actor]]) },
+    };
+    (client as any).send = (type: string, msg: any) => {
+      sent.push({ type, msg });
+    };
+    (client as any).layoutBar();
+    return { client, actor, sent };
+  }
+
+  // 1. Thiếu Lâm Đao (weapon=1, 1057/321/19 noHorse=false, 10 noHorse=true) -> prefersMountedCombat = true
+  const tlDao = makeFakeBotClient({
+    faction: 'shaolin',
+    weaponDef: 'gold-ko-2081',
+    levels: { 1057: 20, 321: 20, 19: 20, 10: 20 },
+    mounted: false,
+  });
+  assert.equal(tlDao.client.prefersMountedCombat(), true);
+
+  // 2. Thiếu Lâm Côn (weapon=2, 1056/319/11 noHorse=true) -> prefersMountedCombat = false
+  const tlCon = makeFakeBotClient({
+    faction: 'shaolin',
+    weaponDef: 'gold-ko-2071',
+    levels: { 1056: 20, 319: 20, 11: 20 },
+    mounted: false,
+  });
+  assert.equal(tlCon.client.prefersMountedCombat(), false);
+
+  // 3. Thiên Nhẫn Kích (weapon=3, 1075/361 noHorse=false, 1076/362 noHorse=true) -> prefersMountedCombat = true
+  const trKich = makeFakeBotClient({
+    faction: 'tianren',
+    weaponDef: 'gold-ko-2101',
+    levels: { 1075: 20, 1076: 20, 361: 20, 362: 20, 142: 20 },
+    mounted: false,
+  });
+  assert.equal(trKich.client.prefersMountedCombat(), true);
+
+  // Giãn nhịp requestMount >= 1000ms (< 30 msg/s)
+  assert.equal(trKich.client.requestMount(10_000), true);
+  assert.equal(trKich.client.requestMount(10_500), false);
+  assert.equal(trKich.client.requestMount(11_100), true);
+  assert.equal(trKich.sent.filter(s => s.type === C2S.mount && s.msg?.on === true).length, 2);
+
+  // Khi mounted = true, attacks() tự cập nhật bar và loại bỏ chiêu noHorse (1076, 362)
+  trKich.actor.mounted = true;
+  const mountedAttacks = trKich.client.attacks();
+  assert.ok(mountedAttacks.includes(1075));
+  assert.equal(mountedAttacks.includes(1076), false);
+  assert.equal(mountedAttacks.includes(362), false);
+
+  // 4. TongKimBehavior.step() tự gọi requestMount khi bot Thiếu Lâm Đao đang đi bộ
+  tlDao.client.mapId = TK_BATTLE_MAP_ID;
+  (tlDao.client as any).tkState = {
+    phase: 'fighting',
+    mode: 1,
+    battleMapId: TK_BATTLE_MAP_ID,
+    me: { camp: 'tong', inCamp: true, gateWaitSec: 15 },
+  };
+  const behavior = new TongKimBehavior(tlDao.client, { ...DEFAULT_BOT_SCENARIO, scenario: 'tongkim' } as any, 0);
+  (behavior as any).ensureBattleMount(tlDao.actor, 20_000);
+  assert.equal(tlDao.sent.filter(s => s.type === C2S.mount && s.msg?.on === true).length, 1);
 });

@@ -60,6 +60,7 @@ export class BotClient {
   private autoAura: number | null = null;
   private barMounted = false;
   private dismountAt = -Infinity;
+  private mountAt = -Infinity;
   readonly host: AutoHost;
 
   private client: Client;
@@ -258,7 +259,8 @@ export class BotClient {
     const allow120 = this.autoSettings.autoSkill120 !== false;
     const learned = this.learnedDefs().filter(s => allow120 || s.reqLevel !== 120);
     const preferred = learned.find(s => s.pack !== 'common' && !s.aura && skillCategory(s) === 'attack');
-    const nearEnemy = this.actors().some(a => !a.isSelf && a.state.kind === 'monster' && a.state.hp > 0
+    const nearEnemy = this.actors().some(a => !a.isSelf && a.state.hp > 0
+      && (a.state.kind === 'monster' || (!!me.battleCamp && !!a.state.battleCamp && a.state.battleCamp !== me.battleCamp))
       && isoDistance(me.x, me.y, a.x, a.y) <= 600);
     const upkeep = this.autoSettings.autoBuff && (autoBuffSkills(learned.map(s => s.id))
       .some(id => getSkill(id)?.noHorse && ![...(me.states ?? [])].includes(id))
@@ -271,11 +273,38 @@ export class BotClient {
     return true;
   }
 
+  /** Kiểm tra bot có ưu tiên đánh trên ngựa hay không (chiêu chính hợp vũ khí không gắn noHorse và không cần buff dưới đất). */
+  prefersMountedCombat(): boolean {
+    const me = this.me();
+    if (this.autoSettings.autoMount === false || !me?.horse || me.hp <= 0) return false;
+    const allow120 = this.autoSettings.autoSkill120 !== false;
+    const learned = this.learnedDefs().filter(s => allow120 || s.reqLevel !== 120);
+    const preferred = learned.find(s => s.pack !== 'common' && !s.aura && skillCategory(s) === 'attack');
+    if (!preferred || preferred.noHorse) return false;
+    const upkeep = this.autoSettings.autoBuff && (autoBuffSkills(learned.map(s => s.id))
+      .some(id => getSkill(id)?.noHorse && ![...(me.states ?? [])].includes(id))
+      || !!getSkill(autoAuraSkill(learned.map(s => s.id), () => true))?.noHorse);
+    return !upkeep;
+  }
+
+  /** Gửi lệnh lên ngựa có giãn nhịp >= 1000 ms (tránh spam C2S.mount hoặc lên/xuống liên tục). */
+  requestMount(now = performance.now()): boolean {
+    const me = this.me();
+    if (!me || me.hp <= 0 || !me.horse || me.mounted || this.autoSettings.autoMount === false) return false;
+    if (now - this.mountAt < 1000 || now - this.dismountAt < 1000) return false;
+    this.mountAt = now;
+    this.send(C2S.mount, { on: true });
+    return true;
+  }
+
   /** Weapon-compatible learned skills, including those that require dismounting. */
   private learnedDefs(): SkillDef[] {
+    const wt = this.weapon();
     return Object.keys(this.levels).map(Number).filter(id => this.levelOf(id) > 0).map(getSkill)
-      .filter((s): s is SkillDef => !!s && isCastable(s) && weaponOk(s, this.weapon()))
-      .sort((a, b) => (b.reqLevel ?? 0) - (a.reqLevel ?? 0) || this.levelOf(b.id) - this.levelOf(a.id));
+      .filter((s): s is SkillDef => !!s && isCastable(s) && weaponOk(s, wt))
+      .sort((a, b) => (b.reqLevel ?? 0) - (a.reqLevel ?? 0)
+        || (b.weapon === wt ? 1 : 0) - (a.weapon === wt ? 1 : 0)
+        || this.levelOf(b.id) - this.levelOf(a.id));
   }
 
   levelOf(id: number): number {
@@ -331,6 +360,7 @@ export class BotClient {
 
   /** Attack skills of the bar the bot can use now, strongest first (cấp >= 150 luôn ưu tiên skill 150). */
   attacks(): number[] {
+    if (this.barMounted !== !!this.me()?.mounted) this.layoutBar();
     const allow120 = this.autoSettings.autoSkill120 !== false;
     const all = [...new Set([this.left, ...this.keys].filter((id): id is number => id !== null))]
       .filter(id => { const s = getSkill(id); return !!s && (allow120 || s.reqLevel !== 120) && skillCategory(s) === 'attack' && this.usable(id); });

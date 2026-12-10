@@ -1,4 +1,4 @@
-import type { TokenMsg, TeamOrderMsg, SuggestMsg, EquipSlot, FactionDef, MapMarker, MapMeta, NpcAction, NoticeTone, Potential, VanLocMsg } from '@vltk/shared';
+import type { TokenMsg, TeamOrderMsg, SuggestMsg, EquipSlot, FactionDef, MapMarker, MapMeta, NpcAction, NoticeTone, Potential, TkCamp, VanLocMsg } from '@vltk/shared';
 import type { ActorState } from '../state/actor';
 
 /**
@@ -55,7 +55,7 @@ export interface WorldActions {
   stashToBag: (from: number, to?: number, page?: number) => void;
   /** Deposit or withdraw money / KNB in the account stash. */
   stashCurrency: (op: 'deposit' | 'withdraw', currency: 'money' | 'knb', amount: number) => void;
-  teleport: (mapId: number) => void;
+  teleport: (mapId: number, tkCamp?: TkCamp) => void;
   returnTraining: () => void;
   /** Dev: level of a learned skill. */
   setSkillLevel: (skill: number, level: number) => void;

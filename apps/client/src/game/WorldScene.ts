@@ -503,7 +503,7 @@ export class WorldScene extends Phaser.Scene {
       stashToBag: (from, to, page) => this.room.send(C2S.stashToBag, { from, to, page }),
       stashCurrency: (op, currency, amount) => this.room.send(C2S.stashCurrency, { op, currency, amount }),
       returnTraining: () => this.room.send(C2S.train, { returnPrevious: true }),
-      teleport: mapId => this.room.send(C2S.teleport, { mapId }),
+      teleport: (mapId, tkCamp) => this.room.send(C2S.teleport, tkCamp ? { mapId, tkCamp } : { mapId }),
       setSkillLevel: (skill, level) => this.room.send(C2S.skillLevel, { skill, level }),
       devMoney: amount => this.room.send(C2S.devMoney, { amount }),
       devLevel: levels => this.room.send(C2S.devLevel, { levels }),

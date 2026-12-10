@@ -489,3 +489,10 @@ export const TK_SIGNUP_ENTRY: Record<TkCamp, { x: number; y: number }> = {
   tong: { x: 766, y: 3035 },
   kim: { x: 2693, y: 1163 },
 };
+
+/** Xác định trại báo danh gần nhất trên map 323 dựa theo tọa độ hiện tại. */
+export function resolveTkSignupCamp(x: number, y: number): TkCamp {
+  const distTong = isoDistance(x, y, TK_SIGNUP_ENTRY.tong.x, TK_SIGNUP_ENTRY.tong.y);
+  const distKim = isoDistance(x, y, TK_SIGNUP_ENTRY.kim.x, TK_SIGNUP_ENTRY.kim.y);
+  return distKim < distTong ? 'kim' : 'tong';
+}

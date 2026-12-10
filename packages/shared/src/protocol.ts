@@ -214,7 +214,7 @@ export interface DiscardMsg { index: number }
 export interface TrainingReturnPoint { mapId: number; x: number; y: number }
 export interface TrainMsg { quiet?: boolean; returnPrevious?: boolean }
 /** Map travel (Xa phu / "Bản đồ" button). */
-export interface TeleportMsg { mapId: number }
+export interface TeleportMsg { mapId: number; tkCamp?: 'tong' | 'kim' }
 /** Dev: set the level of a learned skill (1..max). */
 export interface SkillLevelMsg { skill: number; level: number }
 /** Pick up drop `id` from the ground (walks there when far unless `noWalk` is set; MapState.ground). */
