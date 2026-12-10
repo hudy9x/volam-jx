@@ -149,5 +149,8 @@ export function updateSlots(w: World): void {
     slot.simId = id;
     refreshMonsterCombat(sim);
     w.add(sim);
+    if (bossTier >= 2) {
+      w.hooks.announce(`Boss Hoàng Kim ${def.name} đã xuất hiện tại ${w.meta.name}!`, 'danger', true);
+    }
   }
 }

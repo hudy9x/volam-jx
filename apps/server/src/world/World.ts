@@ -29,11 +29,11 @@ export interface WorldHooks {
   /** Player stepped into a portal. */
   transfer(sim: Sim, mapId: number, x: number, y: number): void;
   /** Private message to one player. */
-  notify(sim: Sim, text: string, tone?: NoticeTone): void;
+  notify(sim: Sim, text: string, tone?: NoticeTone, banner?: boolean): void;
   /** Owner-only line of the Hệ thống channel (kills, exp, pick-ups, buying / selling). */
   log(sim: Sim, kind: LogKind, text: string): void;
   /** Message to everyone in the room. */
-  announce(text: string, tone?: NoticeTone): void;
+  announce(text: string, tone?: NoticeTone, banner?: boolean): void;
   /** Owner-only: level / exp / points / stats changed (world/progress.ts). */
   progress(sim: Sim): void;
   /** Owner-only: learned skills or their levels changed. */

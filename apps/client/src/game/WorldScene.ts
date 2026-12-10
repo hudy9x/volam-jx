@@ -145,7 +145,7 @@ export class WorldScene extends Phaser.Scene {
       this.mapMarkers = markers;
       this.ui.setMapMarkers?.(markers);
     }));
-    this.cleanups.push(this.room.onMessage(S2C.notice, (msg: NoticeMsg) => this.ui.notice(msg.text, msg.tone)));
+    this.cleanups.push(this.room.onMessage(S2C.notice, (msg: NoticeMsg) => this.ui.notice(msg.text, msg.tone, msg.banner)));
     // Unexpected disconnects only: our own leave() (map transfer) closes with CONSENTED.
     const onLeave = (code: number) => {
       if (code === CloseCode.CONSENTED || code === 1000) return;

@@ -1011,9 +1011,9 @@ class TongKimManager {
         const killerName = creditPlayer?.a.name ?? killer?.a.name ?? `phe ${TK_CAMP_NAMES[winCamp]}`;
         const otherAlive = winCamp === 'tong' ? !!this.tongMarshalId : !!this.kimMarshalId;
         if (otherAlive) {
-          w.hooks.announce(`${target.a.name} đã bị ${killerName} hạ gục! Phe ${TK_CAMP_NAMES[winCamp]} đang chiếm ưu thế — hãy bảo vệ Nguyên Soái tới hết giờ!`);
+          w.hooks.announce(`${target.a.name} đã bị ${killerName} hạ gục! Phe ${TK_CAMP_NAMES[winCamp]} đang chiếm ưu thế — hãy bảo vệ Nguyên Soái tới hết giờ!`, 'victory', true);
         } else {
-          w.hooks.announce(`${target.a.name} đã bị ${killerName} hạ gục! Cả hai Nguyên Soái đều đã ngã xuống — thắng bại sẽ phân định bằng tổng điểm khi hết giờ!`);
+          w.hooks.announce(`${target.a.name} đã bị ${killerName} hạ gục! Cả hai Nguyên Soái đều đã ngã xuống — thắng bại sẽ phân định bằng tổng điểm khi hết giờ!`, 'danger', true);
         }
         for (const sim of w.sims.values()) {
           if (sim.kind !== 'player') continue;
@@ -1295,7 +1295,7 @@ class TongKimManager {
     const [kx, ky] = nearestWalkable(w.grid, layout.kim.marshal.x, layout.kim.marshal.y);
     this.tongMarshalId = this.spawnOneNpc(w, 'tong', 'marshal', tx, ty).id;
     this.kimMarshalId = this.spawnOneNpc(w, 'kim', 'marshal', kx, ky).id;
-    w.hooks.announce('Tống Nguyên Soái và Kim Nguyên Soái đã xuất trận! Hãy bảo vệ Nguyên Soái phe mình và hạ gục Nguyên Soái đối phương để giành ưu thế chiến thắng!');
+    w.hooks.announce('Tống Nguyên Soái và Kim Nguyên Soái đã xuất trận! Hãy bảo vệ Nguyên Soái phe mình và hạ gục Nguyên Soái đối phương để giành ưu thế chiến thắng!', 'danger', true);
   }
 
   private spawnOneNpc(w: World, camp: TkCamp, role: TkNpcRole, x: number, y: number, summoned = false): Sim {

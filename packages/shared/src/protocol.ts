@@ -365,11 +365,11 @@ export interface InventoryMsg { pickedUp?: Item; bag: (Item | null)[]; equip: Pa
 /** Account-shared stash (3 pages = STASH_SIZE) + shared money & KNB. */
 export interface StashMsg { stash: (Item | null)[]; money: number; knb: number }
 export type NoticeTone = 'default' | 'danger' | 'victory';
-export interface NoticeMsg { text: string; tone?: NoticeTone }
+export interface NoticeMsg { text: string; tone?: NoticeTone; banner?: boolean }
 /** Characters online on every map (kênh Thế giới header — USER 2026-11-13). */
 export interface OnlineMsg { n: number }
 /** What a Hệ thống line is about (its colour on the client). Map changes are written by the client itself. */
-export type LogKind = 'kill' | 'exp' | 'item' | 'money' | 'buy' | 'sell' | 'map';
+export type LogKind = 'kill' | 'exp' | 'item' | 'money' | 'buy' | 'sell' | 'map' | 'notice' | 'danger' | 'victory';
 /** Owner-only: something happened to the own character (kênh Hệ thống — USER 2026-11-13; kept only on the client). */
 export interface LogMsg { kind: LogKind; text: string }
 /**

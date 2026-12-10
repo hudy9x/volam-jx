@@ -1,5 +1,5 @@
 import { characterAuto, setCharacterAutoEnabled } from '../../state/characterAuto';
-import type { FactionDef, MapMarker, MapMeta, NoticeTone } from '@vltk/shared';
+import type { FactionDef, LogKind, MapMarker, MapMeta, NoticeTone } from '@vltk/shared';
 import type { ActivityTab, MapActor, MapLabel, NpcTalk, PlayerMenuTarget, ViewRect, WindowId, WorldActions, WorldUi } from '../../game/ports';
 import type { ActorState } from '../../state/actor';
 import { FACTIONS, isoDistance } from '@vltk/shared';
@@ -220,8 +220,10 @@ export class Hud implements WorldUi {
     this.loadingScreen.set(text);
   }
 
-  notice(text: string, tone?: NoticeTone): void {
-    this.notices.notice(text, tone);
+  notice(text: string, tone?: NoticeTone, banner = false): void {
+    const kind: LogKind = tone === 'danger' ? 'danger' : tone === 'victory' ? 'victory' : 'notice';
+    addSyslog({ kind, text });
+    if (banner) this.notices.notice(text, tone);
   }
 
   show(meta: MapMeta, actions: WorldActions): void {

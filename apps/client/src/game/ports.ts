@@ -142,7 +142,7 @@ export interface MapLabel { x: number; y: number; name: string }
 export interface WorldUi {
   /** Full-screen loading text; null hides it. */
   loading(text: string | null): void;
-  notice(text: string, tone?: NoticeTone): void;
+  notice(text: string, tone?: NoticeTone, banner?: boolean): void;
   /** The scene is ready on a map: show the HUD for it. */
   show(meta: MapMeta, actions: WorldActions): void;
   /** The own character appeared. */

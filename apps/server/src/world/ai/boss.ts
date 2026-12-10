@@ -18,6 +18,6 @@ export function leashes(def: MonsterDef, sim?: Sim): boolean {
 export function onMonsterKilled(w: World, monster: Sim, killer: Sim | undefined): void {
   if (!killer) return;
   if (monster.a.boss >= 2 || monster.def?.boss) {
-    w.hooks.announce(`${killer.a.name} đã hạ gục Boss Hoàng Kim ${monster.a.name}!`);
+    w.hooks.announce(`${killer.a.name} đã hạ gục Boss Hoàng Kim ${monster.a.name}!`, 'victory', true);
   }
 }

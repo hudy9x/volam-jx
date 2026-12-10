@@ -1,3 +1,15 @@
+## 2026-12-10 · Chuyển thông báo mặc định về tab Hệ thống, chỉ hiện banner nổi cho sự kiện quan trọng
+
+- **Thay đổi:**
+  - `packages/shared/src/protocol.ts`: thêm `banner?: boolean` vào `NoticeMsg` và mở rộng `LogKind` với `'notice' | 'danger' | 'victory'`.
+  - `apps/server/src/world/World.ts` & `apps/server/src/net/MapRoom.ts`: bổ sung tham số `banner?: boolean` vào `WorldHooks.notify()` và `WorldHooks.announce()` để truyền qua `S2C.notice`.
+  - `apps/server/src/world/tongkim.ts`: bỏ banner cho mọi thông báo Tống Kim thường (chỉ ghi tab Hệ thống); **chỉ giữ `banner = true` cho thông báo Nguyên Soái** (xuất trận và bị hạ gục).
+  - `apps/server/src/world/systems/spawner.ts` & `apps/server/src/world/ai/boss.ts`: bật `banner = true` khi Boss Hoàng Kim (`boss >= 2`) xuất hiện và khi bị hạ gục.
+  - `apps/server/src/world/activities.ts`: mở rộng `announceAll(..., banner = false)`, bật `banner = true` cho mở báo danh Vượt Ải, Boss Vượt Ải (ải 25–28), hoàn thành/hết giờ Vượt Ải, mở bến Phong Lăng Độ và Boss Xanh Thủy Tặc Đầu Lĩnh trên thuyền.
+  - `apps/client/src/game/{ports.ts,WorldScene.ts}`, `apps/client/src/ui/hud/{Hud.ts,chat.css}`: `Hud.notice()` luôn ghi mọi thông báo vào `addSyslog` (với màu `.sys-notice`, `.sys-danger`, `.sys-victory`) và chỉ gọi `this.notices.notice()` khi `banner === true`.
+  - `tests/notice-routing.test.ts`: kiểm chứng định tuyến thông báo Tống Kim, Boss Hoàng Kim, Vượt Ải/Phong Lăng Độ và client HUD.
+- **Kiểm chứng:** `node --import tsx --test tests/notice-routing.test.ts tests/activities.test.ts` (**26/26 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi). Chưa commit/push.
+
 ## 2026-12-09 · Tối ưu DOM icon trạng thái, chỉnh vị trí HUD chat/status & thêm log chẩn đoán kết nối
 
 - **Thay đổi:**

@@ -210,9 +210,14 @@ export class MapRoom extends Room<{ state: MapState }> {
     this.state.mapId = mapId;
     this.world = new World(mapId, this.state.actors, {
       transfer: (sim, toMap, x, y) => this.transfer(sim, toMap, x, y),
-      notify: (sim, text, tone) => this.notify(sim, text, tone),
+      notify: (sim, text, tone, banner) => this.notify(sim, text, tone, banner),
       log: (sim, kind, text) => this.clientOf(sim)?.send(S2C.log, { kind, text } satisfies LogMsg),
-      announce: (text, tone) => this.broadcast(S2C.notice, (tone ? { text, tone } : { text }) satisfies NoticeMsg),
+      announce: (text, tone, banner) => {
+        const msg: NoticeMsg = { text };
+        if (tone) msg.tone = tone;
+        if (banner) msg.banner = true;
+        this.broadcast(S2C.notice, msg);
+      },
       progress: sim => { const c = this.clientOf(sim); if (c) this.sendStats(c, sim); },
       skills: sim => { const c = this.clientOf(sim); if (c) this.sendSkills(c, sim); },
       inventory: sim => { const c = this.clientOf(sim); if (c) { this.sendInventory(c, sim); this.saveCharacter(sim); } },
@@ -1174,7 +1179,10 @@ export class MapRoom extends Room<{ state: MapState }> {
     client?.send(S2C.transfer, { mapId } satisfies TransferMsg);
   }
 
-  private notify(sim: Sim, text: string, tone?: import('@vltk/shared').NoticeTone): void {
-    this.clients.find(c => c.sessionId === sim.sessionId)?.send(S2C.notice, (tone ? { text, tone } : { text }) satisfies NoticeMsg);
+  private notify(sim: Sim, text: string, tone?: import('@vltk/shared').NoticeTone, banner?: boolean): void {
+    const msg: NoticeMsg = { text };
+    if (tone) msg.tone = tone;
+    if (banner) msg.banner = true;
+    this.clients.find(c => c.sessionId === sim.sessionId)?.send(S2C.notice, msg);
   }
 }

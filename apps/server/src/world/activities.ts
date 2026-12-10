@@ -267,9 +267,9 @@ export class ActivityManager {
     }
   }
 
-  private announceAll(text: string, tone: NoticeTone = 'default'): void {
+  private announceAll(text: string, tone: NoticeTone = 'default', banner = false): void {
     for (const w of this.worldsProvider()) {
-      w.hooks.announce(text, tone);
+      w.hooks.announce(text, tone, banner);
     }
   }
 
@@ -1026,7 +1026,7 @@ export class ActivityManager {
     this.pldNextWaveAt.clear();
     this.pldBossAlive = false;
     this.pldParticipants.clear();
-    this.announceAll('Bến Phong Lăng Độ đã mở! Các hiệp sĩ hãy tới gặp Thuyền Phu (map 336) để lên thuyền.', 'victory');
+    this.announceAll('Bến Phong Lăng Độ đã mở! Các hiệp sĩ hãy tới gặp Thuyền Phu (map 336) để lên thuyền.', 'victory', true);
     this.pushPldBoatPlayers(now);
   }
 
@@ -1177,7 +1177,7 @@ export class ActivityManager {
       w.add(sim);
     }
     this.pldBossAlive = true;
-    w.hooks.announce(`${PLD_BOSS_COUNT} Boss Xanh Thủy Tặc Đầu Lĩnh đã xuất hiện trên thuyền Phong Lăng Độ!`, 'danger');
+    w.hooks.announce(`${PLD_BOSS_COUNT} Boss Xanh Thủy Tặc Đầu Lĩnh đã xuất hiện trên thuyền Phong Lăng Độ!`, 'danger', true);
   }
 
   private clearPldMonsters(w: World): void {
@@ -1204,7 +1204,7 @@ export class ActivityManager {
   startVuotAiSignup(now = Date.now()): void {
     this.vuotAiPhase = 'signup';
     this.vuotAiSignupEndsAt = now + VUOTAI_SIGNUP_SEC * 1000;
-    this.announceAll('Báo danh Vượt Ải (Thách Thức Thời Gian) đã mở! Gặp Nhiếp Thí Trần để vào ải.', 'victory');
+    this.announceAll('Báo danh Vượt Ải (Thách Thức Thời Gian) đã mở! Gặp Nhiếp Thí Trần để vào ải.', 'victory', true);
   }
 
   resetVuotAiDaily(w: World, sim: Sim, now = w.now || Date.now()): boolean {
@@ -1429,7 +1429,7 @@ export class ActivityManager {
       }
     }
 
-    w.hooks.announce(`Vượt Ải — Đợt ${room.wave}/${VUOTAI_TOTAL_WAVES}: ${spec.boss ? spec.boss.name : spec.name} đã xuất hiện!`, spec.boss ? 'danger' : 'default');
+    w.hooks.announce(`Vượt Ải — Đợt ${room.wave}/${VUOTAI_TOTAL_WAVES}: ${spec.boss ? spec.boss.name : spec.name} đã xuất hiện!`, spec.boss ? 'danger' : 'default', Boolean(spec.boss));
     this.pushVuotAiRoomPlayers(w.now);
   }
 
@@ -1507,9 +1507,9 @@ export class ActivityManager {
         };
         this.saveCharActivities(sim, act);
       }
-      this.announceAll(`Tổ đội đã hoàn thành ${VUOTAI_TOTAL_WAVES} ải Thách Thức Thời Gian trong ${elapsedSec} giây!`, 'victory');
+      this.announceAll(`Tổ đội đã hoàn thành ${VUOTAI_TOTAL_WAVES} ải Thách Thức Thời Gian trong ${elapsedSec} giây!`, 'victory', true);
     } else {
-      w.hooks.announce('Đã hết thời gian 30 phút Vượt Ải!', 'danger');
+      w.hooks.announce('Đã hết thời gian 30 phút Vượt Ải!', 'danger', true);
     }
   }
 
