@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Đổi URL Game — JX Launcher</title>
+  <title>Cài đặt — JX Launcher</title>
   <style>
     :root {
       color-scheme: dark;
@@ -56,6 +56,22 @@
       font-size: 12px;
       min-height: 16px;
     }
+    .check-row {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      color: var(--text);
+      font-weight: 500;
+    }
+    .check-row input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--gold);
+      cursor: pointer;
+      margin: 0;
+    }
     .actions {
       margin-top: 12px;
       display: flex;
@@ -86,22 +102,30 @@
     <label for="url-input">Địa chỉ Game (URL)</label>
     <input id="url-input" type="url" placeholder="http://localhost:5173" required />
     <p class="hint">Áp dụng cho các instance mở mới (bấm Cmd+N để mở thêm cửa sổ độc lập).</p>
+    <label class="check-row" for="devtools-input">
+      <input id="devtools-input" type="checkbox" />
+      <span>Bật DevTools (Web Inspector / Cmd+Option+I)</span>
+    </label>
+    <p class="hint">Bật sẽ mở ngay DevTools (Console, Network) cho cửa sổ hiện tại; dùng Cmd+Option+I hoặc menu Instance → Mở / Đóng DevTools để bật/tắt.</p>
     <p id="error" class="error"></p>
     <div class="actions">
       <button type="button" id="reset-btn">Mặc định</button>
-      <button type="submit" class="primary">Lưu URL</button>
+      <button type="submit" class="primary">Lưu cài đặt</button>
     </div>
   </form>
   <script>
     const { invoke } = window.__TAURI__.core;
     const input = document.getElementById('url-input');
+    const devtoolsInput = document.getElementById('devtools-input');
     const errorEl = document.getElementById('error');
     const form = document.getElementById('form');
     const resetBtn = document.getElementById('reset-btn');
 
     (async () => {
       try {
-        input.value = await invoke('get_game_url');
+        const settings = await invoke('get_settings');
+        input.value = settings.game_url;
+        devtoolsInput.checked = Boolean(settings.devtools_enabled);
         input.select();
       } catch (err) {
         errorEl.textContent = String(err);
@@ -110,6 +134,7 @@
 
     resetBtn.addEventListener('click', () => {
       input.value = 'http://localhost:5173';
+      devtoolsInput.checked = false;
       errorEl.textContent = '';
       input.focus();
     });
@@ -118,7 +143,10 @@
       e.preventDefault();
       errorEl.textContent = '';
       try {
-        await invoke('set_game_url', { url: input.value.trim() });
+        await invoke('save_settings', {
+          url: input.value.trim(),
+          devtoolsEnabled: devtoolsInput.checked,
+        });
       } catch (err) {
         errorEl.textContent = String(err);
       }

@@ -15,6 +15,7 @@ const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 const MENU_NEW_INSTANCE: &str = "new-instance";
 const MENU_RELOAD_INSTANCE: &str = "reload-instance";
+const MENU_TOGGLE_DEVTOOLS: &str = "toggle-devtools";
 const MENU_OPEN_SETTINGS: &str = "open-settings";
 const MENU_CLOSE_WINDOW: &str = "close-window";
 
@@ -54,6 +55,8 @@ struct LauncherConfig {
     game_url: String,
     #[serde(default)]
     window_size: WindowSizePreset,
+    #[serde(default)]
+    devtools_enabled: bool,
 }
 
 impl Default for LauncherConfig {
@@ -61,6 +64,7 @@ impl Default for LauncherConfig {
         Self {
             game_url: DEFAULT_GAME_URL.to_string(),
             window_size: WindowSizePreset::default(),
+            devtools_enabled: false,
         }
     }
 }
@@ -225,7 +229,8 @@ fn parse_cli_url_arg() -> Option<String> {
 
 fn open_game_instance(app: &AppHandle) -> Result<(), String> {
     let url = resolve_game_url(app)?;
-    let (width, height) = load_config(app).window_size.dimensions();
+    let cfg = load_config(app);
+    let (width, height) = cfg.window_size.dimensions();
     let state = app.state::<AppState>();
     let locks_dir = locks_dir_path(app)?;
     let slot = state.allocator.acquire_next_slot(&locks_dir)?;
@@ -238,6 +243,7 @@ fn open_game_instance(app: &AppHandle) -> Result<(), String> {
         .inner_size(width, height)
         .min_inner_size(640.0, 360.0)
         .resizable(true)
+        .devtools(true)
         .position(40.0 + offset, 40.0 + offset);
 
     #[cfg(any(target_os = "macos", target_os = "windows"))]
@@ -281,6 +287,39 @@ fn reload_focused_game_window(app: &AppHandle) {
         if label.starts_with("game-") && win.is_focused().unwrap_or(false) {
             let _ = win.eval("window.location.reload()");
             return;
+        }
+    }
+}
+
+fn toggle_focused_devtools(app: &AppHandle) {
+    if !load_config(app).devtools_enabled {
+        let _ = open_settings_window(app);
+        return;
+    }
+
+    let mut fallback = None;
+    for (label, win) in app.webview_windows() {
+        if !label.starts_with("game-") {
+            continue;
+        }
+        if win.is_focused().unwrap_or(false) {
+            if win.is_devtools_open() {
+                win.close_devtools();
+            } else {
+                win.open_devtools();
+            }
+            return;
+        }
+        if fallback.is_none() {
+            fallback = Some(win);
+        }
+    }
+
+    if let Some(win) = fallback {
+        if win.is_devtools_open() {
+            win.close_devtools();
+        } else {
+            win.open_devtools();
         }
     }
 }
@@ -339,13 +378,71 @@ fn open_settings_window(app: &AppHandle) -> Result<(), String> {
     }
 
     WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("settings.html".into()))
-        .title(format!("Đổi URL Game (v{APP_VERSION})"))
-        .inner_size(460.0, 195.0)
+        .title(format!("Cài đặt (v{APP_VERSION})"))
+        .inner_size(460.0, 265.0)
         .resizable(false)
         .center()
         .build()
         .map_err(|e| format!("Không mở được cửa sổ cài đặt: {e}"))?;
 
+    Ok(())
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct LauncherSettings {
+    game_url: String,
+    devtools_enabled: bool,
+}
+
+#[tauri::command]
+fn get_settings(app: AppHandle) -> LauncherSettings {
+    let cfg = load_config(&app);
+    LauncherSettings {
+        game_url: cfg.game_url,
+        devtools_enabled: cfg.devtools_enabled,
+    }
+}
+
+#[tauri::command]
+fn save_settings(app: AppHandle, url: String, devtools_enabled: bool) -> Result<(), String> {
+    let parsed = validate_game_url(&url)?;
+    let mut cfg = load_config(&app);
+    cfg.game_url = parsed.to_string();
+    cfg.devtools_enabled = devtools_enabled;
+    save_config(&app, &cfg)?;
+
+    if let Some(win) = app.get_webview_window("settings") {
+        let _ = win.close();
+    }
+
+    if devtools_enabled {
+        let mut fallback = None;
+        let mut opened = false;
+        for (label, win) in app.webview_windows() {
+            if !label.starts_with("game-") {
+                continue;
+            }
+            if win.is_focused().unwrap_or(false) {
+                win.open_devtools();
+                opened = true;
+                break;
+            }
+            if fallback.is_none() {
+                fallback = Some(win);
+            }
+        }
+        if !opened {
+            if let Some(win) = fallback {
+                win.open_devtools();
+            }
+        }
+    } else {
+        for (label, win) in app.webview_windows() {
+            if label.starts_with("game-") && win.is_devtools_open() {
+                win.close_devtools();
+            }
+        }
+    }
     Ok(())
 }
 
@@ -382,10 +479,17 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         true,
         Some("CmdOrCtrl+R"),
     )?;
+    let toggle_devtools = MenuItem::with_id(
+        app,
+        MENU_TOGGLE_DEVTOOLS,
+        "Mở / Đóng DevTools",
+        true,
+        Some("CmdOrCtrl+Alt+I"),
+    )?;
     let open_settings = MenuItem::with_id(
         app,
         MENU_OPEN_SETTINGS,
-        "Đổi URL game…",
+        "Cài đặt…",
         true,
         Some("CmdOrCtrl+,"),
     )?;
@@ -404,6 +508,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         &[
             &new_instance,
             &reload_instance,
+            &toggle_devtools,
             &PredefinedMenuItem::separator(app)?,
             &open_settings,
             &PredefinedMenuItem::separator(app)?,
@@ -492,7 +597,12 @@ pub fn run() {
             allocator: SlotAllocator::new(),
             cli_url_override: parse_cli_url_arg(),
         })
-        .invoke_handler(tauri::generate_handler![get_game_url, set_game_url])
+        .invoke_handler(tauri::generate_handler![
+            get_settings,
+            save_settings,
+            get_game_url,
+            set_game_url
+        ])
         .setup(|app| {
             let menu = build_menu(app.handle())?;
             app.set_menu(menu)?;
@@ -509,6 +619,9 @@ pub fn run() {
                     }
                     MENU_RELOAD_INSTANCE => {
                         reload_focused_game_window(app_handle);
+                    }
+                    MENU_TOGGLE_DEVTOOLS => {
+                        toggle_focused_devtools(app_handle);
                     }
                     MENU_OPEN_SETTINGS => {
                         let _ = open_settings_window(app_handle);
@@ -612,5 +725,14 @@ mod tests {
         let cfg: LauncherConfig = serde_json::from_str(legacy_json).unwrap();
         assert_eq!(cfg.game_url, "http://localhost:5173");
         assert_eq!(cfg.window_size, WindowSizePreset::Large);
+        assert!(!cfg.devtools_enabled);
+    }
+
+    #[test]
+    fn launcher_config_deserializes_with_devtools_enabled() {
+        let json = r#"{"game_url":"http://localhost:5173","devtools_enabled":true}"#;
+        let cfg: LauncherConfig = serde_json::from_str(json).unwrap();
+        assert_eq!(cfg.game_url, "http://localhost:5173");
+        assert!(cfg.devtools_enabled);
     }
 }
