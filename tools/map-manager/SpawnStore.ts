@@ -32,7 +32,7 @@ export class SpawnStore {
       if (JSON.stringify(gold(f)) !== JSON.stringify(gold(old.file))) throw Error('Hãy chỉnh Boss Hoàng Kim ở trang riêng.');
       for (const z of f.zones) {
         if (bossTierOf(z.boss) === 2) continue;
-        if (![undefined, false, 1].includes(z.boss) || !int(z.count, 1, 60) || !int(z.respawn, 1, 3600) || z.camps !== undefined && !int(z.camps, 1, 100)) throw Error('Số lượng 1–60, số cụm Auto 1–100, hồi sinh 1–3600 giây; chỉ quái thường hoặc Boss Xanh.');
+        if (![undefined, false, 1].includes(z.boss) || !int(z.count, 1, 300) || !int(z.respawn, 1, 3600) || z.camps !== undefined && !int(z.camps, 1, 100)) throw Error('Số lượng 1–300, số cụm Auto 1–100, hồi sinh 1–3600 giây; chỉ quái thường hoặc Boss Xanh.');
         if (z.monsters.some(m => !int(m[0], 0, 1e6) || !int(m[1], 1, 200))) throw Error('Quái và cấp phải là số nguyên hợp lệ.');
         if (z.x !== undefined && !point(z.x, z.y!)) throw Error('Điểm Manual nằm ngoài map, bị chặn hoặc không thuộc vùng đi lại chính.');
       }

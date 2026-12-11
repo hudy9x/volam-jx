@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Application, Request, Response, NextFunction } from 'express';
 import express from 'express';
 import { MAX_CHARACTERS, lookOfOutfit, starterEquipment, type EquipSlot, type Outfit,
-  FACTIONS, MAPS, PROGRESS_VERSION, SERIES, TOWN_MAP_ID, newProgress, snapToMap,
+  FACTIONS, MAPS, PROGRESS_VERSION, SERIES, TOWN_MAP_ID, defaultStarterVillage, isStarterVillage, newProgress, snapToMap,
   type AuthResponse, type CharacterSummary, type Element,
 } from '@vltk/shared';
 import { db, type CharacterRecord } from './db.js';
@@ -129,20 +129,28 @@ export function registerAuthRoutes(app: Application, hooks?: AuthRouteHooks): vo
   });
 
   app.post('/api/characters', requireAuth, (req: AuthedRequest, res) => {
-    // New characters choose hệ + giới (original newplayerini00–09); the faction comes at level 10.
-    const { name, series, gender } = req.body ?? {};
+    // New characters choose hệ + giới + thôn trấn khởi đầu (mặc định theo ngũ hành); the faction comes at level 10.
+    const { name, series, gender, mapId } = req.body ?? {};
     if (typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 16) {
       res.status(400).json({ error: 'Tên nhân vật 2–16 ký tự' }); return;
     }
     if (!SERIES.includes(series)) { res.status(400).json({ error: 'Ngũ hành không hợp lệ' }); return; }
     if (gender !== 'male' && gender !== 'female') { res.status(400).json({ error: 'Giới tính không hợp lệ' }); return; }
+    let startMapId = defaultStarterVillage(series);
+    if (mapId !== undefined && mapId !== null && mapId !== '') {
+      const parsed = Number(mapId);
+      if (!Number.isInteger(parsed) || !isStarterVillage(parsed)) {
+        res.status(400).json({ error: 'Thôn trấn khởi đầu không hợp lệ' }); return;
+      }
+      startMapId = parsed;
+    }
     if (db.nameTaken(name.trim())) { res.status(409).json({ error: 'Tên nhân vật đã có người dùng' }); return; }
     if (db.listCharacters(req.username!).length >= MAX_CHARACTERS) { res.status(400).json({ error: `Tối đa ${MAX_CHARACTERS} nhân vật` }); return; }
-    const town = MAPS[TOWN_MAP_ID].raw.entry;
-    const [x, y] = snapToMap(TOWN_MAP_ID, town.x, town.y);
+    const town = (MAPS[startMapId] ?? MAPS[TOWN_MAP_ID]).raw.entry;
+    const [x, y] = snapToMap(startMapId, town.x, town.y);
     const char: CharacterRecord = {
       id: randomUUID(), owner: req.username!, name: name.trim(), faction: '', series, gender,
-      level: 1, mapId: TOWN_MAP_ID, x, y, progress: newProgress(), progressVersion: PROGRESS_VERSION,
+      level: 1, mapId: startMapId, x, y, progress: newProgress(), progressVersion: PROGRESS_VERSION,
     };
     db.addCharacter(char);
     res.json(summary(char));

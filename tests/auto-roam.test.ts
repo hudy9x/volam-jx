@@ -347,3 +347,78 @@ test('autoFollowLeader ignores self if leader, works via teamLeaderPos outside A
     assert.ok(rMember.moves[i].at - rMember.moves[i - 1].at >= AUTO_FOLLOW_LEADER_MOVE_GAP_MS);
   }
 });
+
+test('autoFindQuietSpot né khi đông người ngoài tổ đội & ít quái, giữ nguyên khi nhiều quái hoặc đa phần đồng đội & giữ < 30 msg/s', () => {
+  assert.equal(normalizeAuto({}).autoFindQuietSpot, false);
+  assert.equal(normalizeAuto({ autoFindQuietSpot: true }).autoFindQuietSpot, true);
+
+  const makeMob = (id: string, x: number, y: number): AutoActor => ({
+    id,
+    x,
+    y,
+    isSelf: false,
+    state: { kind: 'monster', level: 10, hp: 500, maxHp: 500, mp: 0, maxMp: 0, boss: 0, sprite: 'm' },
+  });
+  const makeOutsider = (id: string, x: number, y: number, team = 'other'): AutoActor => ({
+    id,
+    x,
+    y,
+    isSelf: false,
+    state: { kind: 'player', level: 10, hp: 500, maxHp: 500, mp: 100, maxMp: 100, boss: false, sprite: '', team },
+  });
+  const makeAlly = (id: string, x: number, y: number): AutoActor => ({
+    id,
+    x,
+    y,
+    isSelf: false,
+    state: { kind: 'player', level: 10, hp: 500, maxHp: 500, mp: 100, maxMp: 100, boss: false, sprite: '', team: 'team-1' },
+  });
+
+  const mob1 = makeMob('mob-1', 5080, 3000);
+  const outsider1 = makeOutsider('p-out-1', 5120, 3020, 'other');
+  const outsider2 = makeOutsider('p-out-2', 5150, 2990, '');
+  const outsider3 = makeOutsider('p-out-3', 5180, 3010, 'other-2');
+
+  // Case 1: 3 người lạ (> 0 đồng đội) & chỉ 1 quái (< 3 + 2) -> chạy né ngược hướng đám đông
+  const r = makeRig({ x: 5000, y: 3000, team: 'team-1' });
+  const opts = { ...r.baseOpts, autoSeek: true, autoRoam: true, autoFindQuietSpot: true };
+  r.setActors([mob1, outsider1, outsider2, outsider3]);
+  for (let t = 1000; t <= 4000; t += 100) r.tick(t, opts);
+  assert.equal(r.casts.length, 0, 'should relocate when crowded and monsters are scarce');
+  assert.ok(r.moves.length >= 2 && r.moves.length <= 5, `expected rate-limited roam moves, got ${r.moves.length}`);
+  assert.ok(r.moves[0].x < 5000, 'should move away from outsiders on the east');
+
+  // Case 2: Trong thời gian cooldown (25s), gặp lại đám đông ít quái vẫn không né liên tục (tránh lắc qua lại)
+  r.tick(6500, opts);
+  assert.equal(r.casts.length, 1, 'should fight during 25s relocate cooldown instead of oscillating');
+
+  // Case 3: 3 người lạ nhưng bãi có 5 quái (>= 3 + 2) -> quái dồi dào, ở lại đánh bình thường
+  const rAbundant = makeRig({ x: 5000, y: 3000, team: 'team-1' });
+  rAbundant.setActors([
+    mob1,
+    makeMob('mob-2', 5090, 3010),
+    makeMob('mob-3', 5070, 2990),
+    makeMob('mob-4', 5060, 3020),
+    makeMob('mob-5', 5050, 2980),
+    outsider1,
+    outsider2,
+    outsider3,
+  ]);
+  rAbundant.tick(1000, opts);
+  assert.equal(rAbundant.casts.length, 1, 'should stay and fight when monsters are abundant');
+  assert.equal(rAbundant.moves.length, 0);
+
+  // Case 4: Đa phần là đồng đội (3 allies >= 3 outsiders) -> ở lại đánh
+  const rAllies = makeRig({ x: 5000, y: 3000, team: 'team-1' });
+  rAllies.setActors([
+    mob1,
+    outsider1,
+    outsider2,
+    outsider3,
+    makeAlly('p-ally-1', 5040, 3010),
+    makeAlly('p-ally-2', 5020, 2980),
+    makeAlly('p-ally-3', 5010, 3020),
+  ]);
+  rAllies.tick(1000, opts);
+  assert.equal(rAllies.casts.length, 1, 'should fight when allies >= outsiders');
+});

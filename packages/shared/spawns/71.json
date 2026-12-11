@@ -1,12 +1,20 @@
 {
  "map": 71,
  "auto": true,
- "note": "Tự sinh (ước lượng): Bạch Thủy động, cấp 30–40, vùng Lưỡng Hồ: Dơi chúa đỏ, Cá sấu, Sói xám, Sài, Hoa Nam sơn tặc 2, Hoa Nam sơn tặc 1.",
+ "note": "Tự sinh (ước lượng): Bạch Thủy động, cấp 30–40, vùng Lưỡng Hồ: Cóc, Cá sấu, Rắn xanh, Gấu đen, Hoa Nam sơn tặc 1, Hoa Nam sơn tặc 2; Boss Xanh + Boss Hoàng Kim Cái Bang Trưởng Lão.",
  "zones": [
-  {"x":5168,"y":2152,"r":220,"monsters":[[28,38],[18,38]],"count":4,"respawn":32},
-  {"x":4752,"y":5256,"r":220,"monsters":[[18,38],[5,39]],"count":4,"respawn":33},
-  {"x":8336,"y":2728,"r":220,"monsters":[[28,40]],"count":5,"respawn":33},
-  {"x":8432,"y":4440,"r":220,"monsters":[[5,39]],"count":7,"respawn":33},
-  {"x":4400,"y":4152,"r":220,"monsters":[[39,31]],"count":6,"respawn":31}
+  {"x":5168,"y":2152,"r":220,"monsters":[[41,35]],"count":9,"respawn":13},
+  {"x":4752,"y":5256,"r":220,"monsters":[[18,36]],"count":7,"respawn":13},
+  {"x":8336,"y":2728,"r":220,"monsters":[[156,37]],"count":8,"respawn":13},
+  {"x":8432,"y":4440,"r":220,"monsters":[[21,37]],"count":9,"respawn":13},
+  {"x":4400,"y":4152,"r":220,"monsters":[[155,30]],"count":9,"respawn":13},
+  {"x":5808,"y":6296,"r":220,"monsters":[[18,41],[16,40]],"count":8,"respawn":13},
+  {"x":7248,"y":4248,"r":220,"monsters":[[41,35]],"count":8,"respawn":13},
+  {"x":7760,"y":1256,"r":220,"monsters":[[41,41],[21,41]],"count":8,"respawn":13},
+  {"x":5168,"y":6008,"r":220,"monsters":[[156,38]],"count":9,"respawn":13},
+  {"x":6896,"y":1352,"r":220,"monsters":[[16,40],[41,40]],"count":9,"respawn":13},
+  {"x":7760,"y":1256,"r":60,"monsters":[[156,40]],"count":1,"respawn":60,"boss":1},
+  {"x":5168,"y":6008,"r":60,"monsters":[[156,40]],"count":1,"respawn":60,"boss":1},
+  {"x":5808,"y":6296,"r":40,"monsters":[[1199,40]],"count":1,"respawn":180,"boss":2}
  ]
 }

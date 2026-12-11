@@ -1,5 +1,5 @@
 import {
-  CAMP_NAMES, CANKHON_RING_ID, FACTIONS, GOLD_TIER_CONFIG, ITEMS, KIND_SLOTS, LEVEL, MAX_BAG_POTIONS, MAX_MONEY, TOKEN, TOKEN_ITEM, TOKEN_ITEM_ID, TOWN_PORTAL_ID, TRANGBI_LENH_ID, TRANGBI_THACH_ID, addToBag, bagPotionCount, campOf, canStandAt, createGold, createItem, expToNext, factionAllowsGender, factionSuites, findPlace, getSkill,
+  CAMP_NAMES, CANKHON_RING_ID, FACTIONS, GOLD_TIER_CONFIG, ITEMS, KIND_SLOTS, LEVEL, MAX_BAG_POTIONS, MAX_MONEY, TOKEN, TOKEN_ITEM, TOKEN_ITEM_ID, TRANGBI_LENH_ID, TRANGBI_THACH_ID, addToBag, bagPotionCount, campOf, canStandAt, createGold, createItem, expToNext, factionAllowsGender, factionSuites, findPlace, getSkill,
   isoDistance, itemDef, learnTiers, levelCap, pointsAtLevel, roomFor, type Element, type GoldTier, type Item, type TokenOp,
 } from '@vltk/shared';
 import { db } from '../account/db.js';
@@ -15,13 +15,8 @@ import type { World } from './World.js';
 
 /** Give the lệnh bài back when the character has none (bag or worn); false when the bag is full. */
 export function ensureToken(sim: Sim): boolean {
-  let added = false;
-  // Thổ Địa Phù vĩnh cửu (items/books.ts) too: every character carries one.
-  for (const def of [TOKEN_ITEM.id, TOWN_PORTAL_ID]) {
-    if (sim.bag?.some(it => it?.def === def) || sim.bagSpill?.some(it => it.def === def)) continue;
-    added = addToBag(sim.bag!, { uid: newItemUid(), def }) || added;
-  }
-  return added;
+  if (sim.bag?.some(it => it?.def === TOKEN_ITEM.id) || sim.bagSpill?.some(it => it.def === TOKEN_ITEM.id)) return false;
+  return addToBag(sim.bag!, { uid: newItemUid(), def: TOKEN_ITEM.id });
 }
 
 /** One option of the lệnh bài menu (the character must carry it). Returns true when the inventory changed. */

@@ -1,0 +1,37 @@
+{
+  "title": "Tân thủ cấp 1 (Thôn trấn)",
+  "prefix": "botfixed",
+  "password": "botpass",
+  "faction": "all",
+  "gender": "mix",
+  "level": [
+    1,
+    1
+  ],
+  "potential": "suggest",
+  "skills": "suggest",
+  "tiers": false,
+  "autoBuff": true,
+  "gear": "starter",
+  "ring": false,
+  "horse": "",
+  "money": 20000,
+  "hpPotion": "potion-2-5",
+  "hpCount": 20,
+  "mpPotion": "potion-2-5",
+  "mpCount": 20,
+  "map": {
+    "mode": "village",
+    "maps": [
+      53,
+      20,
+      153,
+      101,
+      121,
+      99,
+      100,
+      174
+    ],
+    "radius": 180
+  }
+}

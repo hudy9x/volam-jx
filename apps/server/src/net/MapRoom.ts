@@ -9,7 +9,7 @@ import { Room, ServerError, type Client } from 'colyseus';
 import { StateView } from '@colyseus/schema';
 import {
   bestTrainingMap, trainingMaps, type TrainingMap, type TrainMsg, type TeamOrderMsg, type SuggestMsg, type TokenMsg,
-  BAG_SIZE, STASH_SIZE, C2S, MAPS, MAX_MONEY, PLD_DOCK_MAP_ID, PROGRESS_VERSION, S2C, TK_SIGNUP_ENTRY, TK_SIGNUP_MAP_ID, TOKEN, expToNext, TICK_MS, TOWN_MAP_ID, TOWN_NPCS, combatRulesAt, getExpElixirMultiplier, getGrid, isPldBoatMap, isTkBattleMap, isVuotAiMap, nearestWalkable,
+  BAG_SIZE, STASH_SIZE, C2S, MAPS, MAX_MONEY, PLD_DOCK_MAP_ID, PROGRESS_VERSION, S2C, TK_SIGNUP_ENTRY, TK_SIGNUP_MAP_ID, TOKEN, TOKEN_ITEM_ID, expToNext, TICK_MS, TOWN_MAP_ID, TOWN_NPCS, combatRulesAt, getExpElixirMultiplier, getGrid, isPldBoatMap, isTkBattleMap, isVuotAiMap, isoDistance, nearestWalkable,
   DEFAULT_SPEED, setActiveSpeedConfig,
   type BagMoveMsg, type BagSortMsg, type BagSplitMsg, type BagStashTransferMsg, type StashCurrencyMsg, type StashMoveMsg, type StashMsg,
   type BuyMsg, type CastMsg, type DevMoneyMsg, type DevLevelMsg, type DevSpeedMsg, type DiscardMsg, type EquipMsg, type ForgeMsg, type InventoryMsg, type MountMsg, type AuraMsg, type ChatMsg, type ChatMoreMsg, type ChatReactMsg, type MoveMsg,
@@ -19,6 +19,7 @@ import {
   type TkActionMsg, type TkCamp,
   type ActivityActionMsg,
   type InspectMsg, type InspectResultMsg, type DevEditCharMsg, type DevEditCharStateMsg, type EnmityMsg, type FollowMsg, type VanLocMsg,
+  type ServerEventStateMsg,
 } from '@vltk/shared';
 import { verifyToken } from '../account/auth.js';
 import { db } from '../account/db.js';
@@ -40,6 +41,7 @@ import { refreshMoveScale } from '../world/systems/effects.js';
 import { pickup } from '../world/systems/drops.js';
 import { tongKim, scatterTkPoint } from '../world/tongkim.js';
 import { activities } from '../world/activities.js';
+import { serverEvent } from '../world/serverEvent.js';
 import { World } from '../world/World.js';
 import { AoiManager, AOI_SYNC_INTERVAL_MS, buildMapMarkersForClient, filterFxForClient } from '../world/systems/aoi.js';
 import { MapState } from './schema.js';
@@ -77,38 +79,49 @@ export interface TrainingTargetResult {
 
 export function resolveTrainingTarget(sim: Sim, currentMapId: number, list: TrainingMap[]): TrainingTargetResult {
   const char = sim.charId ? db.getCharacter(sim.charId) : undefined;
-  const botMaps = char?.bot?.setup?.map?.maps;
-  if (Array.isArray(botMaps) && botMaps.length > 0) {
-    if (botMaps.includes(currentMapId) && !MAPS[currentMapId]?.safe) {
+  const botMapCfg = char?.bot?.setup?.map;
+  const level = sim.progress?.prog.level ?? 1;
+  if (botMapCfg?.mode === 'village') {
+    if (level < 10 && MAPS[currentMapId]?.type === 'Country' && list.some(t => t.mapId === currentMapId)) {
       return {
         alreadyThere: true,
-        message: `Đang ở bản đồ thiết lập: ${MAPS[currentMapId]?.name ?? currentMapId}.`,
+        message: `Đang ở thôn trấn luyện công tân thủ: ${MAPS[currentMapId]?.name ?? currentMapId}.`,
       };
     }
-    const availableAllowed = botMaps.filter(id => mapAvailable(id, true));
-    const nonSafeAllowed = availableAllowed.filter(id => !MAPS[id]?.safe);
-    const candidates = list.filter(t => nonSafeAllowed.includes(t.mapId));
-    const best = bestTrainingMap(candidates, sim.progress?.prog.level ?? 1);
-    const targetMapId = best?.mapId ?? nonSafeAllowed[0] ?? availableAllowed[0];
-    if (!targetMapId) {
+  } else {
+    const botMaps = botMapCfg?.maps;
+    if (Array.isArray(botMaps) && botMaps.length > 0) {
+      if (botMaps.includes(currentMapId) && !MAPS[currentMapId]?.safe) {
+        return {
+          alreadyThere: true,
+          message: `Đang ở bản đồ thiết lập: ${MAPS[currentMapId]?.name ?? currentMapId}.`,
+        };
+      }
+      const availableAllowed = botMaps.filter(id => mapAvailable(id, true));
+      const nonSafeAllowed = availableAllowed.filter(id => !MAPS[id]?.safe);
+      const candidates = list.filter(t => nonSafeAllowed.includes(t.mapId));
+      const best = bestTrainingMap(candidates, level);
+      const targetMapId = best?.mapId ?? nonSafeAllowed[0] ?? availableAllowed[0];
+      if (!targetMapId) {
+        return {
+          alreadyThere: false,
+          message: 'Không tìm thấy bản đồ hợp lệ trong thiết lập nhân vật.',
+        };
+      }
+      if (targetMapId === currentMapId) {
+        return {
+          alreadyThere: true,
+          message: `Đang ở bản đồ thiết lập: ${MAPS[targetMapId]?.name ?? targetMapId}.`,
+        };
+      }
       return {
+        targetMapId,
         alreadyThere: false,
-        message: 'Không tìm thấy bản đồ hợp lệ trong thiết lập nhân vật.',
+        message: `Đổi sang bản đồ thiết lập: ${MAPS[targetMapId]?.name ?? targetMapId}.`,
       };
     }
-    if (targetMapId === currentMapId) {
-      return {
-        alreadyThere: true,
-        message: `Đang ở bản đồ thiết lập: ${MAPS[targetMapId]?.name ?? targetMapId}.`,
-      };
-    }
-    return {
-      targetMapId,
-      alreadyThere: false,
-      message: `Đổi sang bản đồ thiết lập: ${MAPS[targetMapId]?.name ?? targetMapId}.`,
-    };
   }
-  const best = bestTrainingMap(list, sim.progress?.prog.level ?? 1);
+  const best = bestTrainingMap(list, level);
   if (!best) {
     return {
       alreadyThere: false,
@@ -180,6 +193,12 @@ export function evictAccountSessions(username: string, reason = 'Tài khoản đ
 export const LIVE_WORLDS = new Map<number, World>();
 /** Live rooms (cross-map inspect & DevEditChar). */
 const LIVE_ROOMS = new Map<number, MapRoom>();
+
+export function broadcastServerEvent(state: ServerEventStateMsg): void {
+  for (const room of LIVE_ROOMS.values()) {
+    room.broadcast(S2C.serverEvent, state);
+  }
+}
 
 function accountStash(sim: Sim) {
   const user = sim.owner ? db.getUser(sim.owner) : undefined;
@@ -640,6 +659,18 @@ export class MapRoom extends Room<{ state: MapState }> {
       const sim = this.simOf(client);
       if (!sim || typeof msg?.op !== 'string') return;
       if (isTkBattleMap(this.state.mapId)) { this.notify(sim, 'Không thể dùng Lệnh bài tân thủ trong chiến trường Tống Kim.'); return; }
+      if (msg.op === 'serverEvent') {
+        if (!sim.bag?.some(it => it?.def === TOKEN_ITEM_ID)) {
+          this.notify(sim, 'Không có Lệnh bài tân thủ trong hành trang.');
+          return;
+        }
+        if (!devTools()) {
+          this.notify(sim, 'Chỉ dùng được khi bật DEV_TOOLS.', 'danger');
+          return;
+        }
+        serverEvent.updateConfig(msg.event ?? {});
+        return;
+      }
       const gender = sim.a.gender;
       const changed = useToken(
         this.world,
@@ -750,11 +781,26 @@ export class MapRoom extends Room<{ state: MapState }> {
           this.transfer(sim, mapId, x, y); return;
         }
         // Existing bots in town may predate departure memory. Bootstrap within their configured maps.
-        if (char.bot && !char.bot.setup.map.maps.some(id => MAPS[id] && !MAPS[id].safe && mapAvailable(id, true))) { this.notify(sim, 'Không tìm thấy bãi luyện công hợp lệ trong thiết lập bot.'); return; }
+        if (char.bot && char.bot.setup.map.mode !== 'village' && !char.bot.setup.map.maps.some(id => MAPS[id] && !MAPS[id].safe && mapAvailable(id, true))) { this.notify(sim, 'Không tìm thấy bãi luyện công hợp lệ trong thiết lập bot.'); return; }
         if (!char.bot && !char.auto?.settings.autoMap) { this.notify(sim, 'Chưa có điểm quay lại. Hãy đến bãi luyện công trước.'); return; }
       }
       const res = resolveTrainingTarget(sim, this.state.mapId, trainingList());
       if (res.alreadyThere) {
+        if (combatRulesAt(this.world.meta, sim.a, this.world.rules).safe && !this.world.meta.safe) {
+          const outSlots = this.world.slots.filter(s => !combatRulesAt(this.world.meta, s, this.world.rules).safe);
+          const clusters: typeof outSlots = [];
+          for (const s of outSlots) {
+            if (!clusters.some(c => isoDistance(c.x, c.y, s.x, s.y) < 800)) clusters.push(s);
+          }
+          if (clusters.length) {
+            const pick = clusters[Math.floor(Math.random() * clusters.length)];
+            commandMove(this.world, sim, pick.x, pick.y);
+          } else {
+            const [tx, ty] = nearestWalkable(this.world.grid, this.world.meta.raw.entry.x + 850, this.world.meta.raw.entry.y);
+            commandMove(this.world, sim, tx, ty);
+          }
+          return;
+        }
         if (!msg?.quiet) this.notify(sim, res.message);
         return;
       }
@@ -866,6 +912,7 @@ export class MapRoom extends Room<{ state: MapState }> {
     }
     activities.registerClient(char.id, msg => client.send(S2C.activityState, msg));
     client.send(S2C.activityState, activities.snapshotFor(sim, this.world.now));
+    client.send(S2C.serverEvent, serverEvent.snapshot());
     } catch (err) {
       this.cleanupPlayer(client.sessionId, char.id, client.view);
       throw err;
@@ -983,6 +1030,7 @@ export class MapRoom extends Room<{ state: MapState }> {
     } finally {
       if (this.world.sims.has(sessionId)) {
         this.world.sims.delete(sessionId);
+        this.world.players.delete(sessionId);
         this.world.actors.delete(sessionId);
       }
       this.updatePlayerCount();

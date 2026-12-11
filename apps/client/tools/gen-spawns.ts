@@ -45,6 +45,7 @@ const LEVELS: Record<number, [number, number]> = {
 };
 
 /** npcs.txt rows of wild animals by strength. */
+const COUNTRY_ANIMALS = [43, 42, 12, 11]; // Heo trắng, Hươu Đốm, Nhím, Heo rừng
 const TIER1 = [31, 34, 42, 35, 36, 37, 38, 43, 41, 12, 9, 10, 11];
 const TIER2 = [5, 6, 7, 21, 20, 27, 29, 30, 44, 45, 46, 15, 16, 17, 19, 39, 25];
 const TIER3 = [0, 1, 2, 3, 4, 8, 13, 14, 18, 22, 23, 24, 26, 28, 40];
@@ -79,21 +80,22 @@ function mulberry32(seed: number): () => number {
 /** What kind of spawns a map gets: level band and minimum distance from the entry, or null for none. */
 function plan(m: (typeof MAP_CATALOG)[number]): { band: [number, number]; away: number; perZone: [number, number] } | null {
   const training = TRAINING_BANDS.get(m.id);
-  if (training) return { band: training, away: 700, perZone: [4, 7] };
+  if (training) return { band: training, away: 700, perZone: [6, 10] };
   const floor = Number(/tầng\s*(\d+)/i.exec(m.name)?.[1] ?? 1);
   const deeper = (b: [number, number]): [number, number] => [b[0] + 5 * (floor - 1), b[1] + 5 * (floor - 1)];
-  if (LEVELS[m.id]) return { band: LEVELS[m.id], away: 700, perZone: [4, 7] };
+  if (LEVELS[m.id]) return { band: LEVELS[m.id], away: 700, perZone: [6, 10] };
   switch (m.type) {
-    case 'Field': return { band: [30, 50], away: 700, perZone: [4, 7] };
-    case 'Cave': return { band: deeper([50, 60]), away: 600, perZone: [4, 6] };
-    case 'Country': return { band: [1, 10], away: 1500, perZone: [3, 5] };
-    case '': return CAVE_WORDS.test(m.name) && !/phòng|điện|đường|sảnh|các$/i.test(m.name) ? { band: deeper([45, 55]), away: 600, perZone: [4, 6] } : null;
+    case 'Field': return { band: [30, 50], away: 700, perZone: [6, 10] };
+    case 'Cave': return { band: deeper([50, 60]), away: 600, perZone: [5, 9] };
+    case 'Country': return { band: [1, 10], away: 850, perZone: [5, 8] };
+    case '': return CAVE_WORDS.test(m.name) && !/phòng|điện|đường|sảnh|các$/i.test(m.name) ? { band: deeper([45, 55]), away: 600, perZone: [5, 9] } : null;
     default: return null; // City, Capital, Tong, Battlefield, Others
   }
 }
 
 /** Monster types of a map: themed animals + level-tier animals (+ regional bandits from level 20). */
 function poolOf(m: (typeof MAP_CATALOG)[number], mid: number, rng: () => number): number[] {
+  if (m.type === 'Country') return COUNTRY_ANIMALS.filter(id => known.has(id));
   const tier = mid <= 20 ? TIER1 : mid <= 50 ? TIER2 : TIER3;
   const pick = (list: number[], n: number) => [...list].filter(id => known.has(id)).sort(() => rng() - 0.5).slice(0, n);
   const themed = THEMES.filter(([re]) => re.test(m.name)).flatMap(([, ids]) => ids);
@@ -113,14 +115,17 @@ function generate(m: (typeof MAP_CATALOG)[number]): SpawnFile | null {
   for (let i = 0; i < g.ok.length; i++) if (g.ok[i]) cells.push(i);
   if (!cells.length) return null;
   const area = cells.length * g.cw * g.ch;
-  const want = Math.max(m.type === 'Country' ? 2 : 3, Math.min(m.type === 'Country' ? 10 : 28, Math.round(area / 900_000)));
+  const want = m.type === 'Country'
+    ? Math.max(10, Math.min(24, Math.round(area / 420_000)))
+    : Math.max(8, Math.min(50, Math.round(area / 450_000)));
+  const minGap = m.type === 'Country' ? 500 : 520;
   const at = (cell: number) => ({ x: (cell % g.gw + 0.5) * g.cw, y: (Math.floor(cell / g.gw) + 0.5) * g.ch });
   const iso = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, (a.y - b.y) * 2);
   const spots: { x: number; y: number }[] = [];
-  for (let tries = 0; spots.length < want && tries < 40000; tries++) {
+  for (let tries = 0; spots.length < want && tries < 80000; tries++) {
     const c = at(cells[Math.floor(rng() * cells.length)]);
     if (iso(c, m.entry) < p.away) continue;
-    if (spots.some(s => iso(s, c) < 650)) continue;
+    if (spots.some(s => iso(s, c) < minGap)) continue;
     spots.push(c);
   }
   if (!spots.length) return null;
@@ -144,32 +149,34 @@ function generate(m: (typeof MAP_CATALOG)[number]): SpawnFile | null {
         return [id, monsterLevel] as [number, number];
       }),
       count: p.perZone[0] + Math.floor(rng() * (p.perZone[1] - p.perZone[0] + 1)),
-      respawn: Math.round(20 + level / 3),
+      respawn: m.type === 'Country' ? Math.round(10 + level / 5) : Math.round(10 + level / 12),
     };
   });
-  // Sort spots by distance from map entry so Boss Xanh and Boss Hoàng Kim sit deeper inside the map.
+  // Sort spots by distance from map entry so Boss Xanh and Boss Hoàng Kim sit deeper inside the map (skip Country villages).
   const deepSpots = [...spots].sort((a, b) => iso(b, m.entry) - iso(a, m.entry));
   const bossLevel = p.band[1];
   const blueMonsterId = pool[pool.length - 1];
-  for (const bs of deepSpots.slice(1, 3)) {
-    zones.push({
-      x: Math.round(bs.x), y: Math.round(bs.y), r: 60,
-      monsters: [[blueMonsterId, bossLevel]],
-      count: 1, respawn: 60, boss: 1,
-    });
-  }
   const goldBoss = GOLDEN_BOSS_LIST[m.id % GOLDEN_BOSS_LIST.length];
-  if (goldBoss && deepSpots[0]) {
-    zones.push({
-      x: Math.round(deepSpots[0].x), y: Math.round(deepSpots[0].y), r: 40,
-      monsters: [[goldBoss.id, bossLevel]],
-      count: 1, respawn: 180, boss: 2,
-    });
+  if (m.type !== 'Country') {
+    for (const bs of deepSpots.slice(1, 3)) {
+      zones.push({
+        x: Math.round(bs.x), y: Math.round(bs.y), r: 60,
+        monsters: [[blueMonsterId, bossLevel]],
+        count: 1, respawn: 60, boss: 1,
+      });
+    }
+    if (goldBoss && deepSpots[0]) {
+      zones.push({
+        x: Math.round(deepSpots[0].x), y: Math.round(deepSpots[0].y), r: 40,
+        monsters: [[goldBoss.id, bossLevel]],
+        count: 1, respawn: 180, boss: 2,
+      });
+    }
   }
   const names = [...new Set(pool.map(id => nameOf.get(id)))].join(', ');
   return {
     map: m.id, auto: true,
-    note: `Tự sinh (${TRAINING_BANDS.has(m.id) ? 'cấp theo yêu cầu 2026-11-13' : 'ước lượng'}): ${m.name}, cấp ${p.band[0]}–${p.band[1]}${m.region ? `, vùng ${m.region}` : ''}: ${names}; Boss Xanh + Boss Hoàng Kim ${goldBoss.name}.`,
+    note: `Tự sinh (${TRAINING_BANDS.has(m.id) ? 'cấp theo yêu cầu 2026-11-13' : 'ước lượng'}): ${m.name}, cấp ${p.band[0]}–${p.band[1]}${m.region ? `, vùng ${m.region}` : ''}: ${names}${m.type !== 'Country' && goldBoss ? `; Boss Xanh + Boss Hoàng Kim ${goldBoss.name}` : ''}.`,
     zones,
   };
 }

@@ -20,6 +20,8 @@ export interface AutoSettings {
   /** Tự tìm quái ở xa khi quanh đây hết quái; tự động dò đường khi không có quái; tự nhặt đồ / tiền rơi. */
   autoSeek: boolean;
   autoRoam: boolean;
+  /** Tìm bãi vắng: khi xung quanh có nhiều người/bot không cùng tổ đội, tự né sang bãi khác; nếu đa phần là đồng đội vẫn đánh. */
+  autoFindQuietSpot: boolean;
   autoPickup: boolean;
   /** Luôn đi theo đội trưởng trong phạm vi cài đặt. */
   autoFollowLeader: boolean;
@@ -79,7 +81,7 @@ export interface AutoSettings {
 }
 
 export const DEFAULT_AUTO: AutoSettings = {
-  autoRadius: 500, autoMonster: true, autoMount: true, autoSkipBoss: false, autoPk: false, autoBuff: true, autoReturn: true, autoSeek: true, autoRoam: true, autoPickup: true, autoSort: true,
+  autoRadius: 500, autoMonster: true, autoMount: true, autoSkipBoss: false, autoPk: false, autoBuff: true, autoReturn: true, autoSeek: true, autoRoam: true, autoFindQuietSpot: false, autoPickup: true, autoSort: true,
   autoFollowLeader: false, autoFollowLeaderRadius: 500,
   autoPriority: 'boss', autoRotate: true, autoSkill120: true, autoCurse: true, autoMap: true, autoReturnTraining: true, autoRevive: true, autoBuyPotion: true, autoJunk: true,
   autoMoney: true, autoLootPriority: false, autoSellBlue: false, autoSellAllBlue: false, autoKeepValuable: true,

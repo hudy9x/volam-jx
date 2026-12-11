@@ -136,6 +136,7 @@ function createTestPlayer(w: InstanceType<typeof World>, charId: string, level: 
   });
   const a = new Actor();
   a.kind = 'player';
+  a.faction = 'shaolin';
   a.name = `Player_${charId}`;
   a.level = level;
   a.x = w.meta.raw.entry.x;
@@ -732,7 +733,7 @@ test('9. Dã Tẩu: bắt buộc nhận/trả gần NPC trong thành & AutoPlay 
     aura: () => {},
     self: () => ({
       id: 'me', x: pos.x, y: pos.y, isSelf: true,
-      state: { kind: 'player', level: 30, hp: 1000, maxHp: 1000, mp: 500, maxMp: 500, boss: false, sprite: '' },
+      state: { kind: 'player', faction: 'shaolin', level: 30, hp: 1000, maxHp: 1000, mp: 500, maxMp: 500, boss: false, sprite: '' },
     }),
     actors: () => [],
     safe: () => curMapId === townMapId,

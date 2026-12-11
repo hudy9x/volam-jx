@@ -143,7 +143,7 @@ export class ShopWindow {
       el.innerHTML = '<div class="slot"></div><div class="grow"><div class="fname"></div><div class="muted"></div><div class="price"></div></div>';
       setSlotIcon(el.querySelector('.slot') as HTMLElement, def);
       (el.querySelector('.fname') as HTMLElement).textContent = def.name;
-      const sub = [def.gold ? `Bộ ${def.gold.suite}` : def.kind === 'mask' || def.kind === 'potion' || def.kind === 'book' || def.kind === 'token' || def.kind === 'elixir' ? '' : `Cấp ${def.level}`, def.sex ? (def.sex === 'm' ? 'Nam' : 'Nữ') : '']
+      const sub = [def.gold ? `Bộ ${def.gold.suite}` : def.kind === 'mask' || def.kind === 'potion' || def.kind === 'book' || def.kind === 'token' || def.kind === 'elixir' || def.kind === 'portal' ? '' : `Cấp ${def.level}`, def.sex ? (def.sex === 'm' ? 'Nam' : 'Nữ') : '']
         .filter(Boolean).join(' · ');
       (el.querySelector('.muted') as HTMLElement).textContent = sub;
       (el.querySelector('.price') as HTMLElement).textContent = isKnb ? `${def.knbPrice!.toLocaleString('vi-VN')} KNB`

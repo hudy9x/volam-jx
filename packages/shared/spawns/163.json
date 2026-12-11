@@ -1,13 +1,22 @@
 {
  "map": 163,
  "auto": true,
- "note": "Tự sinh (ước lượng): ác bá địa đạo, cấp 45–55, vùng Tây Nam: Dơi chúa, Rắn xanh, Sài, Thương ưng, Tây Nam sơn tặc 1, Tây Nam sơn tặc 2.",
+ "note": "Tự sinh (ước lượng): ác bá địa đạo, cấp 45–55, vùng Tây Nam: Dơi hút máu, Bò cạp, Trâu rừng, Sói xám, Tây Nam sơn tặc 1, Tây Nam sơn tặc 2; Boss Xanh + Boss Hoàng Kim Đoan Mộc Duệ.",
  "zones": [
-  {"x":5808,"y":2104,"r":220,"monsters":[[27,46]],"count":5,"respawn":36},
-  {"x":7440,"y":2552,"r":220,"monsters":[[25,53]],"count":4,"respawn":38},
-  {"x":7952,"y":2328,"r":220,"monsters":[[25,54]],"count":6,"respawn":38},
-  {"x":3888,"y":760,"r":220,"monsters":[[39,54],[151,53]],"count":5,"respawn":38},
-  {"x":4976,"y":1352,"r":220,"monsters":[[25,48],[39,47]],"count":6,"respawn":36},
-  {"x":2000,"y":1416,"r":220,"monsters":[[39,54]],"count":5,"respawn":38}
+  {"x":5808,"y":2104,"r":220,"monsters":[[152,48],[151,46]],"count":6,"respawn":14},
+  {"x":7440,"y":2552,"r":220,"monsters":[[152,54]],"count":9,"respawn":14},
+  {"x":7952,"y":2328,"r":220,"monsters":[[5,55],[44,53]],"count":7,"respawn":15},
+  {"x":3888,"y":760,"r":220,"monsters":[[30,52],[44,52]],"count":8,"respawn":14},
+  {"x":4976,"y":1352,"r":220,"monsters":[[151,49]],"count":8,"respawn":14},
+  {"x":4400,"y":1320,"r":220,"monsters":[[5,47]],"count":5,"respawn":14},
+  {"x":2000,"y":1416,"r":220,"monsters":[[5,53],[30,53]],"count":7,"respawn":14},
+  {"x":3184,"y":2776,"r":220,"monsters":[[152,51]],"count":5,"respawn":14},
+  {"x":2224,"y":2328,"r":220,"monsters":[[30,51],[152,50]],"count":9,"respawn":14},
+  {"x":5168,"y":1816,"r":220,"monsters":[[151,46],[5,46]],"count":7,"respawn":14},
+  {"x":5456,"y":840,"r":220,"monsters":[[151,52],[152,50]],"count":6,"respawn":14},
+  {"x":8336,"y":2136,"r":220,"monsters":[[17,56],[5,54]],"count":9,"respawn":15},
+  {"x":7952,"y":2328,"r":60,"monsters":[[152,55]],"count":1,"respawn":60,"boss":1},
+  {"x":2000,"y":1416,"r":60,"monsters":[[152,55]],"count":1,"respawn":60,"boss":1},
+  {"x":8336,"y":2136,"r":40,"monsters":[[565,55]],"count":1,"respawn":180,"boss":2}
  ]
 }

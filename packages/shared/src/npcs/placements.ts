@@ -4,7 +4,7 @@ import type { MapMeta } from '../maps/types.js';
 export interface NpcPlacement { id: string; name: string; res: string; action: NpcAction; x: number; y: number; dir: number }
 export interface TownPlacementConfig { version: 1; maps: Record<string, NpcPlacement[]> }
 export const NPC_ACTION_LABELS: Record<NpcAction, string> = {
-  shop: 'Thợ rèn', drug: 'Hiệu thuốc', kytran: 'Kỳ Trân Các', travel: 'Xa phu', horse: 'Bán ngựa', stash: 'Rương chứa đồ',
+  shop: 'Thợ rèn', drug: 'Hiệu thuốc', grocer: 'Chủ tiệm tạp hóa', kytran: 'Kỳ Trân Các', travel: 'Xa phu', horse: 'Bán ngựa', stash: 'Rương chứa đồ',
   tkRecruit: 'Mộ Binh Quan', tkQuartermaster: 'Quân Nhu Quan', tkScout: 'Đặc thám tiền tuyến', tkGate: 'Cổng xuất trận',
   satthu: 'Nhiếp Thí Trần (Sát Thủ / Vượt Ải)', datau: 'Bạch Bào Tẩu (Dã Tẩu)', luckyNumber: 'Thần Tài (Con Số May Mắn)', phonglangdo: 'Thuyền phu (Phong Lăng Độ)',
 };

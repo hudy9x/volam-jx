@@ -133,7 +133,7 @@ Bên phải có tìm quái và các thẻ ảnh gốc theo sprite game. Bấm th
 
 Khu Auto cũ thiếu XY được giữ nguyên, không tự thay đổi khi mở map. Không còn bộ chọn/Đặt lại khu Auto cũ trong UI; dữ liệu cũ vẫn được giữ khi lưu. Không tạo thêm khu Auto mới trong UI này. Các fixed/note/legacygold cũ được giữ; Hoàng Kim vẫn ở trang riêng.
 
-Lưu riêng `packages/shared/spawns/<id>.json`, atomic/CAS, luôn auto:false để generator không ghi đè (cờ này khác cách đặt vị trí). Count1–60, radius0–3000, hồi sinh1–3600giây; giới hạn5000slot/map. Nav/bounds kiểm backend. Đổi công cụ giữ nháp; chuyểnmap/rời trang cảnh báo nháp; khởi động lại server game sau lưu, không livepatch room. MAP_MANAGER_SPAWNS_DIR đổi thư mục đích khi thử; không chạy hai tiến trình cùng ghi nguồn.
+Lưu riêng `packages/shared/spawns/<id>.json`, atomic/CAS, luôn auto:false để generator không ghi đè (cờ này khác cách đặt vị trí). Count 1–300, radius 0–3000, hồi sinh 1–3600 giây; giới hạn 5000 slot/map. Nav/bounds kiểm backend. Đổi công cụ giữ nháp; chuyểnmap/rời trang cảnh báo nháp; khởi động lại server game sau lưu, không livepatch room. MAP_MANAGER_SPAWNS_DIR đổi thư mục đích khi thử; không chạy hai tiến trình cùng ghi nguồn.
 
 Đã kiểm browser tạo2điểm, BossXanh5con/điểm, nhiều loài bằng thẻảnh, lưu vào/tmp; viewport390 không trànbody, chưa native/touch thật. `test:map-manager` kiểm store/runtime/API; typecheck/build theo lệnh trên.
 

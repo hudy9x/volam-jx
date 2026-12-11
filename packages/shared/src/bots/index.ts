@@ -7,11 +7,11 @@ export * from './social.js';
 //  - BotScenario: kịch bản chạy (bots/<tên>.json), mỗi lần `npm run bots -- <tên>` đọc.
 // Đo hiệu năng là phần riêng (BACKLOG BT, nhóm đo đếm), không nằm ở đây. TS thuần.
 import { DEFAULT_AUTO, type AutoSettings } from '../auto/settings.js';
-import type { Gender } from '../characters/factions.js';
+import type { Element, Gender } from '../characters/factions.js';
 import { FACTIONS } from '../characters/factions.js';
 import { HORSES } from '../items/horses.js';
 import { ITEMS } from '../items/items.js';
-import { MAPS } from '../maps/index.js';
+import { MAPS, STARTER_VILLAGE_IDS } from '../maps/index.js';
 import { BOT_ROSTER } from './roster.js';
 
 /** Bot account names start with this; the dev API touches only accounts it created (UserRecord.bot), never others. */
@@ -24,8 +24,10 @@ export const BOT_PREFIX_RE = /^bot[a-z0-9]{0,8}$/;
 export const BOT_CREATE_MAX = 500;
 
 export type BotPotential = 'suggest' | 'str' | 'dex' | 'vit' | 'eng';
-export const BOT_LEVEL_BANDS: readonly [number, number][] = [[40, 69], [70, 90], [110, 150], [150, 200]];
-export const botMapIds = (mode: 'town' | 'training' | 'both'): number[] => Object.values(MAPS).filter(m => mode === 'town' ? m.safe : mode === 'both' ? m.safe || ['Field', 'Cave'].includes(m.type) || m.id === 140 : ['Field', 'Cave'].includes(m.type) || m.id === 140).map(m => m.id);
+export const BOT_LEVEL_BANDS: readonly [number, number][] = [[1, 1], [1, 9], [40, 69], [70, 90], [110, 150], [150, 200]];
+export const botMapIds = (mode: 'town' | 'training' | 'both' | 'village'): number[] => mode === 'village'
+  ? STARTER_VILLAGE_IDS.filter(id => !!MAPS[id] && MAPS[id].enabled !== false)
+  : Object.values(MAPS).filter(m => mode === 'town' ? m.safe : mode === 'both' ? m.safe || ['Field', 'Cave'].includes(m.type) || m.id === 140 : ['Field', 'Cave'].includes(m.type) || m.id === 140).map(m => m.id);
 
 /** CHỌN: high-level bots use only horses within 10 speed points of the strongest eligible mount. */
 export function botHorsePool(level: number): string[] {
@@ -34,7 +36,7 @@ export function botHorsePool(level: number): string[] {
   return eligible.filter(h => level < 110 || h.speedPct >= best - 10).map(h => h.id);
 }
 
-export type BotMapMode = 'town' | 'training' | 'both' | 'list';
+export type BotMapMode = 'town' | 'training' | 'both' | 'village' | 'list';
 
 export interface BotTemplate {
   title?: string;
@@ -123,12 +125,22 @@ export const DEFAULT_BOT_TONGKIM: BotTongKimConfig = {
   scanRadius: 850,
 };
 
-export const DEFAULT_BOT_ACTIVITIES = { grind: true, chat: true, sell: true, tongkim: false, autoAcceptTeam: true, autoInviteTeam: false };
+export interface BotActivities {
+  grind: boolean;
+  chat: boolean;
+  sell: boolean;
+  tongkim: boolean;
+  autoAcceptTeam: boolean;
+  autoInviteTeam: boolean;
+  /** Tự động ghép tổ đội nhanh: ~25% bot làm đội trưởng mời và mọi bot đều nhận lời mời. */
+  autoTeamUp?: boolean;
+}
+export const DEFAULT_BOT_ACTIVITIES: BotActivities = { grind: true, chat: true, sell: true, tongkim: false, autoAcceptTeam: true, autoInviteTeam: false };
 export interface BotScenario {
   title?: string;
   /** Optional presets used only to initialise missing selected accounts, never reset existing progress. */
   initialSetup?: { template: string; usernames: string[] }[];
-  activities: typeof DEFAULT_BOT_ACTIVITIES;
+  activities: BotActivities;
   version: 1;
   note: string;
   /** Server bot vào (mặc định server dev của người dùng). */
@@ -213,7 +225,7 @@ export function normalizeBotTemplate(raw: unknown): BotTemplate {
     hpPotion: r.hpPotion === undefined ? d.hpPotion : potion(r.hpPotion), hpCount: num(r.hpCount, d.hpCount, 0, 200),
     mpPotion: r.mpPotion === undefined ? d.mpPotion : potion(r.mpPotion), mpCount: num(r.mpCount, d.mpCount, 0, 200),
     map: {
-      mode: pick(m.mode, ['town', 'training', 'both', 'list'] as const, d.map.mode),
+      mode: pick(m.mode, ['town', 'training', 'both', 'village', 'list'] as const, d.map.mode),
       maps: mapList(m.maps, d.map.maps),
       radius: num(m.radius, d.map.radius, 0, 2000),
     },
@@ -248,7 +260,15 @@ export function normalizeBotScenario(raw: unknown): BotScenario {
     version: 1,
     title: typeof r.title === 'string' ? r.title.trim().slice(0, 80) : '',
     ...(Array.isArray(r.initialSetup) ? { initialSetup: r.initialSetup.flatMap(value => { const group = record(value); return typeof group.template === 'string' && BOT_FILE_RE.test(group.template) && Array.isArray(group.usernames) ? [{ template: group.template, usernames: group.usernames.filter((id): id is string => typeof id === 'string' && /^[a-zA-Z0-9_]{3,20}$/.test(id)).slice(0, BOT_ROSTER.length) }] : []; }).slice(0, 20) } : {}),
-    activities: { grind: bool(activities.grind, true), chat: bool(activities.chat, true), sell: bool(activities.sell, true), tongkim: bool(activities.tongkim, false), autoAcceptTeam: !bool(activities.autoInviteTeam, false) && bool(activities.autoAcceptTeam, true), autoInviteTeam: bool(activities.autoInviteTeam, false) },
+    activities: {
+      grind: bool(activities.grind, true),
+      chat: bool(activities.chat, true),
+      sell: bool(activities.sell, true),
+      tongkim: bool(activities.tongkim, false),
+      autoAcceptTeam: !bool(activities.autoInviteTeam, false) && bool(activities.autoAcceptTeam, true),
+      autoInviteTeam: bool(activities.autoInviteTeam, false),
+      ...(bool(activities.autoTeamUp, false) ? { autoTeamUp: true } : {}),
+    },
     note: typeof r.note === 'string' ? r.note.slice(0, 500) : '',
     server: typeof r.server === 'string' && /^https?:\/\/[^\s]+$/.test(r.server) ? r.server.replace(/\/+$/, '') : d.server,
     bots: {
@@ -325,6 +345,58 @@ export {
 
 /** A bot the runner may connect as (POST /api/dev/bots/login). */
 export interface BotLogin { username: string; token: string; charId: string; mapId: number; autoBuff?: boolean }
+
+export type BotActivityKind = 'dead' | 'vuotai' | 'tongkim' | 'pld' | 'stall' | 'satthu' | 'datau' | 'town' | 'grind';
+
+export interface BotReportEntry {
+  username: string;
+  charId: string;
+  name: string;
+  gender: Gender;
+  series: Element;
+  faction: string;
+  factionName: string;
+  level: number;
+  exp: number;
+  expToNext: number;
+  expPct: number;
+  mapId: number;
+  mapName: string;
+  x: number;
+  y: number;
+  online: boolean;
+  hp: number;
+  maxHp: number;
+  mp: number;
+  maxMp: number;
+  money: number;
+  knb: number;
+  equipCount: number;
+  activityKind: BotActivityKind;
+  activityLabel: string;
+  questLabel: string;
+  stallTitle: string;
+}
+
+export interface BotInspectItem {
+  slot: string;
+  slotName: string;
+  defId: string;
+  name: string;
+  quality: number;
+  qualityName: string;
+  level: number;
+  magicLines: { text: string; hidden: boolean }[];
+}
+
+export interface BotInspectResult {
+  bot: BotReportEntry;
+  potential: { str: number; dex: number; vit: number; eng: number; free: number; skillPoints: number };
+  equip: BotInspectItem[];
+  bagUsed: number;
+  bagTotal: number;
+  bagItems: { name: string; quality: number; qty: number; level: number }[];
+}
 
 function shuffleInPlace<T>(items: T[], rand: () => number): T[] {
   for (let i = items.length - 1; i > 0; i--) {

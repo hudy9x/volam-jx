@@ -5,7 +5,7 @@ import { marketResult, knbPurchaseResult } from '../state/market';
 import { receiveTeam, receiveTeamInvite } from '../state/team';
 import { chatOnlineCount, receiveChat, receiveOlder, receiveReacts } from '../state/chat';
 import { addSyslog } from '../state/syslog';
-import { MAP_ROOM, S2C, type InventoryMsg, type StashMsg, type SkillsMsg, type StatsMsg, type ChatLine, type ChatOlderMsg, type ChatReactsMsg, type LogMsg, type OnlineMsg, type StallClosedMsg, type StallDetailMsg, type TkStateMsg, type ActivityStateMsg, type InspectResultMsg, type DevEditCharStateMsg } from '@vltk/shared';
+import { MAP_ROOM, S2C, type InventoryMsg, type StashMsg, type SkillsMsg, type StatsMsg, type ChatLine, type ChatOlderMsg, type ChatReactsMsg, type LogMsg, type OnlineMsg, type StallClosedMsg, type StallDetailMsg, type TkStateMsg, type ActivityStateMsg, type InspectResultMsg, type DevEditCharStateMsg, type ServerEventStateMsg } from '@vltk/shared';
 import { inventory } from '../state/inventory';
 import { stash } from '../state/stash';
 import { stallClosed, stallDetail } from '../state/stall';
@@ -13,6 +13,7 @@ import { tkState } from '../state/tongkim';
 import { activityState } from '../state/activities';
 import { inspectResult } from '../state/inspect';
 import { devEditState } from '../state/devEdit';
+import { serverEventState } from '../state/serverEvent';
 import { progress } from '../state/progress';
 import { skillbar } from '../state/skillbar';
 import { SERVER_URL, currentToken, Api, syncMapRegistry } from './api';
@@ -52,5 +53,6 @@ export async function joinMap(mapId: number, charId: string): Promise<Room> {
   room.onMessage(S2C.activityState, (msg: ActivityStateMsg) => activityState.set(msg));
   room.onMessage(S2C.inspect, (msg: InspectResultMsg) => inspectResult.set(msg));
   room.onMessage(S2C.devEditChar, (msg: DevEditCharStateMsg) => devEditState.set(msg));
+  room.onMessage(S2C.serverEvent, (msg: ServerEventStateMsg) => serverEventState.set(msg));
   return room;
 }

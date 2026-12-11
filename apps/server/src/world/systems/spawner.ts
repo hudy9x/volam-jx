@@ -50,6 +50,10 @@ export function createSpawnSlots(w: World): void {
       }
       return null;
     };
+    const rawMult = Number(process.env.SPAWN_MULTIPLIER ?? 1);
+    const densityMult = Number.isFinite(rawMult) ? Math.max(1, Math.min(5, Math.round(rawMult))) : 1;
+    const isTrainingOrVillage = ['Country', 'Field', 'Cave'].includes(w.meta.type);
+
     for (const z of file.zones) {
       // Golden Bosses (boss === 2) are now managed centrally via packages/shared/src/bosses/config.ts
       const zoneTier = bossTierOf(z.boss);
@@ -59,15 +63,21 @@ export function createSpawnSlots(w: World): void {
       const centres = z.x !== undefined && z.y !== undefined ? [{ x: z.x, y: z.y }]
         : Array.from({ length: Math.max(1, z.camps ?? 1) }, randomCamp).filter((c): c is Point => !!c);
       const r = z.r ?? 120;
+      const applyDensity = isTrainingOrVillage && zoneTier === 0;
+      const spawnCount = applyDensity ? Math.min(300, z.count * densityMult) : z.count;
+      const spreadR = applyDensity && densityMult > 1 ? Math.max(r, 260) : r;
+      const respawnMs = applyDensity
+        ? Math.max(5000, Math.round((z.respawn * 1000) / Math.min(densityMult, 2)))
+        : z.respawn * 1000;
       for (const c of centres) {
-        for (let i = 0; i < z.count; i++) {
-          const a = rng() * Math.PI * 2, d = Math.sqrt(rng()) * r;
+        for (let i = 0; i < spawnCount; i++) {
+          const a = rng() * Math.PI * 2, d = Math.sqrt(rng()) * spreadR;
           const [x, y] = nearestWalkable(g, c.x + Math.cos(a) * d, c.y + Math.sin(a) * d * 0.5);
           const [monsterId, level] = monsters[Math.floor(rng() * monsters.length)];
           const defTier = bossTierOf(MONSTERS[monsterId].boss);
           const boss: 0 | 1 | 2 = zoneTier || (defTier === 1 ? 1 : 0);
           w.slots.push({
-            monsterId, level, x, y, respawnMs: z.respawn * 1000, respawnAt: 0, simId: null,
+            monsterId, level, x, y, respawnMs, respawnAt: 0, simId: null,
             boss, fixed: false,
           });
         }

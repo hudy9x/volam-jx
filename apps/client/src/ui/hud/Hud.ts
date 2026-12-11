@@ -379,6 +379,7 @@ export class Hud implements WorldUi {
       case 'travel': this.travel.toggle(open); break;
       case 'shop': this.shop.toggle('smith', open); break;
       case 'drugstore': this.shop.toggle('drug', open); break;
+      case 'grocer': this.shop.toggle('grocer', open); break;
       case 'kytran': this.shop.toggle('kytran', open); break;
       case 'tkshop': this.shop.toggle('tongkim', open); break;
       case 'horse-shop': this.horseShop.toggle(open); break;

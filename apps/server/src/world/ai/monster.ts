@@ -12,6 +12,9 @@ import { leashes } from './boss.js';
 
 /** Training dummies heal to full this long after the last hit. */
 const DUMMY_HEAL_MS = 3000;
+/** Idle monsters scan player vision every 250–350 ms (staggered) instead of every 50 ms tick. */
+const IDLE_VISION_BASE_MS = 250;
+const IDLE_VISION_JITTER_MS = 100;
 
 export function updateMonster(w: World, sim: Sim, dt: number): void {
   const def = sim.def!;
@@ -50,7 +53,12 @@ export function updateMonster(w: World, sim: Sim, dt: number): void {
   let target = sim.target ? w.sims.get(sim.target) : undefined;
   if (target && !attackable(w, sim, target)) target = undefined;
   if (!target) {
-    target = sim.a.battleCamp ? nearestBattleEnemy(w, sim, def.vision) : nearestPlayer(w, sim, def.vision);
+    if (sim.a.battleCamp) {
+      target = nearestBattleEnemy(w, sim, def.vision);
+    } else if (w.now >= (sim.nextVisionAt ?? 0)) {
+      sim.nextVisionAt = w.now + IDLE_VISION_BASE_MS + Math.floor(w.random() * IDLE_VISION_JITTER_MS);
+      target = nearestPlayer(w, sim, def.vision);
+    }
     sim.target = target?.id ?? null;
   }
 

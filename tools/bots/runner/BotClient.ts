@@ -7,6 +7,7 @@ import {
 } from '@vltk/shared';
 import { TeamInviter, type TeamCandidate } from './TeamInviter.js';
 import { LootAnnouncer } from './LootAnnouncer.js';
+import { BotProgression } from './BotProgression.js';
 import { between } from './rng.js';
 
 /** Counters the runner prints (tools/bots/run.ts). Player-simulation only: server measurements are a separate tool. */
@@ -75,16 +76,38 @@ export class BotClient {
   private activityState: ActivityStateMsg | null = null;
   private mapMarkers: MapMarker[] = [];
   private actorCache: { at: number; list: AutoActor[] } = { at: -1, list: [] };
+  private progression: BotProgression;
 
   constructor(readonly login: BotLogin, private sc: BotScenario, readonly rand: () => number, private run: RunStats) {
     this.announcer = new LootAnnouncer(sc.activities);
     this.mapId = login.mapId;
     this.client = new Client(sc.server);
     this.host = this.makeHost();
+    this.progression = new BotProgression(this);
+  }
+
+  get currentActivityState(): ActivityStateMsg | null {
+    return this.activityState;
+  }
+
+  updateProgression(now: number): boolean {
+    return this.progression.update(now);
   }
 
   get autoSettings(): AutoSettings {
-    return { ...this.sc.auto, autoBuff: this.sc.auto.autoBuff && this.login.autoBuff !== false };
+    const level = this.stats?.progress.level ?? this.me()?.level ?? 1;
+    return {
+      ...this.sc.auto,
+      autoBuff: this.sc.auto.autoBuff && this.login.autoBuff !== false,
+      // Giai đoạn tân thủ (cấp 1–29) tập trung luyện công và ghép tổ đội lên cấp nhanh; từ cấp 30 mới chạy Dã Tẩu.
+      autoDaTau: !!this.sc.auto.autoDaTau && level >= 30,
+    };
+  }
+
+  private isTeamUpLeader(): boolean {
+    let hash = 0;
+    for (let i = 0; i < this.name.length; i++) hash = (hash * 31 + this.name.charCodeAt(i)) | 0;
+    return Math.abs(hash) % 4 === 0;
   }
 
   get name(): string { return this.login.username; }
@@ -146,7 +169,10 @@ export class BotClient {
     });
     room.onMessage(S2C.transfer, (msg: TransferMsg) => void this.transfer(msg.mapId));
     room.onMessage(S2C.teamInvite, (msg: { from: string }) => {
-      if (this.online && !this.stopped && this.sc.activities.grind && !this.sc.activities.autoInviteTeam && this.sc.activities.autoAcceptTeam && !this.me()?.team && typeof msg?.from === 'string') this.send(C2S.team, { op: 'accept', name: msg.from });
+      const canAccept = this.sc.activities.autoTeamUp || (!this.sc.activities.autoInviteTeam && this.sc.activities.autoAcceptTeam);
+      if (this.online && !this.stopped && this.sc.activities.grind && canAccept && !this.me()?.team && typeof msg?.from === 'string') {
+        this.send(C2S.team, { op: 'accept', name: msg.from });
+      }
     });
     room.onMessage(S2C.team, (msg: TeamMsg | null) => { this.team = msg; });
     room.onMessage(S2C.mapMarkers, (markers: MapMarker[]) => { this.mapMarkers = markers; });
@@ -196,9 +222,12 @@ export class BotClient {
   }
 
   private updateTeam(now: number): void {
-    if (!this.sc.activities.grind || !this.sc.activities.autoInviteTeam || !this.room) return;
+    if (!this.sc.activities.grind || !this.room) return;
     const self = this.me();
     if (!self) return;
+    const canInvite = this.sc.activities.autoInviteTeam
+      || (this.sc.activities.autoTeamUp && (this.team?.leader === self.name || (!self.team && this.isTeamUpLeader())));
+    if (!canInvite) return;
     const candidates: TeamCandidate[] = [];
     (this.room.state as any)?.actors?.forEach((a: any, id: string) => {
       if (a.kind === 'player') candidates.push({ id, kind: a.kind, name: a.name, hp: a.hp, team: a.team, x: a.x, y: a.y });

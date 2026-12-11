@@ -1,12 +1,19 @@
 {
  "map": 158,
  "auto": true,
- "note": "Tự sinh (ước lượng): Mê cung cấm địa, cấp 45–55, vùng Tây Nam: Bò cạp, Dơi chúa, Nhãn Kính Mãng xà, Sói xám, Tây Nam sơn tặc 2, Tây Nam sơn tặc 1.",
+ "note": "Tự sinh (ước lượng): Mê cung cấm địa, cấp 45–55, vùng Tây Nam: Rắn xanh, Dơi Dong, Thanh Lang, Bò cạp, Tây Nam sơn tặc 1, Tây Nam sơn tặc 2; Boss Xanh + Boss Hoàng Kim Hà Nhân Ngã.",
  "zones": [
-  {"x":4080,"y":3208,"r":220,"monsters":[[5,49],[20,49]],"count":5,"respawn":37},
-  {"x":6192,"y":4136,"r":220,"monsters":[[20,45],[152,44]],"count":4,"respawn":35},
-  {"x":6960,"y":2728,"r":220,"monsters":[[151,50]],"count":5,"respawn":37},
-  {"x":6672,"y":1880,"r":220,"monsters":[[5,55],[152,54]],"count":5,"respawn":38},
-  {"x":3472,"y":3784,"r":220,"monsters":[[5,51],[20,51]],"count":6,"respawn":37}
+  {"x":4080,"y":3208,"r":220,"monsters":[[44,51],[7,49]],"count":5,"respawn":14},
+  {"x":6192,"y":4136,"r":220,"monsters":[[21,44]],"count":6,"respawn":14},
+  {"x":6960,"y":2728,"r":220,"monsters":[[44,51]],"count":7,"respawn":14},
+  {"x":6672,"y":1880,"r":220,"monsters":[[29,55]],"count":5,"respawn":15},
+  {"x":3472,"y":3784,"r":220,"monsters":[[44,51],[7,50]],"count":9,"respawn":14},
+  {"x":5232,"y":3976,"r":220,"monsters":[[151,45],[29,45]],"count":7,"respawn":14},
+  {"x":4336,"y":3448,"r":220,"monsters":[[29,47],[7,47]],"count":9,"respawn":14},
+  {"x":6384,"y":3512,"r":220,"monsters":[[44,47],[7,45]],"count":8,"respawn":14},
+  {"x":5776,"y":2360,"r":220,"monsters":[[44,53]],"count":6,"respawn":14},
+  {"x":5776,"y":2360,"r":60,"monsters":[[152,55]],"count":1,"respawn":60,"boss":1},
+  {"x":6960,"y":2728,"r":60,"monsters":[[152,55]],"count":1,"respawn":60,"boss":1},
+  {"x":6672,"y":1880,"r":40,"monsters":[[745,55]],"count":1,"respawn":180,"boss":2}
  ]
 }

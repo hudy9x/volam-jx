@@ -1,5 +1,5 @@
 import {
-  ELEMENT_NAMES, LEVEL, SERIES, factionsFor, type Element, type Gender,
+  ELEMENT_NAMES, LEVEL, MAPS, SERIES, STARTER_VILLAGE_IDS, defaultStarterVillage, factionsFor, type Element, type Gender,
 } from '@vltk/shared';
 import { $, mount } from '../kit/dom';
 import { SERIES_COLORS } from './characters';
@@ -20,6 +20,15 @@ const html = () => `
     <div class="create-gender female" data-gender="female"><div class="char-figure"></div><span>Nữ</span></div>
     ${SERIES.map(s => `<button type="button" class="series-btn" data-series="${s}" title="Hệ ${ELEMENT_NAMES[s]}"
       style="top: ${SERIES_TOPS[s]}px; background-image: url(${assetUrl(`ui/login/series-${s}.webp`)})"></button>`).join('')}
+    <div id="create-village-wrap" class="create-village-wrap">
+      <label for="create-village">Thôn trấn:</label>
+      <select id="create-village" name="village">
+        ${STARTER_VILLAGE_IDS.map(id => {
+          const m = MAPS[id];
+          return `<option value="${id}">${m?.name ?? `Map ${id}`}${m?.region ? ` (${m.region})` : ''}</option>`;
+        }).join('')}
+      </select>
+    </div>
     <div id="create-property" class="create-property"></div>
     <p id="create-error" class="stage-msg create-error"></p>
     <form id="create-form">
@@ -32,7 +41,7 @@ const html = () => `
 
 export interface CreateHandlers {
   /** Create the character on the server; throws with the message to show. */
-  create(name: string, series: Element, gender: Gender): Promise<void>;
+  create(name: string, series: Element, gender: Gender, mapId: number): Promise<void>;
   cancel(): void;
 }
 
@@ -46,21 +55,29 @@ export class CreateScreen {
   readonly el: HTMLElement;
   private series: Element = 'kim';
   private gender: Gender = 'male';
+  private villageId: number = defaultStarterVillage('kim');
 
   constructor(root: HTMLElement, handlers: CreateHandlers) {
     this.el = mount(root, html());
     fitStage(this.el);
     this.el.querySelectorAll<HTMLElement>('.series-btn').forEach(b =>
-      b.addEventListener('click', () => { this.series = b.dataset.series as Element; this.render(true); }));
+      b.addEventListener('click', () => {
+        this.series = b.dataset.series as Element;
+        this.villageId = defaultStarterVillage(this.series);
+        this.render(true);
+      }));
     this.el.querySelectorAll<HTMLElement>('.create-gender').forEach(g =>
       g.addEventListener('click', () => { this.gender = g.dataset.gender as Gender; this.render(true); }));
+    ($('create-village') as HTMLSelectElement).addEventListener('change', e => {
+      this.villageId = Number((e.target as HTMLSelectElement).value) || defaultStarterVillage(this.series);
+    });
     $('create-cancel').addEventListener('click', () => handlers.cancel());
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !this.el.classList.contains('hidden')) handlers.cancel(); });
     $('create-form').addEventListener('submit', async (e: SubmitEvent) => {
       e.preventDefault();
       $('create-error').textContent = '';
       try {
-        await handlers.create(($('create-name') as HTMLInputElement).value, this.series, this.gender);
+        await handlers.create(($('create-name') as HTMLInputElement).value, this.series, this.gender, this.villageId);
         ($('create-name') as HTMLInputElement).value = '';
       } catch (err) {
         $('create-error').textContent = (err as Error).message;
@@ -70,11 +87,13 @@ export class CreateScreen {
 
   open(): void {
     $('create-error').textContent = '';
+    this.villageId = defaultStarterVillage(this.series);
     this.render();
     requestAnimationFrame(() => ($('create-name') as HTMLInputElement).focus());
   }
 
   private render(animate = false): void {
+    ($('create-village') as HTMLSelectElement).value = String(this.villageId);
     this.el.querySelectorAll<HTMLElement>('.series-btn').forEach(b => b.classList.toggle('on', b.dataset.series === this.series));
     for (const gender of ['male', 'female'] as const) {
       const box = this.el.querySelector<HTMLElement>(`.create-gender.${gender}`)!;

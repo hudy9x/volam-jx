@@ -7,7 +7,8 @@ import type { CombatStats } from './formulas/combat.js';
 import type { Element } from './characters/factions.js';
 import type { TokenOp } from './items/token.js';
 import type { ActivityActionMsg, ActivityStateMsg } from './activities/types.js';
-export type { ActivityActionMsg, ActivityStateMsg };
+import type { ServerEventConfig, ServerEventStateMsg } from './events/serverEvent.js';
+export type { ActivityActionMsg, ActivityStateMsg, ServerEventStateMsg };
 
 /** Server simulation rate. */
 export const TICK_RATE = 20;
@@ -232,8 +233,8 @@ export interface TeamOrderMsg { op: 'invite' | 'accept' | 'decline' | 'leave' | 
 export const MAX_TEAM = 8;
 /** Gợi ý cộng điểm (characters/suggest.ts): spend the free skill / potential points like the preview of route `route`. */
 export interface SuggestMsg { kind: 'skills' | 'potential'; route?: string }
-/** Lệnh bài option (items/token.ts): `suite` for 'gold', `faction` for 'faction', `fortune` for 'fortune'. */
-export interface TokenMsg { op: TokenOp; suite?: number; faction?: string; fortune?: number | null }
+/** Lệnh bài option (items/token.ts): `suite` for 'gold', `faction` for 'faction', `fortune` for 'fortune', `event` for 'serverEvent'. */
+export interface TokenMsg { op: TokenOp; suite?: number; faction?: string; fortune?: number | null; event?: Partial<ServerEventConfig> }
 /** Dev (server DEV_TOOLS on): add money until earning it exists (drops, VT7–VT9). */
 export interface DevMoneyMsg { amount: number }
 /** Dev (server DEV_TOOLS on): gain `levels` levels (exactly the exp they need). */
@@ -484,6 +485,8 @@ export const S2C = {
   devEditChar: 'devEditChar',
   /** MapMarker[]: low-cadence map-wide markers (teammates, golden bosses). */
   mapMarkers: 'mapMarkers',
+  /** ServerEventStateMsg: cấu hình & trạng thái hoạt động của sự kiện toàn server. */
+  serverEvent: 'serverEvent',
 } as const;
 
 // ---------- REST ----------

@@ -4,7 +4,7 @@ import { MAPS } from '../maps/index.js';
 import placements from './town-placements.json';
 import { applyTownPlacements, type TownPlacementConfig } from './placements.js';
 
-export type NpcAction = 'shop' | 'drug' | 'kytran' | 'travel' | 'horse' | 'stash' | 'tkRecruit' | 'tkQuartermaster' | 'tkScout' | 'tkGate' | 'satthu' | 'datau' | 'luckyNumber' | 'phonglangdo';
+export type NpcAction = 'shop' | 'drug' | 'grocer' | 'kytran' | 'travel' | 'horse' | 'stash' | 'tkRecruit' | 'tkQuartermaster' | 'tkScout' | 'tkGate' | 'satthu' | 'datau' | 'luckyNumber' | 'phonglangdo';
 
 export interface TownNpcTalk {
   text: string;
@@ -31,6 +31,7 @@ export interface TownNpc {
 export const NPC_LINES: Record<NpcAction, { text: string; option: string }> = {
   shop: { text: 'Binh khí, giáp trụ đều do tay ta rèn ra. Khách quan muốn xem món nào?', option: 'Giao dịch' },
   drug: { text: 'Thuốc của bổn tiệm đều là thượng phẩm, trị thương hồi khí rất nhanh. Khách quan cần loại nào?', option: 'Giao dịch' },
+  grocer: { text: 'Tiệm tạp hóa có bán Thổ Địa Phù và các vật dụng hành tẩu giang hồ. Khách quan cần mua gì?', option: 'Giao dịch' },
   kytran: { text: 'Kỳ Trân Các có đủ bí kíp võ công thượng thừa. Khách quan muốn xem quyển nào?', option: 'Xem bí kíp' },
   travel: { text: 'Khách quan muốn đi đâu? Ngồi xe của ta, đường xa mấy cũng tới nơi.', option: 'Đi bản đồ khác' },
   horse: { text: 'Ngựa của ta toàn là giống tốt, ngày đi nghìn dặm. Khách quan xem thử con nào?', option: 'Mua ngựa' },
@@ -49,6 +50,7 @@ export const NPC_LINES: Record<NpcAction, { text: string; option: string }> = {
 const CITY: TownNpc[] = [
   { id: 'npc-thoren', name: 'Thợ rèn', res: 'passerby004_4', action: 'shop', dx: -150, dy: -50, dir: 0 },
   { id: 'npc-duocdiem', name: 'Chủ dược điếm', res: 'passerby007', action: 'drug', dx: -110, dy: 90, dir: 0 },
+  { id: 'npc-taphoa', name: 'Chủ tiệm tạp hóa', res: 'passerby023', action: 'grocer', dx: 150, dy: 90, dir: 0 },
   // Kỳ Trân Các keeper (name chosen by the agent at the user's request, 2026-11-12); sprite of the original Chủ tạp hóa.
   { id: 'npc-kytran', name: 'Bách Bảo Lão Nhân', res: 'passerby023', action: 'kytran', dx: 90, dy: 100, dir: 0 },
   { id: 'npc-xaphu', name: 'Xa phu', res: 'passerby040_4', action: 'travel', dx: 160, dy: -40, dir: 0 },
@@ -56,6 +58,16 @@ const CITY: TownNpc[] = [
   { id: 'npc-ruong', name: 'Rương chứa đồ', res: 'passerby198', action: 'stash', dx: -70, dy: -130, dir: 0 },
   { id: 'npc-nhiepthitran', name: 'Nhiếp Thí Trần', res: 'enemy154', action: 'satthu', dx: -210, dy: 40, dir: 0 },
   { id: 'npc-datau', name: 'Bạch Bào Tẩu (Dã Tẩu)', res: 'enemy081', action: 'datau', dx: 210, dy: 40, dir: 0 },
+];
+
+/** NPC tân thủ tại mọi thôn trấn (Country): Chủ tiệm tạp hóa, Thợ rèn, Chủ dược điếm, Xa phu, Rương chứa đồ, Dã Tẩu. */
+const VILLAGE: TownNpc[] = [
+  { id: 'npc-thoren', name: 'Thợ rèn', res: 'passerby004_4', action: 'shop', dx: -140, dy: -40, dir: 0 },
+  { id: 'npc-duocdiem', name: 'Chủ dược điếm', res: 'passerby007', action: 'drug', dx: -100, dy: 80, dir: 0 },
+  { id: 'npc-taphoa', name: 'Chủ tiệm tạp hóa', res: 'passerby023', action: 'grocer', dx: 130, dy: 70, dir: 0 },
+  { id: 'npc-xaphu', name: 'Xa phu', res: 'passerby040_4', action: 'travel', dx: 150, dy: -40, dir: 0 },
+  { id: 'npc-ruong', name: 'Rương chứa đồ', res: 'passerby198', action: 'stash', dx: -60, dy: -120, dir: 0 },
+  { id: 'npc-datau', name: 'Bạch Bào Tẩu (Dã Tẩu)', res: 'enemy081', action: 'datau', dx: 60, dy: -110, dir: 0 },
 ];
 
 const BATTLE_EXIT_NPCS: TownNpc[] = [
@@ -77,13 +89,11 @@ const BATTLE_EXIT_NPCS: TownNpc[] = [
 
 export const DEFAULT_TOWN_NPCS: Record<number, TownNpc[]> = {
   ...Object.fromEntries(Object.values(MAPS).filter(m => m.type === 'Capital' || m.type === 'City').map(m => [m.id, CITY])),
+  ...Object.fromEntries(Object.values(MAPS).filter(m => m.type === 'Country').map(m => [m.id, VILLAGE])),
   37: [
     ...CITY,
     { id: 'npc-thantai', name: 'Thần Tài', res: 'passerby253', action: 'luckyNumber', dx: 130, dy: -130, dir: 0 },
   ],
-  20: [{ id: 'npc-datau', name: 'Bạch Bào Tẩu (Dã Tẩu)', res: 'enemy081', action: 'datau', dx: 120, dy: 40, dir: 0 }],
-  53: [{ id: 'npc-datau', name: 'Bạch Bào Tẩu (Dã Tẩu)', res: 'enemy081', action: 'datau', dx: 120, dy: 40, dir: 0 }],
-  121: [{ id: 'npc-datau', name: 'Bạch Bào Tẩu (Dã Tẩu)', res: 'enemy081', action: 'datau', dx: 120, dy: 40, dir: 0 }],
   336: [
     // Bến 1 bờ Nam theo volam-3005 (othermap.lua: 1147*32, 3017*32 -> world 3936, 10384; entry 4080, 10448).
     // Bến 2/3 bờ Nam: (8256, 8592) và (16416, 7056) có thể thêm/kéo thả trong Map Manager.

@@ -1,5 +1,7 @@
 import { MAPS } from '../maps/index.js';
+import { SPAWN_LEVEL_BANDS } from '../maps/spawn-levels.gen.js';
 import { TOWN_NPCS } from '../npcs/towns.js';
+import { isNoAutoReturnMap } from './phonglangdo.js';
 import type { CharacterActivities, DaTauQuest, DaTauQuestKind } from './types.js';
 
 export const DATAU_MIN_LEVEL = 10;
@@ -8,10 +10,10 @@ export const DATAU_SHXT_CANCEL_COST = 100;
 /** Khoảng cách isometric tối đa để nhận hoặc trả nhiệm vụ tại Bạch Bào Tẩu (Dã Tẩu) trong thành. */
 export const DATAU_NPC_RANGE = 180;
 
-/** Trả về tọa độ gốc (trước khi snap) và tên của NPC Dã Tẩu nếu `mapId` là thành thị an toàn có Bạch Bào Tẩu. */
+/** Trả về tọa độ gốc (trước khi snap) và tên của NPC Dã Tẩu nếu `mapId` là thành thị hoặc thôn trấn có Bạch Bào Tẩu. */
 export function getDaTauNpcRawPos(mapId: number): { x: number; y: number; name: string } | null {
   const map = MAPS[mapId];
-  if (!map?.safe) return null;
+  if (!map || (!map.safe && map.type !== 'Country')) return null;
   const npc = TOWN_NPCS[mapId]?.find(n => n.action === 'datau');
   if (!npc) return null;
   return {
@@ -125,28 +127,53 @@ export const DATAU_MILESTONES: readonly DaTauMilestoneSpec[] = [
   { count: 10000, label: '2.500 vạn lượng + 300 mảnh SHXT', money: 25_000_000, shxtPieces: 300 },
 ];
 
-const DATAU_MAPS_LOW = [21, 70, 193, 99, 100]; // Thanh Thành Sơn, Vũ Lăng Sơn, Vũ Di Sơn, Vĩnh Lạc, Chu Tiên
-const DATAU_MAPS_MID = [9, 55, 74, 167, 179];  // Trường Giang, Đào Hoa Nguyên, Miêu Lĩnh, Điểm Thương, La Tiêu
-const DATAU_MAPS_HIGH = [75, 93, 225, 321, 340]; // Khoả Lang, Tiến Cúc, Sa Mạc 1, Trường Bạch Nam, Mạc Cao Quật
+function pickTrainMap(level: number, rng: () => number, avoidMapId?: number): number {
+  const lv = Math.max(10, Math.floor(level));
+  const bandLo = Math.floor(lv / 10) * 10;
+  const candidates: { id: number; lo: number; hi: number }[] = [];
+  for (const [idStr, band] of Object.entries(SPAWN_LEVEL_BANDS)) {
+    const id = Number(idStr);
+    const map = MAPS[id];
+    if (!map || map.enabled === false || map.safe || isNoAutoReturnMap(id)) continue;
+    if (map.type !== 'Field' && map.type !== 'Cave') continue;
+    const [lo, hi] = band;
+    candidates.push({ id, lo, hi });
+  }
+  const pickFrom = (list: { id: number }[]) => {
+    const filtered = avoidMapId ? list.filter(c => c.id !== avoidMapId) : list;
+    const pool = filtered.length ? filtered : list;
+    return pool[Math.floor(rng() * pool.length)].id;
+  };
+  const exactBand = candidates.filter(c => c.lo <= lv && c.lo >= bandLo);
+  if (exactBand.length) return pickFrom(exactBand);
 
-function pickTrainMap(level: number, rng: () => number): number {
-  const pool = level >= 80 ? DATAU_MAPS_HIGH : level >= 45 ? DATAU_MAPS_MID : DATAU_MAPS_LOW;
-  const valid = pool.filter(id => Boolean(MAPS[id]));
-  if (!valid.length) return 21;
-  return valid[Math.floor(rng() * valid.length)];
+  const overlapBand = candidates.filter(c => c.lo <= lv && c.hi >= lv && c.lo >= Math.max(10, lv - 10));
+  if (overlapBand.length) return pickFrom(overlapBand);
+
+  const below = candidates.filter(c => c.lo <= lv);
+  if (below.length) {
+    const topLo = Math.max(...below.map(c => c.lo));
+    const best = below.filter(c => c.lo >= topLo - 5);
+    return pickFrom(best);
+  }
+  return 2;
 }
 
-/** Sinh ngẫu nhiên 1 nhiệm vụ Dã Tẩu phù hợp cấp độ nhân vật. */
-export function rollDaTauQuest(level: number, rng: () => number = Math.random): DaTauQuest {
+/** Sinh ngẫu nhiên 1 nhiệm vụ Dã Tẩu phù hợp cấp độ nhân vật (có thể tránh bản đồ vừa hủy). */
+export function rollDaTauQuest(level: number, rng: () => number = Math.random, avoidMapId?: number): DaTauQuest {
   const lv = Math.max(10, Math.floor(level));
   const roll = rng();
   const baseExp = Math.max(20_000, lv * 2_500);
   const baseMoney = Math.max(5_000, lv * 400);
 
   if (roll < 0.35) {
-    const mapId = pickTrainMap(lv, rng);
+    const mapId = pickTrainMap(lv, rng, avoidMapId);
     const mapName = MAPS[mapId]?.name ?? `Map ${mapId}`;
-    const target = 15 + Math.floor(rng() * 16); // 15..30 quái
+    const target = lv < 20
+      ? 10 + Math.floor(rng() * 9)
+      : lv < 40
+        ? 12 + Math.floor(rng() * 11)
+        : 15 + Math.floor(rng() * 16);
     return {
       id: `kill-${Date.now()}-${Math.floor(rng() * 1000)}`,
       kind: 'kill',
@@ -160,7 +187,7 @@ export function rollDaTauQuest(level: number, rng: () => number = Math.random): 
     };
   }
   if (roll < 0.58) {
-    const mapId = pickTrainMap(lv, rng);
+    const mapId = pickTrainMap(lv, rng, avoidMapId);
     const mapName = MAPS[mapId]?.name ?? `Map ${mapId}`;
     const target = 1 + Math.floor(rng() * 3); // 1..3 mật đồ
     return {
@@ -176,7 +203,7 @@ export function rollDaTauQuest(level: number, rng: () => number = Math.random): 
     };
   }
   if (roll < 0.78) {
-    const target = Math.max(10_000, lv * 1_200);
+    const target = lv < 30 ? Math.max(4_000, lv * 600) : Math.max(10_000, lv * 1_200);
     return {
       id: `exp-${Date.now()}-${Math.floor(rng() * 1000)}`,
       kind: 'exp',

@@ -2,6 +2,9 @@ import source from './town-safe-zones.json';
 import type { MapMeta } from './types.js';
 import type { MapRules } from '../combat/rules.js';
 import { isInTkSafeCamp } from '../battle/tongkim.js';
+import { isoDistance } from '../geometry.js';
+
+export const VILLAGE_SAFE_RADIUS = 650;
 
 export interface ZonePoint { x: number; y: number }
 export interface SafeZone { id: string; name: string; points: ZonePoint[] }
@@ -25,7 +28,7 @@ export function insideZone(p: ZonePoint, points: readonly ZonePoint[]): boolean 
   return inside;
 }
 export function validateSafeZones(value: unknown, meta: Pick<MapMeta, 'type' | 'raw'>): asserts value is SafeZone[] {
-  if (!['City', 'Capital'].includes(meta.type)) throw Error('Chỉ khoanh vùng an toàn cho thành thị.');
+  if (!['City', 'Capital', 'Country'].includes(meta.type)) throw Error('Chỉ khoanh vùng an toàn cho thành thị hoặc thôn trấn.');
   if (!Array.isArray(value) || value.length < 1 || value.length > 32) throw Error('Cần 1–32 vùng kín. Dùng Khôi phục an toàn toàn map nếu muốn bỏ cấu hình.');
   const ids = new Set<string>();
   for (const zone of value as SafeZone[]) {
@@ -48,15 +51,32 @@ export function validateSafeZones(value: unknown, meta: Pick<MapMeta, 'type' | '
     }
   }
 }
-/** No per-map record = old full-map policy. A configured city is combat-enabled outside all polygons. */
-export function combatRulesAt(meta: Pick<MapMeta, 'id' | 'safe' | 'pvp'>, point: ZonePoint, fallback: MapRules = meta, config: SafeZoneConfig = TOWN_SAFE_ZONES): MapRules {
+/** No per-map record = old full-map policy (except Country villages, safe within VILLAGE_SAFE_RADIUS of entry). A configured map is combat-enabled outside all polygons. */
+export function combatRulesAt(
+  meta: Pick<MapMeta, 'id' | 'safe' | 'pvp'> & { type?: string; raw?: { entry: ZonePoint } },
+  point: ZonePoint,
+  fallback: MapRules = meta,
+  config: SafeZoneConfig = TOWN_SAFE_ZONES,
+): MapRules {
   if (isInTkSafeCamp(meta.id, point.x, point.y)) return { safe: true, pvp: false };
   const zones = config.maps[String(meta.id)];
-  if (!zones?.length) return { safe: !!fallback.safe, pvp: !!fallback.pvp };
+  if (!zones?.length) {
+    if (meta.type === 'Country' && meta.raw?.entry) {
+      const safe = isoDistance(point.x, point.y, meta.raw.entry.x, meta.raw.entry.y) <= VILLAGE_SAFE_RADIUS;
+      return { safe, pvp: !safe };
+    }
+    return { safe: !!fallback.safe, pvp: !!fallback.pvp };
+  }
   const safe = zones.some(z => insideZone(point, z.points));
   return { safe, pvp: !safe };
 }
-export function combatPairRules(meta: Pick<MapMeta, 'id' | 'safe' | 'pvp'>, a: ZonePoint, b: ZonePoint, fallback: MapRules = meta, config: SafeZoneConfig = TOWN_SAFE_ZONES): MapRules {
+export function combatPairRules(
+  meta: Pick<MapMeta, 'id' | 'safe' | 'pvp'> & { type?: string; raw?: { entry: ZonePoint } },
+  a: ZonePoint,
+  b: ZonePoint,
+  fallback: MapRules = meta,
+  config: SafeZoneConfig = TOWN_SAFE_ZONES,
+): MapRules {
   const ar = combatRulesAt(meta, a, fallback, config), br = combatRulesAt(meta, b, fallback, config);
   return { safe: ar.safe || br.safe, pvp: ar.pvp && br.pvp };
 }

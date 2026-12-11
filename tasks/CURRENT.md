@@ -1,3 +1,53 @@
+## 2026-12-11 · Tối ưu tân thủ 1–10: nhặt/bán đồ nhanh, HP quái từ 15, 4 loài ở thôn trấn & cộng tiềm năng cấp 1–9
+
+- **Thay đổi:**
+  - `tools/bots/data/hanh-trinh-1-200.json` & `packages/shared/src/auto/AutoPlay.ts`: bật `autoLootPriority: true` để bot chạy ra nhặt ngay lập tức trong `1200` px; rút ngắn chu kỳ bán đồ thừa từ `30s` xuống `5s` (`JUNK_CROWDED_GAP_MS`) khi túi đầy `>= 70%`.
+  - `packages/shared/src/formulas/monster.ts`: điều chỉnh đường cong HP cấp `1..10` (`[1, 12, 3, ...]`) → cấp 1 bắt đầu từ `15` HP, cấp 10 là `42` HP (cấp 11+ giữ nguyên).
+  - `apps/client/tools/gen-spawns.ts` & `packages/shared/spawns/{20,53,54,99,100,101,121,153,174,175}.json`: giới hạn quái tất cả map `Country` chỉ sinh 4 loài (`43` Heo trắng, `42` Hươu Đốm, `12` Nhím, `11` Heo rừng) và chạy lại `gen:spawns`.
+  - `apps/server/src/world/progress.ts`, `packages/shared/src/characters/suggest.ts`, `tools/bots/runner/BotProgression.ts`: cho phép `applySuggestion(..., 'potential')` hoạt động cả khi chưa vào phái (mặc định ngoại công `str`/`vit` ở cấp 1–9), bot tự cộng mỗi khi tích lũy đủ `>= 10` điểm tiềm năng (~2 cấp).
+  - `tests/starter-village-and-progression.test.ts`: bổ sung test HP quái 1–10, 4 loài map thôn trấn, `planPotential` và `BotProgression` cấp 3 cộng tiềm năng.
+
+## 2026-12-11 · Rà soát Dã Tẩu (chặn map vượt cấp ở biên, chia tiến độ tổ đội) & Reset toàn bộ Dã Tẩu
+
+- **Thay đổi:**
+  - `packages/shared/src/activities/datau.ts`: `pickTrainMap()` siết điều kiện `c.lo <= lv` ngay từ `exactBand` để ở mọi cấp `10..200`, quái thấp nhất trên bản đồ giao nhiệm vụ không bao giờ vượt cấp nhân vật (sửa lỗi biên lv 50 bị đẩy sang map 59–71 và lv 60 bị đẩy sang map 69–81).
+  - `apps/server/src/world/activities.ts`, `apps/server/src/account/db.ts`, `apps/server/src/dev/botAdmin.ts`: chia tiến độ đánh quái/tìm Địa Đồ Chí cho đồng đội cùng tổ đội trong phạm vi `1200` iso px; thêm `ActivityManager.resetAllDaTau()` + endpoint `POST /api/dev/activities/reset-datau` và gọi reset toàn bộ `db.json` (xóa sạch quest cũ tồn đọng).
+  - `tests/starter-village-and-progression.test.ts`: kiểm chứng `SPAWN_LEVEL_BANDS[mapId][0] <= lv` trên toàn bộ dải `10..200`.
+
+## 2026-12-11 · Dã Tẩu: tự hủy & đổi nhiệm vụ khác khi chết 3 lần và tránh lặp lại map vừa hủy
+
+- **Thay đổi:**
+  - `packages/shared/src/activities/datau.ts` & `apps/server/src/world/activities.ts`: mở rộng `pickTrainMap()` / `rollDaTauQuest()` nhận `avoidMapId`; `ActivityManager` ghi nhận `lastCancelledDaTauMap` khi hủy (`datauCancel` / `datauCancelShxt`) để khi nhận lại (`datauAccept`) tránh giao lại đúng bản đồ quá khó vừa hủy.
+  - `packages/shared/src/auto/AutoPlay.ts` & `docs/auto.md`: thêm `AUTO_DATAU_MAX_DEATHS = 3` và bộ đếm `daTauDeaths` (giữ qua `start()` khi hồi sinh) — khi chết 3 lần ở bản đồ nhiệm vụ Dã Tẩu, Auto tự gửi `datauCancelShxt` (nếu có `>= 100` Mảnh SHXT) hoặc `datauCancel` rồi về gặp NPC nhận nhiệm vụ mới.
+  - `tests/starter-village-and-progression.test.ts`: bổ sung test `rollDaTauQuest(..., avoidMapId)` và chu trình chết 3 lần tự hủy/đổi nhiệm vụ Dã Tẩu.
+
+## 2026-12-11 · Sự kiện Server (Event) trong Lệnh bài tân thủ (`DEV_TOOLS=1`)
+
+- **Thay đổi:**
+  - `packages/shared/src/{events/serverEvent.ts,index.ts,items/token.ts,protocol.ts}`: thêm `ServerEventConfig` (`enabled`, `allDay`, `startTime`, `endTime`, `expMul`, `moneyMul`, `blueDropMul`, `luckBonus`), `ServerEventStateMsg`, `SERVER_EVENT_LUCK_OPTIONS`, chuẩn hóa/tính khung giờ (kể cả qua đêm như `22:00–02:00` và 24/7), thêm `TokenOp = 'serverEvent'` và `S2C.serverEvent`.
+  - `apps/server/src/{account/db.ts,world/serverEvent.ts,net/MapRoom.ts,index.ts}`: lưu bền cấu hình xuống `db.json` (`getServerEvent`/`setServerEvent`), thêm `ServerEventManager` phát thông báo toàn hệ thống (`banner = true`) qua `LIVE_WORLDS` khi bấm Lưu và khi đến/hết khung giờ qua `tick()`, đồng bộ `S2C.serverEvent` khi vào map & khi cập nhật, chặn lưu nếu không có Lệnh bài tân thủ hoặc `DEV_TOOLS=0`, kèm endpoint `GET/PUT /api/dev/server-event`.
+  - `apps/server/src/world/{progress.ts,systems/drops.ts}`: áp dụng realtime (không cần reload) cho **Quái thường (`boss = 0`) & Boss Xanh (`boss = 1`)**, giữ nguyên Boss Hoàng Kim (`boss >= 2`); EXP sự kiện **nhân chồng** với Tiên Thảo Lộ (VD `2 × 2 = ×4`), nhân `moneyMul`, nhân `equipRatePct` (kẹp trần `<= 100 - specialRatePct - goldRatePct`) và cộng `luckBonus`.
+  - `apps/client/src/{state/serverEvent.ts,net/room.ts,ui/windows/token.ts,ui/windows/token.css}`: thêm mục **Sự kiện Server (Event)** trong `TokenWindow` (chỉ hiện khi `progress.get()?.devTools`), form chỉnh bật/tắt, cả ngày, khung giờ `HH:MM`, các hệ số `×N`, select box **Điểm May mắn (+Luck)** có chú thích rõ mức thấp/cao, và nút **Lưu & Thông báo toàn server**.
+  - `tests/server-event.test.ts`: kiểm chứng chuẩn hóa/khung giờ, lưu/nạp DB, thông báo toàn server khi lưu & `tick()`, nhân chồng EXP (và loại trừ Boss Hoàng Kim), nhân tiền/đồ xanh/luck trong `dropLoot()` và cấu trúc `TokenWindow`.
+- **Kiểm chứng:** `node --import tsx --test tests/server-event.test.ts tests/token.test.ts` (**16/16 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi). Đã commit trên `main`, chưa push.
+
+## 2026-12-11 · Sửa bot mặc đồ/vũ khí đúng môn phái, mặc định Thiếu Lâm Quyền, Dã Tẩu theo dải cấp & ưu tiên luyện cấp 1–29
+
+- **Thay đổi:**
+  - `packages/shared/src/characters/suggest.ts`: đưa nhánh `fist` (Quyền pháp) lên mặc định đầu tiên cho Thiếu Lâm (`shaolin`), chỉ đổi hướng sang `staff`/`blade` khi học kỹ năng cấp 90 (`319`/`321`) hoặc chủ động cộng điểm nhánh khác.
+  - `packages/shared/src/activities/datau.ts`: `getDaTauNpcRawPos()` hỗ trợ cả map `Country` (tân thủ thôn); `pickTrainMap()` chọn động từ `SPAWN_LEVEL_BANDS` theo từng dải 10 cấp (`10–19`, `20–29`, `30–39`...) để nhân vật cấp thấp không bị đẩy lên bãi cấp cao, đồng thời giảm nhẹ chỉ tiêu `kill`/`exp` ở cấp 10–39.
+  - `tools/bots/runner/BotProgression.ts`: `requiredWeaponType()` đánh giá dựa trên kỹ năng tấn công chính bot đang sử dụng (nếu skill không dùng vũ khí như Thiếu Lâm `14` Hàng Long Bất Vũ / Chưởng / Bùa → `null`: tự tháo vũ khí nếu đang cầm, không mặc và không mua vũ khí; nếu bắt buộc vũ khí như Thiên Vương Thương/Chùy → tự về thành mua & mặc đúng loại); dùng `planSkills(...).spent > 0` trước khi gửi `C2S.suggest` để không kẹt lặp khi `skillPoints > 0` nhưng skill đã chạm trần `levelCap` ở cấp hiện tại; quét mặc đồ ngay khi túi đổi (`lastBagSig`), và mua đồ phòng thủ cơ bản (`armor`/`helm`/`boot`/`belt`) khi ở vùng an toàn (`>= 1500 ms`/lệnh).
+  - `packages/shared/src/bots/index.ts`, `tools/bots/runner/BotClient.ts`, `tools/bots/data/hanh-trinh-1-200.json`: bổ sung `activities.autoTeamUp` (~25% bot làm đội trưởng mời & tự nhận tổ đội nhanh) và tắt `autoDaTau` khi `level < 30` để giai đoạn 1–29 tập trung luyện công + ghép tổ đội.
+  - `tests/starter-village-and-progression.test.ts`: bổ sung test Thiếu Lâm Quyền, dải cấp Dã Tẩu, `requiredWeaponType` 13 phái, luồng về thành mua/mặc vũ khí và `autoDaTau` theo cấp.
+
+## 2026-12-11 · Fix nghẽn CPU server (`World.players`, `targeting.ts`, `ai/monster.ts`) & tinh chỉnh "Tìm bãi vắng"
+
+- **Thay đổi:**
+  - `apps/server/src/world/{World.ts,targeting.ts}` & `apps/server/src/net/MapRoom.ts`: duy trì chỉ mục `World.players` (đồng bộ qua `add`/`removeSim` và cleanup `MapRoom`); `nearest()` lọc `!other.dead` + bounding-box + `isoDistance <= bestDist` trước khi gọi `attackable()`/`clearSegment()`, và `nearestPlayer()` chỉ duyệt `w.players` (trả `undefined` ngay khi map không có player).
+  - `apps/server/src/world/{entity.ts,ai/monster.ts}`: thêm `Sim.nextVisionAt` để quái đứng yên quét tầm nhìn theo chu kỳ `250–350 ms` (staggered) thay vì mỗi tick `50 ms` (vẫn giữ phản ứng tức thời cho NPC Tống Kim).
+  - `packages/shared/src/auto/AutoPlay.ts` & `docs/auto.md`: tinh chỉnh `autoFindQuietSpot` — nâng `AUTO_QUIET_MIN_OUTSIDERS = 3`, thêm đếm quái sống (`mobs < outsiders + 2`), không cắt ngang khi đang đánh (`!engaged`), và thêm cooldown `AUTO_QUIET_COOLDOWN_MS = 25000` chống bot né qua lại liên tục.
+  - `tests/{auto-roam.test.ts,targeting-perf.test.ts}`: cập nhật test `autoFindQuietSpot` và thêm unit test cho `World.players`, `nearestPlayer`, `updateMonster` vision throttling.
+
 ## 2026-12-11 · Minimap: bấm vào tọa độ để mở dialog nhập `x,y`, cắm cờ đánh dấu & chạy tới
 
 - **Thay đổi:**
@@ -16,6 +66,64 @@
     - **Thiên Vương (`tianwang`):** thêm `[33, 40, 42, 708]` (Tĩnh Tâm Quyết, Đoạn Hồn Thích, Kim Chung Tráo, Đảo Hư Thiên).
   - `tests/suggest-support-skills.test.ts`: kiểm chứng `skillRoutes()`, thứ tự ưu tiên `planSkills()` (bao gồm trường hợp chưa học bí kíp 120), `guessRoute()` không bị lệch bởi điểm phụ trợ và `planPotential()` giữ nguyên phân loại nội/ngoại công.
 - **Kiểm chứng:** `node --import tsx --test tests/suggest-support-skills.test.ts tests/huashan-routes.test.ts tests/xiaoyao.test.ts` (**20/20 pass**; `tests/bot-gold-loadouts.test.ts` có 2 lỗi có sẵn của `vuhontang` trong `gold-loadouts.json`), `npm run typecheck`, `npm run build` và `git diff --check`. Đã commit trên `main`, chưa push.
+
+## 2026-12-11 · Nâng mật độ spawn quái & rút ngắn thời gian hồi sinh toàn bộ bản đồ (`gen:spawns`)
+
+- **Thay đổi:**
+  - `apps/client/tools/gen-spawns.ts`: tăng số điểm spawn (`Country`: `10–24` bãi, `Field`/`Cave`: `8–50` bãi), tăng số quái mỗi bãi (`5–8` ở thôn trấn, `6–10` ở bãi luyện, `5–9` ở hang động), rút ngắn thời gian hồi sinh quái thường (`10–12s` ở thôn trấn, `11–18s` ở bãi luyện/hang động) và bỏ sinh Boss trên map `Country`.
+  - Chạy `npm run gen:spawns -w @vltk/client`: cập nhật **136** bản đồ tự sinh (`auto: true`), giữ nguyên bản đồ chỉnh tay (`auto: false`), nâng tổng toàn game từ `2.294` khu (`11.400` quái) lên **`4.412` khu (`30.652` quái)**; đồng bộ `packages/shared/src/maps/spawn-levels.gen.ts`.
+  - `apps/server/src/world/systems/spawner.ts` & `tests/starter-village-and-progression.test.ts`: đặt mặc định `SPAWN_MULTIPLIER ?? 1` (vẫn hỗ trợ nhân `2..5` qua biến môi trường) và cập nhật test kiểm chứng map `53` (`156` slot, `respawnMs <= 15s`).
+- **Kiểm chứng:** `node --import tsx --test tests/starter-village-and-progression.test.ts` (**6/6 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi). Chưa commit/push.
+
+## 2026-12-11 · Thêm "Tìm bãi vắng" trong Auto, phân tán cụm bãi & mở max 300 quái trên Map Manager
+
+- **Thay đổi:**
+  - `packages/shared/src/auto/{settings.ts,AutoPlay.ts}`, `apps/client/src/ui/windows/auto.ts`, `tools/bots/ui/BotPanel.ts`, `tools/bots/data/hanh-trinh-1-200.json`: thêm tùy chọn `autoFindQuietSpot` (**Tìm bãi vắng**, mặc định `false`; bật sẵn trong `hanh-trinh-1-200`). Khi bật, kiểm tra bán kính `750` iso px: nếu có `>= 2` người/bot ngoài tổ đội và đông hơn đồng đội (`outsiders > allies`), Auto tự dò đường chạy ngược hướng đám đông qua `roamForTargets()`; nếu đa phần là đồng đội vẫn đứng đánh bình thường.
+  - `apps/server/src/net/MapRoom.ts`: phân nhóm `outSlots` thành các cụm bãi cách nhau `>= 800` iso px khi rời vùng an toàn thôn trấn để bot tản đều khắp bản đồ thay vì dồn vào 1 bãi gần nhất.
+  - `tools/map-manager/{ui/index.html,README.md}`: nâng `max="300"` cho `#spawn-count` (đồng bộ với backend `SpawnStore.ts` và `spawns.ts` đã nới trần `1..300` con/cụm, `5000` quái/map).
+  - `tests/auto-roam.test.ts` & `docs/auto.md`: bổ sung test `autoFindQuietSpot` và cập nhật tài liệu Auto.
+- **Kiểm chứng:** `node --import tsx --test tests/auto-roam.test.ts tests/starter-village-and-progression.test.ts` (**18/18 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi). Chưa commit/push.
+
+## 2026-12-11 · Sửa bot tân thủ đứng yên trong thôn trấn, mở khóa đổi bãi 1→200 & nhân mật độ quái
+
+- **Thay đổi:**
+  - `apps/server/src/world/trainingReturn.ts`: `resolveSavedTrainingReturn()` bỏ qua lỗi `'Chỉ trở lại bãi luyện công từ trong thành.'` khi đang ở map `Country` (`return {}`) và không khóa `point.mapId` cho bot `mode === 'village'`.
+  - `apps/server/src/net/MapRoom.ts`:
+    - `resolveTrainingTarget()`: với bot có `map.mode === 'village'`, chỉ giữ thôn trấn ở cấp `< 10`; từ cấp `10+` dùng `bestTrainingMap()` tự chuyển lên các bãi luyện công tới cấp 200.
+    - `C2S.train`: khi `res.alreadyThere` nhưng nhân vật đang đứng trong vùng an toàn của thôn trấn (`combatRulesAt(...).safe && !this.world.meta.safe`), server tự `commandMove()` ra top 3 bãi quái gần nhất ngoài vùng an toàn (hoặc điểm `entry.x + 850`).
+  - `packages/shared/src/maps/spawns.ts`, `tools/map-manager/SpawnStore.ts`, `apps/client/src/dev/spawn-editor/spawnEditor.ts`: nới trần cấu hình spawn lên **300 quái/khu** và **500 khu/bản đồ**.
+  - `apps/server/src/world/systems/spawner.ts`: `createSpawnSlots()` áp dụng hệ số `SPAWN_MULTIPLIER` (mặc định `2`, khoảng `1..5`) cho quái thường trên map `Country`/`Field`/`Cave`, mở rộng bán kính rải `>= 260 px` và rút ngắn thời gian hồi sinh (`>= 5s`).
+  - `tests/starter-village-and-progression.test.ts`: bổ sung test `spawnFileError` (300 khu, 200 quái/khu) và `createSpawnSlots` trên map `53`.
+- **Kiểm chứng:** `node --import tsx --test tests/starter-village-and-progression.test.ts` (**6/6 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi). Chưa commit/push.
+
+## 2026-12-11 · Bảng Báo cáo Realtime tiến trình Bot & Xem đồ trong Bots UI (`:4568`)
+
+- **Thay đổi:**
+  - `packages/shared/src/bots/index.ts`: thêm `BotActivityKind`, `BotReportEntry`, `BotInspectItem` và `BotInspectResult`.
+  - `apps/server/src/dev/botAdmin.ts`: thêm `buildBotReportEntry()`, `buildBotInspect()`, route `GET /api/dev/bots/report` (hỗ trợ lọc `?usernames=`, đọc trực tiếp từ `LIVE_WORLDS` khi online và fallback `db` khi offline) và `GET /api/dev/bots/:username/inspect` (tải on-demand 15 ô trang bị, dòng thuộc tính ẩn/hiện, tiềm năng và hành trang).
+  - `tools/bots/ui/{BotReport.ts,BotPanel.ts,botPanel.css,page.css}` & `tools/bots/README.md`: thêm cửa sổ modal nổi `.bp-modal-backdrop` **Báo cáo tiến trình Realtime** (mở từ nút đầu trang hoặc nút **Báo cáo** trên từng thẻ kịch bản) và dialog **Xem đồ**; chỉ poll khi đang mở & `!document.hidden`, chọn nhịp `2s / 5s / Thủ công`, lọc/sắp xếp theo cấp, `% EXP`, bản đồ, hoạt động/nhiệm vụ, tọa độ `(x, y)`; nâng cấp độ tương phản nền/viền/chữ/nút/bảng và phân loại màu tag hoạt động cho toàn bộ Bots UI.
+  - `tests/bot-realtime-report.test.ts`: kiểm chứng `buildBotReportEntry` (offline/online, EXP, tọa độ, hoạt động/nhiệm vụ, trọng thương) và `buildBotInspect`.
+- **Kiểm chứng:** `node --import tsx --test tests/bot-realtime-report.test.ts` (**2/2 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi), live API `:2567` (`/api/dev/bots/report`, `/api/dev/bots/:username/inspect`) trả `200`, và xác nhận bundle mới tại `:4568`. Chưa commit/push.
+
+## 2026-12-11 · Đợt 1: Chuẩn hóa khởi đầu Thôn trấn, Chủ tiệm tạp hóa, Dã Tẩu & Bot hành trình 1 → 200
+
+- **Thay đổi:**
+  - **Thôn trấn khởi đầu & vùng an toàn (`packages/shared/src/maps/{index.ts,safe-zones.ts}`):**
+    - Thêm `STARTER_VILLAGE_IDS` (8 Tân Thủ Thôn chuẩn: `53, 20, 153, 101, 121, 99, 100, 174`), `DEFAULT_VILLAGE_BY_SERIES` (`kim -> 53`, `moc -> 20`, `thuy -> 153`, `hoa -> 101`, `tho -> 121`), `defaultStarterVillage()` và `isStarterVillage()`.
+    - Cập nhật `combatRulesAt()` và `validateSafeZones()` hỗ trợ map `Country`: an toàn trong bán kính `VILLAGE_SAFE_RADIUS = 650` iso px quanh `entry` (khu vực NPC) và cho phép đánh quái ngoài cổng thôn.
+  - **Chủ tiệm tạp hóa, Thổ Địa Phù & NPC thôn trấn (`packages/shared/src/items/{books.ts,shops.ts}`, `packages/shared/src/npcs/{towns.ts,placements.ts}`, `apps/client/src/{game/ports.ts,ui/hud/Hud.ts,ui/windows/shop.ts}`, `apps/server/src/world/token.ts`):**
+    - Thêm `ShopId = 'grocer'` (**Chủ tiệm tạp hóa**) bán `TOWN_PORTAL_ITEM` (giá `500` lượng); bỏ tự phát `TOWN_PORTAL_ID` trong `ensureToken()`.
+    - Đặt NPC **Chủ tiệm tạp hóa** tại cả thành thị (`CITY`) và toàn bộ 10 thôn trấn (`VILLAGE` cho mọi map `Country`, gồm: **Chủ tiệm tạp hóa**, **Thợ rèn**, **Chủ dược điếm**, **Xa phu**, **Rương chứa đồ**, **Bạch Bào Tẩu (Dã Tẩu)**).
+  - **Chọn thôn trấn khi tạo nhân vật (`apps/server/src/account/auth.ts`, `apps/client/src/{net/api.ts,app/App.ts,ui/screens/create.ts,ui/screens/screens.css}`):**
+    - Màn hình tạo nhân vật cấp 1 bổ sung chọn **Thôn trấn** (mặc định tự động chọn theo hệ Ngũ hành); `POST /api/characters` xác thực `isStarterVillage(mapId)` và đặt nhân vật xuất phát tại thôn trấn đã chọn.
+  - **Điều kiện Dã Tẩu (`apps/server/src/world/activities.ts`, `packages/shared/src/auto/AutoPlay.ts`):**
+    - `datauAccept()` yêu cầu cấp `>= 10` và đã gia nhập môn phái (`sim.a.faction`); `requireNearDaTauNpc()` hỗ trợ nhận/trả tại khu an toàn của thôn trấn. `AutoPlay.handleDaTau()` chỉ chạy khi đã có môn phái.
+  - **Mở rộng Bot Roster & Hành trình 1 → 200 (`packages/shared/src/bots/{roster.ts,index.ts}`, `apps/server/src/dev/botAdmin.ts`, `tools/bots/ui/BotPanel.ts`, `tools/bots/runner/{BotProgression.ts,BotClient.ts,behaviors.ts}`, `tools/bots/data/{templates/tan-thu-cap-1.json,hanh-trinh-1-200.json}`):**
+    - Mở rộng `BOT_ROSTER` từ 218 lên **318 danh tính** (+100 bot mới `botfixed_219..318`, chia đều 13 môn phái, đúng ràng buộc giới tính).
+    - Hỗ trợ dải cấp `[1, 1]` và `[1, 9]`, `gear: 'starter'`, `map.mode: 'village'` (đặt bot xuất phát đúng thôn trấn theo hệ Ngũ hành).
+    - Thêm `BotProgression` tự động gia nhập môn phái ở cấp 10, cộng tiềm năng/kỹ năng, dùng/mua bí kíp 90/120/150, mua Thổ Địa Phù & ngựa, mặc trang bị mạnh hơn trong túi và nhận thưởng mốc Dã Tẩu (giãn nhịp `>= 1500 ms`, `< 30 msg/s`).
+    - Tạo sẵn preset `tan-thu-cap-1` và kịch bản `hanh-trinh-1-200` (100 bot mới từ cấp 1 → 200).
+- **Kiểm chứng:** `node --import tsx --test tests/starter-village-and-progression.test.ts tests/activities.test.ts tests/token.test.ts` (**37/37 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi). Chưa commit/push.
 
 ## 2026-12-11 · Ẩn log debug tốc độ sau cờ localStorage & cấu hình ping WebSocketTransport
 
@@ -36,6 +144,7 @@
 
 - **Thay đổi:**
   - `packages/shared/src/protocol.ts` & `packages/shared/src/battle/tongkim.ts`: thêm `tkCamp?: 'tong' | 'kim'` vào `TeleportMsg` và hàm `resolveTkSignupCamp(x, y)` xác định trại báo danh gần nhất trên map `323`.
+  - `apps/server/src/world/trainingReturn.ts`: `resolveSavedTrainingReturn()` bỏ qua lỗi `'Chỉ trở lại bãi luyện công từ trong thành.'` khi đang ở map `Country` (`return {}`) và không khóa `point.mapId` cho bot `mode === 'village'`.
   - `apps/server/src/net/MapRoom.ts`: cập nhật `C2S.teleport` dùng `TK_SIGNUP_ENTRY[tkCamp]` khi `mapId === TK_SIGNUP_MAP_ID` và cho phép chuyển qua lại giữa Trại Tống ↔ Trại Kim ngay khi đang đứng trên map `323`.
   - `apps/client/src/game/{ports.ts,WorldScene.ts}` & `apps/client/src/ui/windows/travel.ts`: truyền `tkCamp` qua `WorldActions.teleport()`, tách map `323` trong Xa phu thành 2 thẻ **Điểm báo danh Tống Kim (sơ cấp) · Phe Tống** và **Điểm báo danh Tống Kim (sơ cấp) · Phe Kim** (tìm kiếm & đánh dấu `Đang ở đây` theo trại hiện tại).
   - `tests/tong-kim.test.ts`: bổ sung test kiểm chứng `resolveTkSignupCamp()`, độ đi được của 2 điểm đến trên `nav.json` map `323`, `TravelWindow` và `MapRoom`.
@@ -84,6 +193,7 @@
 ## 2026-12-09 · Tăng `maxMessagesPerSecond = 60` & tự động xóa/đá phiên cũ khi thoát hoặc đăng nhập
 
 - **Thay đổi:**
+  - `apps/server/src/world/trainingReturn.ts`: `resolveSavedTrainingReturn()` bỏ qua lỗi `'Chỉ trở lại bãi luyện công từ trong thành.'` khi đang ở map `Country` (`return {}`) và không khóa `point.mapId` cho bot `mode === 'village'`.
   - `apps/server/src/net/MapRoom.ts`:
     - Tăng `maxMessagesPerSecond` từ `30` lên `60`.
     - Thay `online: Map<string, string>` bằng `Map<string, OnlineSession>` (lưu `roomId`, `room`, `sessionId`, `owner`) và `clearOnlineSession()` đối chiếu đúng `roomId` + `sessionId` để `onLeave` trễ của phiên cũ không xóa nhầm phiên mới.
@@ -173,6 +283,7 @@
 
 - **Mục 1 (Đã sửa):**
   - `apps/server/src/world/activities.ts`: `evacuateVuotAiRoom()` xóa phòng (`vuotAiRooms.delete`, `participants.clear()`) trước khi gọi `w.hooks.transfer()`, hỗ trợ `skipCharId` để `onLeaveVuotAi(..., skipTransferSelf = true)` và nhánh `vuotAiLeave` không gửi trùng gói `S2C.transfer`.
+  - `apps/server/src/world/trainingReturn.ts`: `resolveSavedTrainingReturn()` bỏ qua lỗi `'Chỉ trở lại bãi luyện công từ trong thành.'` khi đang ở map `Country` (`return {}`) và không khóa `point.mapId` cho bot `mode === 'village'`.
   - `apps/server/src/net/MapRoom.ts`: thêm guard `if (!this.world.sims.has(sim.id)) return;` đầu `transfer()` và chuyển `activities.onLeaveVuotAi(..., true)` xuống sau `this.world.removeSim(sim.id)`.
   - `apps/client/src/game/WorldScene.ts` & `apps/client/src/app/App.ts`: thêm guard `transferred` / `transferring` chống nhận hoặc chạy trùng `transfer()`.
   - `tests/activities.test.ts`: thêm test #22 kiểm chứng thắng ải 28 và bấm `vuotAiLeave` chỉ gọi `transfer` đúng 1 lần và dọn sạch phòng.
@@ -320,6 +431,7 @@
 
 - **Thay đổi:**
   - `apps/server/src/world/activities.ts`: thêm `pldParticipants`, `isOnActivePldBoat(charId)`, `onLeavePldBoat(charId)`; `evacuatePldBoat(w, toNorthBank = false)` chỉ đưa sang bờ Bắc (`PLD_NORTH_BANK_POS`) khi kết thúc chuyến (`endPhongLangDo`), còn khi dọn pha `closed` đẩy về bờ Nam (`dock.raw.entry`).
+  - `apps/server/src/world/trainingReturn.ts`: `resolveSavedTrainingReturn()` bỏ qua lỗi `'Chỉ trở lại bãi luyện công từ trong thành.'` khi đang ở map `Country` (`return {}`) và không khóa `point.mapId` cho bot `mode === 'village'`.
   - `apps/server/src/net/MapRoom.ts`: trong `onLeave` và `onDispose`, nếu nhân vật đang ở trên map thuyền Phong Lăng Độ (`isPldBoatMap`) thì gọi `activities.onLeavePldBoat(sim.charId)` và reset DB về bờ Nam map `336` (`4080, 10448`).
   - `apps/server/src/mapRegistry.ts`: trong `resolveCharacterMap()`, nếu nhân vật đang lưu ở map thuyền nhưng `!activities.isOnActivePldBoat(char.id)` (đã thoát giữa chừng / chuyến đã đóng / server khởi động lại) thì tự reset về bờ Nam map `336`.
   - `tests/activities.test.ts`: bổ sung kiểm chứng `isOnActivePldBoat` / `onLeavePldBoat`, `resolveCharacterMap` reset về bờ Nam và `tickWorld` pha `closed` đẩy về bờ Nam.
@@ -967,6 +1079,7 @@
 - **USER yêu cầu:** khi bot/nhân vật trở về điểm báo danh Tống Kim (`323`) hoặc vào/hồi sinh tại điểm tập trung Hậu doanh 2 phe Tống/Kim thì đặt vị trí ngẫu nhiên để tránh đứng trùng khít lên nhau.
 - **Thay đổi:**
   - `apps/server/src/world/tongkim.ts`: thêm `scatterTkPoint(center, 60, 240)` (tỉ lệ iso Y = 0.5), `safeCampSpawn()` (snap `nearestWalkable` và kiểm tra nằm gọn trong `isInTkSafeCamp`) và `signupPoint()` áp dụng cho cả bot lẫn người chơi ở `onEnterBattleMap`, `useBattlePortal` (về Hậu doanh), hồi sinh `tkRespawnAt`, `evacuateAll`, và `leave`.
+  - `apps/server/src/world/trainingReturn.ts`: `resolveSavedTrainingReturn()` bỏ qua lỗi `'Chỉ trở lại bãi luyện công từ trong thành.'` khi đang ở map `Country` (`return {}`) và không khóa `point.mapId` cho bot `mode === 'village'`.
   - `apps/server/src/net/MapRoom.ts`: rải ngẫu nhiên + snap `nearestWalkable` khi dịch chuyển (`C2S.teleport`) vào Điểm báo danh `323`.
   - `tests/tong-kim.test.ts`: bổ sung test kiểm chứng `scatterTkPoint` tạo nhiều tọa độ phân tán hợp lệ quanh tâm trong bán kính `60..240 px`.
 - **Kiểm tra:** `npm run typecheck` (0 lỗi), `node --import tsx --test tests/tong-kim.test.ts` (**29/29 pass**), `git diff --check` đạt. Cần restart server để áp dụng (dùng chung Web/Desktop/Mobile). Đã commit trên `main`, chưa push.

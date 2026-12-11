@@ -130,6 +130,7 @@ export interface Sim {
   nextAttack?: number;
   repathAt?: number;
   wanderAt?: number;
+  nextVisionAt?: number;
   returning?: boolean;
   removeAt?: number;
   // Tống Kim battlefield runtime fields

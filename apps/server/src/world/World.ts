@@ -49,6 +49,7 @@ export class World {
   readonly grid: NavigationGrid;
   readonly rules: MapRules;
   readonly sims = new Map<string, Sim>();
+  readonly players = new Map<string, Sim>();
   /** Fx events of this tick, drained by MapRoom (takeEvents). */
   readonly events: FxEvent[] = [];
   readonly engine: SkillEngine;
@@ -108,6 +109,7 @@ export class World {
   /** Put a new Sim into the world (and its Actor into the synced state). */
   add(sim: Sim): void {
     this.sims.set(sim.id, sim);
+    if (sim.kind === 'player') this.players.set(sim.id, sim);
     this.actors.set(sim.id, sim.a);
   }
 
@@ -119,6 +121,7 @@ export class World {
     }
     this.engine.cancel(id);
     this.sims.delete(id);
+    this.players.delete(id);
     this.actors.delete(id);
   }
 

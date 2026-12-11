@@ -48,6 +48,7 @@ const HTML = `
       <div class="auto-h">Phạm vi tìm quái</div>
       <label class="check"><input type="checkbox" data-set="autoSeek" /> Tự tìm quái khắp bản đồ khi quanh đây đã hết</label>
       <label class="check" id="auto-row-roam"><input type="checkbox" data-set="autoRoam" /> Tự động dò đường khi không có quái</label>
+      <label class="check" id="auto-row-quiet"><input type="checkbox" data-set="autoFindQuietSpot" /> Tìm bãi vắng (né khi đông người ngoài tổ đội)</label>
       <label class="slider" id="auto-row-radius">Phạm vi quanh chỗ đứng (khi không tự tìm) <input type="range" min="200" max="1200" step="50" data-set="autoRadius" /><span></span></label>
       <label class="check" id="auto-row-return"><input type="checkbox" data-set="autoReturn" /> Hết quái thì quay về chỗ bắt đầu (khi không tự tìm quái)</label>
 

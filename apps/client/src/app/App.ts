@@ -53,8 +53,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
     logout: () => { session.token = null; lastCharacter.set(null); showScreen('login'); },
   });
   const create = new CreateScreen(root, {
-    create: async (name, series, gender) => {
-      const made = await Api.createCharacter(name, series, gender);
+    create: async (name, series, gender, mapId) => {
+      const made = await Api.createCharacter(name, series, gender, mapId);
       await openCharacters(undefined, made.id);
     },
     cancel: () => showScreen('chars'),

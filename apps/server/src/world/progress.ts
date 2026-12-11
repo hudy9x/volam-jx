@@ -9,6 +9,7 @@ import type { Sim } from './entity.js';
 import { syncVitals } from './systems/sync.js';
 import { removeState } from './systems/status.js';
 import { refreshCamp } from './teams.js';
+import { serverEvent } from './serverEvent.js';
 import type { World } from './World.js';
 
 // Character progression on the server: stats from the shared formulas, exp from kills, level ups, potential points,
@@ -268,6 +269,7 @@ export function shareKillExp(w: World, monster: Sim, killer?: Sim): void {
     ? monster.def.expOverride
     : monsterExp(monster.a.level, bossMultiplier(monster.a.boss));
   const total = Math.round(baseTotal * (getSpecialMapBonus(w.meta?.id ?? 0)?.expMul ?? 1));
+  const eventExpMul = monster.a.boss < 2 ? serverEvent.activeBonus().expMul : 1;
   const near = (p: Sim | undefined): p is Sim => !!p && !p.dead && p.kind === 'player' && !!p.progress
     && isoDistance(p.a.x, p.a.y, monster.a.x, monster.a.y) <= LEVEL.expShareRange;
   const tag = monster.a.boss >= 2 ? 'Boss Hoàng Kim ' : monster.a.boss === 1 ? 'Boss Xanh ' : '';
@@ -276,7 +278,8 @@ export function shareKillExp(w: World, monster: Sim, killer?: Sim): void {
   const give = (p: Sim, exp: number, kill = false) => {
     const baseGain = exp > 0 ? expAfterGap(exp, p.progress!.prog.level, monster.a.level) : 0;
     const buff = p.expBuff && p.expBuff.until > Date.now() ? p.expBuff : undefined;
-    const mul = buff ? Math.max(1, getExpElixirMultiplier(buff.tier)) : 1;
+    const elixirMul = buff ? Math.max(1, getExpElixirMultiplier(buff.tier)) : 1;
+    const mul = Math.round(elixirMul * eventExpMul * 100) / 100;
     const gain = Math.round(baseGain * mul);
     const mulTag = mul > 1 ? ` (×${mul})` : '';
     const pts = gain > 0 ? `+${gain.toLocaleString('vi-VN')} kinh nghiệm${mulTag}` : '';
@@ -409,8 +412,8 @@ export const expNext = (sim: Sim) => expToNext(sim.progress!.prog.level);
  */
 export function applySuggestion(w: World, sim: Sim, kind: 'skills' | 'potential', route?: string): boolean {
   const p = sim.progress!.prog;
-  if (!sim.a.faction) { w.hooks.notify(sim, 'Phải gia nhập môn phái trước.'); return false; }
   if (kind === 'skills') {
+    if (!sim.a.faction) { w.hooks.notify(sim, 'Phải gia nhập môn phái trước.'); return false; }
     const plan = planSkills(sim.a.faction, route, Object.fromEntries(sim.skills), p.level, p.skillPoints);
     let spent = 0;
     for (const row of plan.rows) for (let k = row.before; k < row.to; k++) {

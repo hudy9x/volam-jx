@@ -1,6 +1,6 @@
 {
   "settings": {
-    "spawnMode": "continuous",
+    "spawnMode": "fixedTimes",
     "continuousRespawnSec": 30,
     "fixedTimes": [
       "08:30",

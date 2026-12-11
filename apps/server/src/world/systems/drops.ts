@@ -34,6 +34,7 @@ import type { Sim } from '../entity.js';
 import { addMoney, newItemUid } from '../inventory.js';
 import { setPath } from './movement.js';
 import { sameTeam } from '../teams.js';
+import { serverEvent } from '../serverEvent.js';
 import type { World } from '../World.js';
 
 // Monster drops on the ground (VT7–VT9). Tables and blue lines: packages/shared/src/formulas/drops.ts; numbers:
@@ -110,7 +111,7 @@ export function dropLoot(w: World, monster: Sim, killer: Sim | undefined): void 
   const goldenEntry = tier >= 2 && monster.def ? bossCfg.bosses.find(b => b.id === monster.def!.id) : undefined;
   const baseProfile = resolveDropProfile(tier, monster.def?.id, goldenEntry?.tier, tier >= 2 ? bossCfg.settings : undefined);
   const mapBonus = getSpecialMapBonus(w.meta?.id ?? 0);
-  const profile: DropProfile = mapBonus
+  const baseMapProfile: DropProfile = mapBonus
     ? {
         ...baseProfile,
         rolls: baseProfile.rolls + mapBonus.extraRolls[tier],
@@ -120,6 +121,16 @@ export function dropLoot(w: World, monster: Sim, killer: Sim | undefined): void 
         luckBonus: baseProfile.luckBonus + mapBonus.luckBonus,
       }
     : baseProfile;
+  const ev = tier < 2 ? serverEvent.activeBonus() : undefined;
+  const maxEquipPct = Math.max(0, 100 - baseMapProfile.specialRatePct - baseMapProfile.goldRatePct);
+  const profile: DropProfile = ev?.active
+    ? {
+        ...baseMapProfile,
+        moneyMul: baseMapProfile.moneyMul * ev.moneyMul,
+        equipRatePct: Math.min(maxEquipPct, baseMapProfile.equipRatePct * ev.blueDropMul),
+        luckBonus: baseMapProfile.luckBonus + ev.luckBonus,
+      }
+    : baseMapProfile;
   const magicEnabled = Boolean(t.magic || levelTable?.magic || tier >= 2);
   const effectiveLuck = luck + profile.luckBonus;
   const out: { item: Item | null; money: number }[] = [];

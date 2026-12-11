@@ -61,6 +61,10 @@ button.link { background: none; border: none; color: var(--muted); text-decorati
 .create-gender span { color: var(--gold); text-shadow: var(--outline); font-weight: 700; margin-top: 4px; }
 .create-gender:not(.on) { filter: brightness(0.45) grayscale(0.5); }
 .create-gender.on .char-figure { filter: drop-shadow(0 0 8px rgba(255, 240, 150, 0.8)); }
+.create-village-wrap { position: absolute; left: 235px; top: 410px; width: 330px; display: flex; align-items: center; justify-content: center; gap: 8px;
+  font-size: 12px; color: var(--gold); text-shadow: var(--outline); z-index: 2; }
+#create-village { height: 24px; padding: 0 6px; border: 1px solid rgba(255, 224, 130, 0.45); border-radius: 3px;
+  background: rgba(16, 12, 8, 0.88); color: rgb(255, 252, 178); font: 12px Tahoma, sans-serif; outline: none; }
 .create-property { position: absolute; left: 204px; top: 472px; width: 397px; height: 28px; font-size: 12px; text-align: center;
   line-height: 28px; text-shadow: var(--outline); }
 .create-error { top: 448px; }

@@ -87,6 +87,7 @@ interface DbShape {
   expElixir?: import('@vltk/shared').ExpElixirConfig;
   luckyNumber?: import('@vltk/shared').LuckyNumberDbState;
   tongKim?: import('@vltk/shared').TkSettingsConfig;
+  serverEvent?: import('@vltk/shared').ServerEventConfig;
   users: Record<string, UserRecord>;
   characters: Record<string, CharacterRecord>;
   /** Kênh chat lines (with their reactions), newest last; accounts keep the ids they saw (UserRecord.chat). */
@@ -135,6 +136,12 @@ export const db = {
     data.tongKim = { ...cfg };
     scheduleSave();
   },
+  getServerEvent: (): import('@vltk/shared').ServerEventConfig | undefined =>
+    data.serverEvent ? { ...data.serverEvent } : undefined,
+  setServerEvent(cfg: import('@vltk/shared').ServerEventConfig): void {
+    data.serverEvent = { ...cfg };
+    scheduleSave();
+  },
   getUser: (username: string): UserRecord | undefined => data.users[username.toLowerCase()],
   addUser(user: UserRecord): void {
     data.users[user.username.toLowerCase()] = user;
@@ -154,6 +161,7 @@ export const db = {
   },
   /** Every account (bot dev API lists its own accounts). */
   users: (): UserRecord[] => Object.values(data.users),
+  allCharacters: (): CharacterRecord[] => Object.values(data.characters),
   /** Remove an account and its characters (bot dev API only). */
   deleteUser(username: string): void {
     const user = db.getUser(username);

@@ -7,8 +7,25 @@ import { decodeGrid, nearestWalkable } from './nav/grid.js';
 import type { GridDefinition, NavigationGrid } from './nav/types.js';
 import { MAP_CATALOG } from './catalog.gen.js';
 import type { MapMeta } from './types.js';
+import type { Element } from '../characters/factions.js';
 
 export const TOWN_MAP_ID = 37;
+
+/** 8 Tân Thủ Thôn chuẩn VLTK để người chơi/bot cấp 1 xuất phát. */
+export const STARTER_VILLAGE_IDS = [53, 20, 153, 101, 121, 99, 100, 174] as const;
+
+/** Thôn trấn mặc định gần khu vực môn phái của từng hệ Ngũ hành. */
+export const DEFAULT_VILLAGE_BY_SERIES: Record<Element, number> = {
+  kim: 53,   // Ba Lăng huyện
+  moc: 20,   // Giang Tân Thôn
+  thuy: 153, // Thạch Cổ trấn
+  hoa: 101,  // Đạo Hương thôn
+  tho: 121,  // Long Môn trấn
+};
+
+export function defaultStarterVillage(series: Element): number {
+  return DEFAULT_VILLAGE_BY_SERIES[series] ?? 53;
+}
 
 /** Maps whose type makes them towns (no fighting, regen). */
 const TOWN_TYPES = new Set(['City', 'Capital']);
@@ -120,6 +137,9 @@ export function applyMapRegistry(value: unknown): void {
   }
 }
 export const isMapEnabled = (id: number) => !!MAPS[id] && MAPS[id].enabled !== false && !disabledMapIds.has(id);
+export function isStarterVillage(mapId: number): boolean {
+  return (STARTER_VILLAGE_IDS as readonly number[]).includes(mapId) && isMapEnabled(mapId);
+}
 export const mapAssetSuffix = (id: number) => `${id}${MAPS[id]?.customBuild ? '/' + MAPS[id].customBuild : ''}`;
 export * from './registry.js';
 

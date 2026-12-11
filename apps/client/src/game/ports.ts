@@ -112,11 +112,11 @@ export interface PlayerMenuTarget {
 }
 
 /** Windows the scene opens (keys, NPCs). */
-export type WindowId = 'bag' | 'char' | 'skills' | 'bigmap' | 'travel' | 'shop' | 'drugstore' | 'kytran' | 'tkshop' | 'horse-shop' | 'system' | 'team' | 'stash' | 'gm' | 'rankings' | 'activities';
+export type WindowId = 'bag' | 'char' | 'skills' | 'bigmap' | 'travel' | 'shop' | 'drugstore' | 'grocer' | 'kytran' | 'tkshop' | 'horse-shop' | 'system' | 'team' | 'stash' | 'gm' | 'rankings' | 'activities';
 export type ActivityTab = 'satthu' | 'datau' | 'lucky' | 'pld' | 'vuotai';
 
 /** Which window each NPC action opens. */
-export const NPC_WINDOWS: Partial<Record<NpcAction, WindowId>> = { shop: 'shop', drug: 'drugstore', kytran: 'kytran', travel: 'travel', horse: 'horse-shop', stash: 'stash' };
+export const NPC_WINDOWS: Partial<Record<NpcAction, WindowId>> = { shop: 'shop', drug: 'drugstore', grocer: 'grocer', kytran: 'kytran', travel: 'travel', horse: 'horse-shop', stash: 'stash' };
 
 /** One line of an NPC conversation. */
 export interface NpcTalk {

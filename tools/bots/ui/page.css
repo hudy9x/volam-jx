@@ -1,3 +1,3 @@
-:root { color-scheme:dark; --body:#181c19; --bg:#101211; --gold:#b9d8bf; --border:#404b43; }
-body { margin:0; font-family:system-ui,sans-serif; background:#101211; }
+:root { color-scheme:dark; --body:#1e2521; --bg:#141917; --gold:#82d6a3; --border:#526659; }
+body { margin:0; font-family:system-ui,sans-serif; background:#141917; }
 .hidden { display:none!important; }

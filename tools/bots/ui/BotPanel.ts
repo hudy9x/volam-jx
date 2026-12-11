@@ -5,6 +5,7 @@ import {
 import { SERVER_URL } from './config';
 import { storage } from '../../../apps/client/src/platform/storage';
 import { SetupDialogs } from './SetupDialogs';
+import { BotReport } from './BotReport';
 import './botPanel.css';
 
 /** Dev bot roster, readonly template review, bulk configuration and scenario command builder.
@@ -25,7 +26,7 @@ const LAST_KEY = 'vltk.botPanel.last';
 const AUTO_LABELS: Record<keyof AutoSettings, string> = {
   autoMoney: 'Tự nhặt ngân lượng', autoLootPriority: 'Ưu tiên nhặt đồ (phạm vi 1200)', autoSellBlue: 'Tự bán đồ xanh trong túi', autoSellAllBlue: 'Tự bán toàn bộ đồ xanh (bất kể dòng)', autoKeepValuable: 'Giữ đồ xanh có giá trị để rao bán',
   autoRadius: 'Bán kính quanh chỗ bắt đầu', autoMonster: 'Tự động đánh quái', autoMount: 'Tự động lên ngựa', autoSkipBoss: 'Bỏ qua boss', autoPk: 'Tự động đánh người (ưu tiên hơn quái)', autoBuff: 'Tự động buff kỹ năng đã học và duy trì hào quang', autoReturn: 'Quay về chỗ cũ khi hết quái',
-  autoSeek: 'Tìm quái ở xa', autoRoam: 'Tự động dò đường khi không có quái', autoPickup: 'Tự nhặt đồ', autoSort: 'Tự sắp xếp hành trang khi hết chỗ', autoPriority: 'Mục tiêu ưu tiên', autoRotate: 'Xoay chiêu', autoSkill120: 'Tự động sử dụng chiêu 120',
+  autoSeek: 'Tìm quái ở xa', autoRoam: 'Tự động dò đường khi không có quái', autoFindQuietSpot: 'Tìm bãi vắng (né khi đông người ngoài tổ đội)', autoPickup: 'Tự nhặt đồ', autoSort: 'Tự sắp xếp hành trang khi hết chỗ', autoPriority: 'Mục tiêu ưu tiên', autoRotate: 'Xoay chiêu', autoSkill120: 'Tự động sử dụng chiêu 120',
   autoFollowLeader: 'Luôn đi theo đội trưởng', autoFollowLeaderRadius: 'Phạm vi quanh đội trưởng',
   autoCurse: 'Tự dùng bùa hại', autoMap: 'Tự đổi bãi luyện công theo cấp', autoReturnTraining: 'Tự quay lại bãi luyện công trước đó', autoRevive: 'Tự hồi sinh khi trọng thương',
   autoBuyPotion: 'Hết thuốc về thành mua', autoJunk: 'Tự bán đồ trắng không mặc được', autoLoot: 'Lọc đồ nhặt',
@@ -66,6 +67,7 @@ const PAGE = `
 <header class="bp-head">
   <div><small>ĐIỀU KHIỂN BOT</small><h1>Đội hình giang hồ</h1></div>
   <span id="bp-server"></span>
+  <button type="button" id="bp-open-report" class="bp-main">Báo cáo Realtime</button>
   <span id="bp-status" class="bp-status" role="status" aria-live="polite"></span>
 </header>
 <div class="bp-cols">
@@ -75,10 +77,10 @@ const PAGE = `
   <p id="bt-review" class="bp-note">Tự chỉnh thông số bên dưới, rồi cập nhật nhân vật hoặc lưu để dùng lại.</p>
   <fieldset id="bt-fields">
     <div class="bp-grid">
-      ${f('Cấp', sel('bt-level', BOT_LEVEL_BANDS.map(([lo, hi]) => opt(`${lo}-${hi}`, `Cấp ${lo}–${hi}`)).join('')), 'Dải 150–200 tự động dùng kỹ năng 150 và trang bị Hoàng kim môn phái.')}
-      ${f('Trang bị', sel('bt-gear', opt('green', 'Đồ xanh') + opt('gold', 'Hoàng kim môn phái')), 'Món chưa đủ điều kiện mặc sẽ ở trong hành trang.')}
+      ${f('Cấp', sel('bt-level', BOT_LEVEL_BANDS.map(([lo, hi]) => opt(`${lo}-${hi}`, `Cấp ${lo}–${hi}`)).join('')), 'Dải 1–1 / 1–9 xuất phát tại Thôn trấn; dải 150–200 tự động dùng kỹ năng 150 và trang bị Hoàng kim môn phái.')}
+      ${f('Trang bị', sel('bt-gear', opt('starter', 'Đồ khởi đầu (Tân thủ)') + opt('green', 'Đồ xanh') + opt('gold', 'Hoàng kim môn phái')), 'Món chưa đủ điều kiện mặc sẽ ở trong hành trang.')}
       ${f('Ngựa', '<input id="bt-horse" value="Ngẫu nhiên theo cấp độ" readonly>', 'Dải 110–200 chỉ chọn nhóm ngựa mạnh nhất trong số đủ cấp cưỡi.')}
-      ${f('Bản đồ xuất hiện', sel('bt-mapmode', opt('training', 'Bãi luyện công') + opt('town', 'Thành thị') + opt('both', 'Bãi luyện công + Thành thị')))}
+      ${f('Bản đồ xuất hiện', sel('bt-mapmode', opt('village', 'Thôn trấn khởi đầu (theo Ngũ hành)') + opt('training', 'Bãi luyện công') + opt('town', 'Thành thị') + opt('both', 'Bãi luyện công + Thành thị')))}
     </div>
     <p class="bp-note">Chọn bản đồ xuất hiện ban đầu trong Nâng cao. Khi luyện công, Auto vẫn có thể về thành mua thuốc rồi quay lại bãi.</p>
     <label class="bp-c"><input id="bt-weapon-steal" type="checkbox" checked disabled>Vũ khí xanh bắt buộc hút Sinh lực + Nội lực tối đa (10% mỗi loại)</label>
@@ -194,6 +196,7 @@ class BotPanel {
   private savingScenario = false;
   private updating = false;
   private setupDialogs: SetupDialogs;
+  private report: BotReport;
   private availableMaps: number[] = [];
   private selectedMaps: number[] = [];
   private templateTitle = '';
@@ -214,6 +217,11 @@ class BotPanel {
       return f(AUTO_LABELS[k], num(`sc-a-${k}`, 0, 100000));
     }).join('');
     this.setupDialogs = new SetupDialogs(root);
+    this.report = new BotReport(root, {
+      getScenarios: () => this.scenarioTitles,
+      getAssignments: () => this.assignments,
+    });
+    this.$('bp-open-report').addEventListener('click', () => this.report.open('', this.$('bp-open-report')));
     this.$('bt-level').addEventListener('change', () => {
       if (this.val('bt-level').startsWith('150-')) {
         this.set('bt-gear', 'gold');
@@ -394,15 +402,14 @@ class BotPanel {
     const band = t.level.join('-');
     if (!BOT_LEVEL_BANDS.some(b => b.join('-') === band)) level.add(new Option(`Cấp ${t.level.join('–')} (template cũ)`, band));
     this.set('bt-level', band); this.set('bt-password', t.password);
-    const gear = this.$<HTMLSelectElement>('bt-gear'); gear.innerHTML = opt('green', 'Đồ xanh') + opt('gold', 'Hoàng kim môn phái');
-    if (t.gear === 'starter') gear.add(new Option('Đồ khởi đầu (template cũ)', 'starter'));
+    const gear = this.$<HTMLSelectElement>('bt-gear'); gear.innerHTML = opt('starter', 'Đồ khởi đầu (Tân thủ)') + opt('green', 'Đồ xanh') + opt('gold', 'Hoàng kim môn phái');
     this.set('bt-potential', t.potential); this.set('bt-skills', t.skills); this.set('bt-tiers', t.tiers); this.set('bt-autobuff', t.autoBuff); this.set('bt-gear', t.gear);
     this.set('bt-money', t.money); this.set('bt-hp', t.hpPotion); this.set('bt-hpn', t.hpCount); this.set('bt-mp', t.mpPotion); this.set('bt-mpn', t.mpCount);
     this.set('bt-mapmode', t.map.mode === 'list' ? 'both' : t.map.mode); this.set('bt-radius', t.map.radius);
     this.selectedMaps = [...t.map.maps]; this.templateTitle = t.title ?? ''; this.renderMapSelection();
   }
 
-  private mapOptions(): number[] { return botMapIds(this.val('bt-mapmode') as 'town' | 'training' | 'both').filter(id => this.availableMaps.includes(id)); }
+  private mapOptions(): number[] { return botMapIds(this.val('bt-mapmode') as 'town' | 'training' | 'both' | 'village').filter(id => this.availableMaps.includes(id)); }
   private renderMapSelection(): void {
     this.set('bt-maps', this.selectedMaps.join(', '));
   }
@@ -422,7 +429,7 @@ class BotPanel {
       const band = BOT_LEVEL_BANDS.find(b => b[0] <= this.customTemplate.level[0] && b[1] >= this.customTemplate.level[0]) ?? BOT_LEVEL_BANDS[0];
       this.$('bt-level').innerHTML = BOT_LEVEL_BANDS.map(([lo, hi]) => opt(`${lo}-${hi}`, `Cấp ${lo}–${hi}`)).join('');
       this.set('bt-level', band.join('-'));
-      this.$('bt-gear').innerHTML = opt('green', 'Đồ xanh') + opt('gold', 'Hoàng kim môn phái'); this.set('bt-gear', this.customTemplate.gear === 'starter' ? 'green' : this.customTemplate.gear);
+      this.$('bt-gear').innerHTML = opt('starter', 'Đồ khởi đầu (Tân thủ)') + opt('green', 'Đồ xanh') + opt('gold', 'Hoàng kim môn phái'); this.set('bt-gear', this.customTemplate.gear);
       this.$<HTMLFieldSetElement>('bt-fields').disabled = false;
       this.$('bt-review').textContent = 'Tự chỉnh thông số bên dưới, rồi cập nhật nhân vật hoặc lưu để dùng lại.'; this.updateFileActions(); return;
     }
@@ -433,7 +440,7 @@ class BotPanel {
     try {
       const t = await this.call<BotTemplate>(`/files/templates/${name}`); if (request !== this.templateRequest) return;
       this.writeTemplate(t); this.templateTitle = t.title || name; this.remember('templates', name);
-      const legacy = !BOT_LEVEL_BANDS.some(b => b.join('-') === t.level.join('-')) || t.gear === 'starter' || t.horse !== 'random' || t.ring || t.map.mode === 'list';
+      const legacy = !BOT_LEVEL_BANDS.some(b => b.join('-') === t.level.join('-')) || (t.horse !== 'random' && t.horse !== '') || t.ring || t.map.mode === 'list';
       this.$('bt-review').textContent = `Đang xem “${this.templateTitle}” — chỉ đọc. Chọn Tự cài đặt để chỉnh.${legacy ? ' Template cũ: cập nhật sẽ dùng ngựa theo cấp, không có giới chỉ; hãy chọn lại dải cấp/trang bị nếu cần.' : ''}`;
     } catch (e) { if (request === this.templateRequest) { this.status(`Không tải được template: ${(e as Error).message}`, true); this.set('bt-file', ''); this.writeTemplate(this.customTemplate); this.$<HTMLFieldSetElement>('bt-fields').disabled = false; this.$('bt-review').textContent = 'Tự cài đặt'; } }
     finally { if (request === this.templateRequest) this.loadingTemplate = false; this.updateFileActions(); }
@@ -811,12 +818,16 @@ class BotPanel {
       const active=running.length>0;
       const selected=this.inspectedScenario===name;
       const phase=!active?'Đã dừng':running.every(bot=>bot.phase==='stopping')?'Đang dừng':running.some(bot=>bot.phase==='online')?'Đang chạy':'Đang chuẩn bị';
-      return `<article class="bp-scenario-item${selected?' is-selected':''}"><button type="button" class="bp-scenario-open" data-open-scenario="${esc(name)}" aria-expanded="${selected}" aria-controls="bot-scenario-dialog"><strong>${esc(title)}</strong><span class="bp-note">${count} bot · ${phase}</span></button><button type="button" class="bp-scenario-toggle ${active?'active':''}" data-toggle-scenario="${esc(name)}" aria-pressed="${active}" aria-label="${active?'Dừng':'Chạy'} ${esc(title)}" title="${active?'Dừng':'Chạy'} ${esc(title)}" ${!count||this.runBusy?'disabled':''}>${active?'❚❚':'▶'}</button></article>`;
+      return `<article class="bp-scenario-item${selected?' is-selected':''}"><button type="button" class="bp-scenario-open" data-open-scenario="${esc(name)}" aria-expanded="${selected}" aria-controls="bot-scenario-dialog"><strong>${esc(title)}</strong><span class="bp-note">${count} bot · ${phase}</span></button><button type="button" class="bp-scenario-report" data-report-scenario="${esc(name)}" title="Xem báo cáo realtime của ${esc(title)}">Báo cáo</button><button type="button" class="bp-scenario-toggle ${active?'active':''}" data-toggle-scenario="${esc(name)}" aria-pressed="${active}" aria-label="${active?'Dừng':'Chạy'} ${esc(title)}" title="${active?'Dừng':'Chạy'} ${esc(title)}" ${!count||this.runBusy?'disabled':''}>${active?'❚❚':'▶'}</button></article>`;
     }).join('')||'<p class="bp-note">Chưa có kịch bản. Lưu kịch bản bên dưới để bắt đầu.</p>';
     host.querySelectorAll<HTMLButtonElement>('[data-open-scenario]').forEach(button=>button.onclick=()=>{
       const name=button.dataset.openScenario??'';
       if(this.inspectedScenario===name&&this.isScenarioModalOpen()){this.closeScenarioDetail(true);return;}
       this.openScenarioDetail(name);
+    });
+    host.querySelectorAll<HTMLButtonElement>('[data-report-scenario]').forEach(button=>button.onclick=()=>{
+      const name=button.dataset.reportScenario??'';
+      this.report.open(name, button);
     });
     host.querySelectorAll<HTMLButtonElement>('[data-toggle-scenario]').forEach(button=>button.onclick=async()=>{
       if(this.runBusy)return;this.runBusy=true;this.updateRunActions();this.renderScenarioCards();

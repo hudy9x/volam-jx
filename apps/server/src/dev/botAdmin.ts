@@ -3,15 +3,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Application, NextFunction, Request, Response } from 'express';
 import {
-  BOT_LEVEL_BANDS, botMapIds, BOT_IDENTITIES, BOT_ROSTER, BOT_CREATE_MAX, BOT_FILE_RE, FACTIONS, FACTION_IDS, ITEMS, MAX_MONEY, MAPS, PROGRESS_VERSION, SERIES, TOWN_MAP_ID, addToBag, bestTrainingMap,
-  factionAllowsGender, newProgress, normalizeBotScenario, normalizeBotTemplate, snapToMap,
-  type BotInfo, type BotLogin, type BotTemplate, type Element, type Gender, type Item,
+  BOT_LEVEL_BANDS, botMapIds, BOT_IDENTITIES, BOT_ROSTER, BOT_CREATE_MAX, BOT_FILE_RE, FACTIONS, FACTION_IDS, ITEMS, MAX_MONEY, MAPS, PROGRESS_VERSION,
+  QUALITY_NAMES, SATTHU_BY_ID, SERIES, SLOT_NAMES, TOWN_MAP_ID, addToBag, attrText, bestTrainingMap, combatRulesAt, defaultStarterVillage, expToNext,
+  factionAllowsGender, getDaTauProgress, isPldBoatMap, isTkBattleMap, isVuotAiMap, itemDef, itemQty, newProgress, normalizeBotScenario, normalizeBotTemplate, snapToMap,
+  type BotActivityKind, type BotInfo, type BotInspectItem, type BotInspectResult, type BotLogin, type BotReportEntry, type BotTemplate, type Element, type Gender, type Item,
 } from '@vltk/shared';
 import { issueToken, newPassword } from '../account/auth.js';
 import { db, type CharacterRecord } from '../account/db.js';
 import { BOTS_DIR, MAPS_DIR, devTools } from '../env.js';
 import { LIVE_WORLDS, isOnline, trainingList } from '../net/MapRoom.js';
 import { regearCharRecordGold, regearSimGold } from '../world/botSetup.js';
+import { activities } from '../world/activities.js';
 import { addMoney } from '../world/inventory.js';
 
 /**
@@ -34,18 +36,42 @@ export function registerBotRoutes(app: Application): void {
     res.json(botUsers().map(info).filter((b): b is BotInfo => !!b));
   });
 
+  app.get('/api/dev/bots/report', local, (req, res) => {
+    const raw = typeof req.query.usernames === 'string' ? req.query.usernames : '';
+    const filter = raw ? new Set(raw.split(',').map(s => s.trim()).filter(Boolean)) : null;
+    const onlineSims = collectOnlineSims();
+    const bots: BotReportEntry[] = [];
+    for (const user of botUsers()) {
+      if (filter && !filter.has(user.username)) continue;
+      const char = db.getCharacter(user.characters[0] ?? '');
+      if (!char) continue;
+      bots.push(buildBotReportEntry(user.username, char, onlineSims.get(char.id)));
+    }
+    res.json({ generatedAt: Date.now(), bots });
+  });
+
+  app.get('/api/dev/bots/:username/inspect', local, (req, res) => {
+    const username = String(req.params.username ?? '');
+    const user = db.getUser(username);
+    if (!user?.bot) { res.status(404).json({ error: 'Không tìm thấy bot.' }); return; }
+    const char = db.getCharacter(user.characters[0] ?? '');
+    if (!char) { res.status(404).json({ error: 'Bot chưa có nhân vật.' }); return; }
+    const onlineSims = collectOnlineSims();
+    res.json(buildBotInspect(username, char, onlineSims.get(char.id)));
+  });
+
   // One action for the fixed roster: initialise unused identities or reconfigure existing offline characters.
   app.post('/api/dev/bots/configure', local, (req, res) => {
     const ids = Array.isArray(req.body?.usernames) ? [...new Set(req.body.usernames)] as string[] : [];
     if (!ids.length || ids.some(id => !BOT_IDENTITIES.has(id))) { res.status(400).json({ error: `Chọn nhân vật trong danh sách ${BOT_ROSTER.length} tên.` }); return; }
     const t = normalizeBotTemplate(req.body?.template);
-    if (!BOT_LEVEL_BANDS.some(([lo, hi]) => t.level[0] === lo && t.level[1] === hi)) { res.status(400).json({ error: 'Chọn dải cấp 40–69, 70–90, 110–150 hoặc 150–200.' }); return; }
-    if (!['green', 'gold'].includes(t.gear) || !['training', 'town', 'both'].includes(t.map.mode)) { res.status(400).json({ error: 'Kiểm tra trang bị và loại bản đồ.' }); return; }
-    const allowed = botMapIds(t.map.mode as 'training' | 'town' | 'both').filter(id => fs.existsSync(path.join(MAPS_DIR, String(id), 'nav.json')));
+    if (!BOT_LEVEL_BANDS.some(([lo, hi]) => t.level[0] === lo && t.level[1] === hi)) { res.status(400).json({ error: 'Chọn dải cấp 1–1, 1–9, 40–69, 70–90, 110–150 hoặc 150–200.' }); return; }
+    if (!['starter', 'green', 'gold'].includes(t.gear) || !['training', 'town', 'both', 'village'].includes(t.map.mode)) { res.status(400).json({ error: 'Kiểm tra trang bị và loại bản đồ.' }); return; }
+    const allowed = botMapIds(t.map.mode as 'training' | 'town' | 'both' | 'village').filter(id => fs.existsSync(path.join(MAPS_DIR, String(id), 'nav.json')));
     const requestedMaps: unknown[] = Array.isArray(req.body?.template?.map?.maps) ? req.body.template.map.maps : [];
     t.map.maps = [...new Set(requestedMaps.filter((id): id is number => typeof id === 'number' && allowed.includes(id)))];
     if (!t.map.maps.length) { res.status(400).json({ error: 'Chọn ít nhất một bản đồ đã được sinh thuộc loại xuất hiện.' }); return; }
-    t.ring = false; t.horse = 'random';
+    t.ring = false; t.horse = t.level[1] < 10 || t.gear === 'starter' ? '' : 'random';
     for (const id of ids) {
       const identity = BOT_IDENTITIES.get(id)!; const user = db.getUser(id);
       if (user && (!user.bot || db.getCharacter(user.characters[0] ?? '')?.name !== identity.name) || !user && db.nameTaken(identity.name)) {
@@ -248,6 +274,12 @@ export function registerBotRoutes(app: Application): void {
     res.json({ ok: true, updated, online: onlineCount, pending: pendingCount });
   });
 
+  app.post('/api/dev/activities/reset-datau', local, (_req, res) => {
+    const result = activities.resetAllDaTau();
+    console.log(`[activities] reset-datau: total=${result.total}, clearedActive=${result.clearedActive}, clearedHistory=${result.clearedHistory}`);
+    res.json({ ok: true, ...result });
+  });
+
   // Runner: tokens of the bots to connect as (no passwords needed); offline ones first, at most `count` (0 = all).
   app.post('/api/dev/bots/login', local, (req, res) => {
     const prefix = typeof req.body?.prefix === 'string' ? req.body.prefix : '';
@@ -337,7 +369,7 @@ function botCharacter(owner: string, name: string, t: BotTemplate, template: str
   if (identity) { gender = identity.gender; }
   const fixedFaction = identity?.faction ?? faction;
   const series: Element = fixedFaction ? FACTIONS[fixedFaction].element as Element : SERIES[n % SERIES.length];
-  const mapId = placeMap(t, level, n);
+  const mapId = placeMap(t, level, n, series);
   const entry = MAPS[mapId].raw.entry;
   const a = Math.random() * Math.PI * 2, r = Math.random() * t.map.radius;
   const [x, y] = snapToMap(mapId, entry.x + Math.cos(a) * r, entry.y + (Math.sin(a) * r) / 2);
@@ -348,9 +380,16 @@ function botCharacter(owner: string, name: string, t: BotTemplate, template: str
   };
 }
 
-/** Map the bot appears on: town, the bãi luyện công of its level, or the n-th of the list; maps not generated here → town. */
-function placeMap(t: BotTemplate, level: number, n: number): number {
+/** Map the bot appears on: starter village by series, town, the bãi luyện công of its level, or the n-th of the list. */
+function placeMap(t: BotTemplate, level: number, n: number, series: Element = 'kim'): number {
   const has = (id: number) => fs.existsSync(path.join(MAPS_DIR, String(id), 'nav.json'));
+  if (t.map.mode === 'village') {
+    const preferred = defaultStarterVillage(series);
+    if (t.map.maps.includes(preferred) && has(preferred)) return preferred;
+    const selected = t.map.maps.filter(id => has(id) && MAPS[id]?.type === 'Country');
+    if (selected.length) return selected[n % selected.length];
+    return has(preferred) ? preferred : TOWN_MAP_ID;
+  }
   if (t.map.mode === 'training' || t.map.mode === 'town' || t.map.mode === 'both') {
     const selected = t.map.maps.filter(id => has(id) && (t.map.mode === 'both' ? MAPS[id] : t.map.mode === 'town' ? MAPS[id]?.safe : MAPS[id] && !MAPS[id].safe));
     if (selected.length) return selected[n % selected.length];
@@ -361,4 +400,178 @@ function placeMap(t: BotTemplate, level: number, n: number): number {
     return id && has(id) ? id : TOWN_MAP_ID;
   }
   return TOWN_MAP_ID;
+}
+
+function collectOnlineSims(): Map<string, { w: NonNullable<ReturnType<typeof LIVE_WORLDS.get>>; sim: any }> {
+  const map = new Map<string, { w: NonNullable<ReturnType<typeof LIVE_WORLDS.get>>; sim: any }>();
+  for (const w of LIVE_WORLDS.values()) {
+    for (const sim of w.sims.values()) {
+      if (sim.kind === 'player' && sim.charId) map.set(sim.charId, { w, sim });
+    }
+  }
+  return map;
+}
+
+export function buildBotReportEntry(
+  username: string,
+  char: CharacterRecord,
+  live?: { w: NonNullable<ReturnType<typeof LIVE_WORLDS.get>>; sim: any },
+): BotReportEntry {
+  const sim = live?.sim;
+  const mapId = live ? live.w.meta.id : char.mapId;
+  const meta = MAPS[mapId];
+  const x = Math.round(sim ? sim.a.x : char.x);
+  const y = Math.round(sim ? sim.a.y : char.y);
+  const faction = (sim ? sim.a.faction : char.faction) || '';
+  const series = ((sim ? sim.a.series : char.series) || (faction ? FACTIONS[faction]?.element : '') || 'kim') as Element;
+  const level = sim?.progress?.prog.level ?? (char.bot?.pending ? char.bot.level : char.level);
+  const exp = Math.max(0, Math.floor(sim?.progress?.prog.exp ?? char.progress?.exp ?? 0));
+  const nextRaw = expToNext(level);
+  const next = Number.isFinite(nextRaw) ? nextRaw : 0;
+  const expPct = next > 0 ? Math.min(100, Math.round((exp / next) * 1000) / 10) : 100;
+  const money = Math.max(0, Math.floor(sim ? (sim.money ?? 0) : (char.money ?? (char.bot?.pending ? char.bot.setup.money : 0))));
+  const knb = Math.max(0, Math.floor(sim ? (sim.knb ?? 0) : (char.knb ?? 0)));
+  const hp = sim ? Math.max(0, Math.round(sim.a.hp)) : 0;
+  const maxHp = sim ? Math.max(1, Math.round(sim.a.maxHp)) : 0;
+  const mp = sim ? Math.max(0, Math.round(sim.a.mp)) : 0;
+  const maxMp = sim ? Math.max(1, Math.round(sim.a.maxMp)) : 0;
+  const stallTitle = (sim ? sim.a.stallTitle : '') || '';
+  const equipSource = (sim?.equip ?? char.equip ?? {}) as Record<string, unknown>;
+  const equipCount = Object.values(equipSource).filter(Boolean).length;
+
+  let activityKind: BotActivityKind = 'grind';
+  let activityLabel = 'Luyện công';
+  let questLabel = '';
+
+  const act = char.activities;
+  const bossId = act?.satThu?.targetBossId;
+  const dt = act?.daTau?.active;
+
+  if (sim && sim.a.hp <= 0) {
+    activityKind = 'dead';
+    activityLabel = 'Trọng thương';
+  } else if (isVuotAiMap(mapId)) {
+    activityKind = 'vuotai';
+    activityLabel = 'Vượt Ải';
+  } else if (isTkBattleMap(mapId)) {
+    activityKind = 'tongkim';
+    activityLabel = 'Tống Kim';
+    questLabel = sim?.a.battleCamp === 'tong' ? 'Phe Tống' : sim?.a.battleCamp === 'kim' ? 'Phe Kim' : '';
+  } else if (isPldBoatMap(mapId)) {
+    activityKind = 'pld';
+    activityLabel = 'Phong Lăng Độ';
+  } else if (stallTitle) {
+    activityKind = 'stall';
+    activityLabel = 'Bày bán';
+    questLabel = stallTitle;
+  } else if (bossId && SATTHU_BY_ID[bossId]) {
+    activityKind = 'satthu';
+    activityLabel = 'Săn Boss Sát Thủ';
+    questLabel = SATTHU_BY_ID[bossId].name;
+  } else if (dt) {
+    activityKind = 'datau';
+    activityLabel = 'Dã Tẩu';
+    const prog = getDaTauProgress(dt, money);
+    questLabel = `${dt.title} (${prog.current}/${prog.target}) · Chuỗi ${act?.daTau?.streak ?? 0}`;
+  } else if (meta && combatRulesAt(meta, { x, y }).safe) {
+    activityKind = 'town';
+    activityLabel = meta.type === 'Country' ? 'Trong thôn trấn' : 'Trong thành';
+  }
+
+  return {
+    username,
+    charId: char.id,
+    name: char.name,
+    gender: char.gender,
+    series,
+    faction,
+    factionName: faction ? (FACTIONS[faction]?.name ?? faction) : 'Tân thủ',
+    level,
+    exp,
+    expToNext: next,
+    expPct,
+    mapId,
+    mapName: meta?.name ?? `Map ${mapId}`,
+    x,
+    y,
+    online: !!sim,
+    hp,
+    maxHp,
+    mp,
+    maxMp,
+    money,
+    knb,
+    equipCount,
+    activityKind,
+    activityLabel,
+    questLabel,
+    stallTitle,
+  };
+}
+
+export function buildBotInspect(
+  username: string,
+  char: CharacterRecord,
+  live?: { w: NonNullable<ReturnType<typeof LIVE_WORLDS.get>>; sim: any },
+): BotInspectResult {
+  const bot = buildBotReportEntry(username, char, live);
+  const sim = live?.sim;
+  const prog = sim?.progress?.prog ?? char.progress;
+  const added = prog?.added ?? { str: 0, dex: 0, vit: 0, eng: 0 };
+  const equipObj = (sim?.equip ?? char.equip ?? {}) as Record<string, Item | string | undefined>;
+  const equip: BotInspectItem[] = [];
+
+  for (const [slot, raw] of Object.entries(equipObj)) {
+    if (!raw) continue;
+    const item: Item | null = typeof raw === 'string' ? { uid: raw, def: raw, q: 0 } : raw;
+    const def = itemDef(item);
+    if (!def) continue;
+    const q = item.q ?? (def.gold ? 3 : 0);
+    const magicLines = (item.magic ?? [])
+      .filter(l => Array.isArray(l) && l[1] !== 0)
+      .map(([attr, value, hidden]) => ({ text: attrText(attr, value), hidden: !!hidden }));
+    equip.push({
+      slot,
+      slotName: SLOT_NAMES[slot as keyof typeof SLOT_NAMES] ?? slot,
+      defId: def.id,
+      name: def.name,
+      quality: q,
+      qualityName: QUALITY_NAMES[q] ?? '',
+      level: def.level,
+      magicLines,
+    });
+  }
+
+  const rawBag = (sim?.bag ?? char.bag ?? []) as (Item | string | null)[];
+  const bagItems: { name: string; quality: number; qty: number; level: number }[] = [];
+  let bagUsed = 0;
+  for (const raw of rawBag) {
+    if (!raw) continue;
+    bagUsed++;
+    const item: Item | null = typeof raw === 'string' ? { uid: raw, def: raw, q: 0 } : raw;
+    const def = itemDef(item);
+    if (!def) continue;
+    bagItems.push({
+      name: def.name,
+      quality: item.q ?? (def.gold ? 3 : 0),
+      qty: itemQty(item),
+      level: def.level,
+    });
+  }
+
+  return {
+    bot,
+    potential: {
+      str: added.str ?? 0,
+      dex: added.dex ?? 0,
+      vit: added.vit ?? 0,
+      eng: added.eng ?? 0,
+      free: prog?.potentialPoints ?? 0,
+      skillPoints: prog?.skillPoints ?? 0,
+    },
+    equip,
+    bagUsed,
+    bagTotal: rawBag.length || 60,
+    bagItems,
+  };
 }

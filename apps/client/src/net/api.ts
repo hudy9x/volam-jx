@@ -45,8 +45,8 @@ export const Api = {
   login: (username: string, password: string) => api<AuthResponse>('/api/login', { username, password }),
   register: (username: string, password: string) => api<AuthResponse>('/api/register', { username, password }),
   characters: () => api<CharacterSummary[]>('/api/characters'),
-  createCharacter: (name: string, series: Element, gender: Gender) =>
-    api<CharacterSummary>('/api/characters', { name, series, gender }),
+  createCharacter: (name: string, series: Element, gender: Gender, mapId?: number) =>
+    api<CharacterSummary>('/api/characters', { name, series, gender, ...(mapId !== undefined ? { mapId } : {}) }),
   /** Dev tool: monster spawns of a map. */
   spawns: (mapId: number) => api<SpawnFile>(`/api/dev/spawns/${mapId}`),
   saveSpawns: (mapId: number, file: SpawnFile) => api<SpawnFile>(`/api/dev/spawns/${mapId}`, file, 'PUT'),

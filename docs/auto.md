@@ -175,10 +175,16 @@ WS thật trên2568, DB riêng `/tmp/jx-auto-focus/db.json`: runner Auto đánh 
 
 - **Tùy chọn cài đặt (`AutoSettings`, tab Bãi luyện):**
   - **Luôn đi theo đội trưởng (`autoFollowLeader`, mặc định tắt)** và thanh trượt **Phạm vi quanh đội trưởng (`autoFollowLeaderRadius`, `150..1200`, mặc định `500` iso px)**.
+  - **Tìm bãi vắng (`autoFindQuietSpot`, mặc định tắt):** Khi bật (và không bật `autoFollowLeader`), Auto kiểm tra trong bán kính `750` iso px quanh nhân vật: chỉ khi không đang dở đánh mục tiêu (`!engaged`), có từ `3` người chơi/bot trở lên không cùng tổ đội, số người lạ nhiều hơn đồng đội (`outsiders >= 3 && outsiders > allies`) **và** lượng quái sống xung quanh ít hơn sức chứa (`mobs < outsiders + 2`), Auto mới tạm dừng đánh và dò đường chạy ngược hướng đám đông để tìm bãi vắng khác (kèm cooldown `25s` sau mỗi lần né để tránh hai bên lắc qua lại, giãn nhịp qua `roamForTargets`, `< 30 msg/s`). Nếu quái vẫn dồi dào hoặc đa phần là đồng đội cùng tổ đội thì vẫn đứng đánh bình thường.
 - **Cách hoạt động (`AutoPlay` + `WorldScene` / `BotClient`):**
   - Chỉ áp dụng cho thành viên trong tổ đội (tự bỏ qua nếu không có đội hoặc chính mình là đội trưởng `teamLeader`). Xác định tọa độ đội trưởng cùng map từ danh sách thực thể trong AOI hoặc fallback qua `mapMarkers` (`host.teamLeaderPos()`).
   - Trong phạm vi cho phép quanh đội trưởng, nhân vật đánh quái/nhặt đồ bình thường nhưng giữ `anchor` và bán kính tìm mục tiêu trong `autoFollowLeaderRadius` (tắt `roam` để không đi lạc).
   - Khi đội trưởng di chuyển khiến khoảng cách tiến sát biên (`>= max(50, round(autoFollowLeaderRadius * 0.85))`), Auto tạm ngưng đánh quái/dò đường, tự lên ngựa nếu xa (`> 450`) và di chuyển về phía đội trưởng (giãn nhịp `AUTO_FOLLOW_LEADER_MOVE_GAP_MS = 350 ms`, xa dưới `30 msg/s`) cho tới khi vào trong phạm vi `<= AUTO_FOLLOW_LEADER_ARRIVE_DIST = 30` iso px, sau đó lập tức tiếp tục đánh quái.
+
+## Tự hủy & đổi nhiệm vụ Dã Tẩu khi quá khó (`AUTO_DATAU_MAX_DEATHS = 3`)
+
+- Nếu bật `autoDaTau` và nhân vật bị quái đánh trọng thương **`3` lần** trong lúc làm cùng một nhiệm vụ Dã Tẩu trên bản đồ nhiệm vụ (không mất bộ đếm khi hồi sinh/đổi map), `AutoPlay` tự động hủy nhiệm vụ hiện tại (dùng `datauCancelShxt` nếu có đủ `100` Mảnh Sơn Hà Xã Tắc để giữ chuỗi, ngược lại dùng `datauCancel`) và quay về gặp Dã Tẩu nhận nhiệm vụ mới.
+- Server (`ActivityManager`) ghi nhớ `mapId` vừa hủy của nhân vật và truyền `avoidMapId` vào `rollDaTauQuest()` để tránh giao lại đúng bản đồ quá khó đó ở lượt kế tiếp.
 
 ## Tài liệu liên quan
 

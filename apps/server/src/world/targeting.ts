@@ -42,12 +42,26 @@ export function attackable(w: World, attacker: Sim, target: Sim, allowDeadAttack
 }
 
 /** Closest Sim `sim` may hit within `radius` of x,y that also passes `ok`. */
-function nearest(w: World, sim: Sim, x: number, y: number, radius: number, ok: (other: Sim) => boolean = () => true): Sim | undefined {
+function nearest(
+  w: World,
+  sim: Sim,
+  x: number,
+  y: number,
+  radius: number,
+  ok: (other: Sim) => boolean = () => true,
+  pool: Iterable<Sim> = w.sims.values(),
+): Sim | undefined {
   let best: Sim | undefined, bestDist = radius;
-  for (const other of w.sims.values()) {
-    if (!attackable(w, sim, other)) continue;
+  for (const other of pool) {
+    if (other === sim || other.dead) continue;
+    if (Math.abs(other.a.x - x) > bestDist) continue;
+    if (Math.abs(other.a.y - y) * 2 > bestDist) continue;
     const d = isoDistance(x, y, other.a.x, other.a.y);
-    if (d <= bestDist && ok(other)) { best = other; bestDist = d; }
+    if (d > bestDist) continue;
+    if (!attackable(w, sim, other)) continue;
+    if (!ok(other)) continue;
+    best = other;
+    bestDist = d;
   }
   return best;
 }
@@ -57,7 +71,9 @@ export const nearestHostile = (w: World, sim: Sim, x: number, y: number, radius:
 
 /** Closest player a monster can see (line of sight). */
 export const nearestPlayer = (w: World, sim: Sim, radius: number) =>
-  nearest(w, sim, sim.a.x, sim.a.y, radius, other => other.kind === 'player' && clearSegment(w.grid, sim.a, other.a, false));
+  w.players.size === 0
+    ? undefined
+    : nearest(w, sim, sim.a.x, sim.a.y, radius, other => clearSegment(w.grid, sim.a, other.a, false), w.players.values());
 
 /** Closest enemy (player or opposing battlefield NPC) a Tống Kim NPC can see. */
 export const nearestBattleEnemy = (w: World, sim: Sim, radius: number) =>

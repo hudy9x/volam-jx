@@ -1,10 +1,18 @@
 {
  "map": 173,
  "auto": true,
- "note": "Tự sinh (ước lượng): Điểm Thương động tầng 3, cấp 55–65, vùng Tây Nam: Dơi hút máu, Nhện, Bạch Hổ, Hoa Nam hổ, Tây Nam sơn tặc 2, Tây Nam sơn tặc 1.",
+ "note": "Tự sinh (ước lượng): Điểm Thương động tầng 3, cấp 55–65, vùng Tây Nam: Dơi chúa, Dơi chúa đỏ, Đông Bắc hổ, Hoa Nam hổ, Tây Nam sơn tặc 1, Tây Nam sơn tặc 2; Boss Xanh + Boss Hoàng Kim Thanh Liên Tử.",
  "zones": [
-  {"x":7760,"y":3272,"r":220,"monsters":[[30,66],[45,64]],"count":6,"respawn":42},
-  {"x":6064,"y":3992,"r":220,"monsters":[[152,63]],"count":6,"respawn":41},
-  {"x":4112,"y":3528,"r":220,"monsters":[[151,59],[152,58]],"count":6,"respawn":39}
+  {"x":7760,"y":3272,"r":220,"monsters":[[1,61],[0,62]],"count":6,"respawn":15},
+  {"x":6064,"y":3992,"r":220,"monsters":[[0,61]],"count":7,"respawn":15},
+  {"x":4112,"y":3528,"r":220,"monsters":[[152,58]],"count":8,"respawn":15},
+  {"x":4432,"y":3768,"r":220,"monsters":[[151,59]],"count":9,"respawn":15},
+  {"x":7216,"y":3560,"r":220,"monsters":[[27,60],[151,60]],"count":6,"respawn":15},
+  {"x":5488,"y":3384,"r":220,"monsters":[[27,56]],"count":9,"respawn":15},
+  {"x":7312,"y":4536,"r":220,"monsters":[[27,65]],"count":8,"respawn":15},
+  {"x":5456,"y":3704,"r":220,"monsters":[[28,58],[1,56]],"count":9,"respawn":15},
+  {"x":7760,"y":3272,"r":60,"monsters":[[152,65]],"count":1,"respawn":60,"boss":1},
+  {"x":7216,"y":3560,"r":60,"monsters":[[152,65]],"count":1,"respawn":60,"boss":1},
+  {"x":7312,"y":4536,"r":40,"monsters":[[1364,65]],"count":1,"respawn":180,"boss":2}
  ]
 }

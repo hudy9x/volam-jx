@@ -4,6 +4,7 @@ import {
   DATAU_MIN_LEVEL,
   DATAU_NPC_RANGE,
   DATAU_SHXT_CANCEL_COST,
+  combatRulesAt,
   HUYENVIEN_THACH_ID,
   ITEMS,
   KIMO_THACH_ID,
@@ -202,6 +203,8 @@ export class ActivityManager {
 
   // Sát Thủ boss respawn timers: bossId -> respawnAt (ms)
   private satThuRespawns = new Map<number, number>();
+  // Bản đồ Dã Tẩu vừa hủy theo charId để tránh giao lại đúng map quá khó ở lượt kế
+  private lastCancelledDaTauMap = new Map<string, number>();
 
   // Phong Lăng Độ
   private pldPhase: PldPhase = 'closed';
@@ -528,32 +531,41 @@ export class ActivityManager {
       }
     }
 
-    // Dã Tẩu: tiến độ đánh quái / tìm Địa Đồ Chí / rớt mảnh SHXT
+    // Dã Tẩu: tiến độ đánh quái / tìm Địa Đồ Chí (chia cho đồng đội cùng bản đồ) & rớt mảnh SHXT
     if (target.kind === 'monster' && killer?.kind === 'player') {
-      const act = this.getCharActivities(killer, w.now);
-      const q = act.daTau.active;
-      let changed = false;
-      if (q) {
-        if (q.kind === 'kill' && (!q.mapId || q.mapId === w.meta.id) && q.progress < q.target) {
-          q.progress++;
-          changed = true;
-          if (q.progress >= q.target) {
-            w.hooks.notify(killer, `Hoàn thành tiến độ Dã Tẩu (${q.progress}/${q.target})! Hãy trả nhiệm vụ.`, 'victory');
-          }
-        } else if (q.kind === 'map_find' && q.mapId === w.meta.id && q.progress < q.target && Math.random() < 0.45) {
-          q.progress++;
-          changed = true;
-          w.hooks.notify(killer, `Tìm được Địa Đồ Chí (${q.progress}/${q.target})!`, 'victory');
-          if (q.progress >= q.target) {
-            w.hooks.notify(killer, `Hoàn thành tiến độ Dã Tẩu (${q.progress}/${q.target})! Hãy trả nhiệm vụ.`, 'victory');
+      const recipients: Sim[] = [killer];
+      if (killer.a.team) {
+        for (const p of w.players.values()) {
+          if (p === killer || p.dead || p.a.team !== killer.a.team) continue;
+          if (isoDistance(p.a.x, p.a.y, target.a.x, target.a.y) <= 1200) recipients.push(p);
+        }
+      }
+      for (const member of recipients) {
+        const act = this.getCharActivities(member, w.now);
+        const q = act.daTau.active;
+        let changed = false;
+        if (q) {
+          if (q.kind === 'kill' && (!q.mapId || q.mapId === w.meta.id) && q.progress < q.target) {
+            q.progress++;
+            changed = true;
+            if (q.progress >= q.target) {
+              w.hooks.notify(member, `Hoàn thành tiến độ Dã Tẩu (${q.progress}/${q.target})! Hãy trả nhiệm vụ.`, 'victory');
+            }
+          } else if (q.kind === 'map_find' && q.mapId === w.meta.id && q.progress < q.target && Math.random() < 0.45) {
+            q.progress++;
+            changed = true;
+            w.hooks.notify(member, `Tìm được Địa Đồ Chí (${q.progress}/${q.target})!`, 'victory');
+            if (q.progress >= q.target) {
+              w.hooks.notify(member, `Hoàn thành tiến độ Dã Tẩu (${q.progress}/${q.target})! Hãy trả nhiệm vụ.`, 'victory');
+            }
           }
         }
+        if (changed) this.saveCharActivities(member, act);
       }
       if (Math.random() < 0.10 && giveBagItem(killer, SHXT_PIECE_ID, 1)) {
         w.hooks.inventory(killer);
         w.hooks.log(killer, 'item', 'Nhặt được 1 Mảnh Sơn Hà Xã Tắc.');
       }
-      if (changed) this.saveCharActivities(killer, act);
     }
   }
 
@@ -810,15 +822,16 @@ export class ActivityManager {
   // ==================== 2. NHIỆM VỤ DÃ TẨU ====================
 
   private requireNearDaTauNpc(w: World, sim: Sim): boolean {
-    const npc = w.meta.safe ? TOWN_NPCS[w.meta.id]?.find(n => n.action === 'datau') : undefined;
+    const isSafeSpot = combatRulesAt(w.meta, sim.a, w.rules).safe;
+    const npc = isSafeSpot ? TOWN_NPCS[w.meta.id]?.find(n => n.action === 'datau') : undefined;
     if (!npc) {
-      w.hooks.notify(sim, 'Hãy về thành (ví dụ Biện Kinh) và đứng gần Bạch Bào Tẩu (Dã Tẩu) để nhận hoặc trả nhiệm vụ.', 'danger');
+      w.hooks.notify(sim, 'Hãy về thành hoặc thôn trấn (khu an toàn) và đứng gần Bạch Bào Tẩu (Dã Tẩu) để nhận hoặc trả nhiệm vụ.', 'danger');
       return false;
     }
     const [nx, ny] = nearestWalkable(w.grid, w.meta.raw.entry.x + npc.dx, w.meta.raw.entry.y + npc.dy);
     const dist = isoDistance(sim.a.x, sim.a.y, nx, ny);
     if (!Number.isFinite(dist) || dist > DATAU_NPC_RANGE) {
-      w.hooks.notify(sim, 'Hãy đến gần Bạch Bào Tẩu (Dã Tẩu) trong thành để nhận hoặc trả nhiệm vụ.', 'danger');
+      w.hooks.notify(sim, 'Hãy đến gần Bạch Bào Tẩu (Dã Tẩu) trong thành hoặc thôn trấn để nhận hoặc trả nhiệm vụ.', 'danger');
       return false;
     }
     return true;
@@ -831,6 +844,10 @@ export class ActivityManager {
       w.hooks.notify(sim, `Cần đạt cấp ${DATAU_MIN_LEVEL} trở lên để nhận nhiệm vụ Dã Tẩu.`, 'danger');
       return { ok: false };
     }
+    if (!sim.a.faction) {
+      w.hooks.notify(sim, 'Cần gia nhập môn phái trước khi nhận nhiệm vụ Dã Tẩu.', 'danger');
+      return { ok: false };
+    }
     const act = this.getCharActivities(sim, now);
     if (act.daTau.active) {
       w.hooks.notify(sim, 'Bạn đang có nhiệm vụ Dã Tẩu chưa hoàn thành.', 'danger');
@@ -840,7 +857,9 @@ export class ActivityManager {
       w.hooks.notify(sim, `Hôm nay đã hoàn thành tối đa ${DATAU_MAX_PER_DAY} nhiệm vụ Dã Tẩu.`, 'danger');
       return { ok: false };
     }
-    const q = rollDaTauQuest(lv);
+    const avoidMapId = sim.charId ? this.lastCancelledDaTauMap.get(sim.charId) : undefined;
+    const q = rollDaTauQuest(lv, Math.random, avoidMapId);
+    if (sim.charId) this.lastCancelledDaTauMap.delete(sim.charId);
     if (q.kind === 'exp') q.startExp = sim.progress?.prog.exp ?? 0;
     act.daTau.active = q;
     this.saveCharActivities(sim, act);
@@ -905,6 +924,9 @@ export class ActivityManager {
   private datauCancel(w: World, sim: Sim, now: number): { ok: boolean } {
     const act = this.getCharActivities(sim, now);
     if (!act.daTau.active) return { ok: false };
+    if (sim.charId && act.daTau.active.mapId) {
+      this.lastCancelledDaTauMap.set(sim.charId, act.daTau.active.mapId);
+    }
     act.daTau.active = null;
     act.daTau.streak = 0;
     this.saveCharActivities(sim, act);
@@ -919,10 +941,47 @@ export class ActivityManager {
       w.hooks.notify(sim, `Cần ${DATAU_SHXT_CANCEL_COST} Mảnh Sơn Hà Xã Tắc để hủy mà giữ nguyên chuỗi.`, 'danger');
       return { ok: false };
     }
+    if (sim.charId && act.daTau.active.mapId) {
+      this.lastCancelledDaTauMap.set(sim.charId, act.daTau.active.mapId);
+    }
     act.daTau.active = null;
     this.saveCharActivities(sim, act);
     w.hooks.notify(sim, 'Đã dùng 100 Mảnh Sơn Hà Xã Tắc hủy nhiệm vụ (giữ nguyên chuỗi).', 'default');
     return { ok: true, invChanged: true };
+  }
+
+  /** Reset toàn bộ trạng thái & nhiệm vụ Dã Tẩu của mọi nhân vật (cả người chơi và bot) và đẩy lại state cho người đang online. */
+  resetAllDaTau(): { total: number; clearedActive: number; clearedHistory: number } {
+    this.lastCancelledDaTauMap.clear();
+    let total = 0;
+    let clearedActive = 0;
+    let clearedHistory = 0;
+    for (const char of db.allCharacters()) {
+      total++;
+      const dt = char.activities?.daTau;
+      if (!dt) continue;
+      if (dt.active) clearedActive++;
+      if (dt.completedToday > 0 || dt.totalCompleted > 0 || dt.streak > 0 || (dt.claimedMilestones?.length ?? 0) > 0) {
+        clearedHistory++;
+      }
+      db.updateCharacter(char.id, {
+        activities: {
+          ...char.activities!,
+          daTau: {
+            active: null,
+            completedToday: 0,
+            streak: 0,
+            totalCompleted: 0,
+            claimedMilestones: [],
+          },
+        },
+      });
+    }
+    db.flush();
+    for (const w of this.worldsProvider()) {
+      for (const sim of w.players.values()) this.pushToSim(sim);
+    }
+    return { total, clearedActive, clearedHistory };
   }
 
   private datauClaimMilestone(w: World, sim: Sim, milestone: number, now: number): { ok: boolean; invChanged?: boolean } {

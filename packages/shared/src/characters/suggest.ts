@@ -18,8 +18,10 @@ const CATALOG: Record<string, { shared: number[]; support?: number[]; routes: Sk
     shared: [273],
     support: [15, 16, 20, 21, 709],
     routes: [
-      { id: 'staff', name: 'Côn pháp', skills: [4, 10, 11] }, { id: 'blade', name: 'Đao pháp', skills: [6, 10, 19] },
-      { id: 'fist', name: 'Quyền pháp', skills: [8, 14, 271] }]
+      { id: 'fist', name: 'Quyền pháp', skills: [8, 14, 271] },
+      { id: 'staff', name: 'Côn pháp', skills: [4, 10, 11] },
+      { id: 'blade', name: 'Đao pháp', skills: [6, 10, 19] },
+    ]
   },
   tianwang: {
     shared: [36],
@@ -132,7 +134,14 @@ export function guessRoute(faction: string, levels: Record<number, number>): Ski
     const ids = faction === 'huashan' ? HUASHAN_ROUTES.find(s => s.id === r.id)?.skills ?? r.skills : r.skills;
     return ids.reduce((n, id) => n + (shared.has(id) ? 0 : levels[id] ?? 0), 0);
   };
-  return routes.slice().sort((a, b) => score(b) - score(a))[0];
+  const best = routes.slice().sort((a, b) => score(b) - score(a))[0];
+  if (faction === 'shaolin' && best && score(best) === 0) {
+    // Thiếu Lâm mặc định bắt đầu với Quyền pháp; chỉ đổi tuyến khi học bí kíp cấp 90 (319 Côn / 321 Đao / 318 Quyền).
+    if ((levels[319] ?? 0) > 0) return routes.find(r => r.id === 'staff') ?? best;
+    if ((levels[321] ?? 0) > 0) return routes.find(r => r.id === 'blade') ?? best;
+    return routes.find(r => r.id === 'fist') ?? best;
+  }
+  return best;
 }
 
 export interface SkillPlanRow { id: number; before: number; to: number; reason: string }
@@ -219,7 +228,8 @@ export function planPotential(
   current: { str: number; dex: number }, needs: { str: number; dex: number }, points: number,
 ): PotentialPlan {
   const route = skillRoutes(faction).find(r => r.id === routeId) ?? guessRoute(faction, skills) ?? null;
-  const external = route?.damageKind ? route.damageKind === 'external' : !!route?.skills.some(id => { const s = getSkill(id); return !!s && isExternal(s, 1); });
+  // Tân thủ cấp 1–9 chưa gia nhập phái: ưu tiên ngoại công (Sức mạnh + Sinh khí) để đánh tay nhanh hơn.
+  const external = !faction ? true : route?.damageKind ? route.damageKind === 'external' : !!route?.skills.some(id => { const s = getSkill(id); return !!s && isExternal(s, 1); });
   const override = route ? POTENTIAL_OVERRIDE[faction]?.[route.id] : undefined;
   const weights = override ?? POTENTIAL_DEFAULT[external ? 'external' : 'internal'];
   const add: Weights = { str: 0, dex: 0, vit: 0, eng: 0 };

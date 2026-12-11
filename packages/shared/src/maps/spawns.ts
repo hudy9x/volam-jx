@@ -77,14 +77,14 @@ export function formatSpawnFile(f: SpawnFile): string {
 export function spawnFileError(file: unknown, monsterExists: (id: number) => boolean): string | null {
   const f = file as SpawnFile;
   if (!f || typeof f !== 'object' || !Array.isArray(f.zones)) return 'zones phải là mảng';
-  if (f.zones.length > 200) return 'quá nhiều khu (tối đa 200)';
+  if (f.zones.length > 500) return 'quá nhiều khu (tối đa 500)';
   const num = (v: unknown, lo: number, hi: number) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
   for (const [i, z] of f.zones.entries()) {
     if (!Array.isArray(z.monsters) || !z.monsters.length) return `khu ${i + 1}: chưa có quái`;
     for (const m of z.monsters) {
       if (!Array.isArray(m) || !monsterExists(m[0]) || !num(m[1], 1, 200)) return `khu ${i + 1}: quái / cấp không hợp lệ`;
     }
-    if (!num(z.count, 1, 60) || !num(z.respawn, 1, 3600)) return `khu ${i + 1}: số lượng 1–60, hồi sinh 1–3600 giây`;
+    if (!num(z.count, 1, 300) || !num(z.respawn, 1, 3600)) return `khu ${i + 1}: số lượng 1–300, hồi sinh 1–3600 giây`;
     if ((z.x !== undefined || z.y !== undefined) && !(num(z.x, 0, 1e6) && num(z.y, 0, 1e6))) return `khu ${i + 1}: tọa độ sai`;
     if (z.r !== undefined && !num(z.r, 0, 3000)) return `khu ${i + 1}: bán kính 0–3000`;
   }

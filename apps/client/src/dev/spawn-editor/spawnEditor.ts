@@ -19,7 +19,7 @@ const PANEL = `
     <datalist id="se-monsters"></datalist>
     <div id="se-monster-list"></div>
     <div class="se-grid">
-      <label>Số lượng <input id="se-count" type="number" min="1" max="60" /></label>
+      <label>Số lượng <input id="se-count" type="number" min="1" max="300" /></label>
       <label>Bán kính <input id="se-r" type="number" min="0" max="3000" step="20" /></label>
       <label>Hồi sinh (giây) <input id="se-respawn" type="number" min="1" max="3600" /></label>
       <label class="check"><input id="se-boss" type="checkbox" /> Boss</label>

@@ -143,6 +143,19 @@ export class RunManager {
       if(run.child.connected)run.child.send({type:'stop',usernames:ids});
     }
   }
+  assign(scenario:unknown, users:unknown): { assigned: string[] } {
+    if (typeof scenario !== 'string' || !BOT_FILE_RE.test(scenario) || !fs.existsSync(path.join(this.dataDir, `${scenario}.json`))) {
+      throw Error('Kịch bản không tồn tại.');
+    }
+    if (!Array.isArray(users) || !users.length || users.length > BOT_ROSTER.length || users.some(id => typeof id !== 'string' || !BOT_IDENTITIES.has(id))) {
+      throw Error('Chọn nhân vật hợp lệ.');
+    }
+    const ids = [...new Set(users as string[])];
+    const previous = { ...this.assignments };
+    for (const u of ids) this.assignments[u] = scenario;
+    try { this.saveAssignments(); } catch (error) { this.assignments = previous; throw error; }
+    return { assigned: ids };
+  }
   unassign(scenario:unknown, users:unknown): { removed: string[]; stopped: string[] } {
     if (typeof scenario !== 'string' || !BOT_FILE_RE.test(scenario)) throw Error('Kịch bản không hợp lệ.');
     if (!Array.isArray(users) || !users.length || users.length > BOT_ROSTER.length || users.some(id => typeof id !== 'string' || !BOT_IDENTITIES.has(id))) {

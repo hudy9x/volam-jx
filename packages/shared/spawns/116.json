@@ -1,16 +1,27 @@
 {
  "map": 116,
  "auto": true,
- "note": "Tự sinh (ước lượng): Tường Vân động tầng 1, cấp 45–55, vùng Trung Nguyên: Dơi hút máu, Dơi Dong, Sói xám, Sói đỏ, Trung Nguyên sơn tặc 2, Trung Nguyên sơn tặc 1.",
+ "note": "Tự sinh (ước lượng): Tường Vân động tầng 1, cấp 45–55, vùng Trung Nguyên: Dơi chúa đỏ, Dơi chúa, Sói đỏ, Dơi hút máu, Trung Nguyên sơn tặc 1, Trung Nguyên sơn tặc 2; Boss Xanh + Boss Hoàng Kim Bành Liên Ân.",
  "zones": [
-  {"x":6736,"y":3832,"r":220,"monsters":[[30,51]],"count":5,"respawn":37},
-  {"x":7856,"y":2184,"r":220,"monsters":[[29,53],[162,53]],"count":5,"respawn":38},
-  {"x":5456,"y":3368,"r":220,"monsters":[[161,49],[30,48]],"count":5,"respawn":36},
-  {"x":7344,"y":1800,"r":220,"monsters":[[5,51],[30,51]],"count":4,"respawn":37},
-  {"x":6608,"y":712,"r":220,"monsters":[[161,56]],"count":4,"respawn":38},
-  {"x":2832,"y":1928,"r":220,"monsters":[[29,49]],"count":5,"respawn":36},
-  {"x":4976,"y":2232,"r":220,"monsters":[[162,44],[30,46]],"count":4,"respawn":35},
-  {"x":3408,"y":4056,"r":220,"monsters":[[29,53]],"count":4,"respawn":37},
-  {"x":1744,"y":3016,"r":220,"monsters":[[5,51],[30,53]],"count":6,"respawn":37}
+  {"x":6736,"y":3832,"r":220,"monsters":[[6,52]],"count":8,"respawn":14},
+  {"x":7856,"y":2184,"r":220,"monsters":[[30,50],[6,50]],"count":6,"respawn":14},
+  {"x":5456,"y":3368,"r":220,"monsters":[[28,49],[27,47]],"count":5,"respawn":14},
+  {"x":7344,"y":1800,"r":220,"monsters":[[161,50]],"count":9,"respawn":14},
+  {"x":6608,"y":712,"r":220,"monsters":[[6,54],[27,54]],"count":6,"respawn":15},
+  {"x":2832,"y":1928,"r":220,"monsters":[[161,48],[28,50]],"count":5,"respawn":14},
+  {"x":4976,"y":2232,"r":220,"monsters":[[27,46]],"count":6,"respawn":14},
+  {"x":3408,"y":4056,"r":220,"monsters":[[6,50],[28,52]],"count":9,"respawn":14},
+  {"x":1744,"y":3016,"r":220,"monsters":[[30,50]],"count":8,"respawn":14},
+  {"x":6448,"y":2520,"r":220,"monsters":[[28,48]],"count":6,"respawn":14},
+  {"x":7856,"y":2488,"r":220,"monsters":[[30,51],[6,52]],"count":8,"respawn":14},
+  {"x":4624,"y":4488,"r":220,"monsters":[[161,52],[162,54]],"count":7,"respawn":14},
+  {"x":5424,"y":4600,"r":220,"monsters":[[30,54]],"count":6,"respawn":14},
+  {"x":2256,"y":3144,"r":220,"monsters":[[162,49],[28,50]],"count":9,"respawn":14},
+  {"x":944,"y":4120,"r":220,"monsters":[[27,56]],"count":9,"respawn":15},
+  {"x":7664,"y":2888,"r":220,"monsters":[[28,50],[162,51]],"count":6,"respawn":14},
+  {"x":2352,"y":4232,"r":220,"monsters":[[28,52]],"count":7,"respawn":14},
+  {"x":6608,"y":712,"r":60,"monsters":[[162,55]],"count":1,"respawn":60,"boss":1},
+  {"x":5424,"y":4600,"r":60,"monsters":[[162,55]],"count":1,"respawn":60,"boss":1},
+  {"x":944,"y":4120,"r":40,"monsters":[[515,55]],"count":1,"respawn":180,"boss":2}
  ]
 }

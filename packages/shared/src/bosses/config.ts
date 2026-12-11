@@ -4,7 +4,7 @@ import type { GoldenBossConfig } from './types.js';
 
 export const GOLDEN_BOSS_CONFIG: GoldenBossConfig = {
   "settings": {
-    "spawnMode": "continuous",
+    "spawnMode": "fixedTimes",
     "continuousRespawnSec": 30,
     "fixedTimes": [
       "08:30",

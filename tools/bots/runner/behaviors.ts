@@ -15,6 +15,7 @@ class Grind implements Behavior {
   constructor(private bot: BotClient) { this.auto = new AutoPlay(bot.host); }
   onMap(): void { this.auto.start(); }
   update(now: number): void {
+    this.bot.updateProgression(now);
     if (this.bot.autoStopped && now - this.bot.autoStopped > 8000) { this.bot.autoStopped = 0; this.auto.start(); }
     if (!this.bot.autoStopped) this.auto.update(now, this.bot.autoSettings);
   }

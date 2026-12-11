@@ -14,7 +14,10 @@ export function rememberTrainingReturn(sim: Sim, fromMapId: number, toMapId: num
 
 /** The server owns the saved coordinates; clients send an intention, never a destination. */
 export function resolveSavedTrainingReturn(char: CharacterRecord, currentMapId: number): { point?: TrainingReturnPoint; error?: string; adjusted?: boolean } {
-  if (!MAPS[currentMapId]?.safe) return { error: 'Chỉ trở lại bãi luyện công từ trong thành.' };
+  if (!MAPS[currentMapId]?.safe) {
+    if (MAPS[currentMapId]?.type === 'Country') return {};
+    return { error: 'Chỉ trở lại bãi luyện công từ trong thành.' };
+  }
   const point = char.trainingReturn;
   if (!point) return {};
   if (MAPS[point.mapId]?.type === 'Battlefield') {
@@ -31,7 +34,7 @@ export function resolveSavedTrainingReturn(char: CharacterRecord, currentMapId: 
   }
   const size = MAPS[point.mapId].raw.size;
   if (point.x < 0 || point.y < 0 || point.x >= size.width || point.y >= size.height) return { error: 'Tọa độ quay lại đã lưu không hợp lệ.' };
-  const allowed = char.bot?.setup.map.maps;
+  const allowed = char.bot?.setup.map.mode === 'village' ? undefined : char.bot?.setup.map.maps;
   if (allowed?.length && !allowed.includes(point.mapId)) return { error: 'Bãi đã lưu không còn nằm trong thiết lập bản đồ của bot. Hãy chọn bãi khác.' };
   try {
     const [x, y] = snapToMap(point.mapId, point.x, point.y);

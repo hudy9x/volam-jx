@@ -1,6 +1,23 @@
-import { FACTIONS, GOLD_TIER_CONFIG, KIND_SLOTS, TOKEN, factionAllowsGender, factionSuites, itemDef, type TokenOp } from '@vltk/shared';
+import {
+  DEFAULT_SERVER_EVENT_CONFIG,
+  FACTIONS,
+  GOLD_TIER_CONFIG,
+  KIND_SLOTS,
+  SERVER_EVENT_LIMITS,
+  SERVER_EVENT_LUCK_OPTIONS,
+  TOKEN,
+  factionAllowsGender,
+  factionSuites,
+  formatServerEventEffects,
+  formatServerEventWindow,
+  itemDef,
+  normalizeServerEventConfig,
+  type ServerEventConfig,
+  type TokenOp,
+} from '@vltk/shared';
 import { inventory } from '../../state/inventory';
 import { progress } from '../../state/progress';
+import { serverEventState } from '../../state/serverEvent';
 import { dialogs } from '../kit/dialog';
 import { $, mount } from '../kit/dom';
 import type { HudContext } from '../hud/context';
@@ -52,6 +69,13 @@ const HTML = `
       ${itemBtn('gender', 'Đổi giới tính', 'Trả tiềm năng &amp; kỹ năng về mặc định')}
       ${itemBtn('washPotential', 'Tẩy tủy tiềm năng', 'Trả lại toàn bộ điểm tiềm năng')}
       ${itemBtn('washSkills', 'Tẩy tủy kỹ năng', 'Trả lại toàn bộ điểm kỹ năng')}
+    </div>
+
+    <div id="token-dev-group" class="hidden">
+      <div class="token-group-title">Quản trị Server (Dev)</div>
+      <div class="token-grid">
+        ${itemBtn('serverEvent', 'Sự kiện Server (Event)', 'Chỉnh ×EXP, ×Ngân lượng, ×Đồ xanh &amp; May mắn theo khung giờ', true)}
+      </div>
     </div>
 
     <p class="muted">Đổi phái / giới tính: điểm tiềm năng và điểm kỹ năng trả về mặc định, giữ nguyên trang bị và cấp. Tẩy tủy: trả lại điểm để
@@ -107,14 +131,39 @@ export class TokenWindow {
         );
       } else if (op === 'sellAllEquip') {
         this.sellAllMenu();
+      } else if (op === 'serverEvent') {
+        this.serverEventEditor();
       } else this.send({ op: op as TokenOp });
     }));
     $('token-back').addEventListener('click', () => this.back());
+    progress.watch(() => this.refreshDevSection());
+    serverEventState.watch(() => this.refreshDevSection());
   }
 
   open(): void {
+    this.refreshDevSection();
     this.back();
     dialogs.open(ID);
+  }
+
+  private refreshDevSection(): void {
+    const devOn = Boolean(progress.get()?.devTools);
+    $('token-dev-group').classList.toggle('hidden', !devOn);
+    const btn = $('token-dev-group').querySelector<HTMLButtonElement>('button[data-op="serverEvent"]');
+    const desc = btn?.querySelector<HTMLElement>('.token-item-desc');
+    if (!desc) return;
+    const snap = serverEventState.get();
+    if (!snap) {
+      desc.textContent = 'Chỉnh ×EXP, ×Ngân lượng, ×Đồ xanh & May mắn theo khung giờ';
+      return;
+    }
+    const { config, active } = snap;
+    if (!config.enabled) {
+      desc.textContent = `Đang tắt · Lịch mẫu: ${formatServerEventWindow(config)}`;
+      return;
+    }
+    const prefix = active ? 'Đang diễn ra' : 'Đang chờ giờ';
+    desc.textContent = `${prefix} (${formatServerEventWindow(config)}) · ${formatServerEventEffects(config)}`;
   }
 
   private send(msg: Parameters<NonNullable<ReturnType<HudContext['actions']>>['token']>[0]): void {
@@ -300,5 +349,162 @@ export class TokenWindow {
     $('token-sub').classList.remove('hidden');
     input.focus();
     input.select();
+  }
+
+  private serverEventEditor(): void {
+    if (!progress.get()?.devTools) {
+      this.ctx.notice('Chỉ dùng được khi bật DEV_TOOLS.');
+      return;
+    }
+    const snap = serverEventState.get();
+    const cur = normalizeServerEventConfig(snap?.config ?? DEFAULT_SERVER_EVENT_CONFIG);
+    const statusText = !cur.enabled
+      ? 'Đang tắt'
+      : (snap?.active ? 'Đang diễn ra' : 'Đã bật (ngoài khung giờ)');
+    $('token-sub-title').textContent = `Sự kiện Server (Event) · Trạng thái: ${statusText}`;
+
+    const form = document.createElement('form');
+    form.className = 'token-event-form';
+
+    const checkRow = document.createElement('div');
+    checkRow.className = 'token-event-checks';
+
+    const makeCheck = (labelText: string, checked: boolean) => {
+      const label = document.createElement('label');
+      label.className = 'token-event-check';
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.checked = checked;
+      const span = document.createElement('span');
+      span.textContent = labelText;
+      label.append(input, span);
+      return { label, input };
+    };
+
+    const enabledCtrl = makeCheck('Bật sự kiện toàn server', cur.enabled);
+    const allDayCtrl = makeCheck('Cả ngày (24/7)', cur.allDay);
+    checkRow.append(enabledCtrl.label, allDayCtrl.label);
+
+    const grid = document.createElement('div');
+    grid.className = 'token-event-grid';
+
+    const makeField = (labelText: string, el: HTMLElement, full = false) => {
+      const wrap = document.createElement('label');
+      wrap.className = full ? 'token-event-field full' : 'token-event-field';
+      const lbl = document.createElement('span');
+      lbl.className = 'token-event-label';
+      lbl.textContent = labelText;
+      wrap.append(lbl, el);
+      return wrap;
+    };
+
+    const startInput = document.createElement('input');
+    startInput.type = 'time';
+    startInput.className = 'token-event-input';
+    startInput.value = cur.startTime;
+
+    const endInput = document.createElement('input');
+    endInput.type = 'time';
+    endInput.className = 'token-event-input';
+    endInput.value = cur.endTime;
+
+    const syncAllDay = () => {
+      const off = allDayCtrl.input.checked;
+      startInput.disabled = off;
+      endInput.disabled = off;
+    };
+    syncAllDay();
+    allDayCtrl.input.addEventListener('change', syncAllDay);
+
+    const makeNumInput = (val: number, [min, max]: readonly [number, number]) => {
+      const inp = document.createElement('input');
+      inp.type = 'number';
+      inp.className = 'token-event-input';
+      inp.min = String(min);
+      inp.max = String(max);
+      inp.step = '0.5';
+      inp.value = String(val);
+      return inp;
+    };
+
+    const expInput = makeNumInput(cur.expMul, SERVER_EVENT_LIMITS.expMul);
+    const moneyInput = makeNumInput(cur.moneyMul, SERVER_EVENT_LIMITS.moneyMul);
+    const blueInput = makeNumInput(cur.blueDropMul, SERVER_EVENT_LIMITS.blueDropMul);
+
+    const luckSelect = document.createElement('select');
+    luckSelect.className = 'token-event-input token-event-select';
+    const luckOptions = [...SERVER_EVENT_LUCK_OPTIONS];
+    if (!luckOptions.some(o => o.value === cur.luckBonus)) {
+      luckOptions.push({ value: cur.luckBonus, label: `+${cur.luckBonus} · Tùy chỉnh (×${(1 + 0.2 * cur.luckBonus).toFixed(1)} may mắn)` });
+      luckOptions.sort((a, b) => a.value - b.value);
+    }
+    for (const opt of luckOptions) {
+      const o = document.createElement('option');
+      o.value = String(opt.value);
+      o.textContent = opt.label;
+      if (opt.value === cur.luckBonus) o.selected = true;
+      luckSelect.appendChild(o);
+    }
+
+    grid.append(
+      makeField('Giờ bắt đầu (hằng ngày)', startInput),
+      makeField('Giờ kết thúc (hỗ trợ qua đêm)', endInput),
+      makeField(`Điểm kinh nghiệm (×${SERVER_EVENT_LIMITS.expMul[0]}–${SERVER_EVENT_LIMITS.expMul[1]})`, expInput),
+      makeField(`Ngân lượng rơi (×${SERVER_EVENT_LIMITS.moneyMul[0]}–${SERVER_EVENT_LIMITS.moneyMul[1]})`, moneyInput),
+      makeField(`Tỉ lệ rơi đồ xanh (×${SERVER_EVENT_LIMITS.blueDropMul[0]}–${SERVER_EVENT_LIMITS.blueDropMul[1]})`, blueInput),
+      makeField('Điểm May mắn (+Luck đồ xanh)', luckSelect),
+    );
+
+    const note = document.createElement('p');
+    note.className = 'token-event-note muted';
+    note.textContent = 'Chỉ áp dụng cho Quái thường & Boss Xanh (không áp dụng Boss Hoàng Kim). EXP nhân chồng với Tiên Thảo Lộ (VD: Event ×2 + TTL ×2 = ×4). Mỗi +1 Luck = +20% hệ số may mắn (+5 = ×2, +10 = ×3, +20 = ×5).';
+
+    const actions = document.createElement('div');
+    actions.className = 'token-event-actions';
+
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'submit';
+    saveBtn.className = 'btn sm';
+    saveBtn.textContent = 'Lưu & Thông báo toàn server';
+
+    const resetBtn = document.createElement('button');
+    resetBtn.type = 'button';
+    resetBtn.className = 'btn sm';
+    resetBtn.textContent = 'Mặc định';
+    resetBtn.addEventListener('click', () => {
+      const d = DEFAULT_SERVER_EVENT_CONFIG;
+      enabledCtrl.input.checked = d.enabled;
+      allDayCtrl.input.checked = d.allDay;
+      startInput.value = d.startTime;
+      endInput.value = d.endTime;
+      expInput.value = String(d.expMul);
+      moneyInput.value = String(d.moneyMul);
+      blueInput.value = String(d.blueDropMul);
+      luckSelect.value = String(d.luckBonus);
+      syncAllDay();
+    });
+
+    actions.append(saveBtn, resetBtn);
+
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      const next: ServerEventConfig = normalizeServerEventConfig({
+        enabled: enabledCtrl.input.checked,
+        allDay: allDayCtrl.input.checked,
+        startTime: startInput.value,
+        endTime: endInput.value,
+        expMul: Number(expInput.value),
+        moneyMul: Number(moneyInput.value),
+        blueDropMul: Number(blueInput.value),
+        luckBonus: Number(luckSelect.value),
+      });
+      this.send({ op: 'serverEvent', event: next });
+      this.back();
+    });
+
+    form.append(checkRow, grid, note, actions);
+    $('token-sub-list').replaceChildren(form);
+    $('token-main').classList.add('hidden');
+    $('token-sub').classList.remove('hidden');
   }
 }

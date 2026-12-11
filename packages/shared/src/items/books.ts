@@ -41,8 +41,8 @@ export const TOKEN_ITEM: ItemDef = {
  */
 export const TOWN_PORTAL_ID = 'townportal-forever';
 export const TOWN_PORTAL_ITEM: ItemDef = {
-  id: TOWN_PORTAL_ID, kind: 'portal', type: 0, level: 1, name: 'Thổ Địa Phù (vĩnh cửu)', icon: 'items/obj_townportal', price: 0,
-  size: [1, 1], desc: 'Một loại bùa pháp, giúp bạn mau chóng đến nơi muốn đến. Chuột phải: về thành thị gần nhất (mặc định Biện Kinh). Không mất khi dùng.',
+  id: TOWN_PORTAL_ID, kind: 'portal', type: 0, level: 1, name: 'Thổ Địa Phù (vĩnh cửu)', icon: 'items/obj_townportal', price: 500,
+  size: [1, 1], desc: 'Một loại bùa pháp, giúp bạn mau chóng đến nơi muốn đến. Bán tại Chủ tiệm tạp hóa. Chuột phải: về thành thị gần nhất (mặc định Biện Kinh). Không mất khi dùng.',
   base: [], req: [],
 };
 

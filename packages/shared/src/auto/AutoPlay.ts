@@ -1,5 +1,5 @@
 import {
-  DATAU_MAX_PER_DAY, DATAU_MIN_LEVEL, DATAU_NPC_RANGE,
+  DATAU_MAX_PER_DAY, DATAU_MIN_LEVEL, DATAU_NPC_RANGE, DATAU_SHXT_CANCEL_COST,
   SATTHU_BY_ID, SATTHU_MAX_PER_DAY, SATTHU_MIN_LEVEL, SATTHU_NPC_RANGE,
   VUOTAI_ENTRY_FEE, VUOTAI_MAX_PER_DAY, VUOTAI_MIN_LEVEL,
   getDaTauProgress, getSatThuNpcRawPos, isPldBoatMap, isVuotAiMap,
@@ -41,8 +41,9 @@ export interface AutoActorState {
   boss: boolean | number;
   /** Monsters: original npc res name (training dummies are skipped by it). */
   sprite: string;
-  /** Players: name, team id ('' = none), teamLeader flag. */
+  /** Players: name, faction, team id ('' = none), teamLeader flag. */
   name?: string;
+  faction?: string;
   team?: string;
   teamLeader?: boolean;
   /** Players: PK mode, camp, Tống Kim battleCamp. */
@@ -207,14 +208,23 @@ const PICKUP_BURST_MAX = 2;
 const PICKUP_IN_RANGE_GAP_MS = 120;
 const FULL_NOTICE_MS = 60000;
 const SORT_GAP_MS = 1500;
-/** Selling junk (jx-web-main every 30 s) and the town round (buy potions, then back to training). */
+/** Selling junk (jx-web-main every 30 s, or every 5 s when bag >= 70% full) and the town round. */
 const JUNK_GAP_MS = 30000;
+const JUNK_CROWDED_GAP_MS = 5000;
+const JUNK_CROWDED_RATIO = 0.7;
 const TOWN_STEP_MS = 400;
 const TRAVEL_GAP_MS = 8000;
 const REVIVE_AFTER_MS = 3000;
+/** Tự động hủy nhiệm vụ Dã Tẩu nếu bị quái đánh trọng thương nhiều lần liên tiếp ở bản đồ nhiệm vụ. */
+export const AUTO_DATAU_MAX_DEATHS = 3;
 /** Potions bought in town: this many of each, the best tier that costs at most POTION_BUDGET of the money (jx-web-main J9). */
 const POTION_BUY = { hp: 15, mp: 10 };
 const POTION_BUDGET = 0.2;
+/** Tìm bãi vắng: kiểm tra đám đông người lạ và lượng quái quanh bãi để né khi quá chật. */
+const AUTO_QUIET_CHECK_RADIUS = 750;
+const AUTO_QUIET_MIN_OUTSIDERS = 3;
+const AUTO_QUIET_RELOCATE_MS = 4500;
+const AUTO_QUIET_COOLDOWN_MS = 25000;
 /** Training dummies (Cọc gỗ) never die: not worth a lock. */
 const DUMMY_SPRITES = new Set(Object.values(MONSTERS).filter(d => d.dummy).map(d => d.sprite));
 
@@ -282,6 +292,8 @@ export class AutoPlay {
   private roamHeading: number | null = null;
   private lastRoamMove = -Infinity;
   private roamTurnSign = 1;
+  private quietRelocateUntil = 0;
+  private quietCooldownUntil = 0;
   private followingLeader = false;
   private lastFollowLeaderMove = -Infinity;
   private lastDaTauSync = -Infinity;
@@ -294,6 +306,7 @@ export class AutoPlay {
   private vuotAiNoticeKey = '';
   private activeSatThuBossId: number | null = null;
   private inVuotAiCombat = false;
+  private daTauDeaths = { questId: '', count: 0 };
   /** Per stat: until when the last auto potion pumps, when it was drunk, "out of potions" already said. */
   private potion = {
     hp: { until: 0, at: -Infinity, warned: false, burst: 0 },
@@ -332,6 +345,8 @@ export class AutoPlay {
     this.townStep = 0;
     this.roam = null;
     this.roamHeading = null;
+    this.quietRelocateUntil = 0;
+    this.quietCooldownUntil = 0;
     this.lastRoamMove = -Infinity;
     this.followingLeader = false;
     this.lastFollowLeaderMove = -Infinity;
@@ -362,6 +377,9 @@ export class AutoPlay {
     this.utility = null;
     this.roam = null;
     this.roamHeading = null;
+    this.quietRelocateUntil = 0;
+    this.quietCooldownUntil = 0;
+    this.daTauDeaths = { questId: '', count: 0 };
     this.followingLeader = false;
     this.lastFollowLeaderMove = -Infinity;
   }
@@ -410,6 +428,17 @@ export class AutoPlay {
         this.utility = null;
         this.potion.hp.burst = 0;
         this.potion.mp.burst = 0;
+        if (opts.autoDaTau) {
+          const activeDaTau = this.getDaTauState()?.active;
+          const deathMapId = this.host.mapId?.() ?? 0;
+          if (activeDaTau && !this.host.safe() && (!activeDaTau.mapId || activeDaTau.mapId === deathMapId)) {
+            if (this.daTauDeaths.questId !== activeDaTau.id) {
+              this.daTauDeaths = { questId: activeDaTau.id, count: 1 };
+            } else {
+              this.daTauDeaths.count++;
+            }
+          }
+        }
       }
       if (now - this.diedAt > REVIVE_AFTER_MS && now >= this.nextTravel) { this.nextTravel = now + TRAVEL_GAP_MS; this.host.respawn(); }
       return;
@@ -454,7 +483,12 @@ export class AutoPlay {
       if (self.state.anim === 'run') return;
       this.manualMoving = false;
     }
-    if ((opts.autoJunk || opts.autoSellBlue || opts.autoSellAllBlue) && now - this.lastJunk > JUNK_GAP_MS) { this.lastJunk = now; this.sellJunk(opts); }
+    if (opts.autoJunk || opts.autoSellBlue || opts.autoSellAllBlue) {
+      const bag = this.host.bag();
+      const used = bag.reduce((n, it) => n + (it ? 1 : 0), 0);
+      const junkGap = bag.length > 0 && used / bag.length >= JUNK_CROWDED_RATIO ? JUNK_CROWDED_GAP_MS : JUNK_GAP_MS;
+      if (now - this.lastJunk > junkGap) { this.lastJunk = now; this.sellJunk(opts); }
+    }
     const leaderPos = opts.autoFollowLeader ? this.resolveTeamLeaderPos(self) : null;
     const followRadius = Math.max(150, opts.autoFollowLeaderRadius || 500);
     if (!leaderPos) {
@@ -493,6 +527,37 @@ export class AutoPlay {
         this.roam = null;
         return;
       }
+    }
+    if (
+      opts.autoFindQuietSpot && !opts.autoFollowLeader && !this.inVuotAiCombat
+      && this.activeSatThuBossId === null && !(curMapId && (isPldBoatMap(curMapId) || isTkBattleMap(curMapId)))
+    ) {
+      const crowd = this.countNearbyCrowd(self);
+      const isCrowded = crowd.outsiders >= AUTO_QUIET_MIN_OUTSIDERS
+        && crowd.outsiders > crowd.allies
+        && crowd.mobs < crowd.outsiders + 2;
+      const relocating = now < this.quietRelocateUntil && isCrowded;
+      const shouldStart = !this.engaged && now >= this.quietCooldownUntil && isCrowded;
+      if (relocating || shouldStart) {
+        if (shouldStart && !relocating) {
+          this.roamHeading = Math.atan2(self.y - crowd.avgY, self.x - crowd.avgX) + (Math.random() - 0.5) * (Math.PI / 3);
+          this.quietRelocateUntil = now + AUTO_QUIET_RELOCATE_MS;
+          this.quietCooldownUntil = now + AUTO_QUIET_COOLDOWN_MS;
+        }
+        this.target = null;
+        this.focus = null;
+        this.engaged = null;
+        this.requestedTargets.clear();
+        this.roamForTargets(now, self);
+        return;
+      }
+      if (this.quietRelocateUntil > 0) {
+        this.quietRelocateUntil = 0;
+        this.anchor = { x: self.x, y: self.y };
+        this.roam = null;
+      }
+    } else {
+      this.quietRelocateUntil = 0;
     }
     if (this.host.prepareCombat?.(now)) return;
 
@@ -636,6 +701,38 @@ export class AutoPlay {
     this.lastRoamMove = now;
     this.moved = { x: self.x, y: self.y, at: now };
     this.host.move(destX, destY);
+  }
+
+  private countNearbyCrowd(self: AutoActor): { allies: number; outsiders: number; mobs: number; avgX: number; avgY: number } {
+    let allies = 0;
+    let outsiders = 0;
+    let mobs = 0;
+    let sumX = 0;
+    let sumY = 0;
+    const myTeam = self.state.team ?? '';
+    for (const a of this.host.actors()) {
+      if (a.isSelf || a.state.hp <= 0) continue;
+      if (isoDistance(self.x, self.y, a.x, a.y) > AUTO_QUIET_CHECK_RADIUS) continue;
+      if (a.state.kind === 'monster') {
+        if (!DUMMY_SPRITES.has(a.state.sprite)) mobs++;
+        continue;
+      }
+      if (a.state.kind !== 'player') continue;
+      if (myTeam && a.state.team === myTeam) {
+        allies++;
+      } else {
+        outsiders++;
+        sumX += a.x;
+        sumY += a.y;
+      }
+    }
+    return {
+      allies,
+      outsiders,
+      mobs,
+      avgX: outsiders > 0 ? sumX / outsiders : self.x,
+      avgY: outsiders > 0 ? sumY / outsiders : self.y,
+    };
   }
 
   // ======================= town round =======================
@@ -848,7 +945,7 @@ export class AutoPlay {
    */
   private handleDaTau(now: number, self: AutoActor, opts: Settings): { handled: boolean; activeQuest: boolean } {
     if (!opts.autoDaTau || !this.host.activityAction) return { handled: false, activeQuest: false };
-    if (self.state.level < DATAU_MIN_LEVEL) return { handled: false, activeQuest: false };
+    if (self.state.level < DATAU_MIN_LEVEL || !self.state.faction) return { handled: false, activeQuest: false };
     const curMapId = this.host.mapId?.() ?? 0;
     if (curMapId && (isPldBoatMap(curMapId) || isTkBattleMap(curMapId))) return { handled: false, activeQuest: false };
 
@@ -867,7 +964,25 @@ export class AutoPlay {
     this.daTauCapNotified = false;
 
     const q = dt.active;
+    if (!q) {
+      this.daTauDeaths = { questId: '', count: 0 };
+    } else if (this.daTauDeaths.questId !== q.id) {
+      this.daTauDeaths = { questId: q.id, count: 0 };
+    }
     const prog = q ? getDaTauProgress(q, this.host.money()) : null;
+    if (q && !prog?.completed && this.daTauDeaths.questId === q.id && this.daTauDeaths.count >= AUTO_DATAU_MAX_DEATHS) {
+      if (now - this.lastDaTauAction >= 1200) {
+        this.lastDaTauAction = now;
+        if (dt.shxtPieces >= DATAU_SHXT_CANCEL_COST) {
+          this.host.activityAction({ op: 'datauCancelShxt' });
+          this.host.notice(`Nhiệm vụ Dã Tẩu quá khó (trọng thương ${AUTO_DATAU_MAX_DEATHS} lần): dùng ${DATAU_SHXT_CANCEL_COST} Mảnh SHXT hủy giữ chuỗi để đổi nhiệm vụ khác.`);
+        } else {
+          this.host.activityAction({ op: 'datauCancel' });
+          this.host.notice(`Nhiệm vụ Dã Tẩu quá khó (trọng thương ${AUTO_DATAU_MAX_DEATHS} lần): tự động hủy để đổi nhiệm vụ khác.`);
+        }
+      }
+      return { handled: true, activeQuest: false };
+    }
     const needsNpc = !q || Boolean(prog?.completed);
 
     if (needsNpc) {
