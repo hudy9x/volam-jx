@@ -38,6 +38,7 @@ import { SkillsWindow } from '../windows/skills';
 import { StashWindow } from '../windows/stash';
 import { SystemWindow } from '../windows/system';
 import { ConfirmDialog } from '../windows/confirmDialog';
+import { CoordDialog } from '../windows/coordDialog';
 import { TradeConfirm } from '../windows/tradeConfirm';
 import { TravelWindow } from '../windows/travel';
 import type { HudContext, NearbyPlayer } from './context';
@@ -102,6 +103,7 @@ export class Hud implements WorldUi {
   private readonly autoWin: AutoWindow;
   private readonly death: DeathWindow;
   private readonly confirmDlg: ConfirmDialog;
+  private readonly coordDlg: CoordDialog;
   private actions: WorldActions | null = null;
   private currentMeta: MapMeta | null = null;
   private app: AppActions | null = null;
@@ -136,6 +138,7 @@ export class Hud implements WorldUi {
       moveTo: (x, y) => this.actions?.moveTo(x, y),
       openTravel: () => this.toggleWindow('travel'),
       toggleBigMap: () => this.bigmap.toggle(),
+      openCoords: () => { if (this.currentMeta) this.coordDlg.open(this.currentMeta); },
     });
     this.questTracker = new QuestTrackerHud(topRight, tab => this.openActivities(tab));
     this.quickbar = new Quickbar(root, {
@@ -167,6 +170,11 @@ export class Hud implements WorldUi {
     chatBox.onShowReacts = (id, emoji) => chatReacts.open(id, emoji);
     tooltip.mount(root);
     this.confirmDlg = new ConfirmDialog(root);
+    this.coordDlg = new CoordDialog(root, (x, y) => {
+      this.minimap.plant(x, y);
+      this.bigmap.dirty();
+      this.actions?.moveTo(x, y);
+    });
     const trade = new TradeConfirm(root);
     this.bag = new InventoryWindow(root, ctx, trade);
     this.stash = new StashWindow(root, ctx);
@@ -231,6 +239,7 @@ export class Hud implements WorldUi {
     this.actions = actions;
     this.root.classList.remove('hidden');
     this.death.show(false);
+    this.coordDlg.close();
     this.quickbar.setPkAllowed(meta.pvp);
     this.minimap.setMap(meta);
     this.bigmap.setMap(meta);

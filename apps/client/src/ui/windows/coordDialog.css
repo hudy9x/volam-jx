@@ -1,0 +1,46 @@
+/* Dialog nhập tọa độ x,y mở từ minimap */
+#coord-dlg {
+  top: 186px;
+  right: 8px;
+  left: auto;
+  transform: none;
+  width: 248px;
+  max-width: calc(var(--hud-w, 100vw) - 24px);
+}
+.coord-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px 2px 0;
+}
+.coord-hint {
+  font-size: 11px;
+  line-height: 1.35;
+}
+.coord-input {
+  width: 100%;
+  box-sizing: border-box;
+  background: #07120f;
+  border: 1px solid #5f7a5e;
+  color: #e8f5c8;
+  padding: 5px 8px;
+  font: 13px/18px Tahoma, sans-serif;
+}
+.coord-input:focus {
+  outline: none;
+  border-color: #cfbc7b;
+}
+.coord-err {
+  color: #ff8a75;
+  font-size: 11px;
+  line-height: 1.35;
+}
+.coord-btns {
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 2px;
+}
+.coord-btns .btn {
+  min-width: 78px;
+  min-height: 28px;
+}

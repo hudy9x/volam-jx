@@ -266,7 +266,7 @@ const HTML = `
     <span id="hud-map"></span>
   </div>
   <div class="mm-foot">
-    <span id="hud-pos"></span>
+    <button type="button" id="hud-pos" title="Bấm để nhập tọa độ x,y và đánh dấu"></button>
     <span class="mm-btns">
       <button type="button" class="mm-btn" id="minimap-flag" title="Cắm cờ: chọn điểm trên bản đồ" aria-label="Cắm cờ" aria-pressed="false">⚑</button>
       <button type="button" class="mm-btn switch" id="bigmap-open" title="Bản đồ lớn (${keyLabel('bigmap')})" aria-label="Mở rộng bản đồ">⛶</button>
@@ -281,6 +281,7 @@ export interface MinimapHandlers {
   moveTo(x: number, y: number): void;
   openTravel(): void;
   toggleBigMap(): void;
+  openCoords(): void;
 }
 
 /** Top right: map name, Chuyển bản đồ / Bản đồ lớn / thu gọn buttons, the minimap, position and players. */
@@ -302,6 +303,7 @@ export class MinimapPanel {
     });
     $('travel-open').addEventListener('click', () => handlers.openTravel());
     $('bigmap-open').addEventListener('click', () => handlers.toggleBigMap());
+    $('hud-pos').addEventListener('click', () => handlers.openCoords());
     $('minimap-toggle').addEventListener('click', () => settings.set({ minimap: !settings.get().minimap }));
     settings.watch(s => {
       $('hud-minimap').classList.toggle('collapsed', !s.minimap);

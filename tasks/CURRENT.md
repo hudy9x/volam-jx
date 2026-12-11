@@ -1,3 +1,12 @@
+## 2026-12-11 · Minimap: bấm vào tọa độ để mở dialog nhập `x,y`, cắm cờ đánh dấu & chạy tới
+
+- **Thay đổi:**
+  - `apps/client/src/ui/hud/minimapCoords.ts`: thêm `parseWorldCoords()` kiểm tra cú pháp tọa độ world `x,y` (VD `2312,3493`) và giới hạn trong `meta.raw.size`.
+  - `apps/client/src/ui/windows/{coordDialog.ts,coordDialog.css}`: tạo `CoordDialog` (`#coord-dlg`, phong cách `.dlg` khung ngọc, mở ngay dưới minimap, nhấn `Enter` hoặc **Đánh dấu** để xác nhận, `Esc`/`✕` để đóng, chặn phím tắt game khi đang gõ).
+  - `apps/client/src/ui/hud/{minimap.ts,minimap.css,Hud.ts}`: chuyển `#hud-pos` thành nút bấm mở `CoordDialog`, nối callback xác nhận để cắm cờ đồng bộ trên minimap + bản đồ lớn (`minimap.plant(x, y)` + `bigmap.dirty()`) và gọi `actions.moveTo(x, y)`, tự đóng dialog khi đổi map.
+  - `tests/minimap-coords.test.ts`: kiểm chứng `parseWorldCoords()` (hợp lệ, khoảng trắng, biên, vượt biên, sai cú pháp) và nối dây `MinimapPanel`/`Hud`.
+- **Kiểm chứng:** `node --import tsx --test tests/minimap-coords.test.ts` (**4/4 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi). Đã commit trên `main`, chưa push.
+
 ## 2026-12-11 · Bổ sung kỹ năng phụ trợ vào gợi ý cộng điểm Thiếu Lâm, Cái Bang, Thiên Vương
 
 - **Thay đổi:**
