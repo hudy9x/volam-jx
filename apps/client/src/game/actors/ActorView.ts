@@ -27,6 +27,15 @@ const ELEMENT_BADGE_SIZE = 18;
  * (original shadow sprites, docs/shadows.md) is drawn by JxSprite; actors without one have none, like the original.
  * Khinh công ('jump'): the jump pose plays over the whole flight while the body rises on a parabola above its shadow.
  */
+const SPEED_DEBUG_KEY = 'vltk.debugSpeed';
+function isSpeedDebugEnabled(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(SPEED_DEBUG_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 export class ActorView {
   /** Invisible point at the feet; the camera follows it. */
   readonly anchor: Phaser.GameObjects.Zone;
@@ -281,7 +290,7 @@ export class ActorView {
       const frames = jx.framesOf(key) || 10;
       const ms = key === 'die' ? (frames * 1000) / ONE_SHOT_FPS.die! : key === 'jump' ? Math.max(1, s.jumpMs || 800) : s.actionMs || (key === 'attack1' || key === 'attack2' || key === 'magic' ? resolveSpeed('attack', SPEED.basePercent).cycleMs : (frames * 1000) / ONE_SHOT_FPS[key]!);
       this.oneShot = { key, start: now, ms, hold: key === 'die' };
-      if (this.isSelf && (key === 'attack1' || key === 'attack2' || key === 'magic')) {
+      if (this.isSelf && isSpeedDebugEnabled() && (key === 'attack1' || key === 'attack2' || key === 'magic')) {
         const p = progress.get();
         const slowed = !!((s.ctl ?? 0) & 2);
         const totals = p?.combat ? totalSpeedPercents(p.combat.bag, slowed) : null;
@@ -349,7 +358,7 @@ export class ActorView {
     const cold = s.hp > 0 && !!((s.ctl ?? 0) & 2);
     const runBase = trackBasePercent('run', getActiveSpeedConfig());
     const cycleMs = cold ? coldMovement().cycleMs : s.runMs ?? resolveSpeed('run', runBase).cycleMs / Math.max(0.001, s.moveScale ?? 1);
-    if (this.isSelf) {
+    if (this.isSelf && isSpeedDebugEnabled()) {
       if (running) {
         const p = progress.get();
         const slowed = !!((s.ctl ?? 0) & 2);
@@ -385,6 +394,8 @@ export class ActorView {
         ].join('\n'));
         this.runTrace = null;
       }
+    } else {
+      this.runTrace = null;
     }
     // Cold running uses the shared fixed cycle with no additional visual slowdown.
     // Attack duration remains snapshotted by the server.

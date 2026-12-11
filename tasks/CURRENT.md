@@ -1,3 +1,10 @@
+## 2026-12-11 · Ẩn log debug tốc độ sau cờ localStorage & cấu hình ping WebSocketTransport
+
+- **Thay đổi:**
+  - `apps/client/src/game/actors/ActorView.ts`: thêm `isSpeedDebugEnabled()` kiểm tra `localStorage.getItem('vltk.debugSpeed') === '1'` để chỉ ghi log debug tốc độ đánh (`attack1`/`attack2`/`magic`) và tốc độ chạy (`runTrace`) khi bật cờ debug; đặt `this.runTrace = null` khi tắt.
+  - `apps/server/src/index.ts`: cấu hình `WebSocketTransport` với `pingInterval: 5000`, `pingMaxRetries: 4`, `maxPayload: 64 * 1024`.
+- **Kiểm chứng:** `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi). Đã commit trên `main`, chưa push.
+
 ## 2026-12-10 · Bot Thiếu Lâm Đao & Thiên Nhẫn Kích tự lên ngựa đánh trong Tống Kim
 
 - **Thay đổi:**

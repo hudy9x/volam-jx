@@ -34,7 +34,11 @@ setSpawnLoader(mapId => {
 });
 
 const server = new Server({
-  transport: new WebSocketTransport(),
+  transport: new WebSocketTransport({
+    pingInterval: 5000,
+    pingMaxRetries: 4,
+    maxPayload: 64 * 1024,
+  }),
   greet: false,
   express: app => {
     registerAuthRoutes(app, { onLogin: username => { evictAccountSessions(username); } });
