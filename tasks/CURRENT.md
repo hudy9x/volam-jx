@@ -1,11 +1,34 @@
 ## 2026-12-11 · Tình trạng hiện tại & Ghi chú phiên kế tiếp
 
+- **Đã hoàn thành (chưa commit trên `main`):**
+  - Đồng bộ số người online (`S2C.online`) trên thanh chat bar theo chu kỳ **60 giây/lần** (`ONLINE_SYNC_INTERVAL_MS = 60_000`) và chống ghi đè DOM/Store thừa ở client khi số không đổi.
 - **Đã hoàn thành và commit trên `main`:**
+  - Chuyển `90%` bot bán đồ từ rao chat sang **bày bán sạp hàng tại 3 đại thành chính** (Tương Dương `78`, Biện Kinh `37`, Phượng Tường `1` rải 2 khu Chủ dược điếm), thời lượng `3–4 giờ`, giãn cách không đè vị trí và bot mua chạy lại gần mở/mua sạp qua packet trực tiếp (`BotStallMarket`, `BotClient`).
   - Hệ thống thuế sạp hàng (Thành thị `5%`, Thôn trấn `10%` nộp về 7 thành thị chủ quản có trường Thái Thú trống) + NPC **Quan Thuế** & `CityTaxWindow`.
   - **Đợt 2** (chế độ xã hội & kinh tế bot): phân tán bản đồ luyện công theo mật độ (`trainingMapsForLevel` + `resolveTrainingTarget`), bot cấp ≥ 20 tự bày bán và dạo mua đồ sạp hàng (`BotStallMarket`), vòng đời Online/Rest/Offline tự nhiên & chat ngữ cảnh (`BotLifecycle`).
   - Tổ đội: tự động thoát tổ đội khi bị chết hoặc khi đổi bản đồ (`teamOffline(..., true, 'đã chuyển bản đồ')`).
   - Bot UI: bộ lọc theo Level (`>` / `<`) trong mục **1. Chọn nhân vật** (`levelFilter.ts`, `BotPanel.ts`).
-- **Đầu việc tiếp theo (session mới):** đồng bộ số người online ở thanh bar mỗi 60s một lần (không chạy/cập nhật liên tục gây nhấp nháy).
+
+## 2026-12-12 · Chuyển 90% bot bán đồ sang bày bán sạp hàng tại 3 thành chính
+
+- **Thay đổi:**
+  - `tools/bots/runner/BotStallMarket.ts`:
+    - Sửa 3 lỗi lệch giao thức với `apps/server/src/world/stalls.ts`: gửi `C2S.stallPrice` theo `uid` (thay vì `slot`), tra giá `S2C.stallDetail` theo `detail.prices[item.uid]`, và gửi `C2S.stallBuy` đúng `{ sellerCharId, uid, price, currency }`.
+    - Thêm `isStallSellerBot()` chia `90%` bot bày bán sạp hàng / `10%` giữ rao chat `C2S.tradePost`; thêm `StallCoordinator` giữ trần `<= 25%` bot mở sạp đồng thời (`min 3`), phân bố đều về 3 thành chính (`78` Tương Dương & `37` Biện Kinh quanh Dã Tẩu; `1` Phượng Tường rải đều 2 khu Chủ dược điếm), đứng bán **3–4 giờ** (`STALL_DURATION_RANGE_MS`).
+    - Thêm `findSpaciousStallSpot()` quét vòng tròn đồng tâm (`180..780 px`) trong vùng an toàn, bảo đảm cách NPC `>= 140 px`, cách sạp khác & điểm đặt chỗ `>= 150 px`, và kiểm tra lại khoảng cách thực tế sau khi chạy tới trước khi `stallOpen`.
+    - Luồng dạo chợ (`PendingShop`): bot chạy lại gần sạp (`~80 px`), dừng `1.2–1.8s` rồi gọi `C2S.stallInspect` → `C2S.stallBuy` (áp dụng cho cả sạp người chơi thật).
+  - `tools/bots/runner/BotClient.ts`: nối `isStallSellerBot()` vào `LootAnnouncer` và `updateSocial()`, thêm cờ `transferring` để giữ nguyên `sellPlan` khi bot teleport từ bãi train về thành bày bán (`onMapChanged`).
+  - `tests/bot-social-lifecycle.test.ts` & `docs/rao-ban.md`: bổ sung kiểm thử tỷ lệ `90/10`, tích hợp trực tiếp với `stalls.ts` (`stallSetPrice`/`stallOpen`/`inspectStall`/`stallBuy`/`stallClose`), giãn cách không đè vị trí & rải 2 khu Phượng Tường, trần `StallCoordinator` và cập nhật tài liệu.
+- **Kiểm chứng:** `node --import tsx --test tests/bot-social-lifecycle.test.ts tests/city-bazaar.test.ts` (**11/11 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi). Đã commit trên `main`, chưa push.
+
+## 2026-12-11 · Đồng bộ số người online ở thanh chat bar mỗi 60s một lần
+
+- **Thay đổi:**
+  - `apps/server/src/world/chat.ts`: thêm `ONLINE_SYNC_INTERVAL_MS = 60_000` và `broadcastOnlineCount()`; bỏ phát `S2C.online` tức thời trong `chatOnline()`/`chatOffline()` và chuyển sang bộ đếm định kỳ `setInterval(..., 60_000)` quản lý theo vòng đời `rooms` trong `chatRoomOpen()` (tự hủy khi không còn room).
+  - `apps/server/src/net/MapRoom.ts`: giữ gửi `S2C.online` một lần lúc `onJoin` để người chơi mới vào thấy ngay số người online, sau đó đồng bộ định kỳ mỗi 60s.
+  - `apps/client/src/{state/chat.ts,net/room.ts,ui/hud/chat.ts}`: thêm `receiveOnlineCount()` chỉ gọi `chatOnlineCount.set(n)` khi giá trị thực sự thay đổi và chỉ cập nhật `#chat-online` `textContent` khi chuỗi hiển thị khác trước, tránh nhấp nháy DOM.
+  - `tests/online-sync.test.ts`: kiểm chứng chu kỳ phát `S2C.online` mỗi 60s, dừng timer khi đóng hết room và logic `receiveOnlineCount()`.
+- **Kiểm chứng:** `node --import tsx --test tests/online-sync.test.ts` (**2/2 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi). Chưa commit/push.
 
 ## 2026-12-11 · Bot UI: thêm bộ lọc theo Level (`>` / `<`) ở mục Chọn nhân vật
 

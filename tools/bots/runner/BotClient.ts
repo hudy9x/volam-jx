@@ -8,7 +8,7 @@ import {
 import { TeamInviter, type TeamCandidate } from './TeamInviter.js';
 import { LootAnnouncer } from './LootAnnouncer.js';
 import { BotProgression } from './BotProgression.js';
-import { BotStallMarket } from './BotStallMarket.js';
+import { BotStallMarket, isStallSellerBot } from './BotStallMarket.js';
 import { BotLifecycle } from './BotLifecycle.js';
 import { between } from './rng.js';
 
@@ -75,6 +75,7 @@ export class BotClient {
   private sentAt: number[] = [];
   private queueAt = 0;
   private leaving = false;
+  private transferring = false;
   private activityState: ActivityStateMsg | null = null;
   private mapMarkers: MapMarker[] = [];
   private actorCache: { at: number; list: AutoActor[] } = { at: -1, list: [] };
@@ -86,7 +87,10 @@ export class BotClient {
   stallDetailVersion = 0;
 
   constructor(readonly login: BotLogin, private sc: BotScenario, readonly rand: () => number, private run: RunStats) {
-    this.announcer = new LootAnnouncer(sc.activities);
+    this.announcer = new LootAnnouncer({
+      chat: sc.activities.chat,
+      sell: sc.activities.sell && !isStallSellerBot(login.username),
+    });
     this.mapId = login.mapId;
     this.client = new Client(sc.server);
     this.host = this.makeHost();
@@ -94,6 +98,7 @@ export class BotClient {
     const initNow = performance.now();
     const selfRef = this;
     this.stallMarket = new BotStallMarket({
+      get name() { return selfRef.name; },
       get mapId() { return selfRef.mapId; },
       get bag() { return selfRef.bag; },
       get equip() { return selfRef.equip; },
@@ -172,9 +177,9 @@ export class BotClient {
   // ======================= connection =======================
 
   async connect(): Promise<void> {
-    if (this.stopped) return;
+    if (this.stopped) { this.transferring = false; return; }
     if (this.breakTimer) { clearTimeout(this.breakTimer); this.breakTimer = null; }
-    this.stallMarket.reset();
+    if (!this.transferring) this.stallMarket.reset();
     try {
       const endpoint = this.sc.server.replace(/^ws/, 'http').replace(/\/$/, '');
       const registry = await fetch(`${endpoint}/api/maps`); if (!registry.ok) throw Error('Không tải được danh sách map.');
@@ -183,9 +188,11 @@ export class BotClient {
       if (!enter.ok) throw Error('Không xác định được map vào game.');
       this.mapId = (await enter.json() as { mapId: number }).mapId;
       const room = await this.client.joinOrCreate(MAP_ROOM, { mapId: this.mapId, token: this.login.token, charId: this.login.charId });
-      if (this.stopped) { await room.leave(true); return; }
+      if (this.stopped) { this.transferring = false; await room.leave(true); return; }
       this.wire(room);
     } catch (e) {
+      this.transferring = false;
+      this.stallMarket.reset();
       this.fail(e);
       this.scheduleRejoin();
     }
@@ -228,7 +235,12 @@ export class BotClient {
     this.actorCache.at = -1;
     this.team = undefined;
     this.lastStallDetail = null;
-    this.stallMarket.reset();
+    if (this.transferring) {
+      this.transferring = false;
+      this.stallMarket.onMapChanged(this.mapId);
+    } else {
+      this.stallMarket.reset();
+    }
     let autoSynced = false;
     room.onMessage(S2C.autoConfig, () => {
       if (autoSynced) return; autoSynced = true;
@@ -274,6 +286,7 @@ export class BotClient {
     room.onLeave(() => {
       this.online = false;
       if (this.leaving || this.stopped) return;
+      this.stallMarket.reset();
       this.run.errors++;
       this.run.lastError = `${this.name}: mất kết nối`;
       this.scheduleRejoin();
@@ -287,6 +300,7 @@ export class BotClient {
   private async transfer(mapId: number): Promise<void> {
     this.run.transfers++;
     this.leaving = true;
+    this.transferring = true;
     this.online = false;
     try { await this.room?.leave(true); } catch { /* gone */ }
     this.room = null;
@@ -310,7 +324,7 @@ export class BotClient {
     const message = this.announcer.next(now, this.bag);
     if (message) {
       const item = this.announcer.lastItem;
-      if (this.sc.activities.sell && item) this.send(C2S.tradePost, { uid: item.uid, currency: 'money', price: 0, text: message, autoPrice: true });
+      if (this.sc.activities.sell && !isStallSellerBot(this.name) && item) this.send(C2S.tradePost, { uid: item.uid, currency: 'money', price: 0, text: message, autoPrice: true });
       else this.send(C2S.chat, { text: message });
       BotClient.nextWorldChatAt = now + BOT_TRADE_RULES.fleetGapMs;
     }
