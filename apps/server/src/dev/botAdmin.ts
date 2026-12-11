@@ -12,6 +12,7 @@ import { issueToken, newPassword } from '../account/auth.js';
 import { db, type CharacterRecord } from '../account/db.js';
 import { BOTS_DIR, MAPS_DIR, devTools } from '../env.js';
 import { LIVE_WORLDS, isOnline, trainingList } from '../net/MapRoom.js';
+import { invalidateRankingsCache } from '../account/rankingRoutes.js';
 import { regearCharRecordGold, regearSimGold } from '../world/botSetup.js';
 import { activities } from '../world/activities.js';
 import { addMoney } from '../world/inventory.js';
@@ -278,6 +279,44 @@ export function registerBotRoutes(app: Application): void {
     const result = activities.resetAllDaTau();
     console.log(`[activities] reset-datau: total=${result.total}, clearedActive=${result.clearedActive}, clearedHistory=${result.clearedHistory}`);
     res.json({ ok: true, ...result });
+  });
+
+  app.post('/api/dev/bots/exclude-rankings', local, (req, res) => {
+    const usernames = Array.isArray(req.body?.usernames)
+      ? [...new Set((req.body.usernames as unknown[]).filter((u): u is string => typeof u === 'string'))]
+      : [];
+    if (!usernames.length) { res.status(400).json({ error: 'Thiếu danh sách usernames.' }); return; }
+    const exclude = Boolean(req.body?.exclude);
+    let updated = 0;
+    for (const u of usernames) {
+      const user = db.getUser(u);
+      if (!user?.bot) continue;
+      for (const charId of user.characters) {
+        if (!db.getCharacter(charId)) continue;
+        db.updateCharacter(charId, { excludeFromRankings: exclude || undefined });
+        updated++;
+      }
+    }
+    db.flush();
+    invalidateRankingsCache();
+    res.json({ ok: true, updated, exclude });
+  });
+
+  app.post('/api/dev/rankings/exclude', local, (req, res) => {
+    const charIds = Array.isArray(req.body?.charIds)
+      ? [...new Set((req.body.charIds as unknown[]).filter((id): id is string => typeof id === 'string'))]
+      : [];
+    if (!charIds.length) { res.status(400).json({ error: 'Thiếu danh sách charIds.' }); return; }
+    const exclude = Boolean(req.body?.exclude);
+    let updated = 0;
+    for (const charId of charIds) {
+      if (!db.getCharacter(charId)) continue;
+      db.updateCharacter(charId, { excludeFromRankings: exclude || undefined });
+      updated++;
+    }
+    db.flush();
+    invalidateRankingsCache();
+    res.json({ ok: true, updated, exclude });
   });
 
   // Runner: tokens of the bots to connect as (no passwords needed); offline ones first, at most `count` (0 = all).

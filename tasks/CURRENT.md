@@ -1,3 +1,13 @@
+## 2026-12-11 · Hỗ trợ ẩn nhân vật khỏi bảng xếp hạng & script reset bot ngoài Tống Kim
+
+- **Thay đổi:**
+  - `apps/server/src/account/{db.ts,rankings.ts,rankingRoutes.ts}`: thêm cờ `excludeFromRankings?: boolean` vào `CharacterRecord`, lọc bỏ ở `rankingSnapshot()` (cả online lẫn offline, cả Cấp độ lẫn Tài phú) và thêm `invalidateRankingsCache()`.
+  - `apps/server/src/dev/botAdmin.ts`: thêm `POST /api/dev/bots/exclude-rankings` và `POST /api/dev/rankings/exclude` (gắn `excludeFromRankings`, flush DB và xóa cache BXH ngay lập tức).
+  - `tools/bots/reset-non-tk-bots.ts`: script phân nhóm theo `BOT_ROSTER` + `.assignments.json`, ẩn BXH 57 bot `tong-kim-15-vs-15`, reset 161 bot còn lại về cấp 1 (`tan-thu-cap-1`) và giữ nguyên 100 bot `hanh-trinh-1-200`.
+  - Đã áp dụng trên DB server: ẩn BXH 57 bot `tong-kim-15-vs-15` + 27 nhân vật test (`level >= 150`) và reset 161 bot còn lại về cấp 1.
+  - `tests/rankings.test.ts`: bổ sung test `excludeFromRankings`, `POST /api/dev/bots/exclude-rankings` và `POST /api/dev/rankings/exclude`.
+- **Kiểm chứng:** `node --import tsx --test tests/rankings.test.ts` (**7/7 pass**), `npm run typecheck` (**0 lỗi**), `git diff --check` (**0 lỗi**).
+
 ## 2026-12-11 · Tối ưu tân thủ 1–10: nhặt/bán đồ nhanh, HP quái từ 15, 4 loài ở thôn trấn & cộng tiềm năng cấp 1–9
 
 - **Thay đổi:**

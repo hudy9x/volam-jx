@@ -66,3 +66,92 @@ test('HTTP endpoint requires authentication, validates filters and returns publi
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('excludeFromRankings loại bỏ nhân vật khỏi cả bảng cấp lẫn tài phú (offline & online)', () => {
+  const records = [
+    { ...row('bot-tk', 200, 9999, 999999), excludeFromRankings: true },
+    row('player-1', 15, 10, 500),
+  ] as unknown as CharacterRecord[];
+  const snap = rankingSnapshot(records, [
+    row('bot-tk', 200, 9999, 999999),
+    row('player-1', 16, 20, 600),
+  ]);
+  assert.deepEqual(rankCharacters(snap, 'level').map(r => r.id), ['player-1']);
+  assert.deepEqual(rankCharacters(snap, 'wealth').map(r => r.id), ['player-1']);
+});
+
+test('POST /api/dev/bots/exclude-rankings ẩn bot khỏi /api/rankings ngay lập tức và bỏ qua tài khoản thường', async () => {
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = mkdtempSync(join(tmpdir(), 'jx-rankings-exclude-'));
+  process.env.DB_PATH ??= join(dir, 'db.json');
+  process.env.AUTH_SECRET ??= 'rankings-test-only';
+  const { default: express } = await import('express');
+  const { registerRankingRoutes } = await import('../apps/server/src/account/rankingRoutes.ts');
+  const { registerBotRoutes } = await import('../apps/server/src/dev/botAdmin.ts');
+  const { issueToken } = await import('../apps/server/src/account/auth.ts');
+  const { db } = await import('../apps/server/src/account/db.ts');
+
+  db.addUser({ username: 'real_user', salt: '', hash: '', characters: [] });
+  db.addCharacter({ ...row('real-char', 50, 0, 5000), owner: 'real_user', gender: 'male', mapId: 37, x: 0, y: 0 } as CharacterRecord);
+  db.addUser({ username: 'tk_bot', salt: '', hash: '', characters: [], bot: true });
+  db.addCharacter({ ...row('tk-char', 200, 0, 999999), owner: 'tk_bot', gender: 'male', mapId: 37, x: 0, y: 0, bot: { template: '', setup: {} as never, level: 200, faction: 'shaolin', pending: false } } as CharacterRecord);
+
+  const app = express();
+  app.use(express.json());
+  registerRankingRoutes(app, () => [row('tk-char', 200, 0, 999999)]);
+  registerBotRoutes(app);
+
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise<void>(resolve => server.once('listening', resolve));
+  const address = server.address() as { port: number };
+  const baseUrl = `http://127.0.0.1:${address.port}`;
+  const headers = { Authorization: `Bearer ${issueToken('real_user')}`, 'Content-Type': 'application/json' };
+  try {
+    // Khởi tạo cache ban đầu: tk-char vẫn đang nằm trong BXH.
+    const before = await (await fetch(`${baseUrl}/api/rankings?kind=level`, { headers })).json();
+    assert.ok(before.rows.some((r: RankingEntry) => r.id === 'tk-char'));
+
+    // Gọi exclude-rankings cho cả bot lẫn tài khoản người chơi thật.
+    const res = await fetch(`${baseUrl}/api/dev/bots/exclude-rankings`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ usernames: ['tk_bot', 'real_user'], exclude: true }),
+    });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.updated, 1);
+    assert.equal(db.getCharacter('tk-char')?.excludeFromRankings, true);
+    assert.equal(db.getCharacter('real-char')?.excludeFromRankings, undefined);
+
+    // Cache BXH được xóa ngay: cả level và wealth đều không còn tk-char.
+    const afterLevel = await (await fetch(`${baseUrl}/api/rankings?kind=level`, { headers })).json();
+    const afterWealth = await (await fetch(`${baseUrl}/api/rankings?kind=wealth`, { headers })).json();
+    assert.equal(afterLevel.rows.some((r: RankingEntry) => r.id === 'tk-char'), false);
+    assert.equal(afterLevel.rows.some((r: RankingEntry) => r.id === 'real-char'), true);
+    assert.equal(afterWealth.rows.some((r: RankingEntry) => r.id === 'tk-char'), false);
+    assert.equal(afterWealth.rows.some((r: RankingEntry) => r.id === 'real-char'), true);
+
+    // Gọi POST /api/dev/rankings/exclude cho nhân vật tài khoản thường.
+    const resChar = await fetch(`${baseUrl}/api/dev/rankings/exclude`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ charIds: ['real-char'], exclude: true }),
+    });
+    assert.equal(resChar.status, 200);
+    const bodyChar = await resChar.json();
+    assert.equal(bodyChar.updated, 1);
+    assert.equal(db.getCharacter('real-char')?.excludeFromRankings, true);
+
+    const afterCharLevel = await (await fetch(`${baseUrl}/api/rankings?kind=level`, { headers })).json();
+    const afterCharWealth = await (await fetch(`${baseUrl}/api/rankings?kind=wealth`, { headers })).json();
+    assert.equal(afterCharLevel.rows.some((r: RankingEntry) => r.id === 'real-char'), false);
+    assert.equal(afterCharWealth.rows.some((r: RankingEntry) => r.id === 'real-char'), false);
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close(err => err ? reject(err) : resolve()));
+    db.flush();
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(process.env.DB_PATH!, { force: true });
+  }
+});

@@ -80,6 +80,8 @@ export interface CharacterRecord {
   tkCampLast?: 'tong' | 'kim';
   /** Tiến độ 5 Nhiệm vụ & Hoạt động (Sát Thủ, Dã Tẩu, Số May Mắn, Phong Lăng Độ, Vượt Ải). */
   activities?: import('@vltk/shared').CharacterActivities;
+  /** Ẩn nhân vật khỏi mọi bảng xếp hạng (cấp, tài phú…). */
+  excludeFromRankings?: boolean;
 }
 
 interface DbShape {

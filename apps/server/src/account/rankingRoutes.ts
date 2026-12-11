@@ -4,9 +4,17 @@ import { requireAuth } from './auth.js';
 import { db } from './db.js';
 import { rankingSnapshot, rankCharacters } from './rankings.js';
 
+const cacheInvalidators = new Set<() => void>();
+
+/** Xóa cache bảng xếp hạng ngay lập tức (dùng khi admin/dev thay đổi danh sách ẩn BXH). */
+export function invalidateRankingsCache(): void {
+  for (const fn of cacheInvalidators) fn();
+}
+
 export function registerRankingRoutes(app: Application, online: () => Iterable<RankingEntry>): void {
   let snapshot: RankingEntry[] = [];
   let updatedAt = 0;
+  cacheInvalidators.add(() => { updatedAt = 0; });
   app.get('/api/rankings', requireAuth, (req, res) => {
     const kind = req.query.kind;
     const faction = req.query.faction ?? '';
