@@ -29,7 +29,7 @@ import type { Sim } from '../world/entity.js';
 import {
   addMoney, buyItem, devEquipFromGmBag, devReplaceEquipmentPreset, devUnequipToGmBag, discardItem, equipItem, forgeItem, forgeItems, moveBagItem, moveStashItem, restoreEquipment, restoreStash, sellItem, sellItems, sortGrid, splitGridItem, transferBetweenGrids, transferStashCurrency, unequipItem, useItem,
 } from '../world/inventory.js';
-import { useToken } from '../world/token.js';
+import { isRankingDisqualifyingTokenOp, markCharacterExcludedFromRankings, useToken } from '../world/token.js';
 import { handleVanLoc } from '../world/vanloc.js';
 import { teamOffline, teamOnline, teamOrder } from '../world/teams.js';
 import { chatHistoryFor, chatOffline, chatOlder, chatOnline, onlineCount, chatReact, chatRoomOpen, chatSay } from '../world/chat.js';
@@ -672,6 +672,7 @@ export class MapRoom extends Room<{ state: MapState }> {
         return;
       }
       const gender = sim.a.gender;
+      const hadToken = !sim.dead && !!sim.progress && !!sim.bag?.some(it => it?.def === TOKEN_ITEM_ID);
       const changed = useToken(
         this.world,
         sim,
@@ -680,6 +681,7 @@ export class MapRoom extends Room<{ state: MapState }> {
         typeof msg.faction === 'string' ? msg.faction : undefined,
         msg.fortune === null ? null : (typeof msg.fortune === 'number' ? msg.fortune : undefined),
       );
+      if (hadToken && isRankingDisqualifyingTokenOp(msg.op)) this.excludeForDevBuff(sim);
       if (changed) this.sendInventory(client, sim);
       if (msg.op === 'tkAccum' && sim.charId) {
         client.send(S2C.tkState, tongKim.snapshotFor(sim.charId));
@@ -696,9 +698,14 @@ export class MapRoom extends Room<{ state: MapState }> {
         const p = sim.progress.prog;
         gainExp(this.world, sim, expToNext(p.level) - p.exp);
       }
+      this.excludeForDevBuff(sim);
       this.saveCharacter(sim);
     });
-    inventoryOp<DevMoneyMsg>(C2S.devMoney, (sim, msg) => devTools() && addMoney(sim, Math.min(10_000_000, Number(msg?.amount))));
+    inventoryOp<DevMoneyMsg>(C2S.devMoney, (sim, msg) => {
+      if (!devTools() || !addMoney(sim, Math.min(10_000_000, Number(msg?.amount)))) return false;
+      this.excludeForDevBuff(sim);
+      return true;
+    });
     this.onMessage(C2S.devSpeed, (client, msg: DevSpeedMsg) => {
       if (!devTools()) return;
       const sim = this.simOf(client);
@@ -1228,6 +1235,12 @@ export class MapRoom extends Room<{ state: MapState }> {
     if (owner) chatOffline(owner);
     clearOnlineSession(sim.charId, this.roomId, sim.sessionId);
     client?.send(S2C.transfer, { mapId } satisfies TransferMsg);
+  }
+
+  private excludeForDevBuff(sim: Sim): void {
+    if (sim.charId && markCharacterExcludedFromRankings(sim.charId)) {
+      this.notify(sim, 'Đã dùng chức năng hỗ trợ (Dev/Lệnh bài) — nhân vật sẽ không được tính vào Bảng xếp hạng.');
+    }
   }
 
   private notify(sim: Sim, text: string, tone?: import('@vltk/shared').NoticeTone, banner?: boolean): void {

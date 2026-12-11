@@ -3,6 +3,7 @@ import {
   isoDistance, itemDef, learnTiers, levelCap, pointsAtLevel, roomFor, type Element, type GoldTier, type Item, type TokenOp,
 } from '@vltk/shared';
 import { db } from '../account/db.js';
+import { invalidateRankingsCache } from '../account/rankingRoutes.js';
 import { activities } from './activities.js';
 import type { Sim } from './entity.js';
 import { addMoney, makeItem, newItemUid, sellItems } from './inventory.js';
@@ -12,6 +13,38 @@ import { refreshCamp } from './teams.js';
 import type { World } from './World.js';
 
 // Lệnh bài (USER 2026-11-12; packages/shared/src/items/token.ts): every character carries one; its menu options run here.
+
+export const RANKING_DISQUALIFYING_TOKEN_OPS: ReadonlySet<TokenOp> = new Set<TokenOp>([
+  'level',
+  'exp',
+  'skills',
+  'money',
+  'gold',
+  'trangbiThach',
+  'vanlocMaterials',
+  'huyenvienMaterials',
+  'kimoMaterials',
+  'ring',
+  'tkAccum',
+  'fortune',
+  'horse150',
+  'potionMax',
+  'resetVuotAi',
+]);
+
+/** Kiểm tra thao tác Lệnh bài có thuộc nhóm buff/hỗ trợ Dev làm mất tư cách Bảng xếp hạng hay không. */
+export function isRankingDisqualifyingTokenOp(op: TokenOp): boolean {
+  return RANKING_DISQUALIFYING_TOKEN_OPS.has(op);
+}
+
+/** Đánh dấu nhân vật ẩn khỏi mọi Bảng xếp hạng; trả về true chỉ ở lần đầu tiên chuyển trạng thái. */
+export function markCharacterExcludedFromRankings(charId: string): boolean {
+  const char = db.getCharacter(charId);
+  if (!char || char.excludeFromRankings) return false;
+  db.updateCharacter(charId, { excludeFromRankings: true });
+  invalidateRankingsCache();
+  return true;
+}
 
 /** Give the lệnh bài back when the character has none (bag or worn); false when the bag is full. */
 export function ensureToken(sim: Sim): boolean {

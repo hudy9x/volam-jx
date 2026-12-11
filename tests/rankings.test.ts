@@ -148,6 +148,29 @@ test('POST /api/dev/bots/exclude-rankings ẩn bot khỏi /api/rankings ngay l�
     const afterCharWealth = await (await fetch(`${baseUrl}/api/rankings?kind=wealth`, { headers })).json();
     assert.equal(afterCharLevel.rows.some((r: RankingEntry) => r.id === 'real-char'), false);
     assert.equal(afterCharWealth.rows.some((r: RankingEntry) => r.id === 'real-char'), false);
+
+    // Kiểm chứng markCharacterExcludedFromRankings (idempotent) và xóa cache tức thì.
+    const { isRankingDisqualifyingTokenOp, markCharacterExcludedFromRankings } = await import('../apps/server/src/world/token.ts');
+    for (const op of ['level', 'exp', 'money', 'gold', 'skills', 'fortune', 'ring', 'horse150', 'tkAccum', 'trangbiThach', 'vanlocMaterials', 'huyenvienMaterials', 'kimoMaterials', 'potionMax', 'resetVuotAi'] as const) {
+      assert.equal(isRankingDisqualifyingTokenOp(op), true, `op ${op} phải loại khỏi BXH`);
+    }
+    for (const op of ['sellAllEquip', 'sellAllEquipAndTk', 'arrangeBots', 'serverEvent', 'washPotential', 'washSkills', 'faction', 'gender', 'graduate'] as const) {
+      assert.equal(isRankingDisqualifyingTokenOp(op), false, `op ${op} không được loại khỏi BXH`);
+    }
+
+    const { invalidateRankingsCache } = await import('../apps/server/src/account/rankingRoutes.ts');
+    db.addUser({ username: 'normal_p', salt: '', hash: '', characters: [] });
+    db.addCharacter({ ...row('normal-char', 25, 0, 50000), owner: 'normal_p', gender: 'male', mapId: 53, x: 0, y: 0 } as CharacterRecord);
+    invalidateRankingsCache();
+    const beforeNormal = await (await fetch(`${baseUrl}/api/rankings?kind=level`, { headers })).json();
+    assert.equal(beforeNormal.rows.some((r: RankingEntry) => r.id === 'normal-char'), true);
+
+    assert.equal(markCharacterExcludedFromRankings('normal-char'), true);
+    assert.equal(markCharacterExcludedFromRankings('normal-char'), false);
+    assert.equal(db.getCharacter('normal-char')?.excludeFromRankings, true);
+
+    const afterNormal = await (await fetch(`${baseUrl}/api/rankings?kind=level`, { headers })).json();
+    assert.equal(afterNormal.rows.some((r: RankingEntry) => r.id === 'normal-char'), false);
   } finally {
     await new Promise<void>((resolve, reject) => server.close(err => err ? reject(err) : resolve()));
     db.flush();
