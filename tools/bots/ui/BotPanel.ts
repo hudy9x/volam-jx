@@ -6,6 +6,7 @@ import { SERVER_URL } from './config';
 import { storage } from '../../../apps/client/src/platform/storage';
 import { SetupDialogs } from './SetupDialogs';
 import { BotReport } from './BotReport';
+import { matchesLevelFilter, type LevelFilterOp } from './levelFilter';
 import './botPanel.css';
 
 /** Dev bot roster, readonly template review, bulk configuration and scenario command builder.
@@ -110,6 +111,13 @@ const PAGE = `
     ${sel('bl-faction', opt('', 'Tất cả môn phái') + FACTION_IDS.map(id => opt(id, FACTIONS[id].name)).join(''))}
     ${sel('bl-gender', opt('', 'Nam và nữ') + opt('male', 'Nam') + opt('female', 'Nữ'))}
     <select id="bl-setup" aria-label="Lọc theo thiết lập nhân vật"><option value="">Tất cả thiết lập nhân vật</option></select>
+    <div class="bp-level-filter" role="group" aria-label="Lọc theo level">
+      <select id="bl-level-op" aria-label="Điều kiện lọc level">
+        <option value=">">&gt; (Lớn hơn)</option>
+        <option value="<">&lt; (Nhỏ hơn)</option>
+      </select>
+      <input id="bl-level-val" type="number" min="0" max="200" step="1" placeholder="Level…" aria-label="Giá trị level cần lọc">
+    </div>
     <button id="bl-del" class="bp-danger">Xóa</button>
     <button id="bl-refresh">Làm mới</button>
   </div>
@@ -338,7 +346,8 @@ class BotPanel {
         e.preventDefault(); tabs[next].focus(); activateTab(tabs[next]);
       });
     });
-    for (const id of ['bl-faction', 'bl-gender', 'bl-setup']) this.$(id).addEventListener('change', () => { this.$('bl-quick-status').textContent = ''; this.renderList(); });
+    for (const id of ['bl-faction', 'bl-gender', 'bl-setup', 'bl-level-op']) this.$(id).addEventListener('change', () => { this.$('bl-quick-status').textContent = ''; this.renderList(); });
+    this.$('bl-level-val').addEventListener('input', () => { this.$('bl-quick-status').textContent = ''; this.renderList(); });
     this.on('sc-copy', () => { void navigator.clipboard.writeText(`npm run bots -- ${this.savedScenario}`).then(() => this.status('Đã sao chép lệnh chạy.'), () => this.status('Không sao chép được; hãy chọn và sao chép lệnh bên cạnh.', true)); });
     this.root.addEventListener('input', e => { if ((e.target as HTMLElement).closest('#scenario-card')) { this.savedScenario = ''; this.showCommand(); } });
     this.root.addEventListener('change', e => { if ((e.target as HTMLElement).closest('#scenario-card')) { this.savedScenario = ''; this.showCommand(); } });
@@ -1033,7 +1042,9 @@ class BotPanel {
 
   private filtered(): BotInfo[] {
     const q = this.normalizeSearch(this.val('bl-filter'));
-    return this.bots.filter(b => (!this.val('bl-faction') || b.faction === this.val('bl-faction')) && (!this.val('bl-gender') || b.gender === this.val('bl-gender')) && (!this.val('bl-setup') || this.setupKey(b) === this.val('bl-setup')) && (this.rosterTab === 'all' || this.botTab(b) === this.rosterTab)).filter(b => [b.username, b.name, FACTIONS[b.faction]?.name ?? '', MAPS[b.mapId]?.name ?? '', String(b.mapId), b.template]
+    const lvOp = (this.val('bl-level-op') === '<' ? '<' : '>') as LevelFilterOp;
+    const lvVal = this.val('bl-level-val');
+    return this.bots.filter(b => (!this.val('bl-faction') || b.faction === this.val('bl-faction')) && (!this.val('bl-gender') || b.gender === this.val('bl-gender')) && (!this.val('bl-setup') || this.setupKey(b) === this.val('bl-setup')) && matchesLevelFilter(b.level, lvOp, lvVal) && (this.rosterTab === 'all' || this.botTab(b) === this.rosterTab)).filter(b => [b.username, b.name, FACTIONS[b.faction]?.name ?? '', MAPS[b.mapId]?.name ?? '', String(b.mapId), b.template]
       .some(s => this.normalizeSearch(s).includes(q)));
   }
 

@@ -1,8 +1,9 @@
 import {
   BAG_SIZE, MAPS, MAX_MONEY, S2C, STALL_MIN_LEVEL, STALL_NPC_CLEARANCE, STALL_SIZE,
-  TOKEN_ITEM_ID, TOWN_PORTAL_ID, findPlace, itemDef, moneyText,
+  TOKEN_ITEM_ID, TOWN_PORTAL_ID, calculateStallTax, combatRulesAt, findPlace, itemDef, moneyText,
   type Bag, type Item, type StallClosedMsg, type StallDetailMsg, type StallPrice, type TradeCurrency,
 } from '@vltk/shared';
+import { db } from '../account/db.js';
 import type { Sim } from './entity.js';
 
 /**
@@ -33,7 +34,12 @@ export interface StallSeat {
 const seats = new Map<string, StallSeat>();          // charId -> online seat
 const closingTimers = new Map<string, NodeJS.Timeout>();
 
-const isTown = (mapId: number): boolean => !!MAPS[mapId]?.safe;
+function canStallAt(seat: StallSeat): boolean {
+  const meta = MAPS[seat.mapId];
+  if (!meta) return false;
+  if (meta.safe) return true;
+  return meta.type === 'Country' && combatRulesAt(meta, seat.sim.a).safe;
+}
 const isValidCurrency = (c: unknown): c is TradeCurrency => c === 'money' || c === 'knb';
 
 function pricedItemsInBag(bag: Bag | undefined): { idx: number; item: Item; price: StallPrice }[] {
@@ -163,7 +169,7 @@ export function stallOpen(charId: string, rawTitle: string): boolean {
     seat.notify('Trong lúc cưỡi ngựa không thể bày bán!');
     return false;
   }
-  if (!isTown(seat.mapId) || sim.a.attackTarget) {
+  if (!canStallAt(seat) || sim.a.attackTarget) {
     seat.notify('Trạng thái không được bảo vệ không thể thực hiện.');
     return false;
   }
@@ -210,8 +216,8 @@ export function stallClose(charId: string): boolean {
 export function inspectStall(viewerCharId: string, targetId: string): void {
   const viewer = seats.get(viewerCharId);
   if (!viewer) return;
-  if (!isTown(viewer.mapId)) {
-    viewer.notify('Chỉ có thể xem sạp hàng khi đang ở trong thành thị.');
+  if (!canStallAt(viewer)) {
+    viewer.notify('Chỉ có thể xem sạp hàng khi đang ở trong thành thị hoặc khu an toàn thôn trấn.');
     return;
   }
   let targetSeat = seats.get(targetId);
@@ -243,7 +249,7 @@ export function stallBuy(
   if (!buyerSeat) return false;
   const buyer = buyerSeat.sim;
   if (buyer.a.stallTitle) return false; // JX1 §5: đang bày bán không mua sạp người khác
-  if (!isTown(buyerSeat.mapId) || buyer.a.hp <= 0 || buyer.a.attackTarget) {
+  if (!canStallAt(buyerSeat) || buyer.a.hp <= 0 || buyer.a.attackTarget) {
     buyerSeat.notify('Trạng thái không được bảo vệ không thể thực hiện.');
     return false;
   }
@@ -277,13 +283,16 @@ export function stallBuy(
   }
 
   const isKnb = entry.currency === 'knb';
+  const taxInfo = calculateStallTax(sellerSeat.mapId, entry.price);
+  const tax = taxInfo?.tax ?? 0;
+  const sellerNet = entry.price - tax;
   const buyerBal = isKnb ? (buyer.knb ?? 0) : (buyer.money ?? 0);
   const sellerBal = isKnb ? (seller.knb ?? 0) : (seller.money ?? 0);
   if (buyerBal < entry.price) {
     buyerSeat.notify(isKnb ? 'Bạn không có đủ Kim nguyên bảo.' : 'Bạn không có đủ ngân lượng.');
     return false;
   }
-  if (sellerBal + entry.price > MAX_MONEY) {
+  if (sellerBal + sellerNet > MAX_MONEY) {
     buyerSeat.notify('Ví của người bán đã đầy, không thể hoàn tất giao dịch.');
     return false;
   }
@@ -293,24 +302,29 @@ export function stallBuy(
     return false;
   }
 
-  // Atomic transfer + reset price on owner change (JX1 §3)
+  // Atomic transfer + reset price on owner change (JX1 §3) + collect city/village tax
   if (isKnb) {
     buyer.knb = buyerBal - entry.price;
-    seller.knb = sellerBal + entry.price;
+    seller.knb = sellerBal + sellerNet;
   } else {
     buyer.money = buyerBal - entry.price;
-    seller.money = sellerBal + entry.price;
+    seller.money = sellerBal + sellerNet;
   }
   seller.bag[idx] = null;
   delete item.stallPrice;
   buyer.bag[dst] = item;
+  if (taxInfo) db.recordCityTax(sellerSeat.mapId, entry.price, entry.currency);
 
   buyerSeat.syncAndSave();
   sellerSeat.syncAndSave();
 
   const priceLabel = isKnb ? `${entry.price.toLocaleString('vi-VN')} KNB` : `${moneyText(entry.price)} lượng`;
+  const netLabel = isKnb ? `${sellerNet.toLocaleString('vi-VN')} KNB` : `${moneyText(sellerNet)} lượng`;
+  const taxLabel = tax > 0
+    ? ` (thuế ${Math.round((taxInfo?.taxRate ?? 0) * 100)}%: ${isKnb ? `${tax.toLocaleString('vi-VN')} KNB` : `${moneyText(tax)} lượng`} → ${MAPS[taxInfo!.cityId]?.name ?? 'Thành thị'})`
+    : '';
   buyerSeat.notify(`Đã mua ${def.name} từ ${seller.a.name} với giá ${priceLabel}.`);
-  sellerSeat.notify(`${buyer.a.name} đã mua ${def.name} trong sạp của bạn (+${priceLabel}).`);
+  sellerSeat.notify(`${buyer.a.name} đã mua ${def.name} trong sạp của bạn (+${netLabel})${taxLabel}.`);
 
   if (pricedItemsInBag(seller.bag).length === 0) {
     seller.a.stallTitle = '';

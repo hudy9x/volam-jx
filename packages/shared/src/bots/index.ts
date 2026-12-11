@@ -134,6 +134,8 @@ export interface BotActivities {
   autoInviteTeam: boolean;
   /** Tự động ghép tổ đội nhanh: ~25% bot làm đội trưởng mời và mọi bot đều nhận lời mời. */
   autoTeamUp?: boolean;
+  /** Vòng đời xã hội tự nhiên: online 40–75 phút rồi nghỉ 5–15 phút và chat ngữ cảnh nhẹ. */
+  socialLifecycle?: boolean;
 }
 export const DEFAULT_BOT_ACTIVITIES: BotActivities = { grind: true, chat: true, sell: true, tongkim: false, autoAcceptTeam: true, autoInviteTeam: false };
 export interface BotScenario {
@@ -268,6 +270,7 @@ export function normalizeBotScenario(raw: unknown): BotScenario {
       autoAcceptTeam: !bool(activities.autoInviteTeam, false) && bool(activities.autoAcceptTeam, true),
       autoInviteTeam: bool(activities.autoInviteTeam, false),
       ...(bool(activities.autoTeamUp, false) ? { autoTeamUp: true } : {}),
+      ...(bool(activities.socialLifecycle, false) ? { socialLifecycle: true } : {}),
     },
     note: typeof r.note === 'string' ? r.note.slice(0, 500) : '',
     server: typeof r.server === 'string' && /^https?:\/\/[^\s]+$/.test(r.server) ? r.server.replace(/\/+$/, '') : d.server,

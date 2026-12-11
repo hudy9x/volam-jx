@@ -22,6 +22,19 @@ export function trainingMaps(available: (mapId: number) => boolean = () => true)
 }
 
 /**
+ * Tất cả bản đồ luyện công phù hợp cùng tầng với `level`: gồm các map có `lo <= level`
+ * và `lo >= topLo - 2`, sắp xếp theo độ hẹp dải cấp rồi `mapId`.
+ */
+export function trainingMapsForLevel(list: TrainingMap[], level: number): TrainingMap[] {
+  const fit = list.filter(t => t.lo <= level);
+  if (!fit.length) return list.length ? [list[0]] : [];
+  const top = Math.max(...fit.map(t => t.lo));
+  return fit
+    .filter(t => t.lo >= top - 2)
+    .sort((a, b) => (a.hi - a.lo) - (b.hi - b.lo) || a.mapId - b.mapId);
+}
+
+/**
  * The map to train on at `level`: among maps whose lowest monster is ≤ level, the one with the highest lowest level (then the
  * narrower range, then the lower id); below every map, the easiest one.
  */

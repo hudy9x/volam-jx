@@ -1,7 +1,10 @@
 // Tiny JSON-file store. Good enough for a prototype; swap for PostgreSQL later.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import type { Bag, BotTemplate, ChatLine, Element, Equipment, Gender, Item, Progress } from '@vltk/shared';
+import {
+  TAX_CITY_IDS, calculateStallTax,
+  type Bag, type BotTemplate, type ChatLine, type CityTreasuryRecord, type Element, type Equipment, type Gender, type Item, type Progress,
+} from '@vltk/shared';
 
 export interface UserRecord {
   username: string;
@@ -86,6 +89,7 @@ export interface CharacterRecord {
 
 interface DbShape {
   marketSales?: import('@vltk/shared').MarketSale[];
+  cityTreasuries?: Record<string, CityTreasuryRecord>;
   expElixir?: import('@vltk/shared').ExpElixirConfig;
   luckyNumber?: import('@vltk/shared').LuckyNumberDbState;
   tongKim?: import('@vltk/shared').TkSettingsConfig;
@@ -193,6 +197,53 @@ export const db = {
     return u ? (u.chat ??= []) : undefined;
   },
   marketSales: (): import('@vltk/shared').MarketSale[] => data.marketSales ??= [],
+  getCityTreasury(cityId: number): CityTreasuryRecord {
+    const store = (data.cityTreasuries ??= {});
+    const key = String(cityId);
+    let rec = store[key];
+    if (!rec) {
+      rec = {
+        cityId,
+        governorCharId: null,
+        governorName: null,
+        governorGuild: null,
+        taxMoney: 0,
+        taxKnb: 0,
+        txCount: 0,
+        updatedAt: 0,
+        byMap: {},
+      };
+      store[key] = rec;
+    }
+    return rec;
+  },
+  listCityTreasuries(): CityTreasuryRecord[] {
+    return TAX_CITY_IDS.map(id => db.getCityTreasury(id));
+  },
+  recordCityTax(mapId: number, price: number, currency: 'money' | 'knb'): { cityId: number; tax: number; taxRate: number; isVillage: boolean } | null {
+    const info = calculateStallTax(mapId, price);
+    if (!info) return null;
+    const rec = db.getCityTreasury(info.cityId);
+    if (info.tax > 0) {
+      if (currency === 'knb') rec.taxKnb += info.tax;
+      else rec.taxMoney += info.tax;
+    }
+    rec.txCount++;
+    rec.updatedAt = Date.now();
+    const mapKey = String(mapId);
+    const byMap = (rec.byMap ??= {});
+    const sub = (byMap[mapKey] ??= { money: 0, knb: 0, txCount: 0 });
+    if (info.tax > 0) {
+      if (currency === 'knb') sub.knb += info.tax;
+      else sub.money += info.tax;
+    }
+    sub.txCount++;
+    scheduleSave();
+    return { cityId: info.cityId, tax: info.tax, taxRate: info.taxRate, isVillage: info.isVillage };
+  },
+  resetCityTreasuriesForTest(): void {
+    data.cityTreasuries = {};
+  },
   touch: scheduleSave,
   flush,
 };

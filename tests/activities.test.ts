@@ -1206,8 +1206,8 @@ test('17. Vượt Ải: bị giết hoặc rời ải tự xóa trạng thái Đ
   assert.equal(mgr.snapshotFor(p).vuotAi.phase, 'closed');
 });
 
-test('18. Tổ đội: tự thoát khi chết / thoát game / đổi nhân vật & chuyển đội trưởng cho người gần nhất', async () => {
-  const { teamOnline, teamOffline, teamLeaveOnDeath, teamOrder, getTeamMemberIds } = await import('../apps/server/src/world/teams.ts');
+test('18. Tổ đội: tự thoát khi chết / đổi bản đồ / thoát game & chuyển đội trưởng cho người gần nhất', async () => {
+  const { teamOnline, teamOffline, teamLeaveOnDeath, teamLeaveOnMapChange, teamOrder, getTeamMemberIds } = await import('../apps/server/src/world/teams.ts');
 
   const { w } = createTestWorld(TOWN_MAP_ID);
   const p1 = createTestPlayer(w, 'tm_lead', 100, 10_000);
@@ -1217,10 +1217,13 @@ test('18. Tổ đội: tự thoát khi chết / thoát game / đổi nhân vật
   p2.a.x = 500; p2.a.y = 500;
   p3.a.x = 120; p3.a.y = 110;
 
-  const seatOf = (sim: typeof p1) => ({ sim, mapId: TOWN_MAP_ID, send: () => {}, notify: () => {} });
+  const notices3: string[] = [];
+  const seatOf = (sim: typeof p1, mapId = TOWN_MAP_ID, notices?: string[]) => ({
+    sim, mapId, send: () => {}, notify: (text: string) => { notices?.push(text); },
+  });
   teamOnline(p1.charId!, seatOf(p1));
   teamOnline(p2.charId!, seatOf(p2));
-  teamOnline(p3.charId!, seatOf(p3));
+  teamOnline(p3.charId!, seatOf(p3, TOWN_MAP_ID, notices3));
 
   teamOrder(p1.charId!, 'invite', p2.a.name);
   teamOrder(p2.charId!, 'accept', p1.a.name);
@@ -1235,18 +1238,25 @@ test('18. Tổ đội: tự thoát khi chết / thoát game / đổi nhân vật
   assert.equal(p3.a.teamLeader, true);
   assert.equal(p2.a.teamLeader, false);
 
-  // Kiểm tra chuyển map (immediate = false) vẫn giữ tổ đội khi teamOnline lại ngay
+  // Tải lại cùng bản đồ (immediate = false) vẫn giữ tổ đội khi teamOnline lại ngay
   teamOffline(p2.charId!, p2, false);
   assert.equal(getTeamMemberIds(p3.charId!).length, 2);
   teamOnline(p2.charId!, seatOf(p2));
   assert.equal(getTeamMemberIds(p2.charId!).length, 2);
 
-  // Thoát game / đổi nhân vật (immediate = true) -> rời ngay, đội còn 1 người tự giải tán
-  teamOffline(p3.charId!, p3, true);
-  assert.deepEqual(getTeamMemberIds(p3.charId!), [p3.charId!]);
+  // Đổi sang bản đồ khác -> tự động thoát tổ đội ngay, đội còn 1 người tự giải tán
+  teamLeaveOnMapChange(p2.charId!, p2);
   assert.deepEqual(getTeamMemberIds(p2.charId!), [p2.charId!]);
-  assert.equal(p2.a.team, '');
+  assert.deepEqual(getTeamMemberIds(p3.charId!), [p3.charId!]);
+  assert.equal(p3.a.team, '');
+  assert.ok(notices3.some(t => t.includes('Tổ đội đã giải tán')));
 
+  // Khi p2 vào map mới không còn thuộc tổ đội
+  teamOnline(p2.charId!, seatOf(p2, 53));
+  assert.equal(p2.a.team, '');
+  assert.deepEqual(getTeamMemberIds(p2.charId!), [p2.charId!]);
+
+  teamOffline(p3.charId!, p3, true);
   teamOffline(p1.charId!, p1, true);
   teamOffline(p2.charId!, p2, true);
 });

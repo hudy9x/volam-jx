@@ -115,7 +115,8 @@
     "tongkim": false,
     "autoAcceptTeam": true,
     "autoInviteTeam": false,
-    "autoTeamUp": true
+    "autoTeamUp": true,
+    "socialLifecycle": true
   },
   "note": "100 bot khởi đầu cấp 1 tại 8 Tân Thủ Thôn, tự vào phái cấp 10, làm Dã Tẩu / Sát Thủ / Vượt Ải và luyện công tới 200.",
   "server": "http://localhost:2567",

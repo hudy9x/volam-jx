@@ -4,7 +4,7 @@ import { MAPS } from '../maps/index.js';
 import placements from './town-placements.json';
 import { applyTownPlacements, type TownPlacementConfig } from './placements.js';
 
-export type NpcAction = 'shop' | 'drug' | 'grocer' | 'kytran' | 'travel' | 'horse' | 'stash' | 'tkRecruit' | 'tkQuartermaster' | 'tkScout' | 'tkGate' | 'satthu' | 'datau' | 'luckyNumber' | 'phonglangdo';
+export type NpcAction = 'shop' | 'drug' | 'grocer' | 'kytran' | 'travel' | 'horse' | 'stash' | 'tkRecruit' | 'tkQuartermaster' | 'tkScout' | 'tkGate' | 'satthu' | 'datau' | 'luckyNumber' | 'phonglangdo' | 'cityTax';
 
 export interface TownNpcTalk {
   text: string;
@@ -44,6 +44,7 @@ export const NPC_LINES: Record<NpcAction, { text: string; option: string }> = {
   datau: { text: 'Lão phu là Bạch Bào Tẩu. Hoàn thành chuỗi nhiệm vụ Dã Tẩu mỗi ngày để tích lũy kinh nghiệm, ngân lượng và các mốc thưởng quý hiếm.', option: 'Mở bảng Dã Tẩu' },
   luckyNumber: { text: 'Chọn 3 con số may mắn (0–9) rồi quay ngay! Đúng 1 số có quà, đúng 2 số quà lớn, đúng 3 số trúng Độc Đắc!', option: 'Quay Số Thần Tài' },
   phonglangdo: { text: 'Thuyền vượt sông Phong Lăng Độ khởi hành theo khung giờ cố định. Lên thuyền đánh Thủy Tặc và Thủy Tặc Đầu Lĩnh để nhận thưởng lớn!', option: 'Xem lịch & lên thuyền' },
+  cityTax: { text: 'Ta là Quan Thuế (Thái Thú phủ), phụ trách thu và giữ thuế giao thương của thành thị cùng các thôn trấn trực thuộc. Khách quan muốn xem ngân khố thành chăng?', option: 'Xem ngân khố & Thuế thành' },
 };
 
 /** Thợ rèn, Chủ dược điếm, Xa phu, Bán ngựa và Rương chứa đồ around the entry of every city (Biện Kinh, Lâm An, Phượng Tường, …). */
@@ -58,9 +59,10 @@ const CITY: TownNpc[] = [
   { id: 'npc-ruong', name: 'Rương chứa đồ', res: 'passerby198', action: 'stash', dx: -70, dy: -130, dir: 0 },
   { id: 'npc-nhiepthitran', name: 'Nhiếp Thí Trần', res: 'enemy154', action: 'satthu', dx: -210, dy: 40, dir: 0 },
   { id: 'npc-datau', name: 'Bạch Bào Tẩu (Dã Tẩu)', res: 'enemy081', action: 'datau', dx: 210, dy: 40, dir: 0 },
+  { id: 'npc-quanthue', name: 'Quan Thuế', res: 'passerby037_4', action: 'cityTax', dx: -170, dy: -110, dir: 0 },
 ];
 
-/** NPC tân thủ tại mọi thôn trấn (Country): Chủ tiệm tạp hóa, Thợ rèn, Chủ dược điếm, Xa phu, Rương chứa đồ, Dã Tẩu. */
+/** NPC tân thủ tại mọi thôn trấn (Country): Chủ tiệm tạp hóa, Thợ rèn, Chủ dược điếm, Xa phu, Rương chứa đồ, Dã Tẩu, Quan Thuế. */
 const VILLAGE: TownNpc[] = [
   { id: 'npc-thoren', name: 'Thợ rèn', res: 'passerby004_4', action: 'shop', dx: -140, dy: -40, dir: 0 },
   { id: 'npc-duocdiem', name: 'Chủ dược điếm', res: 'passerby007', action: 'drug', dx: -100, dy: 80, dir: 0 },
@@ -68,6 +70,7 @@ const VILLAGE: TownNpc[] = [
   { id: 'npc-xaphu', name: 'Xa phu', res: 'passerby040_4', action: 'travel', dx: 150, dy: -40, dir: 0 },
   { id: 'npc-ruong', name: 'Rương chứa đồ', res: 'passerby198', action: 'stash', dx: -60, dy: -120, dir: 0 },
   { id: 'npc-datau', name: 'Bạch Bào Tẩu (Dã Tẩu)', res: 'enemy081', action: 'datau', dx: 60, dy: -110, dir: 0 },
+  { id: 'npc-quanthue', name: 'Quan Thuế', res: 'passerby037_4', action: 'cityTax', dx: -170, dy: -110, dir: 0 },
 ];
 
 const BATTLE_EXIT_NPCS: TownNpc[] = [

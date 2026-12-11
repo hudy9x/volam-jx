@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  BAG_PAGE_SIZE, BAG_SIZE, CHAT, MAX_MONEY, S2C, STALL_SIZE, TOKEN_ITEM_ID, TOWN_PORTAL_ID,
+  BAG_PAGE_SIZE, BAG_SIZE, CHAT, MAPS, MAX_MONEY, S2C, STALL_MIN_LEVEL, STALL_SIZE, TOKEN_ITEM_ID, TOWN_PORTAL_ID,
   type Item, type StallDetailMsg,
 } from '@vltk/shared';
+import { db } from '../apps/server/src/account/db.js';
 import {
   inspectStall, resetStallsForTest, stallBuy, stallClose, stallOffline, stallOnline,
   stallOpen, stallSetPrice, type StallSeat,
@@ -126,10 +127,14 @@ test('Player Stall: direct 2-page bag pricing, 120-cell single-page inspect, ato
   // Stale price check fails
   assert.equal(stallBuy('c-buyer', 'c-seller', 'u-ring1', 40_000, 'money'), false);
 
-  // Buy u-ring1 with money -> price is reset on buyer's new item
+  // Buy u-ring1 with money -> price is reset on buyer's new item, 5% city tax recorded for Biện Kinh (37)
+  db.resetCityTreasuriesForTest();
   assert.equal(stallBuy('c-buyer', 'c-seller', 'u-ring1', 50_000, 'money'), true);
   assert.equal(buyer.sim.money, 150_000);
-  assert.equal(seller.sim.money, 60_000);
+  assert.equal(seller.sim.money, 57_500);
+  const tr37 = db.getCityTreasury(37);
+  assert.equal(tr37.taxMoney, 2_500);
+  assert.equal(tr37.governorCharId, null);
   const bought1 = buyer.sim.bag!.find(it => it?.uid === 'u-ring1');
   assert.ok(bought1);
   assert.equal(bought1.stallPrice, undefined);
@@ -143,11 +148,17 @@ test('Player Stall: direct 2-page bag pricing, 120-cell single-page inspect, ato
   assert.ok(buyer.last(S2C.stallClosed));
 });
 
-test('Player Stall: PermitTrade guards (level >= 60, not mounted, NPC clearance, safe town) and close never blocked', () => {
+test('Player Stall: PermitTrade guards (level >= 20, not mounted, NPC clearance, safe town) and close never blocked', () => {
   resetStallsForTest();
-  const lowLv = makePlayer('c-low', 'ThấpCấp', 37, { level: 59, bagEntries: [[0, makeItem('u-1')]] });
+  assert.equal(STALL_MIN_LEVEL, 20);
+  const lowLv = makePlayer('c-low', 'ThấpCấp', 37, { level: 19, bagEntries: [[0, makeItem('u-1')]] });
   assert.equal(stallSetPrice('c-low', 'u-1', 1000, 'money'), true);
   assert.equal(stallOpen('c-low', 'Test'), false);
+
+  const lv20 = makePlayer('c-lv20', 'ĐủCấp20', 37, { level: 20, bagEntries: [[0, makeItem('u-20')]] });
+  assert.equal(stallSetPrice('c-lv20', 'u-20', 1000, 'money'), true);
+  assert.equal(stallOpen('c-lv20', 'Sạp 20'), true);
+  stallClose('c-lv20');
 
   const mounted = makePlayer('c-mnt', 'CưỡiNgựa', 37, { level: 60, mounted: true, bagEntries: [[0, makeItem('u-2')]] });
   assert.equal(stallSetPrice('c-mnt', 'u-2', 1000, 'money'), true);
@@ -199,4 +210,36 @@ test('Player Stall: PermitTrade guards (level >= 60, not mounted, NPC clearance,
 test('Trade chat constants: 30 minutes window and max 50 lines', () => {
   assert.equal(CHAT.tradeWindowMs, 30 * 60 * 1000);
   assert.equal(CHAT.tradeMaxLines, 50);
+});
+
+test('Thuế bày bán: Thôn trấn thu 10% (gấp đôi Thành thị 5%) và tập trung vào thành thị chủ quản có trường Thái Thú trống', () => {
+  resetStallsForTest();
+  db.resetCityTreasuriesForTest();
+  const entry = MAPS[53]!.raw.entry; // Ba Lăng huyện (trực thuộc Tương Dương 78)
+  const vSeller = makePlayer('c-vseller', 'BánỞThôn', 53, {
+    level: 20,
+    x: entry.x,
+    y: entry.y,
+    money: 10_000,
+    bagEntries: [[0, makeItem('u-v1')]],
+  });
+  const vBuyer = makePlayer('c-vbuyer', 'MuaỞThôn', 53, {
+    level: 20,
+    x: entry.x + 40,
+    y: entry.y,
+    money: 100_000,
+  });
+  assert.equal(stallSetPrice('c-vseller', 'u-v1', 50_000, 'money'), true);
+  assert.equal(stallOpen('c-vseller', 'Đồ thôn'), true);
+  assert.equal(stallBuy('c-vbuyer', 'c-vseller', 'u-v1', 50_000, 'money'), true);
+
+  // 10% của 50.000 = 5.000 thuế -> người bán nhận 45.000
+  assert.equal(vBuyer.sim.money, 50_000);
+  assert.equal(vSeller.sim.money, 55_000);
+
+  const treasury = db.getCityTreasury(78); // Tương Dương
+  assert.equal(treasury.taxMoney, 5_000);
+  assert.equal(treasury.byMap?.['53']?.money, 5_000);
+  assert.equal(treasury.governorCharId, null);
+  assert.equal(treasury.governorName, null);
 });

@@ -91,6 +91,8 @@ export interface WorldActions {
   tkAction: (msg: import('@vltk/shared').TkActionMsg) => void;
   /** 5 Nhiệm vụ & Hoạt động actions. */
   activityAction: (msg: import('@vltk/shared').ActivityActionMsg) => void;
+  /** Tra cứu ngân khố & thuế thành thị qua NPC Quan Thuế. */
+  requestCityTax: () => void;
   /** Context menu: Xem thông tin (trang bị), Chỉnh sửa (Dev), Cừu sát, Theo sau. */
   inspect: (targetId: string) => void;
   devEditChar: (msg: import('@vltk/shared').DevEditCharMsg) => void;
@@ -160,6 +162,7 @@ export interface WorldUi {
   setMapMarkers?(markers: MapMarker[]): void;
   toggleWindow(id: WindowId, open?: boolean): void;
   openActivities?(tab?: ActivityTab): void;
+  openCityTax?(): void;
   /** Lên / xuống ngựa (explains when there is no horse). */
   toggleMount(): void;
   talk(npc: NpcTalk): void;

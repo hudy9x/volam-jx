@@ -3,11 +3,13 @@ import {
   applyMapRegistry, attr1, canAttack, combatPairRules, combatRulesAt, BOT_TRADE_RULES, C2S, JX_TICK_MS, MAPS, MAP_ROOM, S2C, TOWN_MAP_ID, castRange, equipError, getDaTauNpcRawPos, getSatThuNpcRawPos, getSkill, isCastable, isMelee, itemDef, skillCategory, skillResourceCost, canPaySkillCost,
   tuningOf, weaponOk, weaponTypeOf, autoAuraSkill, autoBuffSkills, isoDistance,
   type ActivityStateMsg, type AutoSettings, type AutoActor, type AutoDrop, type AutoHost, type BotBehavior, type BotLogin, type BotScenario, type Camp, type InventoryMsg, type Item,
-  type SkillDef, type SkillsMsg, type StatsMsg, type TkStateMsg, type TransferMsg, type TeamMsg, type MapMarker,
+  type SkillDef, type SkillsMsg, type StallClosedMsg, type StallDetailMsg, type StatsMsg, type TkStateMsg, type TransferMsg, type TeamMsg, type MapMarker,
 } from '@vltk/shared';
 import { TeamInviter, type TeamCandidate } from './TeamInviter.js';
 import { LootAnnouncer } from './LootAnnouncer.js';
 import { BotProgression } from './BotProgression.js';
+import { BotStallMarket } from './BotStallMarket.js';
+import { BotLifecycle } from './BotLifecycle.js';
 import { between } from './rng.js';
 
 /** Counters the runner prints (tools/bots/run.ts). Player-simulation only: server measurements are a separate tool. */
@@ -77,6 +79,11 @@ export class BotClient {
   private mapMarkers: MapMarker[] = [];
   private actorCache: { at: number; list: AutoActor[] } = { at: -1, list: [] };
   private progression: BotProgression;
+  private stallMarket: BotStallMarket;
+  private lifecycle: BotLifecycle;
+  private breakTimer: NodeJS.Timeout | null = null;
+  lastStallDetail: StallDetailMsg | null = null;
+  stallDetailVersion = 0;
 
   constructor(readonly login: BotLogin, private sc: BotScenario, readonly rand: () => number, private run: RunStats) {
     this.announcer = new LootAnnouncer(sc.activities);
@@ -84,6 +91,56 @@ export class BotClient {
     this.client = new Client(sc.server);
     this.host = this.makeHost();
     this.progression = new BotProgression(this);
+    const initNow = performance.now();
+    const selfRef = this;
+    this.stallMarket = new BotStallMarket({
+      get mapId() { return selfRef.mapId; },
+      get bag() { return selfRef.bag; },
+      get equip() { return selfRef.equip; },
+      get money() { return selfRef.money; },
+      get levels() { return selfRef.levels; },
+      get stats() { return selfRef.stats; },
+      get rand() { return selfRef.rand; },
+      get scenario() { return selfRef.sc; },
+      get lastStallDetail() { return selfRef.lastStallDetail; },
+      get stallDetailVersion() { return selfRef.stallDetailVersion; },
+      get online() { return selfRef.online; },
+      get stopped() { return selfRef.stopped; },
+      safe: () => selfRef.safe(),
+      me: () => selfRef.me(),
+      actors: () => selfRef.actors(),
+      sessionId: () => selfRef.sessionId(),
+      wearable: def => selfRef.host.wearable(def),
+      send: (type, msg) => selfRef.send(type, msg),
+      onStallPurchase: () => { selfRef.lifecycle.onStallPurchased(performance.now()); },
+    }, initNow);
+    this.lifecycle = new BotLifecycle({
+      get scenario() { return selfRef.sc; },
+      get rand() { return selfRef.rand; },
+      get online() { return selfRef.online; },
+      get stopped() { return selfRef.stopped; },
+      isStalling: () => selfRef.isStalling(),
+      send: (type, msg) => selfRef.send(type, msg),
+      takeBreak: ms => selfRef.takeBreak(ms),
+      getWorldChatAt: () => BotClient.nextWorldChatAt,
+      setWorldChatAt: nextAt => { BotClient.nextWorldChatAt = nextAt; },
+    }, initNow);
+  }
+
+  get scenario(): BotScenario {
+    return this.sc;
+  }
+
+  sessionId(): string {
+    return this.room?.sessionId ?? '';
+  }
+
+  isStalling(): boolean {
+    return Boolean(this.me()?.stallTitle) || this.stallMarket.isBusy();
+  }
+
+  updateStallMarket(now: number): boolean {
+    return this.stallMarket.update(now);
   }
 
   get currentActivityState(): ActivityStateMsg | null {
@@ -116,6 +173,8 @@ export class BotClient {
 
   async connect(): Promise<void> {
     if (this.stopped) return;
+    if (this.breakTimer) { clearTimeout(this.breakTimer); this.breakTimer = null; }
+    this.stallMarket.reset();
     try {
       const endpoint = this.sc.server.replace(/^ws/, 'http').replace(/\/$/, '');
       const registry = await fetch(`${endpoint}/api/maps`); if (!registry.ok) throw Error('Không tải được danh sách map.');
@@ -135,9 +194,29 @@ export class BotClient {
   async stop(): Promise<void> {
     this.stopped = true;
     this.leaving = true;
+    if (this.breakTimer) { clearTimeout(this.breakTimer); this.breakTimer = null; }
+    this.stallMarket.reset();
     this.room?.send(C2S.autoConfig, { enabled: false, settings: this.autoSettings });
     try { await this.room?.leave(true); } catch { /* already gone */ }
     this.online = false;
+  }
+
+  async takeBreak(durationMs: number): Promise<void> {
+    if (this.stopped) return;
+    this.leaving = true;
+    this.online = false;
+    this.stallMarket.reset();
+    try { await this.room?.leave(true); } catch { /* gone */ }
+    this.room = null;
+    this.mapMarkers = [];
+    if (this.breakTimer) clearTimeout(this.breakTimer);
+    this.breakTimer = setTimeout(() => {
+      this.breakTimer = null;
+      if (!this.stopped) {
+        this.run.rejoins++;
+        void this.connect();
+      }
+    }, Math.max(1000, durationMs));
   }
 
   private wire(room: Room): void {
@@ -148,6 +227,8 @@ export class BotClient {
     this.online = true;
     this.actorCache.at = -1;
     this.team = undefined;
+    this.lastStallDetail = null;
+    this.stallMarket.reset();
     let autoSynced = false;
     room.onMessage(S2C.autoConfig, () => {
       if (autoSynced) return; autoSynced = true;
@@ -174,7 +255,18 @@ export class BotClient {
         this.send(C2S.team, { op: 'accept', name: msg.from });
       }
     });
-    room.onMessage(S2C.team, (msg: TeamMsg | null) => { this.team = msg; });
+    room.onMessage(S2C.team, (msg: TeamMsg | null) => {
+      const wasOut = !this.team;
+      this.team = msg;
+      if (wasOut && msg) this.lifecycle.onTeamJoined(performance.now());
+    });
+    room.onMessage(S2C.stallDetail, (msg: StallDetailMsg) => {
+      this.lastStallDetail = msg;
+      this.stallDetailVersion++;
+    });
+    room.onMessage(S2C.stallClosed, (msg: StallClosedMsg) => {
+      if (this.lastStallDetail?.charId === msg.charId) this.lastStallDetail = null;
+    });
     room.onMessage(S2C.mapMarkers, (markers: MapMarker[]) => { this.mapMarkers = markers; });
     for (const type of [S2C.notice, S2C.chat, S2C.chatReacts, S2C.chatOlder, S2C.log, S2C.online]) {
       room.onMessage(type, () => undefined);
@@ -187,7 +279,9 @@ export class BotClient {
       this.scheduleRejoin();
     });
     room.onError((code, message) => this.fail(new Error(`${code} ${message ?? ''}`)));
-    this.behavior.onMap(performance.now());
+    const now = performance.now();
+    this.lifecycle.onConnected(now);
+    this.behavior.onMap(now);
   }
 
   private async transfer(mapId: number): Promise<void> {
@@ -208,6 +302,7 @@ export class BotClient {
 
   updateSocial(now: number): void {
     if (!this.online || this.stopped) return;
+    if (this.lifecycle.update(now)) return;
     this.updateTeam(now);
     if (now < BotClient.nextWorldChatAt) return;
     while (this.sentAt.length && now - this.sentAt[0] > 1000) this.sentAt.shift();

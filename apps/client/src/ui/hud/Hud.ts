@@ -39,6 +39,7 @@ import { StashWindow } from '../windows/stash';
 import { SystemWindow } from '../windows/system';
 import { ConfirmDialog } from '../windows/confirmDialog';
 import { CoordDialog } from '../windows/coordDialog';
+import { CityTaxWindow } from '../windows/cityTax';
 import { TradeConfirm } from '../windows/tradeConfirm';
 import { TravelWindow } from '../windows/travel';
 import type { HudContext, NearbyPlayer } from './context';
@@ -104,6 +105,7 @@ export class Hud implements WorldUi {
   private readonly death: DeathWindow;
   private readonly confirmDlg: ConfirmDialog;
   private readonly coordDlg: CoordDialog;
+  private readonly cityTaxWin: CityTaxWindow;
   private actions: WorldActions | null = null;
   private currentMeta: MapMeta | null = null;
   private app: AppActions | null = null;
@@ -204,6 +206,7 @@ export class Hud implements WorldUi {
     this.settings = new SettingsWindow(root);
     this.rankings = new RankingsWindow(root, ctx);
     this.activitiesWin = new ActivitiesWindow(root, ctx);
+    this.cityTaxWin = new CityTaxWindow(root);
     new VuotAiVictoryDialog(root);
     this.bazaar = new BazaarWindow(root, ctx, trade);
     this.bag.onStallPrice = item => this.bazaar.openPriceDialog(item);
@@ -393,6 +396,10 @@ export class Hud implements WorldUi {
 
   openActivities(tab?: ActivityTab): void {
     this.activitiesWin.open(tab);
+  }
+
+  openCityTax(): void {
+    this.cityTaxWin.open();
   }
 
   /** Lên / xuống ngựa (key M). */

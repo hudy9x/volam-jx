@@ -3,9 +3,8 @@ import { MAX_TEAM, campOf, type Camp, type TeamMsg } from '@vltk/shared';
 import type { Sim } from './entity.js';
 
 // Tổ đội (USER 2026-11-12; like jx-web-main's party: invite by name, accept / refuse, leave, kick, pass the lead).
-// Teams live in the server process, across map rooms: a member keeps its team while travelling (MapRoom tells this module
-// when a character comes online / goes offline). While in a team every member shows the leader's camp (name colour) and
-// team mates never hit each other (shared combat/rules.ts). Docs: docs/pk-and-team.md.
+// Teams live in the server process: a member automatically leaves the team upon dying, changing maps, or disconnecting.
+// While in a team every member shows the leader's camp (name colour) and team mates never hit each other (shared combat/rules.ts). Docs: docs/pk-and-team.md.
 
 /** What a map room offers for one online character. */
 export interface TeamSeat {
@@ -43,8 +42,8 @@ export function teamOnline(charId: string, seat: TeamSeat): void {
   if (team) broadcast(team); else seat.send('team', null);
 }
 
-/** A character left a map: it stays in its team for OFFLINE_GRACE_MS (travel), or leaves immediately on disconnect/switch. */
-export function teamOffline(charId: string, sim: Sim, immediate = false): void {
+/** A character left a map: leaves immediately on disconnect, death, or map change; otherwise stays for OFFLINE_GRACE_MS. */
+export function teamOffline(charId: string, sim: Sim, immediate = false, reason = 'đã thoát game'): void {
   const seat = seats.get(charId);
   if (seat?.sim !== sim) return;
   const origin: TeamPos = { mapId: seat.mapId, x: sim.a.x, y: sim.a.y };
@@ -55,11 +54,16 @@ export function teamOffline(charId: string, sim: Sim, immediate = false): void {
   const team = teamOf.get(charId);
   if (!team) return;
   if (immediate) {
-    removeMember(charId, 'đã thoát game', origin);
+    removeMember(charId, reason, origin);
     return;
   }
   leaving.set(charId, setTimeout(() => { leaving.delete(charId); if (!seats.has(charId)) removeMember(charId, 'đã rời game', origin); }, OFFLINE_GRACE_MS));
   broadcast(team);
+}
+
+/** A character changed maps: immediately leave their team. */
+export function teamLeaveOnMapChange(charId: string, sim: Sim): void {
+  teamOffline(charId, sim, true, 'đã chuyển bản đồ');
 }
 
 /** A player died: immediately leave their team and pass leadership to the nearest teammate if needed. */

@@ -1,3 +1,39 @@
+## 2026-12-11 · Tình trạng hiện tại & Ghi chú phiên kế tiếp
+
+- **Đã hoàn thành và commit trên `main`:**
+  - Hệ thống thuế sạp hàng (Thành thị `5%`, Thôn trấn `10%` nộp về 7 thành thị chủ quản có trường Thái Thú trống) + NPC **Quan Thuế** & `CityTaxWindow`.
+  - **Đợt 2** (chế độ xã hội & kinh tế bot): phân tán bản đồ luyện công theo mật độ (`trainingMapsForLevel` + `resolveTrainingTarget`), bot cấp ≥ 20 tự bày bán và dạo mua đồ sạp hàng (`BotStallMarket`), vòng đời Online/Rest/Offline tự nhiên & chat ngữ cảnh (`BotLifecycle`).
+  - Tổ đội: tự động thoát tổ đội khi bị chết hoặc khi đổi bản đồ (`teamOffline(..., true, 'đã chuyển bản đồ')`).
+  - Bot UI: bộ lọc theo Level (`>` / `<`) trong mục **1. Chọn nhân vật** (`levelFilter.ts`, `BotPanel.ts`).
+- **Đầu việc tiếp theo (session mới):** đồng bộ số người online ở thanh bar mỗi 60s một lần (không chạy/cập nhật liên tục gây nhấp nháy).
+
+## 2026-12-11 · Bot UI: thêm bộ lọc theo Level (`>` / `<`) ở mục Chọn nhân vật
+
+- **Thay đổi:**
+  - `tools/bots/ui/levelFilter.ts`: tách hàm thuần `matchesLevelFilter(level, op, rawValue)` hỗ trợ toán tử `>` (lớn hơn) và `<` (nhỏ hơn), giữ nguyên danh sách khi input rỗng.
+  - `tools/bots/ui/{BotPanel.ts,botPanel.css}`: thêm `#bl-level-op` (`>` / `<`) và `#bl-level-val` (nhập số level) ngay trong hàng lọc mục **1. Chọn nhân vật**, nối vào `filtered()` để đồng bộ cả bảng, bộ đếm kết quả và **Chọn nhanh**.
+  - `tests/bot-level-filter.test.ts`: kiểm chứng logic `matchesLevelFilter` và DOM/wiring trên `BotPanel.ts`.
+- **Kiểm chứng:** `node --import tsx --test tests/bot-level-filter.test.ts` (**2/2 pass**), `npm run typecheck`, `git diff --check`. Chưa commit/push.
+
+## 2026-12-11 · Tổ đội: tự động thoát tổ đội khi bị chết hoặc đổi bản đồ
+
+- **Thay đổi:**
+  - `apps/server/src/world/teams.ts`: mở rộng `teamOffline(charId, sim, immediate, reason)` và thêm `teamLeaveOnMapChange(charId, sim)` với lý do `'đã chuyển bản đồ'` (giữ nguyên `teamLeaveOnDeath()` gọi ở `combat.ts:284` khi tử vong).
+  - `apps/server/src/net/MapRoom.ts`: trong `transfer()`, nếu `mapId !== this.state.mapId` (đổi sang bản đồ khác) thì gọi `teamOffline(sim.charId!, sim, true, 'đã chuyển bản đồ')` để thoát tổ đội ngay (chuyển quyền đội trưởng cho đồng đội gần nhất nếu còn ≥ 2 người, hoặc giải tán nếu chỉ còn 1 người).
+  - `tests/activities.test.ts` (test 18) & `docs/pk-and-team.md`: cập nhật kiểm chứng và tài liệu luật thoát tổ đội khi chết / đổi bản đồ.
+- **Kiểm chứng:** `node --import tsx --test tests/activities.test.ts tests/team-invitations.test.ts tests/bot-team.test.ts`, `npm run typecheck`, `git diff --check`. Chưa commit/push.
+
+## 2026-12-11 · Đợt 2: Phân tán bãi train, Bot tự bày bán/dạo mua sạp hàng, Vòng đời xã hội & Chat ngữ cảnh
+
+- **Thay đổi:**
+  - `packages/shared/src/maps/training.ts` & `apps/server/src/net/MapRoom.ts`: bổ sung `trainingMapsForLevel()` và `resolveTrainingTarget(..., populationOf?)` (kèm `pickLeastCrowdedMap`) để phân tán bot sang bản đồ ít người chơi nhất trong cùng tầng cấp (thay vì dồn 100% vào một map như Kim Quang Động) và giữ nguyên map nếu bot đã ở trong tầng phù hợp.
+  - `tools/bots/runner/BotStallMarket.ts`, `tools/bots/runner/BotClient.ts`, `tools/bots/runner/behaviors.ts`:
+    - Bot cấp ≥ 20 ở vùng an toàn thành thị/thôn trấn tự xuống ngựa, dịch khỏi NPC (`> 110 px`), định giá (`C2S.stallPrice` từng món ≥ 1600 ms/lệnh) và mở sạp (`C2S.stallOpen`) trong 3–6 phút (tạm dừng `AutoPlay` khi đang bán).
+    - Bot tự dạo xem các sạp đang mở trong vùng an toàn (kể cả sạp của người chơi thật) qua `C2S.stallInspect` → `S2C.stallDetail` và tự mua món trang bị nâng cấp (`C2S.stallBuy`) khớp loại vũ khí đang dùng và giá hợp lý (`<= 1.35×` định giá).
+  - `packages/shared/src/bots/index.ts`, `tools/bots/data/hanh-trinh-1-200.json`, `tools/bots/runner/BotLifecycle.ts`: thêm tùy chọn `socialLifecycle?: boolean` (bật trong `hanh-trinh-1-200.json`), mô phỏng chu kỳ Online 40–75 phút rồi nghỉ offline 5–15 phút qua `BotClient.takeBreak()` (không tính là lỗi), kèm chat ngữ cảnh nhẹ khi vào tổ đội hoặc mua được đồ sạp (có throttle toàn cục).
+  - `tests/bot-social-lifecycle.test.ts`: kiểm chứng phân tán map theo mật độ, chu trình bày bán & dạo mua của `BotStallMarket` (đảm bảo nhịp `< 30 msg/s`), vòng đời nghỉ giải lao và throttle chat ngữ cảnh.
+- **Kiểm chứng:** `node --import tsx --test tests/bot-social-lifecycle.test.ts tests/city-bazaar.test.ts tests/starter-village-and-progression.test.ts tests/bot-team.test.ts` (**26/26 pass**), `npm run typecheck`, `npm run build`, `git diff --check`. Chưa commit/push.
+
 ## 2026-12-11 · Xa phu: thêm checkbox "Tìm tất cả" tìm trên toàn bộ bản đồ & tự động active tab khớp
 
 - **Thay đổi:**
@@ -15,6 +51,15 @@
   - Đã áp dụng trên DB server: ẩn BXH 57 bot `tong-kim-15-vs-15` + 27 nhân vật test (`level >= 150`) và reset 161 bot còn lại về cấp 1.
   - `tests/rankings.test.ts`: bổ sung test `excludeFromRankings`, `POST /api/dev/bots/exclude-rankings` và `POST /api/dev/rankings/exclude`.
 - **Kiểm chứng:** `node --import tsx --test tests/rankings.test.ts` (**7/7 pass**), `npm run typecheck` (**0 lỗi**), `git diff --check` (**0 lỗi**).
+
+## 2026-12-11 · Hạ cấp bày bán về 20, thêm hệ thống Thuế Thành thị (5%) / Thôn trấn (10%), Thái Thú & NPC Quan Thuế
+
+- **Thay đổi:**
+  - `packages/shared/src/items/items.ts`: hạ `STALL_MIN_LEVEL = 20` (từ `60`).
+  - `packages/shared/src/maps/city-tax.ts` & `packages/shared/src/{maps/index,protocol,npcs/towns}.ts`: thêm biểu thuế Thành thị `5%`, Thôn trấn `10%`, ánh xạ 10 thôn trấn về 7 thành thị chủ quản (`VILLAGE_TO_CITY`), cấu trúc `CityTreasuryRecord` (có sẵn trường Thái Thú `governorCharId`/`governorName`/`governorGuild` để trống chờ Công Thành Chiến), gói `C2S/S2C.cityTax` và NPC **Quan Thuế** (`action: 'cityTax'`) tại thành thị & thôn trấn.
+  - `apps/server/src/{account/db,world/stalls,net/MapRoom}.ts`: thêm bảng `cityTreasuries` trong DB (`getCityTreasury`, `recordCityTax`), cho phép bày bán ở vùng an toàn thôn trấn (`canStallAt`), tự khấu trừ & ghi thuế vào thành thị chủ quản khi `stallBuy` thành công, và xử lý `C2S.cityTax`.
+  - `apps/client/src/{state/cityTax,net/room,game/ports,game/WorldScene,ui/hud/Hud,ui/windows/cityTax}.ts`: thêm cửa sổ tra cứu Ngân khố, Thái Thú, biểu thuế & thống kê đóng góp từng thôn trực thuộc khi đối thoại NPC Quan Thuế.
+  - `tests/city-bazaar.test.ts` & `docs/rao-ban.md`: cập nhật test cấp `20`, kiểm chứng thuế `5%` thành thị / `10%` thôn trấn đổ về Tương Dương (`78`) và trường Thái Thú trống.
 
 ## 2026-12-11 · Sửa lỗi bot cưỡi ngựa đánh tay không & tạo công cụ HTML lập lịch cộng kỹ năng mỗi 5 level
 

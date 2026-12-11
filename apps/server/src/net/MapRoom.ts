@@ -8,7 +8,7 @@ import {
 import { Room, ServerError, type Client } from 'colyseus';
 import { StateView } from '@colyseus/schema';
 import {
-  bestTrainingMap, trainingMaps, type TrainingMap, type TrainMsg, type TeamOrderMsg, type SuggestMsg, type TokenMsg,
+  bestTrainingMap, trainingMaps, trainingMapsForLevel, type TrainingMap, type TrainMsg, type TeamOrderMsg, type SuggestMsg, type TokenMsg,
   BAG_SIZE, STASH_SIZE, C2S, MAPS, MAX_MONEY, PLD_DOCK_MAP_ID, PROGRESS_VERSION, S2C, TK_SIGNUP_ENTRY, TK_SIGNUP_MAP_ID, TOKEN, TOKEN_ITEM_ID, expToNext, TICK_MS, TOWN_MAP_ID, TOWN_NPCS, combatRulesAt, getExpElixirMultiplier, getGrid, isPldBoatMap, isTkBattleMap, isVuotAiMap, isoDistance, nearestWalkable,
   DEFAULT_SPEED, setActiveSpeedConfig,
   type BagMoveMsg, type BagSortMsg, type BagSplitMsg, type BagStashTransferMsg, type StashCurrencyMsg, type StashMoveMsg, type StashMsg,
@@ -19,6 +19,7 @@ import {
   type TkActionMsg, type TkCamp,
   type ActivityActionMsg,
   type InspectMsg, type InspectResultMsg, type DevEditCharMsg, type DevEditCharStateMsg, type EnmityMsg, type FollowMsg, type VanLocMsg,
+  CITY_TAX_RATE, VILLAGE_TAX_RATE, resolveTaxJurisdiction, villagesOfCity, type CityTreasuryMsg,
   type ServerEventStateMsg,
 } from '@vltk/shared';
 import { verifyToken } from '../account/auth.js';
@@ -77,10 +78,47 @@ export interface TrainingTargetResult {
   message: string;
 }
 
-export function resolveTrainingTarget(sim: Sim, currentMapId: number, list: TrainingMap[]): TrainingTargetResult {
+function hashTrainingKey(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function pickLeastCrowdedMap(
+  candidates: TrainingMap[],
+  key: string,
+  populationOf: (mapId: number) => number,
+): TrainingMap | undefined {
+  if (candidates.length <= 1) return candidates[0];
+  let best = candidates[0];
+  let bestPop = populationOf(best.mapId);
+  let bestTie = hashTrainingKey(`${key}:${best.mapId}`);
+  for (let i = 1; i < candidates.length; i++) {
+    const m = candidates[i];
+    const pop = populationOf(m.mapId);
+    const tie = hashTrainingKey(`${key}:${m.mapId}`);
+    if (pop < bestPop || (pop === bestPop && tie < bestTie)) {
+      best = m;
+      bestPop = pop;
+      bestTie = tie;
+    }
+  }
+  return best;
+}
+
+export function resolveTrainingTarget(
+  sim: Sim,
+  currentMapId: number,
+  list: TrainingMap[],
+  populationOf: (mapId: number) => number = (id) => LIVE_WORLDS.get(id)?.players.size ?? 0,
+): TrainingTargetResult {
   const char = sim.charId ? db.getCharacter(sim.charId) : undefined;
   const botMapCfg = char?.bot?.setup?.map;
   const level = sim.progress?.prog.level ?? 1;
+  const key = sim.charId || sim.id || String(level);
   if (botMapCfg?.mode === 'village') {
     if (level < 10 && MAPS[currentMapId]?.type === 'Country' && list.some(t => t.mapId === currentMapId)) {
       return {
@@ -100,7 +138,8 @@ export function resolveTrainingTarget(sim: Sim, currentMapId: number, list: Trai
       const availableAllowed = botMaps.filter(id => mapAvailable(id, true));
       const nonSafeAllowed = availableAllowed.filter(id => !MAPS[id]?.safe);
       const candidates = list.filter(t => nonSafeAllowed.includes(t.mapId));
-      const best = bestTrainingMap(candidates, level);
+      const pool = candidates.length > 1 ? trainingMapsForLevel(candidates, level) : candidates;
+      const best = pickLeastCrowdedMap(pool, key, populationOf) ?? bestTrainingMap(candidates, level);
       const targetMapId = best?.mapId ?? nonSafeAllowed[0] ?? availableAllowed[0];
       if (!targetMapId) {
         return {
@@ -121,7 +160,15 @@ export function resolveTrainingTarget(sim: Sim, currentMapId: number, list: Trai
       };
     }
   }
-  const best = bestTrainingMap(list, level);
+  const pool = trainingMapsForLevel(list, level);
+  const currentInPool = pool.find(t => t.mapId === currentMapId);
+  if (currentInPool) {
+    return {
+      alreadyThere: true,
+      message: `Đang ở bãi luyện công phù hợp: ${currentInPool.name} (quái cấp ${currentInPool.lo}–${currentInPool.hi}).`,
+    };
+  }
+  const best = pickLeastCrowdedMap(pool, key, populationOf) ?? bestTrainingMap(list, level);
   if (!best) {
     return {
       alreadyThere: false,
@@ -515,6 +562,38 @@ export class MapRoom extends Room<{ state: MapState }> {
       if (sim?.charId && typeof msg?.sellerCharId === 'string' && typeof msg?.uid === 'string') {
         stallBuy(sim.charId, msg.sellerCharId, msg.uid, Number(msg?.price), msg?.currency);
       }
+    });
+    this.onMessage(C2S.cityTax, (client) => {
+      const jur = resolveTaxJurisdiction(this.state.mapId) ?? { cityId: TOWN_MAP_ID, taxRate: CITY_TAX_RATE, isVillage: false };
+      const rec = db.getCityTreasury(jur.cityId);
+      const villages = villagesOfCity(jur.cityId).map(vid => {
+        const sub = rec.byMap?.[String(vid)];
+        return {
+          id: vid,
+          name: MAPS[vid]?.name ?? `Thôn ${vid}`,
+          taxMoney: sub?.money ?? 0,
+          taxKnb: sub?.knb ?? 0,
+          txCount: sub?.txCount ?? 0,
+        };
+      });
+      const payload: CityTreasuryMsg = {
+        cityId: jur.cityId,
+        cityName: MAPS[jur.cityId]?.name ?? `Thành ${jur.cityId}`,
+        mapId: this.state.mapId,
+        mapName: MAPS[this.state.mapId]?.name ?? `Map ${this.state.mapId}`,
+        isVillage: jur.isVillage,
+        cityTaxRate: CITY_TAX_RATE,
+        villageTaxRate: VILLAGE_TAX_RATE,
+        governorCharId: rec.governorCharId,
+        governorName: rec.governorName,
+        governorGuild: rec.governorGuild,
+        taxMoney: rec.taxMoney,
+        taxKnb: rec.taxKnb,
+        txCount: rec.txCount,
+        updatedAt: rec.updatedAt,
+        villages,
+      };
+      client.send(S2C.cityTax, payload);
     });
     // Context menu người chơi / Bảng xếp hạng: Xem thông tin (trang bị), Cừu sát, Theo sau.
     this.onMessage(C2S.inspect, (client, msg: InspectMsg) => {
@@ -1230,7 +1309,8 @@ export class MapRoom extends Room<{ state: MapState }> {
       this.lastMarkerNonEmpty.delete(client.sessionId);
     }
     this.updatePlayerCount();
-    teamOffline(sim.charId!, sim);
+    const changedMap = mapId !== this.state.mapId;
+    teamOffline(sim.charId!, sim, changedMap, changedMap ? 'đã chuyển bản đồ' : 'đã thoát game');
     const owner = db.getCharacter(sim.charId!)?.owner;
     if (owner) chatOffline(owner);
     clearOnlineSession(sim.charId, this.roomId, sim.sessionId);

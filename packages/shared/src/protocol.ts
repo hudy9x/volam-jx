@@ -327,6 +327,7 @@ export const C2S = {
   devEditChar: 'devEditChar',
   enmity: 'enmity',
   follow: 'follow',
+  cityTax: 'cityTax',
 } as const;
 
 // ---------- server -> client ----------
@@ -487,6 +488,8 @@ export const S2C = {
   mapMarkers: 'mapMarkers',
   /** ServerEventStateMsg: cấu hình & trạng thái hoạt động của sự kiện toàn server. */
   serverEvent: 'serverEvent',
+  /** CityTreasuryMsg: ngân khố thuế thành thị & thôn trấn trực thuộc (NPC Quan Thuế). */
+  cityTax: 'cityTax',
 } as const;
 
 // ---------- REST ----------

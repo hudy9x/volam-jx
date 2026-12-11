@@ -520,6 +520,7 @@ export class WorldScene extends Phaser.Scene {
       stallBuy: (sellerCharId, uid, price, currency) => this.room.send(C2S.stallBuy, { sellerCharId, uid, price, currency }),
       tkAction: msg => this.room.send(C2S.tkAction, msg),
       activityAction: msg => this.room.send(C2S.activityAction, msg),
+      requestCityTax: () => this.room.send(C2S.cityTax, {}),
       inspect: targetId => this.room.send(C2S.inspect, { targetId }),
       devEditChar: msg => this.room.send(C2S.devEditChar, msg),
       enmity: targetId => this.room.send(C2S.enmity, { targetId: targetId ?? '' }),
@@ -720,6 +721,15 @@ export class WorldScene extends Phaser.Scene {
         name: npc.name, res: npc.res, text: line.text,
         options: [
           { label: 'Mở màn hình Quay Số Thần Tài', run: () => this.ui.openActivities?.('lucky') },
+        ],
+      });
+      return;
+    }
+    if (npc.action === 'cityTax') {
+      this.ui.talk({
+        name: npc.name, res: npc.res, text: line.text,
+        options: [
+          { label: line.option, run: () => { this.actions.requestCityTax(); this.ui.openCityTax?.(); } },
         ],
       });
       return;
