@@ -12,15 +12,19 @@ import { POTENTIALS, type Potential } from '../formulas/character.js';
 
 export interface SkillRoute { id: string; name: string; skills: number[]; finisher?: number; damageKind?: 'external' | 'internal' }
 
-/** Skill routes per faction: shared = Trấn Phái skill (maxLevel 30), routes = point skills of each weapon/combat line. */
-const CATALOG: Record<string, { shared: number[]; routes: SkillRoute[] }> = {
+/** Skill routes per faction: shared = Trấn Phái skill (maxLevel 30), support = shared support skills, routes = point skills of each weapon/combat line. */
+const CATALOG: Record<string, { shared: number[]; support?: number[]; routes: SkillRoute[] }> = {
   shaolin: {
-    shared: [273], routes: [
+    shared: [273],
+    support: [15, 16, 20, 21, 709],
+    routes: [
       { id: 'staff', name: 'Côn pháp', skills: [4, 10, 11] }, { id: 'blade', name: 'Đao pháp', skills: [6, 10, 19] },
       { id: 'fist', name: 'Quyền pháp', skills: [8, 14, 271] }]
   },
   tianwang: {
-    shared: [36], routes: [
+    shared: [36],
+    support: [33, 40, 42, 708],
+    routes: [
       { id: 'spear', name: 'Thương pháp', skills: [23, 30, 35, 41] }, { id: 'blade', name: 'Đao pháp', skills: [24, 34, 37, 32] },
       { id: 'hammer', name: 'Chùy pháp', skills: [26, 29, 31, 324] }]
   },
@@ -46,7 +50,9 @@ const CATALOG: Record<string, { shared: number[]; routes: SkillRoute[] }> = {
       { id: 'blade', name: 'Đơn đao', skills: [95, 99, 105, 108] }, { id: 'dual', name: 'Song đao', skills: [97, 102, 113, 111] }]
   },
   gaibang: {
-    shared: [130], routes: [
+    shared: [130],
+    support: [129, 277, 360, 714],
+    routes: [
       { id: 'staff', name: 'Bổng pháp', skills: [115, 119, 124, 125] }, { id: 'palm', name: 'Chưởng pháp', skills: [116, 122, 274, 128] }]
   },
   tianren: {
@@ -111,13 +117,17 @@ export function skillRoutes(faction: string): SkillRoute[] {
     const all = [...teach].filter(id => { const s = getSkill(id); return !!s && skillGrowth(s) === 'points'; });
     return all.length ? [{ id: 'all', name: 'Tất cả kỹ năng', skills: all }] : [];
   }
-  return cat.routes.map(r => ({ ...r, skills: [...new Set([...r.skills, ...cat.shared])].filter(id => teach.has(id) && !!getSkill(id)) }));
+  return cat.routes.map(r => ({ ...r, skills: [...new Set([...r.skills, ...(cat.support ?? []), ...cat.shared])].filter(id => teach.has(id) && !!getSkill(id)) }));
 }
 
-/** The route most of the points already went into (route skills only, not the shared ones). */
+/** The route most of the points already went into (route skills only, not the shared/support ones). */
 export function guessRoute(faction: string, levels: Record<number, number>): SkillRoute | undefined {
   const routes = skillRoutes(faction);
-  const shared = new Set([...(CATALOG[faction]?.shared ?? []), ...(faction === 'huashan' ? HUASHAN_COMMON_SKILLS : [])]);
+  const shared = new Set([
+    ...(CATALOG[faction]?.shared ?? []),
+    ...(CATALOG[faction]?.support ?? []),
+    ...(faction === 'huashan' ? HUASHAN_COMMON_SKILLS : []),
+  ]);
   const score = (r: SkillRoute) => {
     const ids = faction === 'huashan' ? HUASHAN_ROUTES.find(s => s.id === r.id)?.skills ?? r.skills : r.skills;
     return ids.reduce((n, id) => n + (shared.has(id) ? 0 : levels[id] ?? 0), 0);

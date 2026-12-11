@@ -1,3 +1,13 @@
+## 2026-12-11 · Bổ sung kỹ năng phụ trợ vào gợi ý cộng điểm Thiếu Lâm, Cái Bang, Thiên Vương
+
+- **Thay đổi:**
+  - `packages/shared/src/characters/suggest.ts`: mở rộng `CATALOG` với trường `support?: number[]` (gộp vào `skillRoutes()`, loại trừ khỏi `guessRoute()` giống `shared` để không làm lệch đoán tuyến vũ khí, và xếp vào nhóm `tierRouteRest` sau Trấn Phái → kỹ năng cấp 10 trong `planSkills()`):
+    - **Thiếu Lâm (`shaolin`):** thêm `[15, 16, 20, 21, 709]` (Bất Động Minh Vương, La Hán Trận, Sư Tử Hống, Dịch Cân Kinh, Đại Thừa Như Lai Chú).
+    - **Cái Bang (`gaibang`):** thêm `[129, 277, 360, 714]` (Hóa Hiểm Vi Di, Hoạt Bất Lưu Thủ, Tiêu Diêu Công, Hỗn Thiên Khí Công).
+    - **Thiên Vương (`tianwang`):** thêm `[33, 40, 42, 708]` (Tĩnh Tâm Quyết, Đoạn Hồn Thích, Kim Chung Tráo, Đảo Hư Thiên).
+  - `tests/suggest-support-skills.test.ts`: kiểm chứng `skillRoutes()`, thứ tự ưu tiên `planSkills()` (bao gồm trường hợp chưa học bí kíp 120), `guessRoute()` không bị lệch bởi điểm phụ trợ và `planPotential()` giữ nguyên phân loại nội/ngoại công.
+- **Kiểm chứng:** `node --import tsx --test tests/suggest-support-skills.test.ts tests/huashan-routes.test.ts tests/xiaoyao.test.ts` (**20/20 pass**; `tests/bot-gold-loadouts.test.ts` có 2 lỗi có sẵn của `vuhontang` trong `gold-loadouts.json`), `npm run typecheck`, `npm run build` và `git diff --check`. Đã commit trên `main`, chưa push.
+
 ## 2026-12-11 · Ẩn log debug tốc độ sau cờ localStorage & cấu hình ping WebSocketTransport
 
 - **Thay đổi:**
