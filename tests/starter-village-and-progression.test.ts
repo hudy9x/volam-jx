@@ -6,7 +6,7 @@ import { MapSchema } from '@colyseus/schema';
 import {
   AutoPlay, BOT_ROSTER, C2S, DEFAULT_AUTO, DEFAULT_VILLAGE_BY_SERIES, ITEMS, LEVEL, MAPS, SHOP_ITEMS,
   STARTER_VILLAGE_IDS, TOWN_NPCS, TOWN_PORTAL_ID, VILLAGE_SAFE_RADIUS,
-  combatRulesAt, createGold, createItem, defaultStarterVillage, factionAllowsGender,
+  combatRulesAt, createGold, createItem, defaultStarterVillage, expToNext, factionAllowsGender,
   getDaTauNpcRawPos, guessRoute, isStarterVillage, monsterCurve, newProgress, normalizeBotScenario, planPotential, planSkills,
   registerNav, rollDaTauQuest, setSpawnLoader, spawnFileError, weaponTypeOf,
 } from '@vltk/shared';
@@ -452,4 +452,27 @@ test('Quái cấp 1–10 có HP từ 15, thôn trấn chỉ có 4 loài (heo/hư
   assert.equal(prog.update(1000), true);
   assert.equal(sent.at(-1)?.type, C2S.suggest);
   assert.equal(sent.at(-1)?.msg.kind, 'potential');
+});
+
+test('Bảng EXP mới cấp 1–80: tăng đơn điệu theo đúng mốc đã duyệt và giữ nguyên cấp 81+', () => {
+  assert.equal(expToNext(1), 50);
+  assert.equal(expToNext(10), 1400);
+  assert.equal(expToNext(40), 26500);
+  assert.equal(expToNext(70), 680000);
+  assert.equal(expToNext(80), 2220000);
+  for (let lv = 2; lv <= 80; lv++) {
+    assert.ok(expToNext(lv) > expToNext(lv - 1), `expToNext(${lv}) must be > expToNext(${lv - 1})`);
+  }
+  assert.ok(expToNext(81) > 9_000_000, 'lv 81+ must keep original LEVEL_EXP');
+});
+
+test('planSkills ưu tiên kỹ năng chính theo mốc 5 level (skill-milestones.json), không rải điểm vào phụ trợ khi chưa max chính', () => {
+  const levels = { 23: 0, 30: 0, 35: 0, 33: 0, 40: 0, 42: 0, 36: 0, 41: 0 };
+  const plan = planSkills('tianwang', 'spear', levels, 45, 44);
+  const toOf = (id: number) => plan.rows.find(r => r.id === id)?.to ?? 0;
+  assert.equal(toOf(23), 20);
+  assert.equal(toOf(30), 20);
+  assert.equal(toOf(35), 4);
+  assert.equal(toOf(33), 0);
+  assert.equal(toOf(40), 0);
 });

@@ -86,3 +86,19 @@ test('dismount waiting still allows healing and death handling; distant travel k
   travel.bot.behavior.update(1000);
   assert.ok(!travel.sent.some(x => x.type === C2S.mount));
 });
+
+test('mounted bot keeps strongest noHorse faction attack on bar and dismounts instead of falling back to bare hands', () => {
+  const r = rig('tianwang', { 1: 1, 2: 1, 53: 1, 23: 10, 30: 10, 35: 10 });
+  r.bot.equip = { weapon: { uid: 'w-spear', def: 'melee-3-1' } };
+  (r.bot as any).layoutBar();
+  assert.equal(r.bot.left, 35, 'strongest faction attack must stay in left hand even while mounted');
+
+  r.sent.length = 0;
+  r.bot.behavior.update(1000);
+  assert.deepEqual(r.sent, [{ type: C2S.mount, msg: { on: false } }]);
+  assert.equal(r.sent.some(x => x.type === C2S.cast && x.msg.skill === 1), false, 'must never cast bare-hand attack while mounted');
+
+  r.self.mounted = false;
+  r.bot.behavior.update(2200);
+  assert.equal(r.sent.some(x => x.type === C2S.cast && x.msg.skill === 35), true);
+});

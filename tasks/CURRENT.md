@@ -1,3 +1,11 @@
+## 2026-12-11 · Xa phu: thêm checkbox "Tìm tất cả" tìm trên toàn bộ bản đồ & tự động active tab khớp
+
+- **Thay đổi:**
+  - `apps/client/src/ui/windows/travelSearch.ts`: tách `foldTravelQuery()` và `resolveTravelSearch()` hỗ trợ tìm kiếm toàn cục (`searchAll`), tự động active tab chứa bản đồ khớp (ưu tiên khớp chính xác tên/ID → cùng một tab → khớp tiền tố → tab đang chọn), sắp xếp kết quả khớp chính xác và thuộc tab đang active lên đầu, đồng thời tôn trọng khi người dùng chủ động bấm chuyển tab (`manualTab`).
+  - `apps/client/src/ui/windows/{travel.ts,travel.css}`: thêm checkbox `#travel-search-all` (**Tìm tất cả**) cạnh ô tìm kiếm `#travel-search` trong `.travel-search-row` và nối `resolveTravelSearch()` vào `TravelWindow.render()`.
+  - `tests/travel-search.test.ts`: kiểm chứng `foldTravelQuery()`, `resolveTravelSearch()` (`searchAll` bật/tắt, tên có/không dấu, ID map `323` tách Phe Tống/Phe Kim, khớp 1 tab/nhiều tab, `manualTab`, rỗng/không khớp) và nối dây DOM/CSS của `TravelWindow`.
+- **Kiểm chứng:** `node --import tsx --test tests/travel-search.test.ts` (**8/8 pass**), `node --import tsx --test --test-name-pattern="Điểm báo danh map 323" tests/tong-kim.test.ts` (**1/1 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi). Chưa commit/push.
+
 ## 2026-12-11 · Hỗ trợ ẩn nhân vật khỏi bảng xếp hạng & script reset bot ngoài Tống Kim
 
 - **Thay đổi:**
@@ -7,6 +15,20 @@
   - Đã áp dụng trên DB server: ẩn BXH 57 bot `tong-kim-15-vs-15` + 27 nhân vật test (`level >= 150`) và reset 161 bot còn lại về cấp 1.
   - `tests/rankings.test.ts`: bổ sung test `excludeFromRankings`, `POST /api/dev/bots/exclude-rankings` và `POST /api/dev/rankings/exclude`.
 - **Kiểm chứng:** `node --import tsx --test tests/rankings.test.ts` (**7/7 pass**), `npm run typecheck` (**0 lỗi**), `git diff --check` (**0 lỗi**).
+
+## 2026-12-11 · Sửa lỗi bot cưỡi ngựa đánh tay không & tạo công cụ HTML lập lịch cộng kỹ năng mỗi 5 level
+
+- **Thay đổi:**
+  - `tools/bots/runner/BotClient.ts`: bỏ lọc bỏ chiêu `noHorse` trong `layoutBar()` để `this.left` luôn giữ kỹ năng tấn công mạnh nhất hợp vũ khí; khi gặp địch ở gần, bot tự xuống ngựa và dùng chiêu môn phái thay vì rơi về `BASIC_ATTACK = 1` trên ngựa.
+  - `packages/shared/src/characters/{skill-milestones.json,suggest.ts}`: tách thứ tự ưu tiên `Trấn Phái → Chính lv10 → Chính tuyến → Phụ trợ (điểm dư)` và nối bảng mốc mỗi 5 level (`10..90`) vào `planSkills()`.
+  - `tools/skill-planner.html`: công cụ HTML độc lập hiển thị đủ 13 môn phái, tất cả các tuyến kỹ năng và ma trận mốc 5 level (hỗ trợ Copy JSON, Tải `skill-milestones.json`, Nhập JSON, Reset mặc định).
+  - `tests/{bot-combat-maintenance,starter-village-and-progression}.test.ts`: bổ sung test bot cưỡi ngựa xuống ngựa tung skill `35` và test `planSkills` theo mốc 5 level ở Thiên Vương Thương cấp 45.
+
+## 2026-12-11 · Giảm bảng EXP lên cấp 1–80 (~60 phút solo đạt cấp 40, ~5g 14p đạt cấp 70)
+
+- **Thay đổi:**
+  - `packages/shared/src/formulas/level.ts`: thêm `EARLY_LEVEL_EXP` cho cấp `1..80` trong `expToNext()` (cấp 1 = `50`, cấp 10 = `1.400`, cấp 40 = `26.500`, cấp 70 = `680.000`, cấp 80 = `2.220.000`; từ cấp `81+` giữ nguyên `LEVEL_EXP` gốc).
+  - `tests/starter-village-and-progression.test.ts`: kiểm chứng các mốc `expToNext(1..80)`, tính tăng đơn điệu và cấp `81+`.
 
 ## 2026-12-11 · Tối ưu tân thủ 1–10: nhặt/bán đồ nhanh, HP quái từ 15, 4 loài ở thôn trấn & cộng tiềm năng cấp 1–9
 

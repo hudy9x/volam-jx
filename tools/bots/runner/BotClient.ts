@@ -407,7 +407,9 @@ export class BotClient {
    */
   private layoutBar(): void {
     this.barMounted = !!this.me()?.mounted;
-    const learned = this.learnedDefs().filter(s => !(s.noHorse && this.barMounted));
+    // Luôn giữ chiêu mạnh nhất hợp vũ khí ở ô tay trái/phím, không lọc bỏ chiêu noHorse khi đang cưỡi ngựa
+    // để AutoPlay nhận biết đúng kỹ năng chủ lực mà chủ động xuống ngựa đánh thay vì rơi về đánh tay không.
+    const learned = this.learnedDefs();
     const of = (cat: string, n: number) => learned.filter(s => !s.aura && skillCategory(s) === cat).slice(0, n).map(s => s.id);
     const factionAttacks = learned.filter(s => s.pack !== 'common' && !s.aura && skillCategory(s) === 'attack');
     const attacks = factionAttacks.length ? factionAttacks.slice(0, 5).map(s => s.id) : of('attack', 5);

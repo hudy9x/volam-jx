@@ -9,6 +9,14 @@ import { itemDef, type Bag, type Equipment, type ItemDef } from '../items/items.
 import { getSkill, learnableSkills } from '../skills/core/registry.js';
 import { raiseError, skillGrowth } from '../skills/core/learning.js';
 import { POTENTIALS, type Potential } from '../formulas/character.js';
+import skillMilestonesRaw from './skill-milestones.json' with { type: 'json' };
+
+type SkillMilestoneFile = {
+  version: number;
+  milestones: number[];
+  factions: Record<string, Record<string, Record<string, Record<string, number>>>>;
+};
+const SKILL_MILESTONES = skillMilestonesRaw as SkillMilestoneFile;
 
 export interface SkillRoute { id: string; name: string; skills: number[]; finisher?: number; damageKind?: 'external' | 'internal' }
 
@@ -148,11 +156,10 @@ export interface SkillPlanRow { id: number; before: number; to: number; reason: 
 export interface SkillPlan { route: SkillRoute | null; rows: SkillPlanRow[]; spent: number; remaining: number }
 
 /**
- * Skill points of a route (USER 2026-11-14):
- *  1. Always max the Trấn Phái skill first (within levelCap).
- *  2. Next, max the level-10 skills of the current route.
- *  3. Distribute remaining points evenly across the rest of the current route's skills.
- *  4. Keep any leftover points unspent (never spill into skills outside the current route).
+ * Skill points of a route:
+ *  1. Follow the nearest 5-level milestone target in `skill-milestones.json` (<= charLevel).
+ *  2. Spend any remaining points in order: Trấn Phái -> level-10 core -> route core -> support skills.
+ *  3. Keep any leftover points unspent (never spill into skills outside the current route).
  */
 export function planSkills(faction: string, routeId: string | undefined, levels: Record<number, number>, charLevel: number, points: number): SkillPlan {
   const route = skillRoutes(faction).find(r => r.id === routeId) ?? guessRoute(faction, levels) ?? null;
@@ -161,11 +168,42 @@ export function planSkills(faction: string, routeId: string | undefined, levels:
   const lv = { ...levels };
   let left = budget;
   const shared = new Set(CATALOG[faction]?.shared ?? []);
+  const support = new Set([
+    ...(CATALOG[faction]?.support ?? []),
+    ...(faction === 'huashan' ? [1365, 1375] : []),
+    ...(faction === 'xiaoyao' ? [2116, 2118] : []),
+    ...(faction === 'vuhontang' ? [1976, 1980, 1965] : []),
+  ]);
   const tierTranPhai = route.skills.filter(id => shared.has(id) || (getSkill(id)?.maxLevel ?? 20) >= 30);
-  const tierLv10 = route.skills.filter(id => !tierTranPhai.includes(id) && (getSkill(id)?.reqLevel ?? 0) === 10);
-  const tierRouteRest = route.skills.filter(id => !tierTranPhai.includes(id) && !tierLv10.includes(id));
+  const tierLv10 = route.skills.filter(id => !tierTranPhai.includes(id) && !support.has(id) && (getSkill(id)?.reqLevel ?? 0) === 10);
+  const tierRouteCore = route.skills.filter(id => !tierTranPhai.includes(id) && !tierLv10.includes(id) && !support.has(id));
+  const tierSupport = route.skills.filter(id => !tierTranPhai.includes(id) && !tierLv10.includes(id) && support.has(id));
 
-  for (const group of [tierTranPhai, tierLv10, tierRouteRest]) {
+  // 1. Tham chiếu bảng mốc mỗi 5 level (skill-milestones.json) nếu có cho môn phái & tuyến hiện tại
+  const routeMilestones = SKILL_MILESTONES.factions[faction]?.[route.id];
+  if (routeMilestones) {
+    const milestone = SKILL_MILESTONES.milestones.filter(m => m <= charLevel).pop();
+    const targetMap = milestone !== undefined ? routeMilestones[String(milestone)] : undefined;
+    if (targetMap) {
+      for (const group of [tierTranPhai, tierLv10, tierRouteCore, tierSupport]) {
+        while (left > 0) {
+          let next: number | null = null;
+          for (const id of group) {
+            const want = targetMap[String(id)] ?? 0;
+            if ((lv[id] ?? 0) >= want) continue;
+            if (raiseError(id, lv, charLevel, left)) continue;
+            if (next === null || (lv[id] ?? 0) < (lv[next] ?? 0)) next = id;
+          }
+          if (next === null) break;
+          lv[next] = (lv[next] ?? 0) + 1;
+          left--;
+        }
+      }
+    }
+  }
+
+  // 2. Cộng phần điểm còn dư theo thứ tự ưu tiên: Trấn Phái -> Chính lv10 -> Chính tuyến -> Phụ trợ
+  for (const group of [tierTranPhai, tierLv10, tierRouteCore, tierSupport]) {
     while (left > 0) {
       let next: number | null = null;
       for (const id of group) {
@@ -185,7 +223,7 @@ export function planSkills(faction: string, routeId: string | undefined, levels:
   }).concat(route.skills.filter(id => levels[id] === undefined && lv[id] === undefined).map(id => ({
     id, before: 0, to: 0, reason: `Cần cấp ${getSkill(id)?.reqLevel ?? 1}`,
   })));
-  const rank = (id: number) => tierTranPhai.includes(id) ? 0 : tierLv10.includes(id) ? 1 : 2;
+  const rank = (id: number) => tierTranPhai.includes(id) ? 0 : tierLv10.includes(id) ? 1 : tierSupport.includes(id) ? 3 : 2;
   rows.sort((a, b) => rank(a.id) - rank(b.id) || (getSkill(a.id)?.reqLevel ?? 0) - (getSkill(b.id)?.reqLevel ?? 0) || a.id - b.id);
   return { route, rows, spent: budget - left, remaining: left };
 }
