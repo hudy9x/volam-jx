@@ -13,3 +13,7 @@
 
 #travel-return { min-height: 44px; flex-shrink: 0; }
 #travel-return-note { margin: 4px 0 8px; }
+
+.travel-search-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.travel-search-row #travel-search { flex: 1 1 200px; min-width: 0; }
+.travel-search-all { margin: 0; white-space: nowrap; flex-shrink: 0; font-size: 12px; }

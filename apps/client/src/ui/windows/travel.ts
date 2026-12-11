@@ -6,13 +6,17 @@ import type { HudContext } from '../hud/context';
 import './travel.css';
 import { progress } from '../../state/progress';
 import { assetUrl } from '../../art/assets';
+import { foldTravelQuery, resolveTravelSearch } from './travelSearch';
 
 const ID = 'travel-panel';
 const HTML = `
 <section id="${ID}" class="dlg hidden" data-title="Xa phu · Chuyển bản đồ">
   <button type="button" class="btn" id="travel-return" disabled>Trở lại bãi luyện công</button>
   <p class="muted" id="travel-return-note"></p>
-  <input id="travel-search" type="search" placeholder="Tìm bản đồ (gõ không dấu cũng được)…" autocomplete="off" />
+  <div class="travel-search-row">
+    <input id="travel-search" type="search" placeholder="Tìm bản đồ (gõ không dấu cũng được)…" autocomplete="off" />
+    <label class="check travel-search-all"><input type="checkbox" id="travel-search-all" /> Tìm tất cả</label>
+  </div>
   <div id="travel-types" class="tabs"></div>
   <div id="travel-list"></div>
 </section>`;
@@ -20,6 +24,8 @@ const HTML = `
 /** Xa phu · Chuyển bản đồ (T, NPC): every generated map as a card, towns first; search and kind filter on top. */
 export class TravelWindow {
   private query = '';
+  private searchAll = false;
+  private manualTab = false;
   private level = 0;
   private type = '';
   private meta: MapMeta | null = null;
@@ -36,7 +42,13 @@ export class TravelWindow {
     dialogs.register(ID);
     $('travel-return').addEventListener('click', () => { dialogs.close(ID); this.ctx.actions()?.returnTraining(); });
     $<HTMLInputElement>('travel-search').addEventListener('input', e => {
-      this.query = fold((e.target as HTMLInputElement).value);
+      this.query = foldTravelQuery((e.target as HTMLInputElement).value);
+      this.manualTab = false;
+      this.render();
+    });
+    $<HTMLInputElement>('travel-search-all').addEventListener('change', e => {
+      this.searchAll = (e.target as HTMLInputElement).checked;
+      this.manualTab = false;
       this.render();
     });
   }
@@ -69,28 +81,38 @@ export class TravelWindow {
       || (mapLevelBand(a.id)?.[1] ?? Infinity) - (mapLevelBand(b.id)?.[1] ?? Infinity)
       || a.name.localeCompare(b.name, 'vi'));
     const kinds = [...new Set(all.map(m => mapTypeLabel(m)))];
-    if (!kinds.includes(this.type)) this.type = kinds[0] ?? '';
+    const self = this.ctx.self();
+    const currentTkCamp: TkCamp | null = this.meta?.id === TK_SIGNUP_MAP_ID && self
+      ? resolveTkSignupCamp(self.x, self.y)
+      : null;
+    const entries = all.flatMap(m => {
+      const type = mapTypeLabel(m);
+      return m.id === TK_SIGNUP_MAP_ID
+        ? [
+            { id: m.id, meta: m, name: `${m.name} · Phe Tống`, baseName: m.name, type, tkCamp: 'tong' as TkCamp },
+            { id: m.id, meta: m, name: `${m.name} · Phe Kim`, baseName: m.name, type, tkCamp: 'kim' as TkCamp },
+          ]
+        : [{ id: m.id, meta: m, name: m.name, baseName: m.name, type, tkCamp: undefined as TkCamp | undefined }];
+    });
+    const resolved = resolveTravelSearch({
+      entries,
+      kinds,
+      currentType: this.type,
+      query: this.query,
+      searchAll: this.searchAll,
+      manualTab: this.manualTab,
+    });
+    this.type = resolved.activeType;
     dialogs.setTitle(ID, `Xa phu · Chuyển bản đồ (${all.length})`);
     $('travel-types').replaceChildren(...kinds.map(k => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `tab${k === this.type ? ' on' : ''}`;
       btn.textContent = k;
-      btn.addEventListener('click', () => { this.type = k; this.render(); });
+      btn.addEventListener('click', () => { this.type = k; this.manualTab = true; this.render(); });
       return btn;
     }));
-    const self = this.ctx.self();
-    const currentTkCamp: TkCamp | null = this.meta?.id === TK_SIGNUP_MAP_ID && self
-      ? resolveTkSignupCamp(self.x, self.y)
-      : null;
-    const entries = all.flatMap(m => m.id === TK_SIGNUP_MAP_ID
-      ? [
-          { meta: m, name: `${m.name} · Phe Tống`, tkCamp: 'tong' as TkCamp },
-          { meta: m, name: `${m.name} · Phe Kim`, tkCamp: 'kim' as TkCamp },
-        ]
-      : [{ meta: m, name: m.name, tkCamp: undefined as TkCamp | undefined }]);
-    const list = entries.filter(e => (!this.type || mapTypeLabel(e.meta) === this.type)
-      && (!this.query || fold(e.name).includes(this.query) || String(e.meta.id) === this.query));
+    const list = resolved.items;
     $('travel-list').replaceChildren(...list.map(({ meta: m, name, tkCamp }) => {
       const here = m.id === this.meta?.id && (!tkCamp || !currentTkCamp || currentTkCamp === tkCamp);
       const el = document.createElement('div');
@@ -113,9 +135,4 @@ export class TravelWindow {
       return el;
     }));
   }
-}
-
-/** Lowercase without Vietnamese marks, for searching map names typed without diacritics. */
-function fold(s: string): string {
-  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'd').toLowerCase().trim();
 }
