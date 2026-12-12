@@ -18,6 +18,12 @@ export const chat = new Store<ChatView>({ lines: [], done: true, loading: false 
 /** Characters online on every map (S2C.online), shown in the kênh Thế giới header. */
 export const chatOnlineCount = new Store<number>(0);
 
+/** Chỉ cập nhật store khi số người online thực sự thay đổi để tránh render/nhấp nháy thừa. */
+export function receiveOnlineCount(raw: unknown): void {
+  const n = Math.max(0, Math.floor(Number(raw) || 0));
+  if (chatOnlineCount.get() !== n) chatOnlineCount.set(n);
+}
+
 function pruneTradeLines(lines: ChatLine[], now = Date.now()): ChatLine[] {
   const cutoff = now - CHAT.tradeWindowMs;
   const world: ChatLine[] = [];

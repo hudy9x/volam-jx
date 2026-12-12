@@ -96,7 +96,11 @@ export class ChatBox {
     }, { passive: true });
     new ResizeObserver(() => { if (this.stick) this.log.scrollTop = this.log.scrollHeight; }).observe(this.log);
     chat.watch(v => this.render(v));
-    chatOnlineCount.watch(n => { $('chat-online').textContent = n ? `${n} online` : ''; });
+    chatOnlineCount.watch(n => {
+      const el = $('chat-online');
+      const next = n ? `${n} online` : '';
+      if (el.textContent !== next) el.textContent = next;
+    });
   }
 
   /**

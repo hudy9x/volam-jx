@@ -3,7 +3,7 @@ import { C2S, type CharacterAuto } from '@vltk/shared';
 import { Client, type Room } from '@colyseus/sdk';
 import { marketResult, knbPurchaseResult } from '../state/market';
 import { receiveTeam, receiveTeamInvite } from '../state/team';
-import { chatOnlineCount, receiveChat, receiveOlder, receiveReacts } from '../state/chat';
+import { receiveChat, receiveOlder, receiveOnlineCount, receiveReacts } from '../state/chat';
 import { addSyslog } from '../state/syslog';
 import { MAP_ROOM, S2C, type InventoryMsg, type StashMsg, type SkillsMsg, type StatsMsg, type ChatLine, type ChatOlderMsg, type ChatReactsMsg, type LogMsg, type OnlineMsg, type StallClosedMsg, type StallDetailMsg, type TkStateMsg, type ActivityStateMsg, type InspectResultMsg, type DevEditCharStateMsg, type ServerEventStateMsg, type CityTreasuryMsg } from '@vltk/shared';
 import { cityTaxState } from '../state/cityTax';
@@ -46,7 +46,7 @@ export async function joinMap(mapId: number, charId: string): Promise<Room> {
   room.onMessage(S2C.chatReacts, (msg: ChatReactsMsg) => receiveReacts(msg));
   room.onMessage(S2C.chatOlder, (msg: ChatOlderMsg) => receiveOlder(msg));
   room.onMessage(S2C.log, (msg: LogMsg) => addSyslog(msg));
-  room.onMessage(S2C.online, (msg: OnlineMsg) => chatOnlineCount.set(Math.max(0, Number(msg?.n) || 0)));
+  room.onMessage(S2C.online, (msg: OnlineMsg) => receiveOnlineCount(msg?.n));
   room.onMessage(S2C.teamInvite, receiveTeamInvite);
   room.onMessage(S2C.stallDetail, (msg: StallDetailMsg) => stallDetail.set(msg));
   room.onMessage(S2C.stallClosed, (msg: StallClosedMsg) => stallClosed.set(msg));

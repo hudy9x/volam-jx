@@ -972,7 +972,7 @@ export class MapRoom extends Room<{ state: MapState }> {
     this.sendStats(client, sim);
     if (!char.equip) this.saveCharacter(sim); // persist the starter outfit
     chatOnline(char.owner);
-    client.send(S2C.online, { n: onlineCount() } satisfies OnlineMsg); // the broadcast may miss a client still joining
+    client.send(S2C.online, { n: onlineCount() } satisfies OnlineMsg); // gửi ngay khi vào map; sau đó đồng bộ định kỳ mỗi 60s
     client.send(S2C.chat, chatHistoryFor(char.owner));
     teamOnline(char.id, {
       sim, mapId: this.state.mapId, send: (type, msg) => client.send(type, msg), notify: text => this.notify(sim, text),

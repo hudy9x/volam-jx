@@ -8,6 +8,8 @@ import { db } from '../account/db.js';
 // CHAT.accountLines). Entering a map (login or travel) sends that account's own history.
 
 type Broadcast = (type: string, msg: unknown) => void;
+/** Chu kỳ đồng bộ số người online lên thanh bar (60 giây/lần để tránh nhấp nháy liên tục). */
+export const ONLINE_SYNC_INTERVAL_MS = 60_000;
 const rooms = new Set<Broadcast>();
 const store = db.chat();
 const byId = new Map(store.lines.map(l => [l.id, l]));
@@ -15,30 +17,41 @@ const byId = new Map(store.lines.map(l => [l.id, l]));
 const accounts = new Map<string, number>();
 const lastAt = new Map<string, number>(); // charId -> time of the last line sent
 const lastReactAt = new Map<string, number>();
+let onlineSyncTimer: ReturnType<typeof setInterval> | null = null;
 
 export function chatRoomOpen(send: Broadcast): () => void {
   rooms.add(send);
-  return () => rooms.delete(send);
+  if (!onlineSyncTimer) {
+    onlineSyncTimer = setInterval(() => { broadcastOnlineCount(); }, ONLINE_SYNC_INTERVAL_MS);
+    (onlineSyncTimer as { unref?: () => void } | null)?.unref?.();
+  }
+  return () => {
+    rooms.delete(send);
+    if (rooms.size === 0 && onlineSyncTimer) {
+      clearInterval(onlineSyncTimer);
+      onlineSyncTimer = null;
+    }
+  };
 }
 
 /** A character of `username` entered a map: it receives (and records) the lines said from now on. */
 export function chatOnline(username: string): void {
   const key = username.toLowerCase();
   accounts.set(key, (accounts.get(key) ?? 0) + 1);
-  sendOnline();
 }
 
 export function chatOffline(username: string): void {
   const key = username.toLowerCase(), n = (accounts.get(key) ?? 0) - 1;
   if (n > 0) accounts.set(key, n); else accounts.delete(key);
-  sendOnline();
 }
 
-/** Characters in the world (USER 2026-11-13: "4 online" in the kênh Thế giới header), to every map. */
+/** Characters in the world (USER 2026-11-13: "4 online" in the kênh Thế giới header), synced every 60s to every map. */
 export const onlineCount = (): number => [...accounts.values()].reduce((a, n) => a + n, 0);
-function sendOnline(): void {
-  const msg: OnlineMsg = { n: onlineCount() };
+export function broadcastOnlineCount(): number {
+  const n = onlineCount();
+  const msg: OnlineMsg = { n };
   for (const send of rooms) send(S2C.online, msg);
+  return n;
 }
 
 /** The account's saved lines (oldest first), still in the store. Trade channel is filtered to last 30m & max 50 lines. */
