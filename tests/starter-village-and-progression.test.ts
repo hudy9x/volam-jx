@@ -257,6 +257,7 @@ test('requiredWeaponType theo skill hiện tại: Thiếu Lâm Hàng Long Bất 
   assert.equal(requiredWeaponType('shaolin', { 14: 5 }), null); // Hàng Long Bất Vũ -> không cần vũ khí
   assert.equal(requiredWeaponType('shaolin', { 321: 1 }), 1);   // Vô Tướng Trảm -> Đao
   assert.equal(requiredWeaponType('tianwang', { 30: 5 }), 3);   // Hồi Phong Lạc Nhạn -> Thương
+  assert.equal(requiredWeaponType('tianwang', { 30: 20, 35: 20, 40: 10 }), 3); // Đoạn Hồn Thích (lv40) không làm sai lệch Thương
   assert.equal(requiredWeaponType('tianwang', { 29: 5 }), 4);   // Trảm Long Quyết -> Chùy
   assert.equal(requiredWeaponType('emei', { 80: 5 }), null);    // Phiêu Tuyết Xuyên Vân -> Chưởng, không cần vũ khí
 

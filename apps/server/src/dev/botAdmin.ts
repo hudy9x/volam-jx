@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Application, NextFunction, Request, Response } from 'express';
 import {
-  BOT_LEVEL_BANDS, botMapIds, BOT_IDENTITIES, BOT_ROSTER, BOT_CREATE_MAX, BOT_FILE_RE, FACTIONS, FACTION_IDS, ITEMS, MAX_MONEY, MAPS, PROGRESS_VERSION,
+  BOT_LEVEL_BANDS, botMapIds, BOT_IDENTITIES, BOT_ROSTER, BOT_CREATE_MAX, BOT_FILE_RE, DEFAULT_AUTO, FACTIONS, FACTION_IDS, ITEMS, MAX_MONEY, MAPS, PROGRESS_VERSION,
   QUALITY_NAMES, SATTHU_BY_ID, SERIES, SLOT_NAMES, TOWN_MAP_ID, addToBag, attrText, bestTrainingMap, combatRulesAt, defaultStarterVillage, expToNext,
-  factionAllowsGender, getDaTauProgress, isPldBoatMap, isTkBattleMap, isVuotAiMap, itemDef, itemQty, newProgress, normalizeBotScenario, normalizeBotTemplate, snapToMap,
+  factionAllowsGender, getDaTauProgress, isBotSingleSkillGrind, isPldBoatMap, isTkBattleMap, isVuotAiMap, itemDef, itemQty, newProgress, normalizeAuto, normalizeBotScenario, normalizeBotTemplate, snapToMap, weaponTypeOf,
   type BotActivityKind, type BotInfo, type BotInspectItem, type BotInspectResult, type BotLogin, type BotReportEntry, type BotTemplate, type Element, type Gender, type Item,
 } from '@vltk/shared';
 import { issueToken, newPassword } from '../account/auth.js';
@@ -273,6 +273,40 @@ export function registerBotRoutes(app: Application): void {
     db.flush();
     console.log(`[bots] re-geared gold loadouts for ${updated} bots (${onlineCount} online, ${pendingCount} pending)`);
     res.json({ ok: true, updated, online: onlineCount, pending: pendingCount });
+  });
+
+  // Đồng bộ autoRotate = false cho toàn bộ bot Thiếu Lâm, Thiên Vương, Thiên Nhẫn Thương pháp trong DB (cả online lẫn offline).
+  app.post('/api/dev/bots/sync-auto-rotate', local, (_req, res) => {
+    const onlineSims = collectOnlineSims();
+    let matched = 0, updated = 0, onlineCount = 0;
+    for (const u of botUsers()) {
+      for (const charId of u.characters) {
+        const char = db.getCharacter(charId);
+        if (!char) continue;
+        const live = onlineSims.get(charId)?.sim;
+        const faction = live?.a?.faction ?? char.faction ?? char.bot?.faction ?? '';
+        const skills: Record<number, number> = live?.skills
+          ? Object.fromEntries(live.skills)
+          : Object.fromEntries(Object.entries(char.skills ?? {}).map(([k, v]) => [Number(k), Number(v)]));
+        const weapon = live?.equip?.weapon ?? char.equip?.weapon;
+        if (!isBotSingleSkillGrind(faction, skills, weaponTypeOf(itemDef(weapon)))) continue;
+        matched++;
+        if (live) onlineCount++;
+        const prev = char.auto ?? { enabled: false, settings: { ...DEFAULT_AUTO }, revision: 0 };
+        if (prev.settings?.autoRotate === false) continue;
+        db.updateCharacter(charId, {
+          auto: {
+            enabled: prev.enabled ?? false,
+            settings: { ...normalizeAuto(prev.settings), autoRotate: false },
+            revision: Date.now(),
+          },
+        });
+        updated++;
+      }
+    }
+    if (updated > 0) db.flush();
+    console.log(`[bots] sync-auto-rotate: matched=${matched}, updated=${updated}, online=${onlineCount}`);
+    res.json({ ok: true, matched, updated, online: onlineCount });
   });
 
   app.post('/api/dev/activities/reset-datau', local, (_req, res) => {

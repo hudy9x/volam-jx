@@ -1,6 +1,6 @@
 import {
   BOT_IDENTITIES, C2S, DATAU_MILESTONES, HORSES, ITEMS, KIND_SLOTS, LEVEL, SHOP_ITEMS, TOWN_MAP_ID, TOWN_PORTAL_ID,
-  botHorsePool, factionsFor, getSkill, guessRoute, isCastable, itemDef, learnTiers, planSkills, skillCategory, weaponTypeOf,
+  botHorsePool, factionsFor, getSkill, guessRoute, isBotSupportAttack, isCastable, itemDef, learnTiers, planSkills, skillCategory, weaponTypeOf,
   type EquipSlot, type Item, type ItemDef, type SkillDef,
 } from '@vltk/shared';
 import type { BotClient } from './BotClient.js';
@@ -23,7 +23,8 @@ export function requiredWeaponType(faction: string, levels: Record<number, numbe
     .sort((a, b) => (b.reqLevel ?? 0) - (a.reqLevel ?? 0) || (levels[b.id] ?? 0) - (levels[a.id] ?? 0));
 
   if (learnedAttacks.length > 0) {
-    const primary = learnedAttacks[0];
+    const primaryCandidates = learnedAttacks.filter(s => !isBotSupportAttack(s.id));
+    const primary = primaryCandidates[0] ?? learnedAttacks[0];
     return primary.weapon !== undefined && primary.weapon >= 0 ? primary.weapon : null;
   }
 

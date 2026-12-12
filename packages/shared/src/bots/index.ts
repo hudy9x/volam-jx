@@ -9,6 +9,7 @@ export * from './social.js';
 import { DEFAULT_AUTO, type AutoSettings } from '../auto/settings.js';
 import type { Element, Gender } from '../characters/factions.js';
 import { FACTIONS } from '../characters/factions.js';
+import { guessRoute } from '../characters/suggest.js';
 import { HORSES } from '../items/horses.js';
 import { ITEMS } from '../items/items.js';
 import { MAPS, STARTER_VILLAGE_IDS } from '../maps/index.js';
@@ -451,4 +452,39 @@ export function selectBotsBalanced<T extends { faction: string }>(
   }
 
   return picked;
+}
+
+/**
+ * Các chiêu thức có gắn tag `attack` nhưng đóng vai trò bổ trợ/khống chế (có hồi chiêu dài),
+ * không nên chọn làm chiêu đánh chính hoặc làm sai lệch nhận diện vũ khí:
+ * - `20`: Sư Tử Hống (Thiếu Lâm, cooldown 54 tick)
+ * - `40`: Đoạn Hồn Thích (Thiên Vương, cooldown 27 tick, đã có tactical.ts kích hoạt áp sát)
+ */
+export const BOT_SUPPORT_ATTACK_SKILLS = new Set<number>([20, 40]);
+
+export function isBotSupportAttack(skillId: number): boolean {
+  return BOT_SUPPORT_ATTACK_SKILLS.has(skillId);
+}
+
+const TIANREN_SPEAR_SKILLS = [132, 135, 141, 142, 361, 1075] as const;
+const TIANREN_NON_SPEAR_TIERS = [362, 1076] as const;
+
+/**
+ * Xác định bot thuộc nhóm chỉ dùng 1 chiêu chính khi luyện công (tắt xoay chiêu):
+ * - Toàn bộ Thiếu Lâm (`shaolin`) và Thiên Vương (`tianwang`)
+ * - Thiên Nhẫn Thương pháp (`tianren` tuyến `spear` hoặc đang cầm Thương `weaponType === 3`)
+ */
+export function isBotSingleSkillGrind(
+  faction: string | undefined,
+  levels: Record<number, number> = {},
+  weaponType?: number,
+): boolean {
+  if (faction === 'shaolin' || faction === 'tianwang') return true;
+  if (faction !== 'tianren') return false;
+  if (weaponType === 3) return true;
+  const hasSpearSkill = TIANREN_SPEAR_SKILLS.some(id => (levels[id] ?? 0) > 0);
+  if (hasSpearSkill && guessRoute('tianren', levels)?.id === 'spear') return true;
+  if (!hasSpearSkill && TIANREN_NON_SPEAR_TIERS.some(id => (levels[id] ?? 0) > 0)) return false;
+  if (weaponType !== undefined && weaponType >= 0 && weaponType !== 3 && !hasSpearSkill) return false;
+  return guessRoute('tianren', levels)?.id === 'spear';
 }

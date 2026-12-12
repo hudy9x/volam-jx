@@ -1,6 +1,6 @@
 import { Client, type Room } from '@colyseus/sdk';
 import {
-  applyMapRegistry, attr1, canAttack, combatPairRules, combatRulesAt, BOT_TRADE_RULES, C2S, JX_TICK_MS, MAPS, MAP_ROOM, S2C, TOWN_MAP_ID, TOWN_PORTAL_ID, castRange, equipError, getDaTauNpcRawPos, getSatThuNpcRawPos, getSmithNpcRawPos, getSkill, isCastable, isMelee, itemDef, skillCategory, skillResourceCost, canPaySkillCost,
+  applyMapRegistry, attr1, canAttack, combatPairRules, combatRulesAt, BOT_TRADE_RULES, C2S, JX_TICK_MS, MAPS, MAP_ROOM, S2C, TOWN_MAP_ID, TOWN_PORTAL_ID, castRange, equipError, getDaTauNpcRawPos, getSatThuNpcRawPos, getSmithNpcRawPos, getSkill, isBotSingleSkillGrind, isBotSupportAttack, isCastable, isMelee, itemDef, skillCategory, skillResourceCost, canPaySkillCost,
   tuningOf, weaponOk, weaponTypeOf, autoAuraSkill, autoBuffSkills, isoDistance,
   type ActivityStateMsg, type AutoSettings, type AutoActor, type AutoDrop, type AutoHost, type BotBehavior, type BotLogin, type BotScenario, type Camp, type InventoryMsg, type Item,
   type SkillDef, type SkillsMsg, type StallClosedMsg, type StallDetailMsg, type StatsMsg, type TkStateMsg, type TransferMsg, type TeamMsg, type MapMarker,
@@ -83,6 +83,8 @@ export class BotClient {
   private stallMarket: BotStallMarket;
   private lifecycle: BotLifecycle;
   private breakTimer: NodeJS.Timeout | null = null;
+  private autoSynced = false;
+  private lastSyncedAutoRotate: boolean | null = null;
   lastStallDetail: StallDetailMsg | null = null;
   stallDetailVersion = 0;
 
@@ -163,10 +165,20 @@ export class BotClient {
     const level = this.stats?.progress.level ?? this.me()?.level ?? 1;
     return {
       ...this.sc.auto,
+      autoRotate: this.sc.auto.autoRotate && !this.isSingleSkillGrind(),
       autoBuff: this.sc.auto.autoBuff && this.login.autoBuff !== false,
       // Giai đoạn tân thủ (cấp 1–29) tập trung luyện công và ghép tổ đội lên cấp nhanh; từ cấp 30 mới chạy Dã Tẩu.
       autoDaTau: !!this.sc.auto.autoDaTau && level >= 30,
     };
+  }
+
+  private isSingleSkillGrind(): boolean {
+    return isBotSingleSkillGrind(this.me()?.faction, this.levels, this.weapon());
+  }
+
+  private primaryAttackFrom(learned: SkillDef[]): SkillDef | undefined {
+    const attacks = learned.filter(s => s.pack !== 'common' && !s.aura && skillCategory(s) === 'attack');
+    return attacks.find(s => !isBotSupportAttack(s.id)) ?? attacks[0];
   }
 
   private isTeamUpLeader(): boolean {
@@ -239,16 +251,20 @@ export class BotClient {
     this.team = undefined;
     this.inviter.reset();
     this.lastStallDetail = null;
+    this.autoSynced = false;
+    this.lastSyncedAutoRotate = null;
     if (this.transferring) {
       this.transferring = false;
       this.stallMarket.onMapChanged(this.mapId);
     } else {
       this.stallMarket.reset();
     }
-    let autoSynced = false;
     room.onMessage(S2C.autoConfig, () => {
-      if (autoSynced) return; autoSynced = true;
-      room.send(C2S.autoConfig, { enabled: this.sc.activities.grind, settings: this.autoSettings });
+      if (this.autoSynced) return;
+      this.autoSynced = true;
+      const settings = this.autoSettings;
+      this.lastSyncedAutoRotate = settings.autoRotate;
+      room.send(C2S.autoConfig, { enabled: this.sc.activities.grind, settings });
     });
     room.onMessage(S2C.tradePost, () => {});
     room.onMessage(S2C.inventory, (msg: InventoryMsg) => {
@@ -400,7 +416,7 @@ export class BotClient {
     if (!me?.mounted || me.hp <= 0 || this.host.safe()) return false;
     const allow120 = this.autoSettings.autoSkill120 !== false;
     const learned = this.learnedDefs().filter(s => allow120 || s.reqLevel !== 120);
-    const preferred = learned.find(s => s.pack !== 'common' && !s.aura && skillCategory(s) === 'attack');
+    const preferred = this.primaryAttackFrom(learned);
     const nearEnemy = this.actors().some(a => !a.isSelf && a.state.hp > 0
       && (a.state.kind === 'monster' || (!!me.battleCamp && !!a.state.battleCamp && a.state.battleCamp !== me.battleCamp))
       && isoDistance(me.x, me.y, a.x, a.y) <= 600);
@@ -421,7 +437,7 @@ export class BotClient {
     if (this.autoSettings.autoMount === false || !me?.horse || me.hp <= 0) return false;
     const allow120 = this.autoSettings.autoSkill120 !== false;
     const learned = this.learnedDefs().filter(s => allow120 || s.reqLevel !== 120);
-    const preferred = learned.find(s => s.pack !== 'common' && !s.aura && skillCategory(s) === 'attack');
+    const preferred = this.primaryAttackFrom(learned);
     if (!preferred || preferred.noHorse) return false;
     const upkeep = this.autoSettings.autoBuff && (autoBuffSkills(learned.map(s => s.id))
       .some(id => getSkill(id)?.noHorse && ![...(me.states ?? [])].includes(id))
@@ -525,11 +541,27 @@ export class BotClient {
     const learned = this.learnedDefs();
     const of = (cat: string, n: number) => learned.filter(s => !s.aura && skillCategory(s) === cat).slice(0, n).map(s => s.id);
     const factionAttacks = learned.filter(s => s.pack !== 'common' && !s.aura && skillCategory(s) === 'attack');
-    const attacks = factionAttacks.length ? factionAttacks.slice(0, 5).map(s => s.id) : of('attack', 5);
+    const primaryFactionAttacks = factionAttacks.filter(s => !isBotSupportAttack(s.id));
+    const orderedFactionAttacks = primaryFactionAttacks.length
+      ? [...primaryFactionAttacks, ...factionAttacks.filter(s => isBotSupportAttack(s.id))]
+      : factionAttacks;
+    const attacks = this.isSingleSkillGrind()
+      ? (() => {
+        const main = orderedFactionAttacks[0]?.id ?? of('attack', 1)[0];
+        return main !== undefined ? [main] : [];
+      })()
+      : (orderedFactionAttacks.length ? orderedFactionAttacks.slice(0, 5).map(s => s.id) : of('attack', 5));
     this.left = attacks[0] ?? BASIC_ATTACK;
     const keys = [...attacks, ...of('buff', 2), ...of('debuff', 2)];
     this.keys = Array.from({ length: 9 }, (_, i) => keys[i] ?? null);
     this.maintainAura(this.autoAura);
+    if (this.autoSynced && this.room && this.online) {
+      const settings = this.autoSettings;
+      if (settings.autoRotate !== this.lastSyncedAutoRotate) {
+        this.lastSyncedAutoRotate = settings.autoRotate;
+        this.send(C2S.autoConfig, { enabled: this.sc.activities.grind, settings });
+      }
+    }
   }
 
   private maintainAura(override: number | null): void {
