@@ -1,3 +1,8 @@
+## 2026-12-12 · Cân bằng Boss Sát Thủ theo bậc 80/90 cho tổ đội 3–4 người
+
+- **Thay đổi:** `packages/shared/src/activities/satthu.ts` (bỏ `SATTHU_BOSS_LEVEL/HP`, thêm `satThuBossStats`, `satThuTierForLevel`, `satThuBossTier`), `apps/server/src/world/activities.ts` (spawn theo bậc, nhận ngẫu nhiên đúng bậc, kháng 15%), `tests/activities.test.ts` (test 1b), `docs/auto.md`. Giữ cấp nhận tối thiểu 80 để không ảnh hưởng bot Dã Tẩu/luyện công.
+- **Chưa đo:** hệ số `SATTHU_HP_MUL = 12` chưa kiểm chứng bằng DPS thực tế; chỉnh nếu 3–4 người vẫn quá khó/dễ.
+
 ## 2026-12-12 · Nhặt rác: tự rời đội nếu là đội trưởng, giữ đội không theo sau, gắn thẻ `[Nhặt rác]` & xoay vòng nhiều map
 
 - **Thay đổi:**

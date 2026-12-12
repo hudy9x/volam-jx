@@ -9,7 +9,7 @@ import type { ItemDef } from './items.js';
 export type BookEffect = { tier: 90 | 120 | 150; kind: 'learn' | 'master' };
 const TIERS = [90, 120, 150] as const;
 /** Prices in lượng (CHỌN). */
-const PRICE = { learn: { 90: 500_000, 120: 1_000_000, 150: 2_000_000 }, master: { 90: 1_000_000, 120: 2_000_000, 150: 3_000_000 } };
+const PRICE = { learn: { 90: 100_000, 120: 100_000, 150: 100_000 }, master: { 90: 1_000_000, 120: 2_000_000, 150: 3_000_000 } };
 
 const book = (tier: 90 | 120 | 150, kind: 'learn' | 'master'): ItemDef & { book: BookEffect } => ({
   id: `book-${kind}-${tier}`, kind: 'book', type: 0, level: 1,

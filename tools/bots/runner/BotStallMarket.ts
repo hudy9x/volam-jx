@@ -7,7 +7,7 @@ import {
   type StallBuyMsg, type StallDetailMsg, type StallPriceMsg, type StatsMsg,
   type TradeCurrency,
 } from '@vltk/shared';
-import { botItemScore, requiredWeaponType } from './BotProgression.js';
+import { botItemScore, isBotFocusingSkillMastery, requiredWeaponType } from './BotProgression.js';
 
 export const STALL_CITY_IDS = [78, 37, 1] as const;
 export const STALL_DURATION_RANGE_MS: readonly [number, number] = [
@@ -371,7 +371,8 @@ export class BotStallMarket {
     }
 
     // 4. Dạo xem & mua đồ từ sạp khác (chỉ trong vùng an toàn, gồm cả sạp người chơi thật)
-    if (this.bot.money >= MIN_SHOP_MONEY && now >= this.nextShopAt) {
+    const level = this.bot.stats?.progress.level ?? me.level ?? 1;
+    if (!isBotFocusingSkillMastery(me.faction ?? '', level, this.bot.levels) && this.bot.money >= MIN_SHOP_MONEY && now >= this.nextShopAt) {
       const started = this.tryStartShop(now, me);
       if (started) return true;
       this.nextShopAt = now + 60_000 + this.bot.rand() * 45_000;
@@ -388,6 +389,7 @@ export class BotStallMarket {
     if (me.team && !me.teamLeader && this.bot.scenario.auto.autoFollowLeader) return false;
     if (!isStallSellerBot(this.bot.name)) return false;
     const level = this.bot.stats?.progress.level ?? me.level ?? 1;
+    if (isBotFocusingSkillMastery(me.faction ?? '', level, this.bot.levels)) return false;
     if (level < STALL_MIN_LEVEL || now < this.nextSellAt) return false;
     if (isTkBattleMap(this.bot.mapId) || isPldBoatMap(this.bot.mapId) || isVuotAiMap(this.bot.mapId)) {
       return false;

@@ -143,25 +143,31 @@ test('resolveTrainingTarget confines bots to their configured setup.map.maps', (
   const r5 = resolveTrainingTarget(sim, 2, dummyTrainingList);
   assert.equal(r5.alreadyThere, true);
 
-  // Case 5: Ordinary player (no bot record) chooses map 15–20 levels below current level across whole server
+  // Case 5: Ordinary player (no bot record) chooses map 30–35 levels below when level >= 50
   const playerActor = new Actor();
   Object.assign(playerActor, { kind: 'player', name: 'Player', level: 130, hp: 1000, maxHp: 1000, mp: 500, maxMp: 500 });
   const playerSim = makeSim('player_sess', 'player', playerActor, 'kim', 100);
   playerSim.progress = { series: 'kim', prog: { level: 130, exp: 0, potential: 0, skillPoints: 0 }, skillExp: new Map() };
 
-  // Level 130 -> Trúc Tơ Động tầng 1 (110-119, mid 114.5 <= 130 - 15)
+  // Level 130 -> Dược Vương Cốc (50-60, mid 55 <= 130 - 30)
   const r6 = resolveTrainingTarget(playerSim, 37, dummyTrainingList);
   assert.equal(r6.alreadyThere, false);
-  assert.equal(r6.targetMapId, 26, 'Level 130 should train in map 26 (110-119), 15–20 levels below');
+  assert.equal(r6.targetMapId, 140, 'Level 130 should train in map 140 (50-60), >= 30 levels below');
 
-  // Level 140 -> La Tiêu Sơn (120-129, mid 124.5 <= 140 - 15)
-  playerSim.progress.prog.level = 140;
+  // Level 145 -> Trúc Tơ Động tầng 1 (110-119, mid 114.5 <= 145 - 30)
+  playerSim.progress.prog.level = 145;
   const r7 = resolveTrainingTarget(playerSim, 37, dummyTrainingList);
   assert.equal(r7.alreadyThere, false);
-  assert.equal(r7.targetMapId, 179, 'Level 140 should train in map 179 (120-129), 15–20 levels below');
+  assert.equal(r7.targetMapId, 26, 'Level 145 should train in map 26 (110-119), 30–35 levels below');
+
+  // Level 155 -> La Tiêu Sơn (120-129, mid 124.5 <= 155 - 30)
+  playerSim.progress.prog.level = 155;
+  const r8 = resolveTrainingTarget(playerSim, 37, dummyTrainingList);
+  assert.equal(r8.alreadyThere, false);
+  assert.equal(r8.targetMapId, 179, 'Level 155 should train in map 179 (120-129), 30–35 levels below');
 });
 
-test('trainingMapsForLevel and bestTrainingMap pick maps 15–20 levels below and disperse low levels (1–28)', () => {
+test('trainingMapsForLevel and bestTrainingMap pick maps 15–20 below (< 50) and 30–35 below (>= 50)', () => {
   const maps: TrainingMap[] = [
     { mapId: 53, name: 'Ba Lăng huyện', lo: 1, hi: 11 }, // mid 6
     { mapId: 54, name: 'Nam Nhạc trấn', lo: 1, hi: 10 }, // mid 5.5
@@ -188,11 +194,17 @@ test('trainingMapsForLevel and bestTrainingMap pick maps 15–20 levels below an
   // Biên cấp 40: Kim Quang động mid = 24.5 <= 40 - 15 (25) -> chuyển sang Kim Quang động (20-29)
   assert.equal(bestTrainingMap(maps, 40)?.mapId, 4);
 
-  // Cấp 50: Kiếm Các Trung Nguyên mid = 34.5 <= 50 - 15 (35) -> chuyển sang 43 (30-39)
-  assert.equal(bestTrainingMap(maps, 50)?.mapId, 43);
+  // Biên cấp 50: chuyển sang chênh 30–35 cấp (mid <= 50 - 30 = 20) -> chọn Hoa Sơn (mid 14)
+  assert.equal(bestTrainingMap(maps, 50)?.mapId, 2);
 
-  // Cấp 130: Trúc Tơ động (110-119, mid 114.5 <= 130 - 15)
-  assert.equal(bestTrainingMap(maps, 130)?.mapId, 26);
+  // Biên cấp 55: Kim Quang động mid = 24.5 <= 55 - 30 (25) -> chuyển sang 4 (20-29)
+  assert.equal(bestTrainingMap(maps, 55)?.mapId, 4);
+
+  // Biên cấp 65: Kiếm Các Trung Nguyên mid = 34.5 <= 65 - 30 (35) -> chuyển sang 43 (30-39)
+  assert.equal(bestTrainingMap(maps, 65)?.mapId, 43);
+
+  // Cấp 145: Trúc Tơ động (110-119, mid 114.5 <= 145 - 30)
+  assert.equal(bestTrainingMap(maps, 145)?.mapId, 26);
 
   assert.deepEqual(trainingMapsForLevel([], 30), []);
   assert.equal(bestTrainingMap([], 30), undefined);
@@ -210,6 +222,8 @@ test('isTrainingMapTooHard và shouldBypassSavedTrainingReturn giải kẹt bãi
   assert.equal(isTrainingMapTooHard({ lo: 60, hi: 70 }, 30), true);
   assert.equal(isTrainingMapTooHard({ lo: 20, hi: 29 }, 40), false);
   assert.equal(isTrainingMapTooHard({ lo: 20, hi: 29 }, 35), true);
+  assert.equal(isTrainingMapTooHard({ lo: 20, hi: 29 }, 50), true);
+  assert.equal(isTrainingMapTooHard({ lo: 20, hi: 29 }, 55), false);
 
   const autoOnChar = { auto: { enabled: true, settings: { ...DEFAULT_AUTO, autoMap: true } } };
   const autoOffChar = { auto: { enabled: true, settings: { ...DEFAULT_AUTO, autoMap: false } } };

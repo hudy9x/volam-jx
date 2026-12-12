@@ -16,7 +16,7 @@ import { World } from '../apps/server/src/world/World.js';
 import { createSpawnSlots } from '../apps/server/src/world/systems/spawner.js';
 import { resolveSavedTrainingReturn } from '../apps/server/src/world/trainingReturn.js';
 import { BotClient, type RunStats } from '../tools/bots/runner/BotClient.js';
-import { BotProgression, requiredWeaponType } from '../tools/bots/runner/BotProgression.js';
+import { BotProgression, isBotFocusingSkillMastery, requiredWeaponType, tierSkillsForFaction } from '../tools/bots/runner/BotProgression.js';
 
 function makeSim(opts: { id: string; x: number; y: number; level: number; faction: string; series?: string }) {
   const prog = newProgress();
@@ -504,4 +504,78 @@ test('planSkills ưu tiên kỹ năng chính theo mốc 5 level (skill-milestone
   assert.equal(toOf(35), 4);
   assert.equal(toOf(33), 0);
   assert.equal(toOf(40), 0);
+});
+
+test('Giá bí kíp lĩnh ngộ giảm còn 10 vạn, BotProgression ưu tiên về thành mua/học bí kíp 90 và isBotFocusingSkillMastery', () => {
+  assert.equal(ITEMS['book-learn-90']?.price, 100_000);
+  assert.equal(ITEMS['book-learn-120']?.price, 100_000);
+  assert.equal(ITEMS['book-learn-150']?.price, 100_000);
+  assert.equal(ITEMS['book-master-90']?.price, 1_000_000);
+
+  const shaolin90 = tierSkillsForFaction('shaolin', 90);
+  assert.ok(shaolin90.length >= 3);
+  assert.equal(isBotFocusingSkillMastery('shaolin', 79, {}), false);
+  assert.equal(isBotFocusingSkillMastery('shaolin', 80, {}), true);
+
+  const allLearnedLv15 = Object.fromEntries(shaolin90.map(id => [id, 15]));
+  assert.equal(isBotFocusingSkillMastery('shaolin', 80, allLearnedLv15), true);
+
+  const attack16 = { ...allLearnedLv15, [shaolin90[0]]: 16 };
+  assert.equal(isBotFocusingSkillMastery('shaolin', 80, attack16), false);
+
+  // 1. Đang ở ngoài bãi cấp 80, đủ 10 vạn -> chủ động về thành mua bí kíp
+  const fieldSent: { type: string; msg: any }[] = [];
+  const bagWithPortal: any[] = Array(60).fill(null);
+  bagWithPortal[0] = { uid: 'tp-1', def: 'townportal-forever' };
+  const botField: any = {
+    name: 'bot_book_field', online: true, stopped: false, money: 120_000, bag: bagWithPortal,
+    equip: {}, levels: {},
+    stats: { series: 'kim', progress: { level: 80, potentialPoints: 0, skillPoints: 0 } },
+    currentActivityState: null,
+    me: () => ({ hp: 1000, level: 80, faction: 'shaolin', gender: 'male' }),
+    safe: () => false, host: { wearable: () => true },
+    send: (type: string, msg: any) => fieldSent.push({ type, msg }),
+  };
+  const progField = new BotProgression(botField);
+  assert.equal(progField.update(1000), true);
+  assert.equal(fieldSent.at(-1)?.type, C2S.use);
+  assert.equal(fieldSent.at(-1)?.msg.index, 0);
+
+  // 2. Ở thành cấp 80, đủ 10 vạn -> ưu tiên mua book-learn-90 trước giáp/ngựa
+  const townSent: { type: string; msg: any }[] = [];
+  const botTown: any = {
+    ...botField,
+    name: 'bot_book_town',
+    safe: () => true,
+    send: (type: string, msg: any) => townSent.push({ type, msg }),
+  };
+  const progTown = new BotProgression(botTown);
+  assert.equal(progTown.update(1000), true);
+  assert.equal(townSent.at(-1)?.type, C2S.buy);
+  assert.equal(townSent.at(-1)?.msg.item, 'book-learn-90');
+
+  // 3. Ở thành cấp 80, chưa đủ 10 vạn -> giữ tiền, không mua ngựa/giáp làm hụt tiền bí kíp
+  const lowMoneySent: { type: string; msg: any }[] = [];
+  const botSaving: any = {
+    ...botTown,
+    money: 50_000,
+    send: (type: string, msg: any) => lowMoneySent.push({ type, msg }),
+  };
+  const progSaving = new BotProgression(botSaving);
+  assert.equal(progSaving.update(1000), false);
+  assert.equal(lowMoneySent.length, 0);
+
+  // 4. Có sẵn book-learn-90 trong túi -> tự dùng để học
+  const bagWithBook = [...bagWithPortal];
+  bagWithBook[1] = { uid: 'bk-1', def: 'book-learn-90' };
+  const useSent: { type: string; msg: any }[] = [];
+  const botUse: any = {
+    ...botTown,
+    bag: bagWithBook,
+    send: (type: string, msg: any) => useSent.push({ type, msg }),
+  };
+  const progUse = new BotProgression(botUse);
+  assert.equal(progUse.update(1000), true);
+  assert.equal(useSent.at(-1)?.type, C2S.use);
+  assert.equal(useSent.at(-1)?.msg.index, 1);
 });

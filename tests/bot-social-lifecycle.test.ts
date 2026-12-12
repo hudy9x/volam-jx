@@ -11,6 +11,7 @@ import {
   inspectStall, resetStallsForTest, stallBuy, stallClose, stallOnline, stallOpen,
   stallSetPrice, type StallSeat,
 } from '../apps/server/src/world/stalls.ts';
+import { tierSkillsForFaction } from '../tools/bots/runner/BotProgression.ts';
 import {
   BotStallMarket, STALL_CITY_IDS, STALL_DURATION_RANGE_MS, STALL_NPC_MIN_DIST,
   STALL_SPACING_MIN, StallCoordinator, getStallAnchors, isStallSellerBot,
@@ -517,4 +518,64 @@ test('Đợt 2.4: BotLifecycle nghỉ giải lao sạch theo chu kỳ và thrott
   assert.equal(lc.onStallPurchased(chatNow + 1000), false);
   assert.equal(lc.onStallPurchased(chatNow + CONTEXT_CHAT_COOLDOWN_MS + 10_000), true);
   assert.equal(sent.length, 2);
+});
+
+test('BotStallMarket tạm hoãn bày sạp và dạo chợ khi chưa học xong / chưa đạt skill 90 cấp 16, mở lại khi đạt cấp 16', () => {
+  let botName = 'botfixed_001';
+  for (let i = 0; i < 50; i++) {
+    const candidate = `botfixed_${String(i).padStart(3, '0')}`;
+    if (isStallSellerBot(candidate)) { botName = candidate; break; }
+  }
+  const coordinator = new StallCoordinator();
+  const goldDef = ITEMS['gold-2'];
+  assert.ok(goldDef?.gold);
+  const bag: (Item | null)[] = Array(60).fill(null);
+  bag[0] = { uid: 'eq-1', def: 'gold-2', q: QUALITY.gold, series: 'kim', magic: goldDef.gold.lines.map(([a, lo]) => [a, lo[0], 0]) };
+  bag[1] = { uid: 'eq-2', def: 'gold-2', q: QUALITY.gold, series: 'kim', magic: goldDef.gold.lines.map(([a, lo]) => [a, lo[0], 0]) };
+
+  const shaolin90 = tierSkillsForFaction('shaolin', 90);
+  const levels: Record<number, number> = {};
+  const sent: string[] = [];
+  const sc = normalizeBotScenario({
+    ...DEFAULT_BOT_SCENARIO,
+    activities: { ...DEFAULT_BOT_SCENARIO.activities, sell: true },
+    auto: { ...DEFAULT_BOT_SCENARIO.auto, autoFollowLeader: false },
+  });
+
+  const host: StallMarketHost = {
+    name: botName,
+    mapId: 78,
+    bag,
+    equip: {},
+    money: 50_000,
+    levels,
+    stats: { progress: { level: 85, exp: 0, potentialPoints: 0, skillPoints: 0 }, series: 'kim', fortune: 0 } as any,
+    rand: () => 0.1,
+    scenario: sc,
+    lastStallDetail: null,
+    stallDetailVersion: 0,
+    online: true,
+    stopped: false,
+    safe: () => true,
+    me: () => ({ id: botName, x: 1000, y: 1000, hp: 1000, level: 85, faction: 'shaolin', mounted: false }),
+    actors: () => [{ id: 'other_stall', x: 1100, y: 1100, isSelf: false, state: { kind: 'player', level: 85, hp: 100, maxHp: 100, mp: 100, maxMp: 100, boss: 0, sprite: '', stallTitle: 'Bán đồ' } }],
+    sessionId: () => botName,
+    wearable: () => true,
+    send: type => { sent.push(type); },
+  };
+
+  const market = new BotStallMarket(host, 0, coordinator);
+  // Chưa học skill 90 -> không mở sạp, không đi xem sạp
+  assert.equal(market.update(300_000), false);
+  assert.equal(sent.length, 0);
+
+  // Đã học hết skill 90 nhưng mới cấp 15 -> vẫn tạm hoãn
+  for (const id of shaolin90) levels[id] = 15;
+  assert.equal(market.update(310_000), false);
+  assert.equal(sent.length, 0);
+
+  // Đã luyện skill 90 tấn công lên cấp 16 -> được phép mở sạp bình thường
+  levels[shaolin90[0]] = 16;
+  assert.equal(market.update(320_000), true);
+  assert.ok(sent.includes(C2S.move) || sent.includes(C2S.stallPrice));
 });

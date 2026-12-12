@@ -1,6 +1,6 @@
 import {
   BOT_IDENTITIES, C2S, DATAU_MILESTONES, HORSES, ITEMS, KIND_SLOTS, LEVEL, SHOP_ITEMS, TOWN_MAP_ID, TOWN_PORTAL_ID,
-  botHorsePool, factionsFor, getSkill, guessRoute, isBotSupportAttack, isCastable, itemDef, learnTiers, planSkills, resolveBotFactionProfile, skillCategory, skillRoutes, weaponTypeOf,
+  botHorsePool, factionsFor, getSkill, guessRoute, isBotSupportAttack, isCastable, itemDef, learnTiers, planSkills, resolveBotFactionProfile, skillCategory, skillGrowth, skillRoutes, weaponTypeOf,
   type EquipSlot, type Item, type ItemDef, type SkillDef,
 } from '@vltk/shared';
 import type { BotClient } from './BotClient.js';
@@ -8,6 +8,7 @@ import type { BotClient } from './BotClient.js';
 const ACTION_GAP_MS = 1500;
 const GEAR_SCAN_MS = 10_000;
 const GO_TOWN_WEAPON_GAP_MS = 20_000;
+const GO_TOWN_BOOK_GAP_MS = 30_000;
 
 /**
  * Xác định loại vũ khí dựa trên kỹ năng tấn công hiện tại mà bot đang sử dụng:
@@ -62,6 +63,43 @@ export function requiredWeaponType(
   return routeMatch?.weapon ?? null;
 }
 
+/** Danh sách kỹ năng thuộc tầng bí kíp (`90 / 120 / 150`) của môn phái, khớp với `useBook()` trên server. */
+export function tierSkillsForFaction(faction: string, tier: 90 | 120 | 150): number[] {
+  if (!faction) return [];
+  return learnTiers(faction)
+    .filter(t => t.level === tier && t.label.startsWith('Cấp'))
+    .flatMap(t => t.skills)
+    .filter(id => !!getSkill(id));
+}
+
+export const BOT_SKILL_MASTERY_TARGET_LEVEL = 16;
+
+/**
+ * Bot đang trong giai đoạn ưu tiên kiếm tiền mua bí kíp 90 và luyện thục luyện skill 90 chính lên cấp 16.
+ * Trả về true khi cấp >= 80, đã vào phái và (còn chiêu 90 chưa học HOẶC chưa có chiêu 90 luyện thục luyện chính đạt cấp 16).
+ */
+export function isBotFocusingSkillMastery(
+  faction: string,
+  level: number,
+  levels: Record<number, number>,
+): boolean {
+  if (!faction || level < 80) return false;
+  const skills = tierSkillsForFaction(faction, 90);
+  if (!skills.length) return false;
+  if (skills.some(id => (levels[id] ?? 0) <= 0)) return true;
+  const practiceSkills = skills.filter(id => {
+    const s = getSkill(id);
+    return !!s && skillGrowth(s) === 'practice';
+  });
+  if (!practiceSkills.length) return false;
+  const attackPractice = practiceSkills.filter(id => {
+    const s = getSkill(id)!;
+    return isCastable(s) && skillCategory(s) === 'attack';
+  });
+  const tracked = attackPractice.length ? attackPractice : practiceSkills;
+  return !tracked.some(id => (levels[id] ?? 0) >= BOT_SKILL_MASTERY_TARGET_LEVEL);
+}
+
 /** Điểm đánh giá trang bị đơn giản để bot tự nâng cấp đồ mạnh hơn trong hành trang. */
 export function botItemScore(item: Item, def: ItemDef): number {
   const magicLines = item.magic?.filter(l => l[1] !== 0).length ?? 0;
@@ -80,6 +118,7 @@ export class BotProgression {
   private nextGearScanAt = 0;
   private lastBagSig = '';
   private nextGoTownForWeaponAt = 0;
+  private nextGoTownForBookAt = 0;
   private lastSkillSuggestKey = '';
 
   constructor(private bot: BotClient) {}
@@ -173,6 +212,22 @@ export class BotProgression {
       return true;
     }
 
+    // 5b. Đang ở bãi mà đã đủ tiền mua bí kíp tầng mới và túi còn chỗ -> chủ động về thành mua & học ngay
+    if (
+      !this.bot.safe()
+      && me.faction
+      && this.bot.bag.some(it => !it)
+      && this.findBookToBuy(me.faction, level) !== null
+      && now >= this.nextGoTownForBookAt
+    ) {
+      this.nextGoTownForBookAt = now + GO_TOWN_BOOK_GAP_MS;
+      const portalIdx = this.bot.bag.findIndex(it => it?.def === TOWN_PORTAL_ID);
+      if (portalIdx >= 0) this.bot.send(C2S.use, { index: portalIdx });
+      else this.bot.send(C2S.teleport, { mapId: TOWN_MAP_ID });
+      this.nextActionAt = now + ACTION_GAP_MS;
+      return true;
+    }
+
     // 6. Nhận thưởng mốc Dã Tẩu nếu đủ điều kiện
     const dt = this.bot.currentActivityState?.me.daTau;
     if (dt) {
@@ -185,7 +240,7 @@ export class BotProgression {
       }
     }
 
-    // 7. Các giao dịch mua sắm trong vùng an toàn (Thổ Địa Phù, vũ khí/giáp cơ bản, ngựa, bí kíp tầng cao)
+    // 7. Các giao dịch mua sắm trong vùng an toàn (ưu tiên Thổ Địa Phù & bí kíp trước giáp/ngựa)
     if (this.bot.safe()) {
       const portalDef = ITEMS[TOWN_PORTAL_ID];
       const hasPortal = this.bot.bag.some(it => it?.def === TOWN_PORTAL_ID);
@@ -195,25 +250,28 @@ export class BotProgression {
         return true;
       }
 
-      const buyArmor = this.findBasicArmorToBuy(level);
-      if (buyArmor) {
-        this.bot.send(C2S.buy, { item: buyArmor, count: 1 });
-        this.nextActionAt = now + ACTION_GAP_MS;
-        return true;
-      }
-
-      const buyHorse = this.findHorseToBuy(level);
-      if (buyHorse) {
-        this.bot.send(C2S.buy, { item: buyHorse, count: 1 });
-        this.nextActionAt = now + ACTION_GAP_MS;
-        return true;
-      }
-
       const buyBook = this.findBookToBuy(me.faction, level);
       if (buyBook) {
         this.bot.send(C2S.buy, { item: buyBook, count: 1 });
         this.nextActionAt = now + ACTION_GAP_MS;
         return true;
+      }
+
+      const savingForBook90 = Boolean(me.faction && level >= 80 && this.hasUnlearnedTierSkill(me.faction, 90));
+      if (!savingForBook90) {
+        const buyArmor = this.findBasicArmorToBuy(level);
+        if (buyArmor) {
+          this.bot.send(C2S.buy, { item: buyArmor, count: 1 });
+          this.nextActionAt = now + ACTION_GAP_MS;
+          return true;
+        }
+
+        const buyHorse = this.findHorseToBuy(level);
+        if (buyHorse) {
+          this.bot.send(C2S.buy, { item: buyHorse, count: 1 });
+          this.nextActionAt = now + ACTION_GAP_MS;
+          return true;
+        }
       }
     }
 
@@ -301,9 +359,9 @@ export class BotProgression {
   }
 
   private hasUnlearnedTierSkill(faction: string, tier: 90 | 120 | 150): boolean {
-    const tierDef = learnTiers(faction).find(t => t.level === tier);
-    if (!tierDef) return false;
-    return tierDef.skills.some(id => (this.bot.levels[id] ?? 0) <= 0);
+    const skills = tierSkillsForFaction(faction, tier);
+    if (!skills.length) return false;
+    return skills.some(id => (this.bot.levels[id] ?? 0) <= 0);
   }
 
   private findHorseToBuy(level: number): string | null {
