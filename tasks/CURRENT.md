@@ -1,8 +1,9 @@
-## 2026-12-11 · Tình trạng hiện tại & Ghi chú phiên kế tiếp
+## 2026-12-12 · Tình trạng hiện tại & Ghi chú phiên kế tiếp
 
-- **Đã hoàn thành (chưa commit trên `main`):**
-  - Đồng bộ số người online (`S2C.online`) trên thanh chat bar theo chu kỳ **60 giây/lần** (`ONLINE_SYNC_INTERVAL_MS = 60_000`) và chống ghi đè DOM/Store thừa ở client khi số không đổi.
 - **Đã hoàn thành và commit trên `main`:**
+  - Đồng bộ số người online (`S2C.online`) trên thanh chat bar theo chu kỳ **60 giây/lần** (`ONLINE_SYNC_INTERVAL_MS = 60_000`) và chống ghi đè DOM/Store thừa ở client khi số không đổi.
+  - Giới hạn trần ngân lượng nhiệm vụ Dã Tẩu (`DATAU_MONEY_MAX = 5_000`) & di trú quest cũ vượt trần (`datau.ts`, `activities.ts`).
+  - Thêm kịch bản bot `tools/bots/data/hanh-trinh-1-200-so-2.json` và ghi nhận backlog `BT11` (nhu cầu mua sắm của bot + điểm hài lòng) trong `tasks/BACKLOG.md`.
   - Chuyển `90%` bot bán đồ từ rao chat sang **bày bán sạp hàng tại 3 đại thành chính** (Tương Dương `78`, Biện Kinh `37`, Phượng Tường `1` rải 2 khu Chủ dược điếm), thời lượng `3–4 giờ`, giãn cách không đè vị trí và bot mua chạy lại gần mở/mua sạp qua packet trực tiếp (`BotStallMarket`, `BotClient`).
   - Hệ thống thuế sạp hàng (Thành thị `5%`, Thôn trấn `10%` nộp về 7 thành thị chủ quản có trường Thái Thú trống) + NPC **Quan Thuế** & `CityTaxWindow`.
   - **Đợt 2** (chế độ xã hội & kinh tế bot): phân tán bản đồ luyện công theo mật độ (`trainingMapsForLevel` + `resolveTrainingTarget`), bot cấp ≥ 20 tự bày bán và dạo mua đồ sạp hàng (`BotStallMarket`), vòng đời Online/Rest/Offline tự nhiên & chat ngữ cảnh (`BotLifecycle`).
@@ -28,7 +29,7 @@
   - `apps/server/src/net/MapRoom.ts`: giữ gửi `S2C.online` một lần lúc `onJoin` để người chơi mới vào thấy ngay số người online, sau đó đồng bộ định kỳ mỗi 60s.
   - `apps/client/src/{state/chat.ts,net/room.ts,ui/hud/chat.ts}`: thêm `receiveOnlineCount()` chỉ gọi `chatOnlineCount.set(n)` khi giá trị thực sự thay đổi và chỉ cập nhật `#chat-online` `textContent` khi chuỗi hiển thị khác trước, tránh nhấp nháy DOM.
   - `tests/online-sync.test.ts`: kiểm chứng chu kỳ phát `S2C.online` mỗi 60s, dừng timer khi đóng hết room và logic `receiveOnlineCount()`.
-- **Kiểm chứng:** `node --import tsx --test tests/online-sync.test.ts` (**2/2 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi). Chưa commit/push.
+- **Kiểm chứng:** `node --import tsx --test tests/online-sync.test.ts` (**2/2 pass**), `npm run typecheck` (0 lỗi), `npm run build` (thành công), `git diff --check` (0 lỗi). Đã commit trên `main`, chưa push.
 
 ## 2026-12-11 · Bot UI: thêm bộ lọc theo Level (`>` / `<`) ở mục Chọn nhân vật
 
