@@ -3,7 +3,7 @@ import { MAX_TEAM, campOf, type Camp, type TeamMsg } from '@vltk/shared';
 import type { Sim } from './entity.js';
 
 // Tổ đội (USER 2026-11-12; like jx-web-main's party: invite by name, accept / refuse, leave, kick, pass the lead).
-// Teams live in the server process: a member automatically leaves the team upon dying, changing maps, or disconnecting.
+// Teams live in the server process: a member automatically leaves the team upon dying, changing maps (except Thổ Địa Phù / Trở lại bãi luyện công), stepping into any portal, or disconnecting.
 // While in a team every member shows the leader's camp (name colour) and team mates never hit each other (shared combat/rules.ts). Docs: docs/pk-and-team.md.
 
 /** What a map room offers for one online character. */
@@ -64,6 +64,14 @@ export function teamOffline(charId: string, sim: Sim, immediate = false, reason 
 /** A character changed maps: immediately leave their team. */
 export function teamLeaveOnMapChange(charId: string, sim: Sim): void {
   teamOffline(charId, sim, true, 'đã chuyển bản đồ');
+}
+
+/** A character triggered a same-map portal or reload without leaving the room: immediately leave their team while keeping the online seat. */
+export function teamLeaveInPlace(charId: string, sim: Sim, mapId: number, reason = 'đã chuyển bản đồ'): void {
+  if (!teamOf.has(charId)) return;
+  const existing = leaving.get(charId);
+  if (existing) { clearTimeout(existing); leaving.delete(charId); }
+  removeMember(charId, reason, { mapId, x: sim.a.x, y: sim.a.y });
 }
 
 /** A player died: immediately leave their team and pass leadership to the nearest teammate if needed. */

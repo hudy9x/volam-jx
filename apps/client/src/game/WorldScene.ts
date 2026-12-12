@@ -3,7 +3,7 @@ import Phaser from 'phaser';
 import type { Room } from '@colyseus/sdk';
 import { Callbacks, CloseCode } from '@colyseus/sdk';
 import {
-  combatRulesAt, combatPairRules, AutoPlay, castRange, getSkill, getSmithNpcRawPos, isMelee, isoDistance, skillCategory, skillResourceCost, canPaySkillCost, equipError, SkillStyle, TOWN_MAP_ID, isPldBoatMap, isTkBattleMap, isEnmityActive, pvpAllowed, type Camp,
+  combatRulesAt, combatPairRules, AutoPlay, castRange, getSkill, getSmithNpcRawPos, isMelee, isoDistance, skillCategory, skillResourceCost, canPaySkillCost, equipError, SkillStyle, TOWN_MAP_ID, TOWN_PORTAL_ID, isPldBoatMap, isTkBattleMap, isEnmityActive, pvpAllowed, type Camp,
   C2S, FACTIONS, ITEMS, MAPS, NPC_LINES, S2C, TOWN_NPCS, hasNav, registerNav,
   type FxEvent, type MapMarker, type MapMeta, type NavFile, type NoticeMsg, type TownNpc, type TransferMsg,
 } from '@vltk/shared';
@@ -581,7 +581,11 @@ export class WorldScene extends Phaser.Scene {
       drops: () => [...this.ground.values()].map(v => ({ id: v.id, x: v.g.x, y: v.g.y, owner: v.g.owner, team: v.g.team, def: v.g.def, q: v.g.q })),
       pickup: (id, noWalk) => this.room.send(C2S.pickup, noWalk ? { id, noWalk: true } : { id }),
       train: (quiet, returnPrevious) => this.room.send(C2S.train, { quiet, returnPrevious }),
-      goTown: () => this.room.send(C2S.teleport, { mapId: TOWN_MAP_ID }),
+      goTown: () => {
+        const portalIdx = inventory.get().bag.findIndex(it => it?.def === TOWN_PORTAL_ID);
+        if (portalIdx >= 0) this.actions.use(portalIdx);
+        else this.room.send(C2S.teleport, { mapId: TOWN_MAP_ID });
+      },
       respawn: () => this.actions.respawn(),
       mapId: () => this.meta.id,
       activityState: () => activityState.get(),

@@ -1,5 +1,6 @@
 import { isoDistance, nearestWalkable } from '@vltk/shared';
 import type { Sim } from '../entity.js';
+import { teamLeaveInPlace } from '../teams.js';
 import { tongKim } from '../tongkim.js';
 import type { World } from '../World.js';
 
@@ -15,6 +16,7 @@ export function checkPortals(w: World, sim: Sim): void {
   for (const portal of w.meta.portals) {
     if (isoDistance(sim.a.x, sim.a.y, portal.x, portal.y) <= portal.radius) {
       if (portal.toMap === w.meta.id) {
+        if (sim.charId) teamLeaveInPlace(sim.charId, sim, w.meta.id, 'đã chuyển bản đồ');
         if (w.meta.id === tongKim.battleMapId && tongKim.useBattlePortal(w, sim, portal)) return;
         const [x, y] = nearestWalkable(w.grid, portal.toX, portal.toY);
         sim.a.x = x;

@@ -275,7 +275,7 @@ export class MapRoom extends Room<{ state: MapState }> {
     this.state = new MapState();
     this.state.mapId = mapId;
     this.world = new World(mapId, this.state.actors, {
-      transfer: (sim, toMap, x, y) => this.transfer(sim, toMap, x, y),
+      transfer: (sim, toMap, x, y, opts) => this.transfer(sim, toMap, x, y, opts),
       notify: (sim, text, tone, banner) => this.notify(sim, text, tone, banner),
       log: (sim, kind, text) => this.clientOf(sim)?.send(S2C.log, { kind, text } satisfies LogMsg),
       announce: (text, tone, banner) => {
@@ -864,7 +864,7 @@ export class MapRoom extends Room<{ state: MapState }> {
         if (saved.point) {
           const { mapId, x, y } = saved.point;
           this.notify(sim, saved.adjusted ? 'Vị trí cũ bị chặn: trở lại điểm đứng hợp lệ gần nhất.' : `Trở lại bãi luyện công: ${MAPS[mapId].name}.`);
-          this.transfer(sim, mapId, x, y); return;
+          this.transfer(sim, mapId, x, y, { keepTeam: true }); return;
         }
         // Existing bots in town may predate departure memory. Bootstrap within their configured maps.
         if (char.bot && char.bot.setup.map.mode !== 'village' && !char.bot.setup.map.maps.some(id => MAPS[id] && !MAPS[id].safe && mapAvailable(id, true))) { this.notify(sim, 'Không tìm thấy bãi luyện công hợp lệ trong thiết lập bot.'); return; }
@@ -1291,7 +1291,7 @@ export class MapRoom extends Room<{ state: MapState }> {
   }
 
   /** Move a player to another map: persist the destination, drop them here, tell the client to rejoin. */
-  private transfer(sim: Sim, mapId: number, x: number, y: number): void {
+  private transfer(sim: Sim, mapId: number, x: number, y: number, opts?: { keepTeam?: boolean }): void {
     if (!this.world.sims.has(sim.id)) return;
     if (!mapAvailable(mapId, true)) { this.notify(sim, 'Map đích đã tắt hoặc không còn tồn tại.'); return; }
     rememberTrainingReturn(sim, this.state.mapId, mapId);
@@ -1309,8 +1309,8 @@ export class MapRoom extends Room<{ state: MapState }> {
       this.lastMarkerNonEmpty.delete(client.sessionId);
     }
     this.updatePlayerCount();
-    const changedMap = mapId !== this.state.mapId;
-    teamOffline(sim.charId!, sim, changedMap, changedMap ? 'đã chuyển bản đồ' : 'đã thoát game');
+    const keepTeam = !!opts?.keepTeam;
+    teamOffline(sim.charId!, sim, !keepTeam, 'đã chuyển bản đồ');
     const owner = db.getCharacter(sim.charId!)?.owner;
     if (owner) chatOffline(owner);
     clearOnlineSession(sim.charId, this.roomId, sim.sessionId);

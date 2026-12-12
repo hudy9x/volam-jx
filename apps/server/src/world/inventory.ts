@@ -640,7 +640,7 @@ function useTownPortal(w: World, sim: Sim): void {
   sim.pending = null;
   sim.path = [];
   w.hooks.notify(sim, `Thổ Địa Phù: về ${MAPS[town].name}.`);
-  w.hooks.transfer(sim, town, entry.x, entry.y);
+  w.hooks.transfer(sim, town, entry.x, entry.y, { keepTeam: true });
 }
 
 /** Add money to the purse, capped at MAX_MONEY (sales, drops, the lệnh bài, the dev button). False for nothing to add. */

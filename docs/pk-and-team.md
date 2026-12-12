@@ -58,12 +58,8 @@ Bế Nguyệt Phất Trần (5 hào quang, không gây sát thương). Phản đ
   (`MAX_TEAM`, như JX1). Người không ở trong đội mời thì thành đội trưởng.
 - Đội trưởng: mời, mời ra, nhường đội trưởng. Ai cũng rời đội được; còn 1 người thì đội giải tán.
 - USER2026-11-16: vào đội xóa toàn bộ lời mời chờ ở server và giao diện, kể cả người vừa thành đội trưởng khi lập đội. Lời mời cũ không dùng lại được sau rời đội; lời mời mới gửi tới người đã có đội bị chặn, client bỏ qua gói mời đến muộn. Rời đội nhận lời mời mới bình thường; đội trưởng vẫn mời thêm người khi đội còn chỗ.
-- Đội sống ở tiến trình server; khi **bị chết**, **đổi bản đồ** hoặc **thoát game / đổi nhân vật** thì thành viên tự động thoát tổ đội (chuyển đội trưởng cho đồng đội gần nhất nếu còn ≥ 2 người, hoặc tự giải tán nếu chỉ còn 1 người). Chỉ khi tải lại cùng bản đồ mới giữ tổ đội trong 30 giây chờ kết nối lại.
-- Cửa sổ Tổ đội (phím **G**, nút trên thanh dưới): thành viên, cấp, phái, bản đồ, thanh Sinh lực (cập nhật 2 giây).
-- Đồ rơi: 20 giây đầu người đánh chết quái **và tổ đội** được nhặt (VT7).
-- **Kinh nghiệm** (USER 2026-11-13, luật đơn giản thay cách chia gốc): người giết quái nhận **100 %** exp của quái, mỗi đồng đội khác
-  đứng gần quái (`LEVEL.expShareRange`, cùng bản đồ) nhận **80 %** (`LEVEL.teamExpPct`) dù không đánh; người ngoài đội có đánh vẫn nhận
-  phần theo sát thương. Tất cả sau chênh lệch cấp (`expAfterGap`). Mã: `world/progress.ts shareKillExp`.
+- Đội sống ở tiến trình server; khi **bị chết**, **bước vào cổng dịch chuyển (portal, kể cả cùng bản đồ)**, **chuyển bản đồ không qua Thổ Địa Phù / Trở lại bãi luyện công** (Xa phu, đổi bãi mới, tải lại cùng bản đồ như đổi giới tính/trại Tống Kim, hoạt động Tống Kim/Phong Lăng Độ/Vượt Ải/Sát Thủ) hoặc **thoát game / đổi nhân vật** thì thành viên tự động thoát tổ đội (chuyển đội trưởng cho đồng đội gần nhất nếu còn ≥ 2 người, hoặc tự giải tán nếu chỉ còn 1 người). Chỉ **dùng Thổ Địa Phù** về thành và **Trở lại bãi luyện công** (`returnPrevious`) mới giữ tổ đội trong 30 giây chờ kết nối lại.
+- **Kinh nghiệm** (USER 2026-11-13, luật đơn giản thay cách chia gốc): người giết quái nhận **100 %** exp của quái, mỗi đồng đội khác đứng gần quái (`LEVEL.expShareRange`, **bắt buộc cùng 1 bản đồ**, khác map không chia sẻ) nhận **80 %** (`LEVEL.teamExpPct`) dù không đánh; người ngoài đội có đánh vẫn nhận phần theo sát thương. Tất cả sau chênh lệch cấp (`expAfterGap`). Mã: `world/progress.ts shareKillExp`.
 
 ## Phím tắt thanh dưới (vòng 25)
 

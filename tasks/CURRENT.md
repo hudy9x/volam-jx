@@ -1,3 +1,11 @@
+## 2026-12-12 · Giữ tổ đội khi dùng Thổ Địa Phù & Trở lại bãi luyện công; rời tổ đội khi đi Xa phu / Portal / đổi bãi
+
+- **Thay đổi:**
+  - `apps/server/src/world/{teams.ts,World.ts,inventory.ts,systems/portals.ts}` & `apps/server/src/net/MapRoom.ts`: mở rộng `WorldHooks.transfer(..., opts?: { keepTeam?: boolean })` và thêm `teamLeaveInPlace()` cho portal cùng map. Chỉ giữ tổ đội khi dùng **Thổ Địa Phù** (`useTownPortal`) và **Trở lại bãi luyện công** (`C2S.train` với `returnPrevious: true` có `saved.point`); mọi trường hợp chuyển map / bước vào portal (kể cả cùng map) / dùng Xa phu / tải lại cùng map / đổi bãi mới đều tự động rời tổ đội ngay.
+  - `tools/bots/runner/{BotClient.ts,BotProgression.ts}` & `apps/client/src/game/WorldScene.ts`: `goTown()` và luồng về thành mua vũ khí ưu tiên dùng `TOWN_PORTAL_ID` (`C2S.use`) nếu có trong hành trang, chỉ fallback `C2S.teleport` khi không có Thổ Địa Phù.
+  - `tests/team-map-transfer.test.ts` & `docs/pk-and-team.md`: bổ sung kiểm thử Thổ Địa Phù / Trở lại bãi giữ đội, Portal (cùng & khác map) rời đội, chia sẻ EXP tổ đội chỉ trong cùng 1 bản đồ (`shareKillExp`), và cập nhật tài liệu.
+- **Kiểm chứng:** `node --import tsx --test tests/team-map-transfer.test.ts tests/activities.test.ts tests/team-invitations.test.ts tests/bot-team.test.ts` (**33/33 pass**).
+
 ## 2026-12-12 · Chia đều tỉ trọng rơi 10 ô trang bị (10%/ô) & ghi nhận task độ hiếm thuộc tính (chưa triển khai)
 
 - **Thay đổi:**

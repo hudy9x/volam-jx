@@ -1,6 +1,6 @@
 import { Client, type Room } from '@colyseus/sdk';
 import {
-  applyMapRegistry, attr1, canAttack, combatPairRules, combatRulesAt, BOT_TRADE_RULES, C2S, JX_TICK_MS, MAPS, MAP_ROOM, S2C, TOWN_MAP_ID, castRange, equipError, getDaTauNpcRawPos, getSatThuNpcRawPos, getSmithNpcRawPos, getSkill, isCastable, isMelee, itemDef, skillCategory, skillResourceCost, canPaySkillCost,
+  applyMapRegistry, attr1, canAttack, combatPairRules, combatRulesAt, BOT_TRADE_RULES, C2S, JX_TICK_MS, MAPS, MAP_ROOM, S2C, TOWN_MAP_ID, TOWN_PORTAL_ID, castRange, equipError, getDaTauNpcRawPos, getSatThuNpcRawPos, getSmithNpcRawPos, getSkill, isCastable, isMelee, itemDef, skillCategory, skillResourceCost, canPaySkillCost,
   tuningOf, weaponOk, weaponTypeOf, autoAuraSkill, autoBuffSkills, isoDistance,
   type ActivityStateMsg, type AutoSettings, type AutoActor, type AutoDrop, type AutoHost, type BotBehavior, type BotLogin, type BotScenario, type Camp, type InventoryMsg, type Item,
   type SkillDef, type SkillsMsg, type StallClosedMsg, type StallDetailMsg, type StatsMsg, type TkStateMsg, type TransferMsg, type TeamMsg, type MapMarker,
@@ -617,7 +617,11 @@ export class BotClient {
       },
       pickup: (id, noWalk) => this.send(C2S.pickup, noWalk ? { id, noWalk: true } : { id }),
       train: (quiet, returnPrevious) => this.send(C2S.train, { quiet, returnPrevious }),
-      goTown: () => this.send(C2S.teleport, { mapId: TOWN_MAP_ID }),
+      goTown: () => {
+        const portalIdx = this.bag.findIndex(it => it?.def === TOWN_PORTAL_ID);
+        if (portalIdx >= 0) this.send(C2S.use, { index: portalIdx });
+        else this.send(C2S.teleport, { mapId: TOWN_MAP_ID });
+      },
       respawn: () => this.send(C2S.respawn, {}),
       mapId: () => this.mapId,
       activityState: () => this.activityState,

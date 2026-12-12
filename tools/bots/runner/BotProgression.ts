@@ -127,7 +127,9 @@ export class BotProgression {
         }
         if (now >= this.nextGoTownForWeaponAt) {
           this.nextGoTownForWeaponAt = now + GO_TOWN_WEAPON_GAP_MS;
-          this.bot.send(C2S.teleport, { mapId: TOWN_MAP_ID });
+          const portalIdx = this.bot.bag.findIndex(it => it?.def === TOWN_PORTAL_ID);
+          if (portalIdx >= 0) this.bot.send(C2S.use, { index: portalIdx });
+          else this.bot.send(C2S.teleport, { mapId: TOWN_MAP_ID });
           this.nextActionAt = now + ACTION_GAP_MS;
           return true;
         }

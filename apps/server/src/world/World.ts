@@ -26,8 +26,8 @@ import { clearEnmity, clearFollow } from './commands.js';
 //   systems/       movement, combat (hits, death), jump (Khinh công), status (bùa), spawner, portals, anim, sync
 
 export interface WorldHooks {
-  /** Player stepped into a portal. */
-  transfer(sim: Sim, mapId: number, x: number, y: number): void;
+  /** Player stepped into a portal or transferred to another map. */
+  transfer(sim: Sim, mapId: number, x: number, y: number, opts?: { keepTeam?: boolean }): void;
   /** Private message to one player. */
   notify(sim: Sim, text: string, tone?: NoticeTone, banner?: boolean): void;
   /** Owner-only line of the Hệ thống channel (kills, exp, pick-ups, buying / selling). */
