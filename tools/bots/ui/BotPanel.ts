@@ -36,6 +36,7 @@ const AUTO_LABELS: Record<keyof AutoSettings, string> = {
   autoHpMode: 'Chế độ bơm máu', autoHpBurstCount: 'Số bình máu bơm liên tục (chế độ 2)',
   autoMp: 'Uống thuốc khi Nội lực < %',
   autoDaTau: 'Tự động làm Nhiệm vụ Dã Tẩu', autoDaTauReward: 'Phần thưởng Dã Tẩu ưu tiên',
+  autoDaTauBuySmith: 'Dã Tẩu: Tự mua vật phẩm ở Thợ Rèn', autoDaTauBuyStall: 'Dã Tẩu: Tự tìm mua ở sạp hàng',
   autoSatThu: 'Tự động săn Boss Sát Thủ', autoSatThuLimit: 'Số lượt Sát Thủ tối đa / ngày',
   autoVuotAi: 'Tự động tham gia Vượt Ải (đúng giờ)', autoVuotAiLimit: 'Số lượt Vượt Ải tối đa / ngày',
 };

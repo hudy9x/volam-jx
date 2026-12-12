@@ -4,7 +4,7 @@ import {
   type Item, type ItemViewer, type StallDetailMsg, type TradeCurrency,
 } from '@vltk/shared';
 import { itemViewer } from '../../state/progress';
-import { stallClosed, stallDetail } from '../../state/stall';
+import { stallClosed, stallDetail, stallInspectSilent } from '../../state/stall';
 import type { HudContext } from '../hud/context';
 import { dialogs } from '../kit/dialog';
 import { $, mount } from '../kit/dom';
@@ -82,7 +82,13 @@ export class BazaarWindow {
     stallDetail.watch(detail => {
       this.detail = detail;
       if (!detail) return;
-      if (!dialogs.isOpen(STALL_ID)) dialogs.toggle(STALL_ID, true);
+      if (!dialogs.isOpen(STALL_ID)) {
+        if (stallInspectSilent.charId === detail.charId && Date.now() <= stallInspectSilent.until) {
+          stallInspectSilent.charId = '';
+          return;
+        }
+        dialogs.toggle(STALL_ID, true);
+      }
       this.renderStall();
     }, false);
 

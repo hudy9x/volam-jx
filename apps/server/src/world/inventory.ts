@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  BAG_SIZE, BUY_MAX, FACTIONS, HORSES, ITEMS, MAGIC_SLOTS, MAPS, MAX_BAG_POTIONS, SERIES_KEYS, SHOP_ITEMS, STALL_SIZE, STASH_SIZE, TOKEN_ITEM_ID, combatRulesAt, isPldBoatMap, isTkBattleMap, nearestTown, KIND_SLOTS, MAX_MONEY, QUALITY, SHOP_OF,
+  BAG_SIZE, BUY_MAX, FACTIONS, FORGEABLE_ITEMS, HORSES, ITEMS, MAGIC_SLOTS, MAPS, MAX_BAG_POTIONS, SERIES_KEYS, SMITH_KINDS, STALL_SIZE, STASH_SIZE, TOKEN_ITEM_ID, combatRulesAt, isPldBoatMap, isTkBattleMap, nearestTown, KIND_SLOTS, MAX_MONEY, QUALITY, SHOP_OF,
   addToBag, bagPotionCount, bagValid, botGreenLines, createGold, createItem, equipError, factionSuites, findPlace, fitsAt, forgeError, forgePrice, forgedMagic, fortuneRequirement,
   getExpElixirMultiplier, goldTierSuites, isStackablePotion, itemDef, itemQty, lookOf, maxStackOf, moveOrSwapInGrid, overlappingAt, packBag, restoreItem, roomFor, sellPrice, seriesPlan, sexOf,
   sortGridPage, splitStackInGrid, starterEquipment, usableItem, weaponTypeOf,
@@ -168,7 +168,7 @@ export function devReplaceEquipmentPreset(
     let def = explicitDef;
     if (!def) {
       const base = ITEMS[outfit[slot] ?? ''];
-      const baseOk = SHOP_ITEMS.smith.filter(d =>
+      const baseOk = FORGEABLE_ITEMS.filter(d =>
         KIND_SLOTS[d.kind]?.includes(slot)
         && !equipError(d, { faction, gender, series: f.element, level }, { ignorePotentials: true }),
       );
@@ -320,7 +320,13 @@ export function buyItem(w: World, sim: Sim, defId: string, count = 1): boolean {
   const room = roomFor(sim.bag!, def, n);
   if (room < n) { w.hooks.notify(sim, room ? `Hành trang chỉ còn chỗ cho ${room} món.` : 'Hành trang không đủ chỗ.'); return false; }
   if (SHOP_OF[defId] === 'gold' && !devTools()) return false; // dev-only shop
-  for (let k = 0; k < n; k++) addToBag(sim.bag!, def.gold ? createGold(def, newItemUid(), sim.stats?.luck ?? 5) : makeItem(defId)!);
+  for (let k = 0; k < n; k++) {
+    const piece = def.gold ? createGold(def, newItemUid(), sim.stats?.luck ?? 5) : makeItem(defId)!;
+    if (SHOP_OF[defId] === 'smith' && def.kind !== 'mask') {
+      piece.series = Math.floor(Math.random() * 5);
+    }
+    addToBag(sim.bag!, piece);
+  }
   sim.money = (sim.money ?? 0) - cost;
   w.hooks.notify(sim, `Mua ${n > 1 ? `${n} ` : ''}${def.name}: ${moneyText(cost)} lượng.`);
   w.hooks.log(sim, 'buy', `Mua ${n > 1 ? `${n} ` : ''}${def.name}: −${moneyText(cost)} lượng.`);
@@ -334,7 +340,7 @@ export function buyItem(w: World, sim: Sim, defId: string, count = 1): boolean {
 export function forgeItem(w: World, sim: Sim, defId: string, series: number, lines: ForgeLines, token = false): boolean {
   if (sim.a.stallTitle) return false;
   const def = ITEMS[defId];
-  if (!def || SHOP_OF[defId] !== 'smith' || sim.dead) return false;
+  if (!def || !SMITH_KINDS.includes(def.kind) || def.gold || sim.dead) return false;
   // Lệnh bài "Nhận đồ xanh" (USER 2026-11-13): free, anywhere, while the character carries the lệnh bài.
   const viaToken = token && !!sim.bag?.some(it => it?.def === TOKEN_ITEM_ID);
   if (!w.rules.safe && !viaToken) { w.hooks.notify(sim, 'Chỉ chế tạo được trong thành.'); return false; }
@@ -367,7 +373,7 @@ export function forgeItems(
   const copy = [...sim.bag];
   for (const ord of orders) {
     const def = ITEMS[ord.item];
-    if (!def || SHOP_OF[ord.item] !== 'smith') { w.hooks.notify(sim, 'Món đồ không hợp lệ.'); return false; }
+    if (!def || !SMITH_KINDS.includes(def.kind) || def.gold) { w.hooks.notify(sim, 'Món đồ không hợp lệ.'); return false; }
     const err = forgeError(def, ord.series, ord.lines);
     if (err) { w.hooks.notify(sim, `${def.name}: ${err}`); return false; }
     totalCost += viaToken ? 0 : forgePrice(def, ord.lines);

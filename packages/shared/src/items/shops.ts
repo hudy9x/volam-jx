@@ -40,13 +40,17 @@ export const SHOP_NAMES: Record<ShopId, string> = { smith: 'Thợ rèn', drug: '
 
 /** Thợ rèn: every equipment kind of levels 1–10 (+ the original masks), in tab order. */
 export const SMITH_KINDS: ItemKind[] = ['armor', 'helm', 'melee', 'range', 'amulet', 'ring', 'pendant', 'belt', 'cuff', 'boot', 'mask'];
+/** Cấp trang bị tối đa bán trực tiếp tại shop Thợ rèn (cấp 9–10 chỉ rơi quái hoặc mua sạp / chế tạo). */
+export const SMITH_MAX_LEVEL = 8;
+/** Toàn bộ trang bị thường cấp 1–10 (+ mặt nạ) có thể chế tạo / nhận từ Lệnh bài / setup bot. */
+export const FORGEABLE_ITEMS: ItemDef[] = ITEM_LIST.filter(it => SMITH_KINDS.includes(it.kind) && !it.gold);
 
 /**
  * Items each shop sells. Hiệu thuốc = the original list (buysell.txt row 53) without what has no effect here yet
  * (giải độc: poison is only recorded).
  */
 export const SHOP_ITEMS: Record<ShopId, ItemDef[]> = {
-  smith: ITEM_LIST.filter(it => SMITH_KINDS.includes(it.kind) && !it.gold),
+  smith: FORGEABLE_ITEMS.filter(it => it.level <= SMITH_MAX_LEVEL),
   drug: GEN_DRUG_SHOP.map(id => ITEMS[id]).filter(it => usableItem(it)),
   grocer: [TOWN_PORTAL_ITEM],
   horse: HORSE_IDS.map(id => ITEMS[id]).filter(Boolean),

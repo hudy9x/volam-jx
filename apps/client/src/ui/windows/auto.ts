@@ -82,7 +82,9 @@ const HTML = `
         <div class="auto-h">Nhiệm vụ Dã Tẩu</div>
         <label class="check"><input type="checkbox" data-set="autoDaTau" /> Tự động làm Nhiệm vụ Dã Tẩu tại Bạch Bào Tẩu</label>
         <label class="row" id="auto-row-datau-reward">Phần thưởng ưu tiên <select data-set="autoDaTauReward"><option value="exp">Kinh nghiệm (EXP)</option><option value="money">Ngân lượng</option><option value="item">Mảnh Sơn Hà Xã Tắc</option><option value="random">Ngẫu nhiên</option></select></label>
-        <p class="muted">Tự về thành đứng gần Bạch Bào Tẩu nhận/trả nhiệm vụ, tiếp tế rồi dịch chuyển tới bản đồ nhiệm vụ (tối đa 40 lượt/ngày).</p>
+        <label class="check" id="auto-row-datau-buy-smith"><input type="checkbox" data-set="autoDaTauBuySmith" /> Tự mua vật phẩm nhiệm vụ ở Thợ Rèn</label>
+        <label class="check" id="auto-row-datau-buy-stall"><input type="checkbox" data-set="autoDaTauBuyStall" /> Tự tìm mua vật phẩm nhiệm vụ ở sạp hàng khác</label>
+        <p class="muted">Tự về thành đứng gần Bạch Bào Tẩu nhận/trả nhiệm vụ, tiếp tế hoặc đi mua vật phẩm nhiệm vụ, rồi dịch chuyển tới bản đồ nhiệm vụ (tối đa 40 lượt/ngày).</p>
       </div>
 
       <div class="priority-box">
@@ -169,6 +171,8 @@ export class AutoWindow {
       $('auto-row-vuotai-limit').classList.toggle('is-disabled', !s.autoVuotAi);
       $('auto-row-satthu-limit').classList.toggle('is-disabled', !s.autoSatThu);
       $('auto-row-datau-reward').classList.toggle('is-disabled', !s.autoDaTau);
+      $('auto-row-datau-buy-smith').classList.toggle('is-disabled', !s.autoDaTau);
+      $('auto-row-datau-buy-stall').classList.toggle('is-disabled', !s.autoDaTau);
       $('auto-row-loot-filter').classList.toggle('is-disabled', !s.autoPickup);
       $('auto-row-keep-valuable').classList.toggle('is-disabled', !s.autoSellBlue || s.autoSellAllBlue);
       $('auto-hp-burst-row').hidden = s.autoHpMode !== 'burst';

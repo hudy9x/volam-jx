@@ -2,7 +2,7 @@ import {
   DATAU_MAX_PER_DAY, DATAU_MIN_LEVEL, DATAU_NPC_RANGE, DATAU_SHXT_CANCEL_COST,
   SATTHU_BY_ID, SATTHU_MAX_PER_DAY, SATTHU_MIN_LEVEL, SATTHU_NPC_RANGE,
   VUOTAI_ENTRY_FEE, VUOTAI_MAX_PER_DAY, VUOTAI_MIN_LEVEL,
-  getDaTauProgress, getSatThuNpcRawPos, isPldBoatMap, isVuotAiMap,
+  countDaTauItemInBag, getDaTauProgress, getSatThuNpcRawPos, isPldBoatMap, isVuotAiMap,
   type ActivityActionMsg, type ActivityStateMsg, type DaTauQuest,
 } from '../activities/index.js';
 import { isTkBattleMap } from '../battle/tongkim.js';
@@ -13,9 +13,10 @@ import { isoDistance } from '../geometry.js';
 import { MAPS } from '../maps/index.js';
 import type { Point } from '../maps/nav/types.js';
 import {
-  KIND_SLOTS, MAX_BAG_POTIONS, QUALITY, SHOP_ITEMS, bagPotionCount, isStackablePotion, itemDef, itemQty,
+  ITEMS, KIND_SLOTS, MAX_BAG_POTIONS, QUALITY, SHOP_ITEMS, SHOP_OF, bagPotionCount, isStackablePotion, itemDef, itemQty,
   potionMs, potionTotal, roomFor, sortGridPage, type Item, type ItemDef, type PotionStat,
 } from '../items/index.js';
+import type { StallDetailMsg, TradeCurrency } from '../protocol.js';
 import { MONSTERS } from '../monsters/index.js';
 import { getSkill, isCastable, skillCategory, canPaySkillCost, skillHpReserve, type SkillResourceCost } from '../skills/index.js';
 import { CLOSE_REACH, approachDistance, type AutoSettings } from './settings.js';
@@ -137,6 +138,10 @@ export interface AutoHost {
   activityState?(): ActivityStateMsg | null;
   daTauState?(): { active: DaTauQuest | null; completedToday: number; shxtPieces: number } | null;
   daTauNpc?(): Point | null;
+  smithNpc?(): Point | null;
+  stallInspect?(charId: string): void;
+  stallBuy?(sellerCharId: string, uid: string, price: number, currency: TradeCurrency): void;
+  stallDetail?(): { detail: StallDetailMsg | null; version: number };
   satThuNpc?(): Point | null;
   teleport?(mapId: number): void;
   activityAction?(msg: ActivityActionMsg): void;
@@ -307,6 +312,11 @@ export class AutoPlay {
   private activeSatThuBossId: number | null = null;
   private inVuotAiCombat = false;
   private daTauDeaths = { questId: '', count: 0 };
+  private daTauStallQuestId = '';
+  private daTauInspectedStalls = new Map<string, number>();
+  private daTauPendingStall: { sellerId: string; prevVersion: number; sentAt: number } | null = null;
+  private daTauStallVisitedCities = new Set<number>();
+  private lastDaTauBuy = -Infinity;
   /** Per stat: until when the last auto potion pumps, when it was drunk, "out of potions" already said. */
   private potion = {
     hp: { until: 0, at: -Infinity, warned: false, burst: 0 },
@@ -354,6 +364,11 @@ export class AutoPlay {
     this.lastDaTauAction = -Infinity;
     this.lastDaTauMove = -Infinity;
     this.daTauCapNotified = false;
+    this.daTauStallQuestId = '';
+    this.daTauInspectedStalls.clear();
+    this.daTauPendingStall = null;
+    this.daTauStallVisitedCities.clear();
+    this.lastDaTauBuy = -Infinity;
     this.lastQuestAction = -Infinity;
     this.lastQuestMove = -Infinity;
     this.satThuCapNotified = false;
@@ -380,6 +395,10 @@ export class AutoPlay {
     this.quietRelocateUntil = 0;
     this.quietCooldownUntil = 0;
     this.daTauDeaths = { questId: '', count: 0 };
+    this.daTauStallQuestId = '';
+    this.daTauInspectedStalls.clear();
+    this.daTauPendingStall = null;
+    this.daTauStallVisitedCities.clear();
     this.followingLeader = false;
     this.lastFollowLeaderMove = -Infinity;
   }
@@ -966,10 +985,21 @@ export class AutoPlay {
     const q = dt.active;
     if (!q) {
       this.daTauDeaths = { questId: '', count: 0 };
-    } else if (this.daTauDeaths.questId !== q.id) {
-      this.daTauDeaths = { questId: q.id, count: 0 };
+      this.daTauStallQuestId = '';
+      this.daTauInspectedStalls.clear();
+      this.daTauPendingStall = null;
+      this.daTauStallVisitedCities.clear();
+    } else {
+      if (this.daTauDeaths.questId !== q.id) this.daTauDeaths = { questId: q.id, count: 0 };
+      if (this.daTauStallQuestId !== q.id) {
+        this.daTauStallQuestId = q.id;
+        this.daTauInspectedStalls.clear();
+        this.daTauPendingStall = null;
+        this.daTauStallVisitedCities.clear();
+      }
     }
-    const prog = q ? getDaTauProgress(q, this.host.money()) : null;
+    const bagItemQty = q?.kind === 'item' ? countDaTauItemInBag(this.host.bag(), q.itemId) : undefined;
+    const prog = q ? getDaTauProgress(q, this.host.money(), bagItemQty) : null;
     if (q && !prog?.completed && this.daTauDeaths.questId === q.id && this.daTauDeaths.count >= AUTO_DATAU_MAX_DEATHS) {
       if (now - this.lastDaTauAction >= 1200) {
         this.lastDaTauAction = now;
@@ -1012,6 +1042,124 @@ export class AutoPlay {
         }
       }
       return { handled: true, activeQuest: false };
+    }
+
+    if (q && q.kind === 'item' && q.itemId && !prog?.completed) {
+      const itemId = q.itemId;
+      // 1. Mua tại Thợ Rèn nếu bật tùy chọn, Thợ Rèn có bán và đủ ngân lượng
+      if (opts.autoDaTauBuySmith && SHOP_OF[itemId] === 'smith') {
+        const def = ITEMS[itemId];
+        if (def && this.host.money() >= def.price) {
+          const smith = this.host.smithNpc?.() ?? null;
+          if (!this.host.safe() || !smith) {
+            if (now >= this.nextTravel) {
+              this.nextTravel = now + TRAVEL_GAP_MS;
+              this.host.goTown();
+            }
+            return { handled: true, activeQuest: false };
+          }
+          const dist = isoDistance(self.x, self.y, smith.x, smith.y);
+          if (dist > DATAU_NPC_RANGE - 30) {
+            if (dist > AUTO_MOUNT_TRAVEL_DIST) this.ensureMount(now, self, true);
+            if (now - this.lastDaTauMove >= 800) {
+              this.lastDaTauMove = now;
+              this.host.move(smith.x, smith.y);
+            }
+            return { handled: true, activeQuest: false };
+          }
+          if (now - this.lastDaTauBuy >= 1500) {
+            this.lastDaTauBuy = now;
+            this.host.buy(itemId, 1);
+          }
+          return { handled: true, activeQuest: false };
+        }
+      }
+
+      // 2. Tìm mua tại sạp hàng người chơi / bot khác trong thành
+      if (opts.autoDaTauBuyStall && this.host.stallInspect && this.host.stallBuy && this.host.stallDetail) {
+        const pending = this.daTauPendingStall as { sellerId: string; prevVersion: number; sentAt: number } | null;
+        if (pending) {
+          const st = this.host.stallDetail();
+          const detail = st.detail;
+          if (st.version !== pending.prevVersion && detail && detail.charId === pending.sellerId && detail.open) {
+            this.daTauPendingStall = null;
+            let pick: { uid: string; price: number; currency: TradeCurrency } | null = null;
+            const maxMoney = this.host.money();
+            for (const it of detail.items) {
+              if (!it || it.def !== itemId) continue;
+              const sp = detail.prices[it.uid];
+              if (!sp || sp.currency !== 'money' || sp.price <= 0 || sp.price > maxMoney) continue;
+              if (!pick || sp.price < pick.price) {
+                pick = { uid: it.uid, price: sp.price, currency: sp.currency };
+              }
+            }
+            if (pick && now - this.lastDaTauBuy >= 1500) {
+              this.lastDaTauBuy = now;
+              this.host.stallBuy(detail.charId, pick.uid, pick.price, pick.currency);
+            }
+            return { handled: true, activeQuest: false };
+          }
+          if (now - pending.sentAt >= 4000) {
+            this.daTauPendingStall = null;
+          } else {
+            return { handled: true, activeQuest: false };
+          }
+        }
+
+        if (!this.host.safe()) {
+          if (now >= this.nextTravel) {
+            this.nextTravel = now + TRAVEL_GAP_MS;
+            this.host.goTown();
+          }
+          return { handled: true, activeQuest: false };
+        }
+
+        let nearestStall: AutoActor | null = null;
+        let nearestDist = Infinity;
+        for (const a of this.host.actors()) {
+          if (a.state.kind !== 'player' || a.id === self.id || !a.state.stallTitle) continue;
+          const inspectedAt = this.daTauInspectedStalls.get(a.id) ?? -Infinity;
+          if (now - inspectedAt < 60_000) continue;
+          const d = isoDistance(self.x, self.y, a.x, a.y);
+          if (d < nearestDist) {
+            nearestDist = d;
+            nearestStall = a;
+          }
+        }
+
+        if (nearestStall) {
+          if (nearestDist > 140) {
+            if (nearestDist > AUTO_MOUNT_TRAVEL_DIST) this.ensureMount(now, self, true);
+            if (now - this.lastDaTauMove >= 800) {
+              this.lastDaTauMove = now;
+              this.host.move(nearestStall.x, nearestStall.y);
+            }
+            return { handled: true, activeQuest: false };
+          }
+          if (now - this.lastDaTauBuy >= 1500) {
+            this.lastDaTauBuy = now;
+            this.daTauInspectedStalls.set(nearestStall.id, now);
+            this.daTauPendingStall = {
+              sellerId: nearestStall.id,
+              prevVersion: this.host.stallDetail().version,
+              sentAt: now,
+            };
+            this.host.stallInspect(nearestStall.id);
+          }
+          return { handled: true, activeQuest: false };
+        }
+
+        if (this.host.teleport && this.host.money() > 0) {
+          if (curMapId) this.daTauStallVisitedCities.add(curMapId);
+          const stallCities = [78, 37, 1];
+          const nextCity = stallCities.find(id => !this.daTauStallVisitedCities.has(id));
+          if (nextCity && now >= this.nextTravel) {
+            this.nextTravel = now + TRAVEL_GAP_MS;
+            this.host.teleport(nextCity);
+            return { handled: true, activeQuest: false };
+          }
+        }
+      }
     }
 
     if (q.mapId) {
@@ -1542,8 +1690,15 @@ export class AutoPlay {
     if (d.def === 'money') return opts.autoMoney;
     if (!opts.autoPickup) return false;
     const def = itemDef({ def: d.def, uid: d.id });
-    // Vật phẩm Tống Kim (Hoàn, Chiến Cổ, Lệnh Bài, Bí Bảo...) có q = 0 nhưng vẫn cần nhặt khi bật Tự nhặt đồ.
-    if (!def?.tkItem) {
+    const dq = opts.autoDaTau ? this.getDaTauState()?.active : null;
+    const isNeededDaTauItem = Boolean(
+      dq?.kind === 'item'
+      && dq.itemId
+      && d.def === dq.itemId
+      && countDaTauItemInBag(this.host.bag(), dq.itemId) < Math.max(1, Math.floor(dq.target)),
+    );
+    // Vật phẩm Tống Kim (Hoàn, Chiến Cổ, Lệnh Bài, Bí Bảo...) hoặc vật phẩm Dã Tẩu đang cần vẫn nhặt bất kể lọc đồ xanh/tiền.
+    if (!def?.tkItem && !isNeededDaTauItem) {
       if (opts.autoLoot === 'money') return false;
       if (opts.autoLoot === 'magic' && d.q < QUALITY.magic) return false;
     }
@@ -1631,12 +1786,19 @@ export class AutoPlay {
     return true;
   }
 
-  /** Tự bán đồ thừa: white pieces of equipment the character cannot wear (optionally ordinary blue gear or all blue gear; never gold, potions, books, the token). */
+  /** Tự bán đồ thừa: white pieces of equipment the character cannot wear (optionally ordinary blue gear or all blue gear; never gold, potions, books, the token, or active Dã Tẩu item). */
   private sellJunk(opts: Settings): void {
+    const dq = opts.autoDaTau ? this.getDaTauState()?.active : null;
+    const protectDef = dq?.kind === 'item' ? dq.itemId : undefined;
+    let protectLeft = protectDef ? Math.max(1, Math.floor(dq!.target)) : 0;
     const indices: number[] = [];
     this.host.bag().forEach((it, i) => {
       const def = itemDef(it);
       if (!it || !def || !KIND_SLOTS[def.kind].length || def.kind === 'horse') return;
+      if (protectDef && it.def === protectDef && protectLeft > 0) {
+        protectLeft -= Math.max(1, Math.floor(it.qty ?? 1));
+        return;
+      }
       if ((it.q ?? QUALITY.normal) === QUALITY.magic) {
         if (opts.autoSellAllBlue || (opts.autoSellBlue && (!opts.autoKeepValuable || !botTradeReasons(it).length))) indices.push(i);
       } else if (opts.autoJunk && (it.q ?? QUALITY.normal) === QUALITY.normal && !this.host.wearable(def)) indices.push(i);

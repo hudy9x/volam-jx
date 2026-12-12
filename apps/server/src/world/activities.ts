@@ -6,6 +6,7 @@ import {
   DATAU_NPC_RANGE,
   DATAU_SHXT_CANCEL_COST,
   combatRulesAt,
+  countDaTauItemInBag,
   HUYENVIEN_THACH_ID,
   ITEMS,
   KIMO_THACH_ID,
@@ -886,12 +887,38 @@ export class ActivityManager {
       w.hooks.notify(sim, 'Hiện không có nhiệm vụ Dã Tẩu nào.', 'danger');
       return { ok: false };
     }
+    let itemConsumed = false;
     if (q.kind === 'money') {
       if ((sim.money ?? 0) < q.target) {
         w.hooks.notify(sim, `Không đủ ${q.target.toLocaleString('vi-VN')} lượng để hoàn thành nhiệm vụ.`, 'danger');
         return { ok: false };
       }
       addMoney(sim, -q.target);
+    } else if (q.kind === 'item') {
+      const need = Math.max(1, Math.floor(q.target));
+      const itemId = q.itemId;
+      const itemName = (itemId && ITEMS[itemId]?.name) || itemId || 'vật phẩm';
+      const have = countDaTauItemInBag(sim.bag, itemId);
+      if (!itemId || !sim.bag || have < need) {
+        w.hooks.notify(sim, `Thiếu vật phẩm nhiệm vụ (${have}/${need} ${itemName}).`, 'danger');
+        return { ok: false };
+      }
+      const candidates: Array<{ slot: number; priced: number; q: number; magicLen: number }> = [];
+      for (let i = 0; i < sim.bag.length; i++) {
+        const it = sim.bag[i];
+        if (!it || it.def !== itemId) continue;
+        candidates.push({
+          slot: i,
+          priced: it.stallPrice ? 1 : 0,
+          q: it.q ?? 0,
+          magicLen: it.magic?.length ?? 0,
+        });
+      }
+      candidates.sort((a, b) => a.priced - b.priced || a.q - b.q || a.magicLen - b.magicLen);
+      for (let k = 0; k < need; k++) {
+        sim.bag[candidates[k].slot] = null;
+      }
+      itemConsumed = true;
     } else if (q.kind === 'exp') {
       const gained = Math.max(q.progress ?? 0, Math.max(0, (sim.progress?.prog.exp ?? 0) - (q.startExp ?? 0)));
       if (gained < q.target) {
@@ -911,7 +938,7 @@ export class ActivityManager {
     act.daTau.totalCompleted++;
     this.saveCharActivities(sim, act);
 
-    let invChanged = q.kind === 'money';
+    let invChanged = q.kind === 'money' || itemConsumed;
     const choice = rewardChoice === 'random'
       ? (['exp', 'money', 'item'] as const)[Math.floor(Math.random() * 3)]
       : rewardChoice;

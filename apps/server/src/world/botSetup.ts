@@ -1,7 +1,7 @@
 import {
   botGreenLines, botHorsePool, characterStats, createGold, equipError, expToNext, FACTIONS, forgedMagic, getSkill,
   guessRoute, itemDef, itemNeeds, ITEMS, KIND_SLOTS, LEVEL, MAGIC_SLOTS, MAX_MONEY, QUALITY, resolveBotGoldLoadout,
-  SERIES_KEYS, seriesPlan, SHOP_ITEMS, skillCategory, starterEquipment, weaponOk, weaponTypeOf, addToBag, CANKHON_RING_ID,
+  SERIES_KEYS, seriesPlan, FORGEABLE_ITEMS, skillCategory, starterEquipment, weaponOk, weaponTypeOf, addToBag, CANKHON_RING_ID,
   type BotTemplate, type Element, type EquipSlot, type Equipment, type Gender, type Item, type ItemDef, type Progress,
 } from '@vltk/shared';
 import type { CharacterRecord } from '../account/db.js';
@@ -57,7 +57,7 @@ export function buildBotGoldEquipment(opts: {
 
   const makeGreenForSlot = (slot: EquipSlot): Item | null => {
     const base = ITEMS[outfit[slot] ?? ''];
-    const baseOk = SHOP_ITEMS.smith.filter(d => KIND_SLOTS[d.kind]?.includes(slot)
+    const baseOk = FORGEABLE_ITEMS.filter(d => KIND_SLOTS[d.kind]?.includes(slot)
       && (slot === 'weapon' ? weaponCompatible(d) : true)
       && !equipError(d, { faction: opts.faction, gender, series: f.element, level: opts.level }));
     const typed = slot !== 'weapon' && base
@@ -144,7 +144,7 @@ export function applyBotSetup(w: World, sim: Sim, t: BotTemplate, level: number,
     const plan = seriesPlan(element, element);
     for (const slot of MAGIC_SLOTS) {
       const base = ITEMS[outfit[slot] ?? ''];
-      const candidates = SHOP_ITEMS.smith.filter(d => KIND_SLOTS[d.kind]?.includes(slot)
+      const candidates = FORGEABLE_ITEMS.filter(d => KIND_SLOTS[d.kind]?.includes(slot)
         && (!base || d.kind === base.kind && d.type === base.type)
         && !equipError(d, { faction: sim.a.faction, gender: sim.a.gender, level: p.level }));
       const def = candidates.sort((a, b) => reqLevel(b) - reqLevel(a) || b.level - a.level)[0];

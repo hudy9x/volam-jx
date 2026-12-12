@@ -1,6 +1,6 @@
 import {
-  MAPS, SATTHU_BY_ID, SATTHU_MAX_PER_DAY, getDaTauProgress, isVuotAiMap,
-  type ActivityStateMsg,
+  MAPS, SATTHU_BY_ID, SATTHU_MAX_PER_DAY, countDaTauItemInBag, getDaTauProgress, isVuotAiMap,
+  type ActivityStateMsg, type Item,
 } from '@vltk/shared';
 
 export interface QuestTrackerItem {
@@ -13,7 +13,12 @@ export interface QuestTrackerItem {
 }
 
 /** Trích danh sách nhiệm vụ đang làm ngắn gọn để hiển thị dưới bản đồ nhỏ. */
-export function buildActiveQuestItems(st: ActivityStateMsg | null, money = 0, mapId = 0): QuestTrackerItem[] {
+export function buildActiveQuestItems(
+  st: ActivityStateMsg | null,
+  money = 0,
+  mapId = 0,
+  bag?: readonly (Item | null)[],
+): QuestTrackerItem[] {
   if (!st) return [];
   const items: QuestTrackerItem[] = [];
   const inVuotAi = st.vuotAi.inRoom || isVuotAiMap(mapId);
@@ -48,7 +53,8 @@ export function buildActiveQuestItems(st: ActivityStateMsg | null, money = 0, ma
 
   const dq = st.me.daTau.active;
   if (dq) {
-    const prog = getDaTauProgress(dq, money);
+    const bagItemQty = dq.kind === 'item' ? countDaTauItemInBag(bag, dq.itemId) : undefined;
+    const prog = getDaTauProgress(dq, money, bagItemQty);
     const isSafeMap = Boolean(mapId && MAPS[mapId]?.safe);
     const daTauActive = !inVuotAi && !satThuActive && (prog.completed
       ? isSafeMap

@@ -1,3 +1,4 @@
+import { ITEMS, type Item } from '../items/items.js';
 import { MAPS } from '../maps/index.js';
 import { SPAWN_LEVEL_BANDS } from '../maps/spawn-levels.gen.js';
 import { TOWN_NPCS } from '../npcs/towns.js';
@@ -11,6 +12,47 @@ export const DATAU_SHXT_CANCEL_COST = 100;
 export const DATAU_MONEY_MAX = 5_000;
 /** Khoảng cách isometric tối đa để nhận hoặc trả nhiệm vụ tại Bạch Bào Tẩu (Dã Tẩu) trong thành. */
 export const DATAU_NPC_RANGE = 180;
+
+/** 5 chủng loại trang sức Nhóm 1 (dễ tìm, không yêu cầu dòng thuộc tính) theo `volam-3005`. */
+export const DATAU_GROUP1_ITEM_PREFIXES = ['ring-0', 'pendant-0', 'pendant-1', 'amulet-0', 'amulet-1'] as const;
+
+/** Trả về danh sách `defId` trang sức Nhóm 1 phù hợp cấp độ nhân vật (`tier = 1..10`). */
+export function getDaTauGroup1Candidates(level: number): string[] {
+  const lv = Math.max(10, Math.floor(level));
+  const tier = Math.min(10, Math.max(1, Math.floor(lv / 10) + 1));
+  const lo = tier <= 6 ? tier : 6;
+  const out: string[] = [];
+  for (let t = lo; t <= tier; t++) {
+    for (const prefix of DATAU_GROUP1_ITEM_PREFIXES) {
+      const id = `${prefix}-${t}`;
+      if (ITEMS[id]) out.push(id);
+    }
+  }
+  return out;
+}
+
+/** Đếm số lượng vật phẩm có `def === itemId` đang có trong hành trang. */
+export function countDaTauItemInBag(bag: readonly (Item | null)[] | undefined, itemId: string | undefined): number {
+  if (!bag || !itemId) return 0;
+  let count = 0;
+  for (const it of bag) {
+    if (it && it.def === itemId) count += Math.max(1, Math.floor(it.qty ?? 1));
+  }
+  return count;
+}
+
+/** Trả về tọa độ gốc (trước khi snap) và tên của NPC Thợ rèn nếu `mapId` là thành thị hoặc thôn trấn có Thợ rèn. */
+export function getSmithNpcRawPos(mapId: number): { x: number; y: number; name: string } | null {
+  const map = MAPS[mapId];
+  if (!map || (!map.safe && map.type !== 'Country')) return null;
+  const npc = TOWN_NPCS[mapId]?.find(n => n.action === 'shop');
+  if (!npc) return null;
+  return {
+    x: map.raw.entry.x + npc.dx,
+    y: map.raw.entry.y + npc.dy,
+    name: npc.name,
+  };
+}
 
 /** Trả về tọa độ gốc (trước khi snap) và tên của NPC Dã Tẩu nếu `mapId` là thành thị hoặc thôn trấn có Bạch Bào Tẩu. */
 export function getDaTauNpcRawPos(mapId: number): { x: number; y: number; name: string } | null {
@@ -86,6 +128,7 @@ export function getDaTauViewState(
   daTau: CharacterActivities['daTau'],
   shxtPieces: number,
   playerMoney = 0,
+  bagItemQty?: number,
 ): DaTauViewState {
   const q = daTau.active;
   if (!q) {
@@ -97,7 +140,7 @@ export function getDaTauViewState(
       canCancelShxt: false,
     };
   }
-  const progress = getDaTauProgress(q, playerMoney);
+  const progress = getDaTauProgress(q, playerMoney, bagItemQty);
   return {
     status: progress.completed ? 'completed' : 'in_progress',
     progress,
@@ -168,7 +211,7 @@ export function rollDaTauQuest(level: number, rng: () => number = Math.random, a
   const baseExp = Math.max(20_000, lv * 2_500);
   const baseMoney = Math.max(5_000, lv * 400);
 
-  if (roll < 0.35) {
+  if (roll < 0.30) {
     const mapId = pickTrainMap(lv, rng, avoidMapId);
     const mapName = MAPS[mapId]?.name ?? `Map ${mapId}`;
     const target = lv < 20
@@ -188,7 +231,7 @@ export function rollDaTauQuest(level: number, rng: () => number = Math.random, a
       rewardMoney: baseMoney,
     };
   }
-  if (roll < 0.58) {
+  if (roll < 0.50) {
     const mapId = pickTrainMap(lv, rng, avoidMapId);
     const mapName = MAPS[mapId]?.name ?? `Map ${mapId}`;
     const target = 1 + Math.floor(rng() * 3); // 1..3 mật đồ
@@ -204,7 +247,7 @@ export function rollDaTauQuest(level: number, rng: () => number = Math.random, a
       rewardMoney: Math.round(baseMoney * 1.1),
     };
   }
-  if (roll < 0.78) {
+  if (roll < 0.68) {
     const target = lv < 30 ? Math.max(4_000, lv * 600) : Math.max(10_000, lv * 1_200);
     return {
       id: `exp-${Date.now()}-${Math.floor(rng() * 1000)}`,
@@ -215,6 +258,22 @@ export function rollDaTauQuest(level: number, rng: () => number = Math.random, a
       progress: 0,
       rewardExp: baseExp,
       rewardMoney: Math.round(baseMoney * 1.2),
+    };
+  }
+  if (roll < 0.86) {
+    const candidates = getDaTauGroup1Candidates(lv);
+    const itemId = candidates[Math.min(candidates.length - 1, Math.floor(rng() * candidates.length))] ?? 'ring-0-1';
+    const itemName = ITEMS[itemId]?.name ?? itemId;
+    return {
+      id: `item-${Date.now()}-${Math.floor(rng() * 1000)}`,
+      kind: 'item',
+      title: `Tìm ${itemName}`,
+      desc: `Tìm 1 cái ${itemName} giao cho Bạch Bào Tẩu để hoàn thành nhiệm vụ.`,
+      itemId,
+      target: 1,
+      progress: 0,
+      rewardExp: Math.round(baseExp * 1.2),
+      rewardMoney: Math.round(baseMoney * 1.15),
     };
   }
   const targetMoney = Math.min(DATAU_MONEY_MAX, Math.max(1_000, Math.round(lv * 250 / 1000) * 1000));

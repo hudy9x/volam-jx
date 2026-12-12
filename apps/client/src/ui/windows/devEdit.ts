@@ -1,5 +1,5 @@
 import {
-  CAMP_COLORS, CAMP_NAMES, ELEMENT_NAMES, FACTIONS, GOLD_TIERS, GOLD_TIER_CONFIG, ITEMS, KIND_SLOTS, LEVEL, MAGIC_SLOTS, POTENTIALS, SHOP_ITEMS, SLOT_NAMES,
+  CAMP_COLORS, CAMP_NAMES, ELEMENT_NAMES, FACTIONS, FORGEABLE_ITEMS, GOLD_TIERS, GOLD_TIER_CONFIG, ITEMS, KIND_SLOTS, LEVEL, MAGIC_SLOTS, POTENTIALS, SLOT_NAMES,
   equipError, factionSuites, getSkill, goldTierSuites, itemDef, itemNeeds, learnTiers, moneyText, planPotential, planSkills, portraitFaction,
   raiseError, seriesOf, sexOf, skillCategory, skillRoutes, starterEquipment, wornActiveCount,
   type Camp, type DevEditCharStateMsg, type EquipSlot, type Gender, type GoldTier, type Item, type ItemDef, type ItemViewer, type Potential, type SkillDef,
@@ -540,7 +540,7 @@ export class DevEditWindow {
       for (const slot of MAGIC_SLOTS) {
         if (occupied.has(slot)) continue;
         const base = ITEMS[outfit[slot] ?? ''];
-        const ok = SHOP_ITEMS.smith.filter(it =>
+        const ok = FORGEABLE_ITEMS.filter(it =>
           KIND_SLOTS[it.kind]?.includes(slot)
           && !equipError(it, { faction: d.faction, gender: d.gender, series: d.series, level: d.level }, { ignorePotentials: true }),
         );
@@ -555,7 +555,7 @@ export class DevEditWindow {
 
     if (this.gearPreset === 'green') {
       const weaponsByType = new Map<string, ItemDef>();
-      for (const it of SHOP_ITEMS.smith) {
+      for (const it of FORGEABLE_ITEMS) {
         if (!KIND_SLOTS[it.kind]?.includes('weapon')) continue;
         if (equipError(it, { faction: d.faction, gender: d.gender, series: d.series, level: d.level }, { ignorePotentials: true })) continue;
         const key = `${it.kind}:${it.type ?? ''}`;

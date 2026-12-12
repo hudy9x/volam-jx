@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { BOT_TRADE_RULES, CHAT, ITEMS, SHOP_ITEMS, MAGIC_ATTRIBS, botTradeReasons, botLootMessage, normalizeBotScenario, type Item } from '../packages/shared/src/index.js';
+import { BOT_TRADE_RULES, CHAT, FORGEABLE_ITEMS, ITEMS, SHOP_ITEMS, MAGIC_ATTRIBS, botTradeReasons, botLootMessage, normalizeBotScenario, type Item } from '../packages/shared/src/index.js';
 import { LootAnnouncer } from '../tools/bots/runner/LootAnnouncer.js';
 
-const def = SHOP_ITEMS.smith.find(d => d.kind === 'melee' && d.level === 10)!;
+const def = FORGEABLE_ITEMS.find(d => d.kind === 'melee' && d.level === 10)!;
 const six: Item = { uid: 'new-drop', def: def.id, magic: [['a',1],['b',1],['c',1],['d',1],['e',1],['f',1]] };
 assert.ok(botTradeReasons(six).includes('6 dòng'));
 assert.equal(botLootMessage({ ...six, magic: six.magic!.slice(0,5) }, true), null);

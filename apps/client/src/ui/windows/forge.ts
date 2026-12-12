@@ -1,5 +1,5 @@
 import {
-  ITEMS, KIND_NAMES, KIND_SLOTS, MAGIC_KINDS, MAGIC_LINES, MAGIC_SLOTS, QUALITY, SERIES_NAMES, SHOP_ITEMS, attrText, forgeChoices,
+  ITEMS, KIND_NAMES, KIND_SLOTS, MAGIC_KINDS, MAGIC_LINES, MAGIC_SLOTS, QUALITY, SERIES_NAMES, FORGEABLE_ITEMS, attrText, forgeChoices,
   forgeError, forgePrice, forgedMagic, moneyText, seriesOf, seriesPlan, suggestForgeLines,
   type EquipSlot, type ForgeChoice, type ForgeLines, type Item, type ItemDef, type ItemKind,
 } from '@vltk/shared';
@@ -136,7 +136,7 @@ export class ForgeWindow {
    */
   private pickItem(keep?: string, level?: number): void {
     const sex = this.ctx.self()?.gender === 'female' ? 'f' : 'm';
-    const rows = SHOP_ITEMS.smith.filter(it => it.kind === this.kind && (!it.sex || it.sex === sex))
+    const rows = FORGEABLE_ITEMS.filter(it => it.kind === this.kind && (!it.sex || it.sex === sex))
       .sort((a, b) => a.type - b.type || a.level - b.level);
     const types = [...new Set(rows.map(it => it.type))];
     const kept = keep ? rows.find(it => it.id === keep) : undefined;
@@ -210,7 +210,7 @@ export class ForgeWindow {
       const kind = SLOT_KIND[slot];
       const slotSeries = p.plan.series[slot];
       if (!kind || slotSeries === undefined) continue;
-      const rows = SHOP_ITEMS.smith
+      const rows = FORGEABLE_ITEMS
         .filter(it => it.kind === kind && (!it.sex || it.sex === sex))
         .sort((a, b) => a.level - b.level || a.type - b.type);
       const def = rows.filter(it => reqLevel(it) <= me).pop() ?? rows[0];

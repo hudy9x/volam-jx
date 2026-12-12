@@ -1,6 +1,6 @@
 import { Client, type Room } from '@colyseus/sdk';
 import {
-  applyMapRegistry, attr1, canAttack, combatPairRules, combatRulesAt, BOT_TRADE_RULES, C2S, JX_TICK_MS, MAPS, MAP_ROOM, S2C, TOWN_MAP_ID, castRange, equipError, getDaTauNpcRawPos, getSatThuNpcRawPos, getSkill, isCastable, isMelee, itemDef, skillCategory, skillResourceCost, canPaySkillCost,
+  applyMapRegistry, attr1, canAttack, combatPairRules, combatRulesAt, BOT_TRADE_RULES, C2S, JX_TICK_MS, MAPS, MAP_ROOM, S2C, TOWN_MAP_ID, castRange, equipError, getDaTauNpcRawPos, getSatThuNpcRawPos, getSmithNpcRawPos, getSkill, isCastable, isMelee, itemDef, skillCategory, skillResourceCost, canPaySkillCost,
   tuningOf, weaponOk, weaponTypeOf, autoAuraSkill, autoBuffSkills, isoDistance,
   type ActivityStateMsg, type AutoSettings, type AutoActor, type AutoDrop, type AutoHost, type BotBehavior, type BotLogin, type BotScenario, type Camp, type InventoryMsg, type Item,
   type SkillDef, type SkillsMsg, type StallClosedMsg, type StallDetailMsg, type StatsMsg, type TkStateMsg, type TransferMsg, type TeamMsg, type MapMarker,
@@ -625,6 +625,10 @@ export class BotClient {
         ? { active: this.activityState.me.daTau.active, completedToday: this.activityState.me.daTau.completedToday, shxtPieces: this.activityState.shxtPieces }
         : null,
       daTauNpc: () => getDaTauNpcRawPos(this.mapId),
+      smithNpc: () => getSmithNpcRawPos(this.mapId),
+      stallInspect: charId => this.send(C2S.stallInspect, { charId }),
+      stallBuy: (sellerCharId, uid, price, currency) => this.send(C2S.stallBuy, { sellerCharId, uid, price, currency }),
+      stallDetail: () => ({ detail: this.lastStallDetail, version: this.stallDetailVersion }),
       satThuNpc: () => getSatThuNpcRawPos(this.mapId),
       teleport: mapId => this.send(C2S.teleport, { mapId }),
       activityAction: msg => this.send(C2S.activityAction, msg),

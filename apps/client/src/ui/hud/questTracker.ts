@@ -86,7 +86,8 @@ export class QuestTrackerHud {
   }
 
   private render(): void {
-    const items = buildActiveQuestItems(activityState.get(), inventory.get().money, this.mapId);
+    const inv = inventory.get();
+    const items = buildActiveQuestItems(activityState.get(), inv.money, this.mapId, inv.bag);
     if (!items.length) {
       this.box.classList.add('hidden');
       this.lastHtml = '';

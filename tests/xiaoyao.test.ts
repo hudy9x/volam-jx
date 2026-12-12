@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  FACTIONS, MENPAI, ITEMS, SHOP_ITEMS, WEAPON_NAMES, campOf,
+  FACTIONS, FORGEABLE_ITEMS, MENPAI, ITEMS, SHOP_ITEMS, WEAPON_NAMES, campOf,
   SkillEngine, getSkill, getMissile, learnTiers, skillCategory, skillGrowth, levelCap, raiseError,
   skillDamage, resolveHit, passiveBag, skillBonuses, playerCombat, characterStats,
   forgeChoices, forgeError, planSkills, seriesPlan, suggestForgeLines, MAGIC_SLOTS, describeSkill, factionSuites, equipError,
@@ -93,7 +93,12 @@ test('Tiêu Dao faction, weapons, items, skills and missiles are registered', ()
     assert.ok(item, `Missing Cổ Cầm range-3-${lv}`);
     assert.equal(item.kind, 'range');
     assert.equal(item.type, 3);
-    assert.ok(SHOP_ITEMS.smith.some(x => x.id === item.id), `Cổ Cầm ${item.id} missing from Thợ rèn`);
+    if (lv <= 8) {
+      assert.ok(SHOP_ITEMS.smith.some(x => x.id === item.id), `Cổ Cầm ${item.id} missing from Thợ rèn`);
+    } else {
+      assert.ok(!SHOP_ITEMS.smith.some(x => x.id === item.id), `Cổ Cầm ${item.id} (lv > 8) should not be sold at Thợ rèn`);
+    }
+    assert.ok(FORGEABLE_ITEMS.some(x => x.id === item.id), `Cổ Cầm ${item.id} missing from FORGEABLE_ITEMS`);
   }
 
   const tiers = learnTiers('xiaoyao');

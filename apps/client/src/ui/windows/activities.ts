@@ -17,6 +17,7 @@ import {
   VUOTAI_MAX_PER_DAY,
   VUOTAI_MIN_LEVEL,
   drawLuckyNumbers,
+  countDaTauItemInBag,
   getDaTauQuestKindLabel,
   getDaTauViewState,
   isPldBoatMap,
@@ -161,8 +162,10 @@ export class ActivitiesWindow {
   private renderDaTau(body: HTMLElement, st: ActivityStateMsg): void {
     const dt = st.me.daTau;
     const q = dt.active;
-    const playerMoney = inventory.get().money ?? 0;
-    const view = getDaTauViewState(dt, st.shxtPieces, playerMoney);
+    const inv = inventory.get();
+    const playerMoney = inv.money ?? 0;
+    const bagItemQty = q?.kind === 'item' ? countDaTauItemInBag(inv.bag, q.itemId) : undefined;
+    const view = getDaTauViewState(dt, st.shxtPieces, playerMoney, bagItemQty);
     const shxtIcon = assetUrl('items/taskobj400.webp');
 
     let questBodyHtml = '';

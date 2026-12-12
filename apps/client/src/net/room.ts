@@ -9,7 +9,7 @@ import { MAP_ROOM, S2C, type InventoryMsg, type StashMsg, type SkillsMsg, type S
 import { cityTaxState } from '../state/cityTax';
 import { inventory } from '../state/inventory';
 import { stash } from '../state/stash';
-import { stallClosed, stallDetail } from '../state/stall';
+import { stallClosed, stallDetail, stallDetailVersion } from '../state/stall';
 import { tkState } from '../state/tongkim';
 import { activityState } from '../state/activities';
 import { inspectResult } from '../state/inspect';
@@ -48,7 +48,10 @@ export async function joinMap(mapId: number, charId: string): Promise<Room> {
   room.onMessage(S2C.log, (msg: LogMsg) => addSyslog(msg));
   room.onMessage(S2C.online, (msg: OnlineMsg) => receiveOnlineCount(msg?.n));
   room.onMessage(S2C.teamInvite, receiveTeamInvite);
-  room.onMessage(S2C.stallDetail, (msg: StallDetailMsg) => stallDetail.set(msg));
+  room.onMessage(S2C.stallDetail, (msg: StallDetailMsg) => {
+    stallDetailVersion.value++;
+    stallDetail.set(msg);
+  });
   room.onMessage(S2C.stallClosed, (msg: StallClosedMsg) => stallClosed.set(msg));
   room.onMessage(S2C.tkState, (msg: TkStateMsg) => tkState.set(msg));
   room.onMessage(S2C.activityState, (msg: ActivityStateMsg) => activityState.set(msg));

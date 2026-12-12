@@ -70,6 +70,10 @@ export interface AutoSettings {
   autoDaTau: boolean;
   /** Phần thưởng ưu tiên khi Auto hoàn thành nhiệm vụ Dã Tẩu. */
   autoDaTauReward: DaTauRewardChoice;
+  /** Tự động mua vật phẩm nhiệm vụ Dã Tẩu tại Thợ Rèn khi có bán và đủ tiền. */
+  autoDaTauBuySmith: boolean;
+  /** Tự động tìm mua vật phẩm nhiệm vụ Dã Tẩu tại sạp hàng người chơi / bot khác. */
+  autoDaTauBuyStall: boolean;
   /** Tự động nhận, dịch chuyển và săn Boss Sát Thủ tại Nhiếp Thí Trần. */
   autoSatThu: boolean;
   /** Số lượt Sát Thủ tối đa mỗi ngày khi chạy Auto (1..20). */
@@ -89,6 +93,8 @@ export const DEFAULT_AUTO: AutoSettings = {
   autoManualPauseMs: 150,
   autoDaTau: false,
   autoDaTauReward: 'exp',
+  autoDaTauBuySmith: true,
+  autoDaTauBuyStall: true,
   autoSatThu: false,
   autoSatThuLimit: SATTHU_MAX_PER_DAY,
   autoVuotAi: false,

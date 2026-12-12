@@ -3,11 +3,12 @@ import Phaser from 'phaser';
 import type { Room } from '@colyseus/sdk';
 import { Callbacks, CloseCode } from '@colyseus/sdk';
 import {
-  combatRulesAt, combatPairRules, AutoPlay, castRange, getSkill, isMelee, isoDistance, skillCategory, skillResourceCost, canPaySkillCost, equipError, SkillStyle, TOWN_MAP_ID, isPldBoatMap, isTkBattleMap, isEnmityActive, pvpAllowed, type Camp,
+  combatRulesAt, combatPairRules, AutoPlay, castRange, getSkill, getSmithNpcRawPos, isMelee, isoDistance, skillCategory, skillResourceCost, canPaySkillCost, equipError, SkillStyle, TOWN_MAP_ID, isPldBoatMap, isTkBattleMap, isEnmityActive, pvpAllowed, type Camp,
   C2S, FACTIONS, ITEMS, MAPS, NPC_LINES, S2C, TOWN_NPCS, hasNav, registerNav,
   type FxEvent, type MapMarker, type MapMeta, type NavFile, type NoticeMsg, type TownNpc, type TransferMsg,
 } from '@vltk/shared';
 import { activityState } from '../state/activities';
+import { stallDetail, stallDetailVersion, stallInspectSilent } from '../state/stall';
 import { team } from '../state/team';
 import { ActorView, type ActorState } from './actors/ActorView';
 import { npcState } from './actors/npcs';
@@ -311,6 +312,7 @@ export class WorldScene extends Phaser.Scene {
       if (target && this.isHostile(target)) cast('left', target.x, target.y, target, true);
       else if (target?.state.kind === 'npc') this.talkTo(target);
       else if (target?.state.kind === 'player' && target.state.stallTitle && target.id !== this.room.sessionId) {
+        stallInspectSilent.charId = '';
         this.room.send(C2S.stallInspect, { charId: target.id });
       }
       else move(p.worldX, p.worldY);
@@ -513,7 +515,10 @@ export class WorldScene extends Phaser.Scene {
       raiseSkill: skill => this.room.send(C2S.raiseSkill, { skill }),
       toggleSkillLock: skill => this.room.send(C2S.toggleSkillLock, { skill }),
       token: msg => this.room.send(C2S.token, msg),
-      stallInspect: charId => this.room.send(C2S.stallInspect, { charId }),
+      stallInspect: charId => {
+        stallInspectSilent.charId = '';
+        this.room.send(C2S.stallInspect, { charId });
+      },
       stallPrice: (uid, price, currency) => this.room.send(C2S.stallPrice, { uid, price, currency }),
       stallOpen: title => this.room.send(C2S.stallOpen, { title }),
       stallClose: () => this.room.send(C2S.stallClose, {}),
@@ -588,6 +593,17 @@ export class WorldScene extends Phaser.Scene {
         const n = this.npcs.find(it => it.npc.action === 'datau');
         return n ? { x: n.view.x, y: n.view.y } : null;
       },
+      smithNpc: () => {
+        const n = this.npcs.find(it => it.npc.action === 'shop');
+        return n ? { x: n.view.x, y: n.view.y } : getSmithNpcRawPos(this.meta.id);
+      },
+      stallInspect: charId => {
+        stallInspectSilent.charId = charId;
+        stallInspectSilent.until = Date.now() + 5000;
+        this.room.send(C2S.stallInspect, { charId });
+      },
+      stallBuy: (sellerCharId, uid, price, currency) => this.room.send(C2S.stallBuy, { sellerCharId, uid, price, currency }),
+      stallDetail: () => ({ detail: stallDetail.get(), version: stallDetailVersion.value }),
       satThuNpc: () => {
         const n = this.npcs.find(it => it.npc.action === 'satthu');
         return n ? { x: n.view.x, y: n.view.y } : null;
