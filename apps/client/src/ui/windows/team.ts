@@ -1,7 +1,7 @@
 import { CAMP_COLORS, CAMP_NAMES, FACTIONS, MAPS, MAX_TEAM, type Camp, type TeamMsg, type TeamOrderMsg } from '@vltk/shared';
 import { keyLabel } from '../../input/keymap';
 import { settings } from '../../state/settings';
-import { team, teamInvites } from '../../state/team';
+import { dismissTeamInvite, team, teamInvites, visibleTeamInvites } from '../../state/team';
 import { dialogs } from '../kit/dialog';
 import { $, mount } from '../kit/dom';
 import type { HudContext } from '../hud/context';
@@ -32,6 +32,7 @@ const HTML = `
  */
 export class TeamWindow {
   private timer = 0;
+  private seenInvites = new Set<string>();
 
   constructor(parent: HTMLElement, private ctx: HudContext) {
     mount(parent, HTML);
@@ -61,11 +62,17 @@ export class TeamWindow {
     teamInvites.watch(list => {
       if (settings.get().teamRefuse && list.length) {
         for (const from of list) this.order({ op: 'decline', name: from });
+        this.seenInvites.clear();
         teamInvites.set([]);
         return;
       }
+      for (const from of list) {
+        if (!this.seenInvites.has(from)) {
+          this.ctx.notice(`${from} mời bạn vào tổ đội (${keyLabel('team')}).`);
+        }
+      }
+      this.seenInvites = new Set(list);
       this.render();
-      if (list.length) { this.toggle(true); this.ctx.notice(`${list[list.length - 1]} mời bạn vào tổ đội (${keyLabel('team')}).`); }
     });
   }
 
@@ -90,17 +97,25 @@ export class TeamWindow {
     const t: TeamMsg | null = team.get();
     const me = this.me();
     const lead = !!t && t.leader === me;
-    $('team-invites').replaceChildren(...teamInvites.get().map(from => {
+    const { visible, waiting } = visibleTeamInvites(teamInvites.get());
+    const inviteNodes: HTMLElement[] = visible.map(from => {
       const row = document.createElement('div');
       row.className = 'team-invite row';
       row.innerHTML = `<span class="grow"></span><button type="button" class="btn sm">Đồng ý</button><button type="button" class="btn sm">Từ chối</button>`;
       (row.querySelector('span') as HTMLElement).textContent = `${from} mời bạn vào tổ đội`;
       const [ok, no] = row.querySelectorAll('button');
-      const answer = (op: 'accept' | 'decline') => { this.order({ op, name: from }); teamInvites.set(teamInvites.get().filter(n => n !== from)); };
+      const answer = (op: 'accept' | 'decline') => { this.order({ op, name: from }); dismissTeamInvite(from); };
       ok.addEventListener('click', () => answer('accept'));
       no.addEventListener('click', () => answer('decline'));
       return row;
-    }));
+    });
+    if (waiting > 0) {
+      const waitNote = document.createElement('div');
+      waitNote.className = 'muted team-invite-wait';
+      waitNote.textContent = `Còn ${waiting} lời mời đang chờ — từ chối để xem tiếp.`;
+      inviteNodes.push(waitNote);
+    }
+    $('team-invites').replaceChildren(...inviteNodes);
     $('team-head').textContent = t ? `Tổ đội ${t.members.length}/${MAX_TEAM} · đội trưởng ${t.leader}`
       : 'Chưa có tổ đội — bấm "Mời" một người chơi xung quanh để lập đội (bạn là đội trưởng).';
     $('team-members').replaceChildren(...(t?.members ?? []).map(m => {

@@ -50,6 +50,7 @@ import { ChatBox } from './chat';
 import { ChatReactsWindow } from '../windows/chatReacts';
 import { Quickbar } from './quickbar';
 import { StatusIcons } from './status';
+import { TeamInviteHud } from './teamInvites';
 import { TongKimHud } from './tongkim';
 import { PhongLangDoHud } from './phongLangDo';
 import { VuotAiHud } from './vuotAi';
@@ -78,6 +79,7 @@ export class Hud implements WorldUi {
   private readonly vitals: Vitals;
   private readonly status: StatusIcons;
   private readonly minimap: MinimapPanel;
+  private readonly teamInvitesHud: TeamInviteHud;
   private readonly quickbar: Quickbar;
   private readonly notices: Notices;
   private readonly playerMenu: PlayerContextMenu;
@@ -142,6 +144,7 @@ export class Hud implements WorldUi {
       toggleBigMap: () => this.bigmap.toggle(),
       openCoords: () => { if (this.currentMeta) this.coordDlg.open(this.currentMeta); },
     });
+    this.teamInvitesHud = new TeamInviteHud(topRight, ctx);
     this.questTracker = new QuestTrackerHud(topRight, tab => this.openActivities(tab));
     this.quickbar = new Quickbar(root, {
       bag: () => this.toggleWindow('bag'),
@@ -454,6 +457,7 @@ export class Hud implements WorldUi {
     this.pldHud.hide();
     this.vuotAiHud.hide();
     this.questTracker.hide();
+    this.teamInvitesHud.hide();
     dialogs.closeAll(true);
     tooltip.hide();
   }

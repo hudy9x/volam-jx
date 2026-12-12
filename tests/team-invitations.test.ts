@@ -1,9 +1,18 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 import { Actor } from '../apps/server/src/net/schema.js';
 import { makeSim } from '../apps/server/src/world/entity.js';
 import { teamOnline, teamOrder } from '../apps/server/src/world/teams.js';
-import { team, teamInvites } from '../apps/client/src/state/team.js';
+import {
+  MAX_PENDING_TEAM_INVITES,
+  MAX_VISIBLE_TEAM_INVITES,
+  dismissTeamInvite,
+  team,
+  teamInvites,
+  visibleTeamInvites,
+} from '../apps/client/src/state/team.js';
 import * as clientTeam from '../apps/client/src/state/team.js';
 import type { TeamMsg } from '../packages/shared/src/index.js';
 
@@ -61,4 +70,49 @@ test('captain marker follows formation, leadership transfer and dissolution', ()
   assert.equal(actors[0].teamLeader,false);assert.equal(actors[1].teamLeader,true);
   teamOrder('captain-marker-b','leave');
   assert.equal(actors[0].teamLeader,false);assert.equal(actors[1].teamLeader,false);
+});
+
+test('invite queue shows at most 3 FIFO invites and promotes waiting ones only after decline/dismiss', () => {
+  team.set(null);
+  teamInvites.set([]);
+  for (const name of ['A', 'B', 'C', 'D', 'E']) {
+    clientTeam.receiveTeamInvite({ from: name });
+  }
+  assert.equal(MAX_VISIBLE_TEAM_INVITES, 3);
+  assert.deepEqual(visibleTeamInvites(), { visible: ['A', 'B', 'C'], waiting: 2 });
+
+  // Duplicate invites must not reorder or evict visible entries.
+  clientTeam.receiveTeamInvite({ from: 'A' });
+  clientTeam.receiveTeamInvite({ from: 'D' });
+  assert.deepEqual(visibleTeamInvites(), { visible: ['A', 'B', 'C'], waiting: 2 });
+
+  // Declining one visible invite advances the next waiting invite in FIFO order.
+  dismissTeamInvite('B');
+  assert.deepEqual(visibleTeamInvites(), { visible: ['A', 'C', 'D'], waiting: 1 });
+  dismissTeamInvite('A');
+  assert.deepEqual(visibleTeamInvites(), { visible: ['C', 'D', 'E'], waiting: 0 });
+
+  // Queue cap ignores excess invites without dropping older visible ones.
+  teamInvites.set([]);
+  for (let i = 1; i <= MAX_PENDING_TEAM_INVITES + 5; i += 1) {
+    clientTeam.receiveTeamInvite({ from: `P${i}` });
+  }
+  assert.equal(teamInvites.get().length, MAX_PENDING_TEAM_INVITES);
+  assert.deepEqual(visibleTeamInvites().visible, ['P1', 'P2', 'P3']);
+  team.set(null);
+  teamInvites.set([]);
+});
+
+test('Hud mounts TeamInviteHud below MinimapPanel and TeamWindow does not auto-open on invite', () => {
+  const hudSrc = fs.readFileSync(path.resolve('apps/client/src/ui/hud/Hud.ts'), 'utf8');
+  const minimapIdx = hudSrc.indexOf('this.minimap = new MinimapPanel(topRight');
+  const inviteHudIdx = hudSrc.indexOf('this.teamInvitesHud = new TeamInviteHud(topRight, ctx)');
+  const questIdx = hudSrc.indexOf('this.questTracker = new QuestTrackerHud(topRight');
+  assert.ok(minimapIdx > 0 && inviteHudIdx > minimapIdx && questIdx > inviteHudIdx);
+  assert.ok(hudSrc.includes('this.teamInvitesHud.hide();'));
+
+  const teamWinSrc = fs.readFileSync(path.resolve('apps/client/src/ui/windows/team.ts'), 'utf8');
+  const watchMatch = teamWinSrc.match(/teamInvites\.watch\(list => \{([\s\S]*?)\n\s*\}\);/);
+  assert.ok(watchMatch, 'teamInvites.watch handler should exist in TeamWindow');
+  assert.equal(watchMatch[1].includes('this.toggle(true)'), false, 'TeamWindow must not pop open on incoming invite');
 });

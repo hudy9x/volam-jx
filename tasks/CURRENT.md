@@ -1,3 +1,23 @@
+## 2026-12-12 · Hiển thị lời mời tổ đội nhỏ gọn dưới bản đồ nhỏ (tối đa 3 lời mời FIFO)
+
+- **Thay đổi:**
+  - `apps/client/src/state/team.ts`: bổ sung `MAX_VISIBLE_TEAM_INVITES = 3`, `MAX_PENDING_TEAM_INVITES = 20`, `visibleTeamInvites()`, `dismissTeamInvite()`, và cập nhật `receiveTeamInvite()` giữ hàng đợi FIFO chặt chẽ (không đẩy/đảo lời mời đang hiển thị khi có lời mời trùng hoặc vượt quá 3).
+  - `apps/client/src/ui/hud/{teamInvites.ts,teamInvites.css}`: tạo widget `TeamInviteHud` (`#hud-team-invites`) nhỏ gọn ngang bề rộng cột `#hud-top-right` (`208px`), hiển thị tối đa 3 lời mời kèm nút **Nhận** / **Từ chối** và nhãn `+<n> chờ` khi còn lời mời trong hàng đợi (lời mời chờ chỉ lên khi từ chối/xử lý lời mời đang hiện).
+  - `apps/client/src/ui/hud/Hud.ts` & `apps/client/src/ui/windows/team.ts`: gắn `TeamInviteHud` ngay dưới `MinimapPanel` (trước `QuestTrackerHud`) và ẩn khi `Hud.hide()`; bỏ tự động bật cửa sổ `TeamWindow` (`this.toggle(true)`) khi nhận lời mời, đồng bộ hiển thị tối đa 3 lời mời FIFO và thông báo mỗi lời mời mới đúng 1 lần.
+  - `tests/team-invitations.test.ts`: bổ sung test hàng đợi FIFO tối đa 3 lời mời, đẩy lời mời chờ sau khi từ chối, không ghi đè khi trùng/vượt ngưỡng, và kiểm tra nối `TeamInviteHud` / không tự bật `TeamWindow`.
+- **Kiểm chứng:** `node --import tsx --test tests/team-invitations.test.ts tests/confirm-dialog.test.ts` (**7/7 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Chưa commit/push.
+
+## 2026-12-12 · Hệ thống Hồ sơ Môn phái cho Bot (`faction-profiles.json`) & UI chỉnh sửa có icon chiêu thức (`:4568`)
+
+- **Thay đổi:**
+  - `packages/shared/src/bots/{faction-profiles.json,profiles.ts,index.ts}`: tạo hồ sơ luyện công mặc định theo khoảng cấp cho cả **13 môn phái** (`DEFAULT_BOT_FACTION_PROFILES`, `normalizeBotFactionProfiles`, `pickBotProfileRoute`, `resolveBotFactionProfile`). Mặc định **Thiếu Lâm** cấp `1–89` dùng duy nhất `#14` **Hàng Long Bất Vũ** trên ngựa (`mountMode: 'prefer_mounted'`, `weaponMode: 'none'`, `autoRotate: false`); từ cấp `90–200` tự chia đều 3 nhánh **Đao / Côn / Quyền** theo tên bot.
+  - `tools/bots/runner/{BotClient.ts,BotProgression.ts}`, `tools/bots/run.ts`, `apps/server/src/{net/MapRoom.ts,dev/botAdmin.ts}`: nối `resolveBotFactionProfile` vào chọn chiêu chính, giữ ngựa khi dùng chiêu cưỡi ngựa, bỏ qua vũ khí khi `weaponMode: 'none'`, truyền `route` cho `C2S.suggest`, nạp `tools/bots/data/faction-profiles.json` khi khởi động và đồng bộ nóng qua `GET/PUT /api/dev/bots/faction-profiles`.
+  - `tools/bots/{ProfileRoutes.ts,server.ts,README.md}` & `tools/bots/ui/{BotFactionProfiles.ts,BotPanel.ts,botPanel.css}`: thêm nút **Hồ sơ Môn phái** trên header Bot Manager (`:4568`), modal chọn 13 môn phái theo khoảng cấp, chọn nhiều nhánh để chia đều, và lưới **chọn chiêu chính ưu tiên có icon chiêu thức**, kèm `GET/PUT /api/faction-profiles` và `POST /api/faction-profiles/reset`.
+  - `tests/bot-faction-profiles.test.ts`: kiểm chứng đủ 13 môn phái, chia đều 3 nhánh Thiếu Lâm 90+, Thiếu Lâm `1–89` đánh `#14` trên ngựa không cần vũ khí dù đã học `#271`/`#20`, nhánh Đao/Côn/Quyền 90+, và API `ProfileRoutes`.
+- **Kiểm chứng:**
+  - `node --import tsx --test tests/bot-faction-profiles.test.ts tests/bot-combat-maintenance.test.ts tests/starter-village-and-progression.test.ts tests/bots-tool.test.ts`: **31/32 pass** (`bot-faction-profiles`, `bot-combat-maintenance`, `starter-village-and-progression` pass 100%; 1 fail sẵn có ngoài phạm vi tại `tests/bots-tool.test.ts:17` thiếu `cap-40-69.json`).
+  - `npm run typecheck`, `npm run build`, `git diff --check`, và `esbuild` bundle `tools/bots/ui/main.ts`: **0 lỗi**. Chưa commit/push.
+
 ## 2026-12-12 · Bot Thiếu Lâm, Thiên Vương, Thiên Nhẫn Thương pháp chỉ dùng 1 chiêu chính khi luyện công
 
 - **Thay đổi:**

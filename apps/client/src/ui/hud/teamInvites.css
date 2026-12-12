@@ -1,0 +1,93 @@
+/* Lời mời tổ đội nhỏ gọn ngay bên dưới bản đồ nhỏ (#hud-minimap). */
+#hud-team-invites {
+  width: 100%;
+  background: #030907db;
+  border: 1px solid #687a5c;
+  box-shadow: 0 1px 2px #000;
+  color: var(--text);
+  font: 11px/1.3 Tahoma, sans-serif;
+  text-shadow: var(--outline);
+}
+#hud-team-invites .ti-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 2px 6px;
+  background: linear-gradient(180deg, rgba(35, 53, 44, 0.85), rgba(16, 26, 22, 0.9));
+}
+#hud-team-invites .ti-title {
+  color: var(--gold);
+  font-weight: 700;
+  font-size: 11px;
+}
+#hud-team-invites .ti-wait {
+  font-size: 10px;
+  color: #ffd57a;
+}
+#hud-team-invites .ti-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid #455942;
+}
+#hud-team-invites .ti-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 5px;
+  border-bottom: 1px solid rgba(82, 102, 78, 0.45);
+}
+#hud-team-invites .ti-row:last-child {
+  border-bottom: 0;
+}
+#hud-team-invites .ti-name {
+  flex: 1;
+  min-width: 0;
+  color: #f3ebd3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#hud-team-invites .ti-acts {
+  display: flex;
+  flex: none;
+  gap: 3px;
+}
+#hud-team-invites .ti-btn {
+  padding: 1px 5px;
+  font: 700 10px/15px Tahoma, sans-serif;
+  border: 1px solid;
+  cursor: pointer;
+  text-shadow: var(--outline);
+}
+#hud-team-invites .ti-accept {
+  background: rgba(29, 86, 52, 0.85);
+  border-color: #6ab07c;
+  color: #dcffe4;
+}
+#hud-team-invites .ti-accept:hover,
+#hud-team-invites .ti-accept:focus-visible {
+  background: rgba(41, 118, 72, 0.95);
+  border-color: #9ae0ad;
+  outline: none;
+}
+#hud-team-invites .ti-decline {
+  background: rgba(98, 32, 28, 0.85);
+  border-color: #a8645e;
+  color: #ffd9d5;
+}
+#hud-team-invites .ti-decline:hover,
+#hud-team-invites .ti-decline:focus-visible {
+  background: rgba(136, 44, 38, 0.95);
+  border-color: #df8b83;
+  outline: none;
+}
+@media (pointer: coarse) {
+  #hud-team-invites .ti-row {
+    padding: 4px 6px;
+  }
+  #hud-team-invites .ti-btn {
+    min-height: 24px;
+    padding: 2px 7px;
+  }
+}
