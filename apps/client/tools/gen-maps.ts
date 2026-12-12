@@ -212,10 +212,13 @@ async function generate(src: Source): Promise<void> {
     }
   };
   const finalizeNav = async () => {
-    const masked = await maskBlackVoidFromMinimap(path.join(out, 'minimap.webp'), width, height, gw, gh, blocked);
+    const { masked, voidMask } = await maskBlackVoidFromMinimap(path.join(out, 'minimap.webp'), width, height, gw, gh, blocked);
     freeCells -= masked;
-    const { comp, sizes, trapCount } = analyzeComponents();
-    if (!src.entry) src.entry = autoEntry(comp, sizes, trapCount);
+    const { comp, sizes, trapCount, voidAdj } = analyzeComponents(voidMask);
+    const VOID_LEAK_THRESHOLD = 20;
+    const hasCleanComp = sizes.some((sz, k) => sz >= 1000 && voidAdj[k] < VOID_LEAK_THRESHOLD);
+    const isVoidLeak = (k: number) => hasCleanComp && voidAdj[k] >= VOID_LEAK_THRESHOLD;
+    if (!src.entry) src.entry = autoEntry(comp, sizes, trapCount, isVoidLeak);
     const findStart = (pt: [number, number]) => {
       const ex = Math.floor(pt[0] / CELL_W), ey = Math.floor(pt[1] / CELL_H);
       for (let r = 0; r < 64; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
@@ -231,6 +234,7 @@ async function generate(src: Source): Promise<void> {
     }
     if (src.type !== 'City' && src.type !== 'Capital') {
       for (let k = 0; k < sizes.length; k++) {
+        if (isVoidLeak(k)) continue;
         if ((trapCount[k] > 0 && sizes[k] >= 100) || sizes[k] >= 2000) keepComp[k] = 1;
       }
     }
@@ -382,7 +386,7 @@ async function generate(src: Source): Promise<void> {
     console.log(`[${src.id}] walkable cells ${freeCells}/${gw * gh}`);
   }
 
-  function analyzeComponents(): { comp: Int32Array; sizes: number[]; trapCount: Int32Array } {
+  function analyzeComponents(voidMask: Uint8Array): { comp: Int32Array; sizes: number[]; trapCount: Int32Array; voidAdj: Int32Array } {
     const comp = new Int32Array(gw * gh).fill(-1);
     const sizes: number[] = [];
     const q = new Int32Array(gw * gh);
@@ -407,22 +411,34 @@ async function generate(src: Source): Promise<void> {
       }
       for (const k of seen) trapCount[k]++;
     }
-    return { comp, sizes, trapCount };
+    const voidAdj = new Int32Array(sizes.length);
+    for (let c = 0; c < gw * gh; c++) {
+      const k = comp[c];
+      if (k < 0) continue;
+      const x = c % gw, y = (c - x) / gw;
+      if ((x > 0 && voidMask[c - 1]) || (x + 1 < gw && voidMask[c + 1]) ||
+          (y > 0 && voidMask[c - gw]) || (y + 1 < gh && voidMask[c + gw])) {
+        voidAdj[k]++;
+      }
+    }
+    return { comp, sizes, trapCount, voidAdj };
   }
 
   /**
    * Entry for maps without a hand-picked one: the walkable area around the middle of the map (towns sit there,
    * often walled off from the fields around them), unless that area is tiny — then the largest one.
    */
-  function autoEntry(comp: Int32Array, sizes: number[], trapCount: Int32Array): [number, number] {
+  function autoEntry(comp: Int32Array, sizes: number[], trapCount: Int32Array, isVoidLeak: (k: number) => boolean): [number, number] {
     // Among the areas big enough to be the playable one (~30 regions, or a fifth of the largest), the one that
     // comes closest to the middle: a walled town rather than the empty border around it or a courtyard island.
-    const largest = Math.max(...sizes);
+    const cleanSizes = sizes.filter((_, k) => !isVoidLeak(k));
+    const largest = Math.max(...(cleanSizes.length ? cleanSizes : sizes));
     const minSize = Math.min(largest * 0.2, 15000);
     const minTrapSize = Math.min(minSize, 20);
     let pick = -1;
     let bestTraps = 0;
     for (let k = 0; k < sizes.length; k++) {
+      if (isVoidLeak(k)) continue;
       if (sizes[k] >= minTrapSize && (trapCount[k] > bestTraps || (trapCount[k] > 0 && trapCount[k] === bestTraps && sizes[k] > sizes[pick]))) {
         bestTraps = trapCount[k];
         pick = k;
@@ -433,7 +449,7 @@ async function generate(src: Source): Promise<void> {
       const mx = gw / 2, my = gh / 2;
       for (let c = 0; c < gw * gh; c++) {
         const k = comp[c];
-        if (k < 0 || sizes[k] < minSize) continue;
+        if (k < 0 || isVoidLeak(k) || sizes[k] < minSize) continue;
         const d = ((c % gw) - mx) ** 2 * CELL_W ** 2 + (Math.floor(c / gw) - my) ** 2 * (CELL_H * 2) ** 2;
         if (d < near[k]) near[k] = d;
       }
@@ -450,14 +466,14 @@ async function generate(src: Source): Promise<void> {
 /** Mask out pure-black void cells outside the rendered map area using minimap.webp. */
 async function maskBlackVoidFromMinimap(
   minimapPath: string, width: number, height: number, gw: number, gh: number, blocked: Uint8Array,
-): Promise<number> {
-  if (!fs.existsSync(minimapPath)) return 0;
+): Promise<{ masked: number; voidMask: Uint8Array }> {
+  const voidMask = new Uint8Array(gw * gh);
+  if (!fs.existsSync(minimapPath)) return { masked: 0, voidMask };
   const { data, info } = await sharp(minimapPath).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   const scaleX = info.width / width, scaleY = info.height / height;
   let masked = 0;
   for (let cy = 0; cy < gh; cy++) for (let cx = 0; cx < gw; cx++) {
     const c = cy * gw + cx;
-    if ((blocked[c >> 3] >> (c & 7)) & 1) continue;
     const px = Math.min(info.width - 1, Math.max(0, Math.round((cx + 0.5) * CELL_W * scaleX)));
     const py = Math.min(info.height - 1, Math.max(0, Math.round((cy + 0.5) * CELL_H * scaleY)));
     let sum = 0, cnt = 0;
@@ -469,11 +485,14 @@ async function maskBlackVoidFromMinimap(
       cnt++;
     }
     if (sum / cnt < 15) {
-      blocked[c >> 3] |= 1 << (c & 7);
-      masked++;
+      voidMask[c] = 1;
+      if (!((blocked[c >> 3] >> (c & 7)) & 1)) {
+        blocked[c >> 3] |= 1 << (c & 7);
+        masked++;
+      }
     }
   }
-  return masked;
+  return { masked, voidMask };
 }
 
 /**

@@ -1,3 +1,12 @@
+## 2026-12-12 · Sửa lỗi vùng điều hướng, entry, portal & spawns ngoài rìa đen map Điểm Thương sơn (`167`)
+
+- **Nguyên nhân:** `apps/client/tools/gen-maps.ts` trước đó giữ mọi vùng liên thông `sizes[k] >= 2000` (non-city), nên 8 hố đất rìa ngoài vách núi tiếp giáp vùng đen (`voidAdj = 76..622`) trên map `167` vẫn được giữ; do map không có `traps.json`, `autoEntry()` rơi vào hố rìa ngoài ở giữa map (`14256, 5224`), kéo theo bot, 32/48 bãi quái và toàn bộ 14 đầu portal nằm ngoài vách núi.
+- **Thay đổi:**
+  - `apps/client/tools/gen-maps.ts`: cập nhật `maskBlackVoidFromMinimap()` trả thêm `voidMask`, `analyzeComponents()` tính `voidAdj`, và `autoEntry()` / `finalizeNav()` loại bỏ các thành phần rò rỉ tiếp giáp vùng đen (`voidAdj >= 20`) khi map có vùng sạch (`sz >= 1000 && voidAdj < 20`).
+  - Chạy lại `gen:maps -- --nav 167` (`apps/client/public/assets/maps/167/nav.json` còn đúng 1 vùng đi bộ `68.893` ô trên đường núi chính; `packages/shared/src/maps/catalog.gen.ts` cập nhật `entry` về `16304, 7464`).
+  - `packages/shared/src/maps/map-portals.json`: cập nhật lại toàn bộ 7 cổng đi từ `167` theo `maptraffic.ini` (`162, 168, 169, 170, 171×2, 332`) và 7 điểm đáp vào `167` cách cổng đi `107–128` iso px trên vùng đi bộ hợp lệ.
+  - Chạy lại `gen:spawns -- 167` (`packages/shared/spawns/167.json` gồm 53 bãi giữ cấp `40–49` + Boss Hoàng Kim Đơn Tư Nam `746`, `53/53` bãi nằm trên nền hợp lệ, `0` bãi trên nền đen).
+
 ## 2026-12-12 · Tự hủy Dã Tẩu khi kẹt không tiến độ & Phương án A cho nhiệm vụ tìm vật phẩm
 
 - **Thay đổi:**

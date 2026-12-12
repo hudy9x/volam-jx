@@ -116,7 +116,7 @@ export const MAP_CATALOG: MapCatalogEntry[] = [
   {"id":164,"name":"Thiên Tầm tháp tầng 1","type":"","region":"Tây Nam","size":{"width":11264,"height":6656},"entry":{"x":5712,"y":3352}},
   {"id":165,"name":"Thiên Tầm tháp tầng 2","type":"","region":"Tây Nam","size":{"width":8192,"height":5120},"entry":{"x":4112,"y":2568}},
   {"id":166,"name":"Thiên Tầm tháp tầng 3","type":"","region":"Tây Nam","size":{"width":7168,"height":4096},"entry":{"x":3600,"y":2056}},
-  {"id":167,"name":"Điểm Thương sơn","type":"Field","region":"Tây Nam","size":{"width":28672,"height":14848},"entry":{"x":14256,"y":5224}},
+  {"id":167,"name":"Điểm Thương sơn","type":"Field","region":"Tây Nam","size":{"width":28672,"height":14848},"entry":{"x":16304,"y":7464}},
   {"id":168,"name":"Phụng Nhãn động","type":"","region":"Tây Nam","size":{"width":16384,"height":10240},"entry":{"x":8848,"y":4456}},
   {"id":169,"name":"Long Nhãn động","type":"","region":"Tây Nam","size":{"width":14848,"height":10240},"entry":{"x":7824,"y":5432}},
   {"id":170,"name":"Thổ Phỉ động","type":"","region":"Tây Nam","size":{"width":11264,"height":7680},"entry":{"x":5904,"y":4104}},
