@@ -36,14 +36,27 @@ function resolveMeleeParticular(t: DropTable, particular: number, rng: () => num
   return particular;
 }
 
-/** Pick one equipment row (genre 0, non-gold) from `t` proportionally to its weights, ignoring empty/script slots. */
+/** Pick one equipment row (genre 0, non-gold) from `t`: uniform across present equipment slots (10% each when all 10 exist), then weighted by `rate` within the slot. */
 export function rollEquipmentFromTable(t: DropTable, level: number, rng: () => number): ItemDef | null {
-  const equipRows = t.items.filter(([genre, , , rate, quality]) => genre === 0 && !quality && rate > 0);
-  if (!equipRows.length) return null;
+  const byDetail = new Map<number, DropTable['items']>();
+  for (const row of t.items) {
+    const [genre, detail, , rate, quality] = row;
+    if (genre !== 0 || quality || rate <= 0 || DETAIL_KINDS[detail] === undefined) continue;
+    let group = byDetail.get(detail);
+    if (!group) {
+      group = [];
+      byDetail.set(detail, group);
+    }
+    group.push(row);
+  }
+  if (!byDetail.size) return null;
+  const groups = [...byDetail.entries()].sort((a, b) => a[0] - b[0]).map(([, rows]) => rows);
+  const group = groups[Math.floor(rng() * groups.length)];
+  if (!group?.length) return null;
   let total = 0;
-  for (const row of equipRows) total += row[3];
+  for (const row of group) total += row[3];
   let x = rng() * total;
-  for (const [, detail, particular, rate] of equipRows) {
+  for (const [, detail, particular, rate] of group) {
     if (x < rate) {
       const kind = DETAIL_KINDS[detail];
       const part = detail === 0 ? resolveMeleeParticular(t, particular, rng) : particular;

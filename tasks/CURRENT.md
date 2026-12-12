@@ -1,3 +1,11 @@
+## 2026-12-12 · Chia đều tỉ trọng rơi 10 ô trang bị (10%/ô) & ghi nhận task độ hiếm thuộc tính (chưa triển khai)
+
+- **Thay đổi:**
+  - `packages/shared/src/formulas/drops.ts`: sửa `rollEquipmentFromTable()` để gom nhóm các dòng trang bị thường (`genre = 0`, không phải Hoàng Kim) theo `detail` rồi chọn đều `1/10` (`10%` mỗi ô trong 10 ô `DETAIL_KINDS`, giống `volam-3005`), sau đó mới chọn mẫu `particular` theo trọng số `rate` nội bộ của ô (giữ nguyên chia `1/7` cho Triền Thủ ở ô `melee`).
+  - `tests/drop-config.test.ts`: bổ sung test `rollEquipmentFromTable` trên `dropTableFor(90)` và `dropTableFor(25)` (`20.000` lượt với PRNG tất định), xác nhận cả 10 ô nằm trong `[8,5%, 11,5%]` và vẫn rơi Triền Thủ (`melee-6-*`).
+  - `docs/formulas/drops.md`, `docs/decisions.md`, `tasks/BACKLOG.md`: cập nhật luật chia đều `10%`/ô (`VT8`) và thêm mục **`VT13` (Chưa triển khai)** cho việc tính độ hiếm dòng thuộc tính đồ xanh chuẩn theo trọng số (`rollMagicLines` hiện tại còn nhánh fallback bốc đều làm phẳng độ hiếm).
+- **Kiểm chứng:** `node --import tsx --test tests/drop-config.test.ts` (**8/8 pass**), `git diff --check` (**0 lỗi**), `npm run typecheck` pass `packages/shared` (báo 1 lỗi sẵn có ngoài phạm vi tại `apps/server/src/world/inventory.ts:6` `'SHOP_ITEMS' is declared but its value is never read`). Chưa commit/push.
+
 ## 2026-12-12 · Tình trạng hiện tại & Ghi chú phiên kế tiếp
 
 - **Đã hoàn thành và commit trên `main`:**

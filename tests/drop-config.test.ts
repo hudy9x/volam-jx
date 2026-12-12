@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  DETAIL_KINDS,
   applyDropConfigToGoldenSettings,
   decodeGrid,
   dropTableFor,
@@ -195,4 +196,38 @@ test('groundObjSprite resolves ground sprites for equipment, potions, gold items
   assert.ok(groundObjSprite('melee-0-1')?.startsWith('obj-items/'));
   assert.ok(groundObjSprite('potion-0-5')?.startsWith('obj-items/'));
   assert.ok(groundObjSprite('gold-1')?.startsWith('obj-items/'));
+});
+
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+test('rollEquipmentFromTable distributes equipment slots uniformly (~10% each across 10 kinds) and keeps glove melee drops', () => {
+  const rolls = 20_000;
+  for (const [lv, seed] of [[90, 20261212], [25, 20261213]] as const) {
+    const table = dropTableFor(lv);
+    assert.ok(table, `Expected drop table for level ${lv}`);
+    const rng = mulberry32(seed);
+    const counts = new Map<string, number>();
+    let gloveCount = 0;
+
+    for (let i = 0; i < rolls; i++) {
+      const def = rollEquipmentFromTable(table, lv, rng);
+      assert.ok(def, `Roll ${i} at lv ${lv} should return an ItemDef`);
+      counts.set(def.kind, (counts.get(def.kind) ?? 0) + 1);
+      if (def.id.startsWith('melee-6-')) gloveCount++;
+    }
+
+    for (const kind of DETAIL_KINDS) {
+      const pct = ((counts.get(kind) ?? 0) / rolls) * 100;
+      assert.ok(pct >= 8.5 && pct <= 11.5, `lv ${lv} ${kind} rate ${pct.toFixed(2)}% out of [8.5%, 11.5%]`);
+    }
+    assert.ok(gloveCount > 0, `lv ${lv} should still drop melee-6-* (Triền Thủ)`);
+  }
 });

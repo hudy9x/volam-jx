@@ -13,7 +13,7 @@ Nghiên cứu: [docs/research/luck-drops.md](../research/luck-drops.md).
 | Cấu hình theo nhóm/boss | `resolveDropProfile(tier, monsterId, goldenTier, goldenSettings)` đọc `drops/drop-config.json` (`normal`, `blueBoss`, `goldenBoss.default/byTier`, `overrides[id]`) | `drops/config.ts` |
 | Bảng | dải cấp quái: `npcdroprate10` … `90` | DATA bảng · CHỌN |
 | Số lần tung & tối thiểu | `profile.rolls` (mặc định: thường 1, Boss Xanh 5, Hoàng Kim 12/theo tier); nếu rơi ít hơn `profile.minItems` (Boss Xanh 1, Hoàng Kim 2–5) thì tung bù trang bị cho đủ | `drop-config.json` |
-| Một lần tung | Tung `0..100`: theo `goldRatePct` → `specialRatePct` → `equipRatePct`; khi trúng trang bị, `rollEquipmentFromTable` bốc ngẫu nhiên theo trọng số `genre = 0` trong bảng cấp quái | `drops/config.ts` · `formulas/drops.ts` |
+| Một lần tung | Tung `0..100`: theo `goldRatePct` → `specialRatePct` → `equipRatePct`; khi trúng trang bị, `rollEquipmentFromTable` chọn đều theo từng ô trang bị `detail` (`10%` mỗi ô khi đủ 10 ô như `volam-3005`), rồi bốc mẫu `particular` theo trọng số `rate` trong ô đó | `drops/config.ts` · `formulas/drops.ts` |
 | Món | Genre 0: Detail 0–9 = vũ khí cận chiến, tầm xa, áo, nhẫn, dây chuyền, giày, đai, nón, bao tay, ngọc bội; Particular = kiểu → id `kind-type-level` | DATA |
 | Cấp món | lo = max(MinItemLevel, ⌊cấp quái / MinItemLevelScale⌋), hi = min(MaxItemLevel, ⌊cấp quái / MaxItemLevelScale⌋), tung trong [lo, hi] | INFERRED |
 | Tiền | xác suất `profile.moneyRatePct` %; lượng `⌈cấp × MoneyScale × 0,1 × U(0,5–1,5)⌉ × profile.moneyMul` | `drop-config.json` · CHỌN |
