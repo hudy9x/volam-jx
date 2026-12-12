@@ -1,0 +1,105 @@
+{
+ "version": 1,
+ "title": "Đo hạ boss (bot 78-90)",
+ "activities": {
+  "grind": true,
+  "chat": false,
+  "sell": false,
+  "autoAcceptTeam": false,
+  "autoInviteTeam": true,
+  "tongkim": false
+ },
+ "note": "Săn boss xanh, boss hoàng kim",
+ "server": "http://localhost:2568",
+ "bots": {
+  "prefix": "botfixed",
+  "count": 0,
+  "usernames": [
+   "botfixed_047",
+   "botfixed_016",
+   "botfixed_021",
+   "botfixed_028",
+   "botfixed_042",
+   "botfixed_013",
+   "botfixed_061",
+   "botfixed_036",
+   "botfixed_060",
+   "botfixed_027",
+   "botfixed_023",
+   "botfixed_008",
+   "botfixed_032",
+   "botfixed_063",
+   "botfixed_064",
+   "botfixed_002",
+   "botfixed_010",
+   "botfixed_033",
+   "botfixed_037",
+   "botfixed_067"
+  ]
+ },
+ "joinPerSecond": 3,
+ "duration": 0,
+ "seed": 1,
+ "behaviors": {
+  "grind": 100
+ },
+ "pk": {
+  "mode": 2,
+  "target": "nearest"
+ },
+ "wander": {
+  "radius": 300
+ },
+ "travel": {
+  "every": 60,
+  "maps": [
+   37,
+   140
+  ]
+ },
+ "crowd": {
+  "mapId": 37,
+  "x": 0,
+  "y": 0,
+  "radius": 80,
+  "cast": false
+ },
+ "auto": {
+  "autoRadius": 500,
+  "autoSkipBoss": false,
+  "autoBuff": true,
+  "autoReturn": true,
+  "autoSeek": true,
+  "autoPickup": false,
+  "autoPriority": "boss",
+  "autoRotate": false,
+  "autoCurse": true,
+  "autoMap": false,
+  "autoRevive": true,
+  "autoBuyPotion": false,
+  "autoJunk": false,
+  "autoMoney": true,
+  "autoSellBlue": false,
+  "autoKeepValuable": true,
+  "autoLoot": "magic",
+  "autoHp": 50,
+  "autoMp": 18,
+  "autoReachPct": 60,
+  "autoMeleeClose": true,
+  "autoReturnTraining": false,
+  "autoRoam": false,
+  "autoDaTau": false,
+  "autoSatThu": false,
+  "autoVuotAi": false
+ },
+ "buffVersion": 1,
+ "human": {
+  "tickMs": 150,
+  "reactionMs": [
+   80,
+   250
+  ],
+  "maxOrdersPerSec": 8
+ },
+ "reconnect": true
+}

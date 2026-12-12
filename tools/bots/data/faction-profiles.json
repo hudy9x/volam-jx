@@ -1,0 +1,371 @@
+{
+  "version": 1,
+  "factions": {
+    "shaolin": {
+      "phases": [
+        {
+          "minLevel": 1,
+          "maxLevel": 89,
+          "routes": [
+            "fist"
+          ],
+          "mainSkills": [
+            14
+          ],
+          "autoRotate": false,
+          "mountMode": "prefer_mounted",
+          "weaponMode": "none"
+        },
+        {
+          "minLevel": 90,
+          "maxLevel": 200,
+          "routes": [
+            "blade",
+            "staff",
+            "fist"
+          ],
+          "mainSkills": [],
+          "autoRotate": false,
+          "mountMode": "prefer_mounted",
+          "weaponMode": "auto"
+        }
+      ]
+    },
+    "tianwang": {
+      "phases": [
+        {
+          "minLevel": 1,
+          "maxLevel": 89,
+          "routes": [
+            "spear",
+            "blade",
+            "hammer"
+          ],
+          "mainSkills": [],
+          "autoRotate": false,
+          "mountMode": "auto",
+          "weaponMode": "auto"
+        },
+        {
+          "minLevel": 90,
+          "maxLevel": 200,
+          "routes": [
+            "spear",
+            "blade",
+            "hammer"
+          ],
+          "mainSkills": [],
+          "autoRotate": false,
+          "mountMode": "auto",
+          "weaponMode": "auto"
+        }
+      ]
+    },
+    "tangmen": {
+      "phases": [
+        {
+          "minLevel": 1,
+          "maxLevel": 89,
+          "routes": [
+            "dart",
+            "knife",
+            "crossbow"
+          ],
+          "mainSkills": [],
+          "autoRotate": true,
+          "mountMode": "auto",
+          "weaponMode": "auto"
+        },
+        {
+          "minLevel": 90,
+          "maxLevel": 200,
+          "routes": [
+            "dart",
+            "knife",
+            "crossbow"
+          ],
+          "mainSkills": [],
+          "autoRotate": true,
+          "mountMode": "auto",
+          "weaponMode": "auto"
+        }
+      ]
+    },
+    "wudu": {
+      "phases": [
+        {
+          "minLevel": 1,
+          "maxLevel": 89,
+          "routes": [
+            "blade"
+          ],
+          "mainSkills": [],
+          "autoRotate": true,
+          "mountMode": "prefer_mounted",
+          "weaponMode": "auto"
+        },
+        {
+          "minLevel": 90,
+          "maxLevel": 200,
+          "routes": [
+            "blade",
+            "palm"
+          ],
+          "mainSkills": [],
+          "autoRotate": true,
+          "mountMode": "auto",
+          "weaponMode": "auto"
+        }
+      ]
+    },
+    "emei": {
+      "phases": [
+        {
+          "minLevel": 1,
+          "maxLevel": 89,
+          "routes": [
+            "sword"
+          ],
+          "mainSkills": [],
+          "autoRotate": true,
+          "mountMode": "auto",
+          "weaponMode": "auto"
+        },
+        {
+          "minLevel": 90,
+          "maxLevel": 200,
+          "routes": [
+            "sword",
+            "palm"
+          ],
+          "mainSkills": [],
+          "autoRotate": true,
+          "mountMode": "auto",
+          "weaponMode": "auto"
+        }
+      ]
+    },
+    "cuiyan": {
+      "phases": [
+        {
+          "minLevel": 1,
+          "maxLevel": 89,
+          "routes": [
+            "blade"
+          ],
+          "mainSkills": [],
+          "autoRotate": true,
+          "mountMode": "auto",
+          "weaponMode": "auto"
+        },
+        {
+          "minLevel": 90,
+          "maxLevel": 200,
+          "routes": [
+            "blade",
+            "dual"
+          ],
+          "mainSkills": [],
+          "autoRotate": true,
+          "mountMode": "auto",
+          "weaponMode": "auto"
+        }
+      ]
+    },
+    "gaibang": {
+      "phases": [
+        {
+          "minLevel": 1,
+          "maxLevel": 89,
+          "routes": [
+            "staff",
+            "palm"
+          ],
+          "mainSkills": [],
+          "autoRotate": true,
+          "mountMode": "auto",
+          "weaponMode": "auto"
+        },
+        {
+          "minLevel": 90,
+          "maxLevel": 200,
+          "routes": [
+            "staff",
+            "palm"
+          ],
+          "mainSkills": [],
+          "autoRotate": true,
+          "mountMode": "auto",
+          "weaponMode": "auto"
+        }
+      ]
+    },
+    "tianren": {
+      "phases": [
+        {
+          "minLevel": 1,
+          "maxLevel": 89,
+          "routes": [
+            "spear"
+          ],
+          "mainSkills": [],
+          "autoRotate": false,
+          "mountMode": "prefer_mounted",
+          "weaponMode": "auto"
+        },
+        {
+          "minLevel": 90,
+          "maxLevel": 200,
+          "routes": [
+            "spear",
+            "fire"
+          ],
+          "mainSkills": [],
+          "autoRotate": true,
+          "mountMode": "auto",
+          "weaponMode": "auto"
+        }
+      ]
+    },
+    "wudang": {
+      "phases": [
+        {
+          "minLevel": 1,
+          "maxLevel": 89,
+          "routes": [
+            "qi",
+            "sword"
+          ],
+          "mainSkills": [],
+          "autoRotate": true,
+          "mountMode": "auto",
+          "weaponMode": "auto"
+        },
+        {
+          "minLevel": 90,
+          "maxLevel": 200,
+          "routes": [
+            "qi",
+            "sword"
+          ],
+          "mainSkills": [],
+          "autoRotate": true,
+          "mountMode": "auto",
+          "weaponMode": "auto"
+        }
+      ]
+    },
+    "kunlun": {
+      "phases": [
+        {
+          "minLevel": 1,
+          "maxLevel": 89,
+          "routes": [
+            "blade",
+            "sword"
+          ],
+          "mainSkills": [],
+          "autoRotate": true,
+          "mountMode": "auto",
+          "weaponMode": "auto"
+        },
+        {
+          "minLevel": 90,
+          "maxLevel": 200,
+          "routes": [
+            "blade",
+            "sword"
+          ],
+          "mainSkills": [],
+          "autoRotate": true,
+          "mountMode": "auto",
+          "weaponMode": "auto"
+        }
+      ]
+    },
+    "huashan": {
+      "phases": [
+        {
+          "minLevel": 1,
+          "maxLevel": 89,
+          "routes": [
+            "sword",
+            "qi"
+          ],
+          "mainSkills": [],
+          "autoRotate": true,
+          "mountMode": "auto",
+          "weaponMode": "auto"
+        },
+        {
+          "minLevel": 90,
+          "maxLevel": 200,
+          "routes": [
+            "sword",
+            "qi"
+          ],
+          "mainSkills": [],
+          "autoRotate": true,
+          "mountMode": "auto",
+          "weaponMode": "auto"
+        }
+      ]
+    },
+    "vuhontang": {
+      "phases": [
+        {
+          "minLevel": 1,
+          "maxLevel": 89,
+          "routes": [
+            "blade",
+            "shield"
+          ],
+          "mainSkills": [],
+          "autoRotate": true,
+          "mountMode": "auto",
+          "weaponMode": "auto"
+        },
+        {
+          "minLevel": 90,
+          "maxLevel": 200,
+          "routes": [
+            "blade",
+            "shield"
+          ],
+          "mainSkills": [],
+          "autoRotate": true,
+          "mountMode": "auto",
+          "weaponMode": "auto"
+        }
+      ]
+    },
+    "xiaoyao": {
+      "phases": [
+        {
+          "minLevel": 1,
+          "maxLevel": 89,
+          "routes": [
+            "sword",
+            "guqin"
+          ],
+          "mainSkills": [],
+          "autoRotate": true,
+          "mountMode": "auto",
+          "weaponMode": "auto"
+        },
+        {
+          "minLevel": 90,
+          "maxLevel": 200,
+          "routes": [
+            "sword",
+            "guqin"
+          ],
+          "mainSkills": [],
+          "autoRotate": true,
+          "mountMode": "auto",
+          "weaponMode": "auto"
+        }
+      ]
+    }
+  }
+}

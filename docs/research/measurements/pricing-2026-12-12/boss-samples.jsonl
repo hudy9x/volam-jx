@@ -1,0 +1,960 @@
+{"t":1797064412324,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":487826,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064412324,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064412324,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":413967,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064412324,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064413399,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":477293,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064413399,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064413399,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":405082,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064413399,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064414400,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":465119,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064414400,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064414400,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":392498,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064414400,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064415403,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":457868,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064415403,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064415403,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":375256,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064415403,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064416405,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":445694,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064416405,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064416405,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":358264,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064416405,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064417405,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":426269,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064417405,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064417405,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":335305,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064417405,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064418406,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":414095,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064418406,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064418406,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":318229,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064418406,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064419408,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":412454,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064419408,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064419408,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":297079,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064419408,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064420420,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":399835,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064420420,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064420420,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":280093,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064420420,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064421480,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":398428,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064421480,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064421480,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":255297,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064421480,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064422494,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":397749,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064422494,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064422494,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":238562,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064422494,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064423496,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":397749,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064423496,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064423496,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":217976,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064423496,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064424509,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":397749,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064424509,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064424509,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":195180,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064424509,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064425605,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":396156,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064425605,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064425605,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":177861,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064425605,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064426610,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":394070,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064426610,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064426610,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":151932,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064426610,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064427611,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":386819,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064427611,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064427611,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":136453,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064427611,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064428617,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":383537,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064428617,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":2,"nearAlive":2}
+{"t":1797064428617,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":118209,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064428617,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064429618,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":383537,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064429618,"mapId":90,"id":566,"name":"Cổ Bách","hp":420720,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064429618,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":93434,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064429618,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064430626,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":374645,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064430626,"mapId":90,"id":566,"name":"Cổ Bách","hp":232012,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064430626,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":76675,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064430626,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064431632,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":373004,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064431632,"mapId":90,"id":566,"name":"Cổ Bách","hp":0,"maxHp":426600,"dead":true,"near":3,"nearAlive":3}
+{"t":1797064431632,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":55512,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064431632,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064432634,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":371667,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064432634,"mapId":90,"id":566,"name":"Cổ Bách","hp":0,"maxHp":426600,"dead":true,"near":3,"nearAlive":3}
+{"t":1797064432634,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":35025,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064432634,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064433634,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":370988,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064433634,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":17537,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064433634,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064434635,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":370330,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064434635,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":0,"maxHp":426600,"dead":true,"near":3,"nearAlive":3}
+{"t":1797064434635,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064435635,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":369651,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064435635,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":0,"maxHp":426600,"dead":true,"near":3,"nearAlive":3}
+{"t":1797064435635,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064436635,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":368244,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064436635,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064437638,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":367565,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064437638,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":420751,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064438640,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":357266,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064438640,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":417904,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064439640,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":355439,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064439640,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":410128,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064440642,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":355439,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064440642,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":397317,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064441642,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":355439,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064441642,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":390633,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064442644,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":355439,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064442644,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":384374,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064443645,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":354695,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064443645,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":373112,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064444648,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":353337,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064444648,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":365531,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064445650,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":353337,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064445650,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":357519,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064446651,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":353151,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064446651,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":343459,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064447653,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":352965,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064447653,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":335597,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064448654,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":352286,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064448654,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":327210,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064449654,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":350879,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064449654,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":315397,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064450656,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":349521,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064450656,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":307729,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064451657,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":346521,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064451657,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":302239,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064452657,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":345863,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064452657,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":290620,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064453667,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":344456,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064453667,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":282433,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064454668,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":343098,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064454668,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":274372,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064455669,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":341319,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064455669,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":263287,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064456670,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":339912,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064456670,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":256494,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064457686,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":339233,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064457686,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":247885,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064458689,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":339233,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064458689,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":237297,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064459727,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":339233,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064459727,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":229980,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064460728,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":336468,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064460728,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":221007,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064461731,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":335789,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064461731,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":208103,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064462732,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":333024,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064462732,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":200165,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064463734,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":333024,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064463734,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":193043,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064464734,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":333024,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064464734,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":182539,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064465734,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":333024,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064465734,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":174735,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064466735,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":330938,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064466735,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":166755,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064467736,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":329994,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064467736,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":154811,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064468737,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":329436,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064468737,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":145182,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064469737,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":329436,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064469737,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":138987,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064470745,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":327843,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064470745,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":124776,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064471755,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":325571,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064471755,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":117496,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064472756,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":324913,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064472756,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":109182,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064473757,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":324913,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064473757,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":96871,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064474759,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":315835,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064474759,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":88903,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064475774,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":313515,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064475774,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":81758,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064476774,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":313329,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064476774,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":69541,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064477775,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":301952,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064477775,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":61598,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064478776,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":300545,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064478776,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":53158,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064479778,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":291936,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064479778,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":41295,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064480785,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":288182,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064480785,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":32213,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064481786,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":287996,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064481786,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":25227,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064482787,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":287810,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064482787,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":12197,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064483787,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":287624,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064483787,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":7859,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064484787,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":287438,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064484787,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":965,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064485788,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":287438,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064485788,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":0,"maxHp":426600,"dead":true,"near":4,"nearAlive":4}
+{"t":1797064486788,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":287438,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064486788,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":0,"maxHp":426600,"dead":true,"near":0,"nearAlive":0}
+{"t":1797064487788,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":287066,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064488823,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":275774,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064489824,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":273819,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064490824,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":273819,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064491825,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":273633,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064491825,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064492825,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":273633,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064492825,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064493825,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":273633,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064493825,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064494827,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":273261,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064494827,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064494827,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":426600,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064495827,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":273075,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064495827,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064495827,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":422909,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064496833,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":273075,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064496833,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064496833,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":409717,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064497836,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":273075,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064497836,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064497836,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":395250,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064498923,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":272889,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064498923,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":2,"nearAlive":2}
+{"t":1797064498923,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":378418,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064499938,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":272703,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064499938,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064499938,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":358127,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064500939,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":265452,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064500939,"mapId":90,"id":566,"name":"Cổ Bách","hp":408542,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064500939,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":342201,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064501968,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":253278,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064501968,"mapId":90,"id":566,"name":"Cổ Bách","hp":301855,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064501968,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":320752,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064503009,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":251637,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064503009,"mapId":90,"id":566,"name":"Cổ Bách","hp":33312,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064503009,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":308820,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064504010,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":241104,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064504010,"mapId":90,"id":566,"name":"Cổ Bách","hp":0,"maxHp":426600,"dead":true,"near":3,"nearAlive":3}
+{"t":1797064504010,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":291306,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064505013,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":238339,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064505013,"mapId":90,"id":566,"name":"Cổ Bách","hp":0,"maxHp":426600,"dead":true,"near":3,"nearAlive":3}
+{"t":1797064505013,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":274268,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064506014,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":236253,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064506014,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":251240,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064507035,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":236253,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064507035,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":236835,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064508036,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":236253,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064508036,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":217208,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064509045,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":236253,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064509045,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":198206,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064510046,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":235781,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064510046,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":182113,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064511045,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":235781,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064511045,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":158032,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064512054,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":235781,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064512054,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":140463,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064513055,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":235781,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064513055,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":121125,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064514059,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":235781,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064514059,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":101210,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064515059,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":235781,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064515059,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":82122,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064516105,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":226889,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064516105,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":63100,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064517108,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":225248,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064517108,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":43791,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064518108,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":225248,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064518108,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":36551,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064519116,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":225062,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064519116,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":17881,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064520135,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":225062,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064520135,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":0,"maxHp":426600,"dead":true,"near":3,"nearAlive":3}
+{"t":1797064521135,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":224197,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064521135,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":0,"maxHp":426600,"dead":true,"near":3,"nearAlive":3}
+{"t":1797064522145,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":222839,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064523146,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":221432,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064524198,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":221432,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064525199,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":221432,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064526199,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":221432,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064527199,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":219346,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064528199,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":217988,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064529200,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":215951,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064530207,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":213186,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064531209,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":213186,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064532210,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":203121,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064533211,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":199839,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064534211,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":197753,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064535212,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":195667,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064536272,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":195667,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064537272,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":195667,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064538274,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":186589,"maxHp":500000,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064539275,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":184691,"maxHp":500000,"dead":false,"near":1,"nearAlive":0}
+{"t":1797064540275,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":184691,"maxHp":500000,"dead":false,"near":1,"nearAlive":0}
+{"t":1797064541275,"mapId":320,"id":740,"name":"Huyền Giác Đại Sư","hp":184691,"maxHp":500000,"dead":false,"near":1,"nearAlive":0}
+{"t":1797064545377,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064546381,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064547381,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064548381,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064549382,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064550415,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064551416,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064552417,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064553418,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064554419,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064555420,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064556420,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064557426,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064558435,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064559479,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064560479,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064561480,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064562480,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064563481,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064563481,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064564482,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064564482,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064565482,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064565482,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064566485,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064566485,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064567503,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064567503,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064568504,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064568504,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064569505,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064569505,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064570506,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064570506,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064571507,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064571507,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064572515,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064572515,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064573527,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064573527,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064574529,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064574529,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064575531,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064575531,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064576537,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064576537,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064577544,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064577544,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064578545,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064578545,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064579546,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064579546,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064580547,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064580547,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":425324,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064580547,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064581548,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064581548,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":420938,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064581548,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064582550,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064582550,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":405935,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064582550,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064583553,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064583553,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":388972,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064583553,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064584553,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064584553,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":367757,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064584553,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064585554,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064585554,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":349509,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064585554,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064586567,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064586567,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":332394,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064586567,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064587567,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064587567,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":307534,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064587567,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064588573,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064588573,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":290841,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064588573,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064589575,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064589575,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":278579,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064589575,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064590575,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064590575,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":277267,"maxHp":426600,"dead":false,"near":3,"nearAlive":2}
+{"t":1797064590575,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064591576,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064591576,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":276866,"maxHp":426600,"dead":false,"near":3,"nearAlive":2}
+{"t":1797064591576,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064592588,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064592588,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":264024,"maxHp":426600,"dead":false,"near":3,"nearAlive":2}
+{"t":1797064592588,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064593589,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064593589,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":246512,"maxHp":426600,"dead":false,"near":2,"nearAlive":2}
+{"t":1797064593589,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064594642,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064594642,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":230651,"maxHp":426600,"dead":false,"near":2,"nearAlive":2}
+{"t":1797064594642,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":2,"nearAlive":2}
+{"t":1797064595654,"mapId":90,"id":566,"name":"Cổ Bách","hp":400800,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064595654,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":212304,"maxHp":426600,"dead":false,"near":2,"nearAlive":2}
+{"t":1797064595654,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064596729,"mapId":90,"id":566,"name":"Cổ Bách","hp":213201,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064596729,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":194344,"maxHp":426600,"dead":false,"near":2,"nearAlive":2}
+{"t":1797064596729,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":421838,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064597813,"mapId":90,"id":566,"name":"Cổ Bách","hp":0,"maxHp":426600,"dead":true,"near":3,"nearAlive":3}
+{"t":1797064597813,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":174428,"maxHp":426600,"dead":false,"near":2,"nearAlive":2}
+{"t":1797064597813,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":414608,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064598828,"mapId":90,"id":566,"name":"Cổ Bách","hp":0,"maxHp":426600,"dead":true,"near":3,"nearAlive":3}
+{"t":1797064598828,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":156004,"maxHp":426600,"dead":false,"near":2,"nearAlive":2}
+{"t":1797064598828,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":408496,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064599852,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":140354,"maxHp":426600,"dead":false,"near":2,"nearAlive":2}
+{"t":1797064599852,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":395298,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064600852,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":125875,"maxHp":426600,"dead":false,"near":2,"nearAlive":2}
+{"t":1797064600852,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":387037,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064601859,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":103600,"maxHp":426600,"dead":false,"near":2,"nearAlive":2}
+{"t":1797064601859,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":375296,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064602859,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":88091,"maxHp":426600,"dead":false,"near":2,"nearAlive":2}
+{"t":1797064602859,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":364271,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064603866,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":74733,"maxHp":426600,"dead":false,"near":2,"nearAlive":2}
+{"t":1797064603866,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":355731,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064604872,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":59105,"maxHp":426600,"dead":false,"near":2,"nearAlive":2}
+{"t":1797064604872,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":345982,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064605872,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":37856,"maxHp":426600,"dead":false,"near":2,"nearAlive":2}
+{"t":1797064605872,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":332528,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064606874,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":21998,"maxHp":426600,"dead":false,"near":2,"nearAlive":2}
+{"t":1797064606874,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":323425,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064607957,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":0,"maxHp":426600,"dead":true,"near":2,"nearAlive":2}
+{"t":1797064607957,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":311799,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064608959,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":0,"maxHp":426600,"dead":true,"near":2,"nearAlive":2}
+{"t":1797064608959,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":300272,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064609959,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":289550,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064610967,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":279900,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064611974,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":267968,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064612975,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":257422,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064613976,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":246575,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064614976,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":235905,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064615976,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":225451,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064616977,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":214871,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064617978,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":200270,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064618979,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":191966,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064619979,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":181781,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064620981,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":169581,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064621981,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":161845,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064622984,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":151758,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064623984,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":138660,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064624991,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":129797,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064625994,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":117454,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064626995,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":106327,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064627996,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":98303,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064628996,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":85943,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064629997,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":75051,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064630997,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":65659,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064631997,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":53812,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064632998,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":48231,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064634001,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":39158,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064635001,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":34540,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064636003,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":24095,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064637004,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":15340,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064638004,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":3517,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064639003,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":0,"maxHp":426600,"dead":true,"near":4,"nearAlive":4}
+{"t":1797064640005,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":0,"maxHp":426600,"dead":true,"near":3,"nearAlive":3}
+{"t":1797064658026,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064659028,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064660029,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064661029,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064662029,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064663029,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064664063,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064665064,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064666065,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064667074,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064668074,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064668074,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":421758,"maxHp":426600,"dead":false,"near":2,"nearAlive":2}
+{"t":1797064669075,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064669075,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":410211,"maxHp":426600,"dead":false,"near":2,"nearAlive":2}
+{"t":1797064670075,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064670075,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":396592,"maxHp":426600,"dead":false,"near":2,"nearAlive":2}
+{"t":1797064671086,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064671086,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":374429,"maxHp":426600,"dead":false,"near":2,"nearAlive":2}
+{"t":1797064672094,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064672094,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":360763,"maxHp":426600,"dead":false,"near":2,"nearAlive":2}
+{"t":1797064673094,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064673094,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":345508,"maxHp":426600,"dead":false,"near":2,"nearAlive":2}
+{"t":1797064674095,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064674095,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":327755,"maxHp":426600,"dead":false,"near":2,"nearAlive":2}
+{"t":1797064675095,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064675095,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":309453,"maxHp":426600,"dead":false,"near":2,"nearAlive":2}
+{"t":1797064676096,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064676096,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":294086,"maxHp":426600,"dead":false,"near":2,"nearAlive":2}
+{"t":1797064677100,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064677100,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":275948,"maxHp":426600,"dead":false,"near":2,"nearAlive":2}
+{"t":1797064678101,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064678101,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":258088,"maxHp":426600,"dead":false,"near":2,"nearAlive":2}
+{"t":1797064679115,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064679115,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":242444,"maxHp":426600,"dead":false,"near":2,"nearAlive":2}
+{"t":1797064680177,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064680177,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":219181,"maxHp":426600,"dead":false,"near":2,"nearAlive":2}
+{"t":1797064681248,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064681248,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":204726,"maxHp":426600,"dead":false,"near":2,"nearAlive":2}
+{"t":1797064682248,"mapId":90,"id":566,"name":"Cổ Bách","hp":395871,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064682248,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":193292,"maxHp":426600,"dead":false,"near":2,"nearAlive":2}
+{"t":1797064683249,"mapId":90,"id":566,"name":"Cổ Bách","hp":201400,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064683249,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":178012,"maxHp":426600,"dead":false,"near":2,"nearAlive":2}
+{"t":1797064684261,"mapId":90,"id":566,"name":"Cổ Bách","hp":9737,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064684261,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":160395,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064685272,"mapId":90,"id":566,"name":"Cổ Bách","hp":0,"maxHp":426600,"dead":true,"near":3,"nearAlive":3}
+{"t":1797064685272,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":142330,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064686294,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":124759,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064687297,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":100836,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064688309,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":84135,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064689334,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":65302,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064690343,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":44113,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064691395,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":29022,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064692396,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":4425,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064693432,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":0,"maxHp":426600,"dead":true,"near":3,"nearAlive":3}
+{"t":1797064694433,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":0,"maxHp":426600,"dead":true,"near":3,"nearAlive":3}
+{"t":1797064699445,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064700446,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064701447,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064702449,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064703450,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064704452,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064705453,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064706455,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064707455,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064708456,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064709461,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064710465,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064711467,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064712482,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064713483,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064714509,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064715510,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064716510,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064717510,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064718510,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064719564,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064720565,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064721566,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064722567,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064723569,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064724592,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064725601,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064726602,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064727608,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064728609,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064729614,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064730614,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":4,"nearAlive":4}
+{"t":1797064731616,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426012,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064732616,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":422142,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064733617,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":412482,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064734617,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":400514,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064735619,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":388986,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064736620,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":374744,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064737621,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":365205,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064738630,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":352909,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064739631,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":340769,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064740631,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":329826,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064741632,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":317423,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064742632,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":302639,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064743635,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":292658,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064744649,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064744649,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":279881,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064745659,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064745659,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":266263,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064746665,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064746665,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":257083,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064747684,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064747684,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":246563,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064748686,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064748686,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":234110,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064749686,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064749686,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":225452,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064750687,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064750687,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":213000,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064751688,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064751688,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":199040,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064752735,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064752735,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":426600,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064752735,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":189158,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064753735,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064753735,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":410172,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064753735,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":173269,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064754735,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064754735,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":391756,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064754735,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":161636,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064755751,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064755751,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":372618,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064755751,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":152522,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064756759,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064756759,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":347883,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064756759,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":138189,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064757760,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064757760,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":328434,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064757760,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":127412,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064758760,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064758760,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":308843,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064758760,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":117046,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064759761,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064759761,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":288244,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064759761,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":103159,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064760762,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064760762,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":281557,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064760762,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":91696,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064761764,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064761764,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":258303,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064761764,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":80776,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064762767,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064762767,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":240336,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064762767,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":73144,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064763767,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064763767,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":222108,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064763767,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":62661,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064764776,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064764776,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":206994,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064764776,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":49711,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064765776,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064765776,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":181565,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064765776,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":37168,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064766781,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064766781,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":163220,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064766781,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":23293,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064767781,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064767781,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":139636,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064767781,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":13165,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064768782,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064768782,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":118621,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064768782,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":119,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064769789,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064769789,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":100096,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064769789,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":0,"maxHp":426600,"dead":true,"near":5,"nearAlive":5}
+{"t":1797064770792,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064770792,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":79178,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064770792,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":0,"maxHp":426600,"dead":true,"near":5,"nearAlive":5}
+{"t":1797064771895,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064771895,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":57609,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064772913,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064772913,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":35294,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064773913,"mapId":90,"id":566,"name":"Cổ Bách","hp":420850,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064773913,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":14340,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064774914,"mapId":90,"id":566,"name":"Cổ Bách","hp":310796,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064774914,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":0,"maxHp":426600,"dead":true,"near":3,"nearAlive":3}
+{"t":1797064775915,"mapId":90,"id":566,"name":"Cổ Bách","hp":167034,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064775915,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":0,"maxHp":426600,"dead":true,"near":3,"nearAlive":3}
+{"t":1797064776953,"mapId":90,"id":566,"name":"Cổ Bách","hp":73128,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064777958,"mapId":90,"id":566,"name":"Cổ Bách","hp":0,"maxHp":426600,"dead":true,"near":3,"nearAlive":3}
+{"t":1797064778958,"mapId":90,"id":566,"name":"Cổ Bách","hp":0,"maxHp":426600,"dead":true,"near":3,"nearAlive":3}
+{"t":1797064829108,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064830109,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064831121,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064832149,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064833150,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064834182,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064835182,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":422290,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064835182,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064836183,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":416051,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064836183,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064837183,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":403368,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064837183,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064838206,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064838206,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":378869,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064838206,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064839206,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064839206,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":361213,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064839206,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064840205,"mapId":90,"id":566,"name":"Cổ Bách","hp":426302,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064840205,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":342551,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064840205,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064841211,"mapId":90,"id":566,"name":"Cổ Bách","hp":410916,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064841211,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":322635,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064841211,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064842232,"mapId":90,"id":566,"name":"Cổ Bách","hp":281324,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064842232,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":301046,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064842232,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064843241,"mapId":90,"id":566,"name":"Cổ Bách","hp":60521,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064843241,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":284639,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064843241,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064844243,"mapId":90,"id":566,"name":"Cổ Bách","hp":0,"maxHp":426600,"dead":true,"near":3,"nearAlive":3}
+{"t":1797064844243,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":266989,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064844243,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064845250,"mapId":90,"id":566,"name":"Cổ Bách","hp":0,"maxHp":426600,"dead":true,"near":3,"nearAlive":3}
+{"t":1797064845250,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":244865,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064845250,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064846258,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":226467,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064846258,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064847258,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":207052,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064847258,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064848296,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":191716,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064848296,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064849308,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":170611,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064849308,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064850311,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":150711,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064850311,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064851313,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":133680,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064851313,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064852339,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":114437,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064852339,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064853339,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":93326,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064853339,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064854340,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":74982,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064854340,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064855341,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":49257,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064855341,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064856342,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":33778,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064856342,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064857355,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":18723,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064857355,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064858356,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":0,"maxHp":426600,"dead":true,"near":3,"nearAlive":3}
+{"t":1797064858356,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064859357,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":0,"maxHp":426600,"dead":true,"near":3,"nearAlive":3}
+{"t":1797064859357,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064860357,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064861375,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064862376,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064863377,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064864378,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064865404,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064866427,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064867427,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064868433,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064869482,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064870483,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064871483,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":2,"nearAlive":2}
+{"t":1797064872484,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064873486,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":421623,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064874486,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":415342,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064875487,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":409025,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064876488,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":399032,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064877489,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":390750,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064878490,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":384291,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064879491,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":377673,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064880491,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":370517,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064881491,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":362687,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064882494,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":354043,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064883540,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":344595,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064884541,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":339064,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064885587,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":331110,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064886588,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":321359,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064887590,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":316088,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064888590,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":307164,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064889624,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":296513,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064890624,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":291897,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064891630,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":282745,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064892630,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":275157,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064893630,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":267914,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064894631,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":258105,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064895632,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":251676,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064896633,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":244557,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064897670,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":235198,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064898673,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":225769,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064899674,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":219521,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064900674,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":211437,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064901675,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":199995,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064902675,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":193767,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064903694,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064903694,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":187062,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064904737,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064904737,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":177217,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064905748,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064905748,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":170957,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064906797,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064906797,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":161631,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064907800,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064907800,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":154294,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064908801,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064908801,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":147411,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064909802,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064909802,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":138931,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064910804,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064910804,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":129960,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064911804,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064911804,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":123285,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064912859,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064912859,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":116395,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064913859,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064913859,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":105605,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064914861,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064914861,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":98824,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064915862,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064915862,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":91642,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064916862,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064916862,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":82294,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064917862,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064917862,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":76154,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064918890,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064918890,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":425685,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064918890,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":68034,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064919891,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064919891,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":410555,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064919891,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":58145,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064920912,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064920912,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":399380,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064920912,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":51863,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064921921,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064921921,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":382486,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064921921,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":44566,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064922921,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064922921,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":363333,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064922921,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":34086,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064923925,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064923925,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":345305,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064923925,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":27678,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064924943,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064924943,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":319654,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064924943,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":18886,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064925943,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064925943,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":301262,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064925943,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":9041,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064926994,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064926994,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":273675,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064926994,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":2935,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797064927994,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064927994,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":251166,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064927994,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":0,"maxHp":426600,"dead":true,"near":5,"nearAlive":5}
+{"t":1797064928998,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064928998,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":232238,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064928998,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":0,"maxHp":426600,"dead":true,"near":1,"nearAlive":1}
+{"t":1797064929999,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064929999,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":207896,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064931000,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064931000,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":193116,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064932001,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064932001,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":171839,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064933005,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064933005,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":150231,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064934010,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064934010,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":129409,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064935011,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064935011,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":112617,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064936015,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064936015,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":88249,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064937019,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":1,"nearAlive":1}
+{"t":1797064937019,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":72067,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064938037,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064938037,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":52795,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064939043,"mapId":90,"id":566,"name":"Cổ Bách","hp":280135,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064939043,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":29071,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064940080,"mapId":90,"id":566,"name":"Cổ Bách","hp":72391,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064940080,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":10555,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797064941088,"mapId":90,"id":566,"name":"Cổ Bách","hp":0,"maxHp":426600,"dead":true,"near":3,"nearAlive":3}
+{"t":1797064941088,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":0,"maxHp":426600,"dead":true,"near":3,"nearAlive":3}
+{"t":1797064942088,"mapId":90,"id":566,"name":"Cổ Bách","hp":0,"maxHp":426600,"dead":true,"near":1,"nearAlive":1}
+{"t":1797064942088,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":0,"maxHp":426600,"dead":true,"near":3,"nearAlive":3}
+{"t":1797064987389,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064988389,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064989390,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064990428,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064991428,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064992432,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064993433,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064994434,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064995435,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064996435,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064997437,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064998437,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797064999438,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065000439,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065000439,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065001439,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065001439,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":414784,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797065001439,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065002449,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065002449,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":409391,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797065002449,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065003449,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065003449,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":390562,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797065003449,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065004492,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065004492,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":376255,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797065004492,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065005500,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065005500,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":353461,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797065005500,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065006502,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065006502,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":336256,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797065006502,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065007503,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065007503,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":318449,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797065007503,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065008517,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065008517,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":293117,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797065008517,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065009524,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065009524,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":273939,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797065009524,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065010534,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065010534,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":251522,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797065010534,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065011573,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065011573,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":240939,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797065011573,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065012572,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065012572,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":215657,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797065012572,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065013575,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065013575,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":198576,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797065013575,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":1,"nearAlive":1}
+{"t":1797065014596,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065014596,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":174992,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797065014596,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":1,"nearAlive":1}
+{"t":1797065015604,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065015604,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":154617,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797065015604,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":1,"nearAlive":1}
+{"t":1797065016610,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065016610,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":136940,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797065016610,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":1,"nearAlive":1}
+{"t":1797065017618,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065017618,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":114800,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797065017618,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":1,"nearAlive":1}
+{"t":1797065018618,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065018618,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":91201,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797065018618,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":1,"nearAlive":1}
+{"t":1797065019628,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065019628,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":75099,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797065019628,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":1,"nearAlive":1}
+{"t":1797065020630,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065020630,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":51213,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797065020630,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":1,"nearAlive":1}
+{"t":1797065021631,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065021631,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":32039,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797065021631,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":1,"nearAlive":1}
+{"t":1797065022668,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065022668,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":15898,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797065022668,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":1,"nearAlive":1}
+{"t":1797065023669,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065023669,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":0,"maxHp":426600,"dead":true,"near":3,"nearAlive":3}
+{"t":1797065023669,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797065024691,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065024691,"mapId":92,"id":512,"name":"Huyền Không Đại Sư","hp":0,"maxHp":426600,"dead":true,"near":3,"nearAlive":3}
+{"t":1797065024691,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426600,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797065025691,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":0,"nearAlive":0}
+{"t":1797065025691,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":426432,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797065026723,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":1,"nearAlive":1}
+{"t":1797065026723,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":424279,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797065027725,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797065027725,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":416136,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797065028726,"mapId":90,"id":566,"name":"Cổ Bách","hp":426600,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797065028726,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":408210,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797065029767,"mapId":90,"id":566,"name":"Cổ Bách","hp":423746,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797065029767,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":402318,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797065030768,"mapId":90,"id":566,"name":"Cổ Bách","hp":344165,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797065030768,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":394722,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797065031787,"mapId":90,"id":566,"name":"Cổ Bách","hp":153398,"maxHp":426600,"dead":false,"near":3,"nearAlive":3}
+{"t":1797065031787,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":383461,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797065032793,"mapId":90,"id":566,"name":"Cổ Bách","hp":0,"maxHp":426600,"dead":true,"near":3,"nearAlive":3}
+{"t":1797065032793,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":373821,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797065033824,"mapId":90,"id":566,"name":"Cổ Bách","hp":0,"maxHp":426600,"dead":true,"near":3,"nearAlive":3}
+{"t":1797065033824,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":365044,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797065034824,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":354746,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797065035824,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":345119,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797065036825,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":335691,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797065037827,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":324767,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797065038828,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":315853,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797065039828,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":307099,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797065040831,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":297333,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797065041831,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":287826,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797065042832,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":279108,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797065043838,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":268804,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797065044840,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":257886,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797065045840,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":251002,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797065046841,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":240391,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797065047842,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":230211,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797065048842,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":223970,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797065049850,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":213756,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797065050855,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":202926,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797065051855,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":196052,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797065052856,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":185640,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797065053883,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":175234,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797065054888,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":168453,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797065055888,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":157494,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}
+{"t":1797065056888,"mapId":38,"id":1194,"name":"Thiếu Lâm Hộ Pháp","hp":148300,"maxHp":426600,"dead":false,"near":5,"nearAlive":5}

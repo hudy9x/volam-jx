@@ -1,0 +1,130 @@
+{
+ "version": 1,
+ "title": "Đo thu nhập (tạm)",
+ "activities": {
+  "grind": true,
+  "chat": false,
+  "sell": false,
+  "tongkim": false,
+  "autoAcceptTeam": true,
+  "autoInviteTeam": false,
+  "autoTeamUp": false,
+  "socialLifecycle": false
+ },
+ "note": "100 bot khởi đầu cấp 1 tại 8 Tân Thủ Thôn, tự vào phái cấp 10, làm Dã Tẩu / Sát Thủ / Vượt Ải và luyện công tới 200.",
+ "server": "http://localhost:2568",
+ "bots": {
+  "prefix": "botfixed",
+  "count": 0,
+  "usernames": [
+   "botfixed_024",
+   "botfixed_035",
+   "botfixed_043",
+   "botfixed_053",
+   "botfixed_085",
+   "botfixed_006",
+   "botfixed_009",
+   "botfixed_019",
+   "botfixed_020",
+   "botfixed_025",
+   "botfixed_017",
+   "botfixed_038",
+   "botfixed_051",
+   "botfixed_052",
+   "botfixed_056",
+   "botfixed_054",
+   "botfixed_055",
+   "botfixed_058",
+   "botfixed_078",
+   "botfixed_100"
+  ]
+ },
+ "joinPerSecond": 3,
+ "duration": 0,
+ "seed": 1,
+ "behaviors": {
+  "grind": 100
+ },
+ "pk": {
+  "mode": 2,
+  "target": "nearest"
+ },
+ "wander": {
+  "radius": 300
+ },
+ "travel": {
+  "every": 60,
+  "maps": [
+   37,
+   140
+  ]
+ },
+ "crowd": {
+  "mapId": 37,
+  "x": 0,
+  "y": 0,
+  "radius": 80,
+  "cast": false
+ },
+ "auto": {
+  "autoRadius": 500,
+  "autoMonster": true,
+  "autoMount": true,
+  "autoSkipBoss": false,
+  "autoPk": false,
+  "autoBuff": true,
+  "autoReturn": true,
+  "autoSeek": true,
+  "autoRoam": true,
+  "autoFindQuietSpot": true,
+  "autoPickup": true,
+  "autoSort": true,
+  "autoFollowLeader": false,
+  "autoFollowLeaderRadius": 500,
+  "autoPriority": "boss",
+  "autoRotate": true,
+  "autoSkill120": true,
+  "autoCurse": true,
+  "autoMap": true,
+  "autoReturnTraining": true,
+  "autoRevive": true,
+  "autoBuyPotion": false,
+  "autoJunk": false,
+  "autoMoney": true,
+  "autoLootPriority": true,
+  "autoSellBlue": false,
+  "autoSellAllBlue": false,
+  "autoKeepValuable": true,
+  "autoLoot": "all",
+  "autoHp": 50,
+  "autoHpMode": "normal",
+  "autoHpBurstCount": 2,
+  "autoMp": 20,
+  "autoReachPct": 60,
+  "autoMeleeClose": true,
+  "autoManualPauseMs": 150,
+  "autoDaTau": false,
+  "autoDaTauReward": "exp",
+  "autoSatThu": false,
+  "autoSatThuLimit": 20,
+  "autoVuotAi": false,
+  "autoVuotAiLimit": 20
+ },
+ "buffVersion": 1,
+ "tongkim": {
+  "campPreference": "auto",
+  "tactic": "charge",
+  "exitViaScoutRatio": 0.5,
+  "hpHealThreshold": 0.7,
+  "scanRadius": 850
+ },
+ "human": {
+  "tickMs": 150,
+  "reactionMs": [
+   80,
+   250
+  ],
+  "maxOrdersPerSec": 8
+ },
+ "reconnect": true
+}

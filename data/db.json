@@ -52,5 +52,24 @@
  "chat": {
   "nextId": 1,
   "lines": []
+ },
+ "cityTreasuries": {
+  "78": {
+   "cityId": 78,
+   "governorCharId": null,
+   "governorName": null,
+   "governorGuild": null,
+   "taxMoney": 1600,
+   "taxKnb": 0,
+   "txCount": 8,
+   "updatedAt": 1797088087751,
+   "byMap": {
+    "78": {
+     "money": 1600,
+     "knb": 0,
+     "txCount": 8
+    }
+   }
+  }
  }
 }

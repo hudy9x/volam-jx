@@ -1,0 +1,30 @@
+{
+ "title": "Đo boss 70-90",
+ "prefix": "botfixed",
+ "password": "botpass",
+ "faction": "all",
+ "gender": "mix",
+ "level": [
+  70,
+  90
+ ],
+ "potential": "suggest",
+ "skills": "suggest",
+ "tiers": false,
+ "autoBuff": true,
+ "gear": "green",
+ "ring": false,
+ "horse": "random",
+ "money": 1000000,
+ "hpPotion": "potion-2-5",
+ "hpCount": 50,
+ "mpPotion": "potion-2-5",
+ "mpCount": 50,
+ "map": {
+  "mode": "training",
+  "maps": [
+   140
+  ],
+  "radius": 200
+ }
+}
