@@ -15,6 +15,8 @@
 #auto-dlg .auto-h { margin: 10px 0 6px; padding-bottom: 3px; border-bottom: 1px solid var(--line); color: var(--gold); font-weight: 700; }
 #auto-dlg [role=tabpanel] > .auto-h:first-child { margin-top: 4px; }
 #auto-dlg .row { display: grid; gap: 5px; }
+#auto-dlg .row-inline { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+#auto-dlg .scavenge-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 #auto-dlg select { width: 100%; min-width: 0; margin-left: 0; }
 #auto-dlg .slider { display: grid; grid-template-columns: minmax(0, 1fr) 40px; gap: 5px; }
 #auto-dlg .slider input { grid-column: 1; grid-row: 2; width: 100%; min-width: 0; }

@@ -7,14 +7,14 @@ import {
 } from '../activities/index.js';
 import { isTkBattleMap } from '../battle/tongkim.js';
 import { canAttack, isEnmityActive, type Camp } from '../combat/rules.js';
-import { botTradeReasons } from '../bots/social.js';
 import { DROPS } from '../formulas/tuning.js';
 import { isoDistance } from '../geometry.js';
 import { MAPS } from '../maps/index.js';
 import type { Point } from '../maps/nav/types.js';
 import {
-  ITEMS, KIND_SLOTS, MAX_BAG_POTIONS, QUALITY, SHOP_ITEMS, SHOP_OF, bagPotionCount, isStackablePotion, itemDef, itemQty,
-  potionMs, potionTotal, roomFor, sortGridPage, type Item, type ItemDef, type PotionStat,
+  ITEMS, KIND_SLOTS, MAX_BAG_POTIONS, PRESET_VALUABLE_DEFAULT, QUALITY, SHOP_ITEMS, SHOP_OF,
+  bagPotionCount, evaluateItem, isStackablePotion, itemDef, itemQty, potionMs, potionTotal, roomFor, sortGridPage,
+  type Equipment, type FilterContext, type Item, type ItemDef, type PotionStat,
 } from '../items/index.js';
 import { MAX_TEAM, type StallDetailMsg, type TeamMsg, type TradeCurrency } from '../protocol.js';
 import { MONSTERS } from '../monsters/index.js';
@@ -130,9 +130,11 @@ export interface AutoHost {
   drops(): Iterable<AutoDrop>;
   pickup(id: string, noWalk?: boolean): void;
   /** Travel: level-based bãi or saved departure point (server resolves), town, revive. */
-  train(quiet: boolean, returnPrevious?: boolean): void;
+  train(quiet: boolean, returnPrevious?: boolean, scavenge?: boolean): void;
   goTown(): void;
   respawn(): void;
+  equip?(): Equipment;
+  charSeries?(): number;
   /** Optional hooks for automated quests (Dã Tẩu, Sát Thủ, Vượt Ải). */
   mapId?(): number;
   activityState?(): ActivityStateMsg | null;
@@ -226,6 +228,34 @@ const TRAVEL_GAP_MS = 8000;
 const REVIVE_AFTER_MS = 3000;
 /** Tự động hủy nhiệm vụ Dã Tẩu nếu bị quái đánh trọng thương nhiều lần liên tiếp ở bản đồ nhiệm vụ. */
 export const AUTO_DATAU_MAX_DEATHS = 3;
+export const AUTO_SCAVENGE_BAG_FULL_RATIO = 0.8;
+const AUTO_SCAVENGE_CROWD_MOVE_GAP_MS = 1200;
+
+/** Đánh giá món đồ xanh có nên giữ lại khi `sellJunk` chạy hay không (ưu tiên `autoItemFilter`, sau đó tới `PRESET_VALUABLE_DEFAULT`). */
+export function shouldKeepBlueItem(
+  item: Item,
+  opts: Pick<Settings, 'autoSellAllBlue' | 'autoKeepValuable' | 'autoUseItemFilter' | 'autoItemFilter'>,
+  ctx?: FilterContext,
+): boolean {
+  if (opts.autoSellAllBlue) return false;
+  if (opts.autoUseItemFilter && opts.autoItemFilter) {
+    return evaluateItem(item, opts.autoItemFilter, { ...ctx, unknownActive: 'assume-lit' }).matched;
+  }
+  if (opts.autoKeepValuable) {
+    const lines = (item.magic ?? []).filter(l => l[1] !== 0);
+    if (lines.length > 5) return true;
+    return evaluateItem(item, PRESET_VALUABLE_DEFAULT, { ...ctx, unknownActive: 'assume-lit' }).matched;
+  }
+  return false;
+}
+/** Thời gian tối đa không tăng tiến độ trước khi tự hủy nhiệm vụ Dã Tẩu theo từng loại. */
+export const AUTO_DATAU_STALL_TIMEOUT_MS = {
+  kill: 5 * 60_000,
+  exp: 5 * 60_000,
+  money: 5 * 60_000,
+  item: 5 * 60_000,
+  map_find: 10 * 60_000,
+} as const;
 /** Potions bought in town: this many of each, the best tier that costs at most POTION_BUDGET of the money (jx-web-main J9). */
 const POTION_BUY = { hp: 15, mp: 10 };
 const POTION_BUDGET = 0.2;
@@ -307,6 +337,9 @@ export class AutoPlay {
   private quietCooldownUntil = 0;
   private followingLeader = false;
   private lastFollowLeaderMove = -Infinity;
+  private scavenging = false;
+  private scavengeTownSold = false;
+  private lastScavengeMove = -Infinity;
   private lastDaTauSync = -Infinity;
   private lastDaTauAction = -Infinity;
   private lastDaTauMove = -Infinity;
@@ -318,6 +351,7 @@ export class AutoPlay {
   private activeSatThuBossId: number | null = null;
   private inVuotAiCombat = false;
   private daTauDeaths = { questId: '', count: 0 };
+  private daTauProgress = { questId: '', progress: -1, lastAt: 0 };
   private daTauStallQuestId = '';
   private daTauInspectedStalls = new Map<string, number>();
   private daTauPendingStall: { sellerId: string; prevVersion: number; sentAt: number } | null = null;
@@ -370,10 +404,7 @@ export class AutoPlay {
     this.lastDaTauAction = -Infinity;
     this.lastDaTauMove = -Infinity;
     this.daTauCapNotified = false;
-    this.daTauStallQuestId = '';
-    this.daTauInspectedStalls.clear();
     this.daTauPendingStall = null;
-    this.daTauStallVisitedCities.clear();
     this.lastDaTauBuy = -Infinity;
     this.lastQuestAction = -Infinity;
     this.lastQuestMove = -Infinity;
@@ -401,12 +432,20 @@ export class AutoPlay {
     this.quietRelocateUntil = 0;
     this.quietCooldownUntil = 0;
     this.daTauDeaths = { questId: '', count: 0 };
+    this.daTauProgress = { questId: '', progress: -1, lastAt: 0 };
     this.daTauStallQuestId = '';
     this.daTauInspectedStalls.clear();
     this.daTauPendingStall = null;
     this.daTauStallVisitedCities.clear();
     this.followingLeader = false;
     this.lastFollowLeaderMove = -Infinity;
+    this.scavenging = false;
+    this.scavengeTownSold = false;
+    this.lastScavengeMove = -Infinity;
+  }
+
+  isScavenging(): boolean {
+    return this.scavenging;
   }
 
   /** The player clicked / cast by hand: let them finish moving, then carry on. */
@@ -471,6 +510,9 @@ export class AutoPlay {
     this.diedAt = 0;
     const learned = [...this.host.learnedSkills()];
     this.host.aura(opts.autoBuff ? autoAuraSkill(learned, id => this.skillAllowed(id, opts) && this.host.usable(id)) : null);
+    const curMapId = this.host.mapId?.() ?? 0;
+    const inInstance = Boolean(curMapId && (isVuotAiMap(curMapId) || isPldBoatMap(curMapId) || isTkBattleMap(curMapId)));
+    if (!inInstance && this.handleScavenge(now, self, opts)) return;
     if (!this.host.safe()) {
       const main = this.mainSkill(opts);
       const resource = this.host.resourceCost?.(main);
@@ -479,7 +521,6 @@ export class AutoPlay {
       this.drink(now, self, 'hp', opts.autoHp, opts, 0, hpNeed);
       this.drink(now, self, 'mp', opts.autoMp, opts, resource?.resource === 'hp' ? 0 : this.costOf(main));
     }
-    const curMapId = this.host.mapId?.() ?? 0;
     this.inVuotAiCombat = Boolean(curMapId && isVuotAiMap(curMapId));
     this.activeSatThuBossId = null;
     const leaderPos = opts.autoFollowLeader ? this.resolveTeamLeaderPos(self) : null;
@@ -814,24 +855,24 @@ export class AutoPlay {
     if (now < this.townNext) return;
     this.townNext = now + TOWN_STEP_MS;
     switch (this.townStep++) {
-      case 0: if (opts.autoBuyPotion) this.buyPotions('hp'); return;
-      case 1: if (opts.autoBuyPotion) this.buyPotions('mp'); return;
-      case 2: if (canSell) this.sellJunk(opts); return;
+      case 0: if (canSell) this.sellJunk(opts); return;
+      case 1: if (opts.autoBuyPotion) this.buyPotions('hp'); return;
+      case 2: if (opts.autoBuyPotion) this.buyPotions('mp'); return;
       default:
         if (now >= this.nextTravel) { this.nextTravel = now + TRAVEL_GAP_MS; this.host.train(false, !!opts.autoReturnTraining); }
     }
   }
 
-  /** Chạy một bước tiếp tế trong thành (thuốc + bán đồ), trả true nếu còn đang tiếp tế. */
+  /** Chạy một bước tiếp tế trong thành (bán đồ trước rồi mua thuốc), trả true nếu còn đang tiếp tế. */
   private townResupplyStep(now: number, opts: Settings): boolean {
     if (this.townStep >= 3) return false;
     if (now < this.townNext) return true;
     this.townNext = now + TOWN_STEP_MS;
     const canSell = opts.autoJunk || opts.autoSellBlue || opts.autoSellAllBlue;
     switch (this.townStep++) {
-      case 0: if (opts.autoBuyPotion) this.buyPotions('hp'); return true;
-      case 1: if (opts.autoBuyPotion) this.buyPotions('mp'); return true;
-      case 2: if (canSell) this.sellJunk(opts); return true;
+      case 0: if (canSell) this.sellJunk(opts); return true;
+      case 1: if (opts.autoBuyPotion) this.buyPotions('hp'); return true;
+      case 2: if (opts.autoBuyPotion) this.buyPotions('mp'); return true;
       default: return false;
     }
   }
@@ -1006,6 +1047,18 @@ export class AutoPlay {
    * - Cần nhận mới hoặc đã hoàn thành tiến độ → về thành, đi tới sát NPC Dã Tẩu để nhận / trả.
    * - Đang làm nhiệm vụ → tiếp tế trong thành (nếu đang ở thành) rồi dịch chuyển tới map nhiệm vụ (hoặc bãi luyện).
    */
+  private cancelDaTauQuest(now: number, shxtPieces: number, reason: string): void {
+    if (now - this.lastDaTauAction < 1200) return;
+    this.lastDaTauAction = now;
+    if (shxtPieces >= DATAU_SHXT_CANCEL_COST) {
+      this.host.activityAction?.({ op: 'datauCancelShxt' });
+      this.host.notice(`${reason}: dùng ${DATAU_SHXT_CANCEL_COST} Mảnh SHXT hủy giữ chuỗi để đổi nhiệm vụ khác.`);
+    } else {
+      this.host.activityAction?.({ op: 'datauCancel' });
+      this.host.notice(`${reason}: tự động hủy để đổi nhiệm vụ khác.`);
+    }
+  }
+
   private handleDaTau(now: number, self: AutoActor, opts: Settings): { handled: boolean; activeQuest: boolean } {
     if (!opts.autoDaTau || !this.host.activityAction) return { handled: false, activeQuest: false };
     if (self.state.level < DATAU_MIN_LEVEL || !self.state.faction) return { handled: false, activeQuest: false };
@@ -1029,6 +1082,7 @@ export class AutoPlay {
     const q = dt.active;
     if (!q) {
       this.daTauDeaths = { questId: '', count: 0 };
+      this.daTauProgress = { questId: '', progress: -1, lastAt: 0 };
       this.daTauStallQuestId = '';
       this.daTauInspectedStalls.clear();
       this.daTauPendingStall = null;
@@ -1044,18 +1098,24 @@ export class AutoPlay {
     }
     const bagItemQty = q?.kind === 'item' ? countDaTauItemInBag(this.host.bag(), q.itemId) : undefined;
     const prog = q ? getDaTauProgress(q, this.host.money(), bagItemQty) : null;
-    if (q && !prog?.completed && this.daTauDeaths.questId === q.id && this.daTauDeaths.count >= AUTO_DATAU_MAX_DEATHS) {
-      if (now - this.lastDaTauAction >= 1200) {
-        this.lastDaTauAction = now;
-        if (dt.shxtPieces >= DATAU_SHXT_CANCEL_COST) {
-          this.host.activityAction({ op: 'datauCancelShxt' });
-          this.host.notice(`Nhiệm vụ Dã Tẩu quá khó (trọng thương ${AUTO_DATAU_MAX_DEATHS} lần): dùng ${DATAU_SHXT_CANCEL_COST} Mảnh SHXT hủy giữ chuỗi để đổi nhiệm vụ khác.`);
-        } else {
-          this.host.activityAction({ op: 'datauCancel' });
-          this.host.notice(`Nhiệm vụ Dã Tẩu quá khó (trọng thương ${AUTO_DATAU_MAX_DEATHS} lần): tự động hủy để đổi nhiệm vụ khác.`);
-        }
+    if (q && prog) {
+      if (this.daTauProgress.questId !== q.id) {
+        this.daTauProgress = { questId: q.id, progress: prog.current, lastAt: now };
+      } else if (prog.current > this.daTauProgress.progress) {
+        this.daTauProgress.progress = prog.current;
+        this.daTauProgress.lastAt = now;
       }
+    }
+    if (q && !prog?.completed && this.daTauDeaths.questId === q.id && this.daTauDeaths.count >= AUTO_DATAU_MAX_DEATHS) {
+      this.cancelDaTauQuest(now, dt.shxtPieces, `Nhiệm vụ Dã Tẩu quá khó (trọng thương ${AUTO_DATAU_MAX_DEATHS} lần)`);
       return { handled: true, activeQuest: false };
+    }
+    if (q && !prog?.completed) {
+      const limit = AUTO_DATAU_STALL_TIMEOUT_MS[q.kind] ?? 5 * 60_000;
+      if (this.daTauProgress.questId === q.id && now - this.daTauProgress.lastAt >= limit) {
+        this.cancelDaTauQuest(now, dt.shxtPieces, 'Nhiệm vụ Dã Tẩu quá lâu không có tiến độ');
+        return { handled: true, activeQuest: false };
+      }
     }
     const needsNpc = !q || Boolean(prog?.completed);
 
@@ -1197,12 +1257,17 @@ export class AutoPlay {
           if (curMapId) this.daTauStallVisitedCities.add(curMapId);
           const stallCities = [78, 37, 1];
           const nextCity = stallCities.find(id => !this.daTauStallVisitedCities.has(id));
-          if (nextCity && now >= this.nextTravel) {
-            this.nextTravel = now + TRAVEL_GAP_MS;
-            this.host.teleport(nextCity);
+          if (nextCity) {
+            if (now >= this.nextTravel) {
+              this.nextTravel = now + TRAVEL_GAP_MS;
+              this.host.teleport(nextCity);
+            }
             return { handled: true, activeQuest: false };
           }
         }
+        // Phương án A: không mua được ở Thợ Rèn lẫn sạp hàng các thành -> tự hủy ngay để tránh lặp về thành <-> ra bãi
+        this.cancelDaTauQuest(now, dt.shxtPieces, `Không tìm mua được ${ITEMS[itemId]?.name ?? itemId} tại Thợ Rèn và sạp hàng`);
+        return { handled: true, activeQuest: false };
       }
     }
 
@@ -1229,21 +1294,130 @@ export class AutoPlay {
     return { handled: false, activeQuest: true };
   }
 
+  /** Chế độ Nhặt rác khi nghèo: tiếp quản luồng Auto, sang bãi đông nhặt mọi thứ rồi về thành bán cho tới khi đủ tiền mục tiêu. */
+  private handleScavenge(now: number, self: AutoActor, opts: Settings): boolean {
+    if (!opts.autoScavenge) {
+      this.scavenging = false;
+      this.scavengeTownSold = false;
+      return false;
+    }
+    const money = this.host.money();
+    if (!this.scavenging) {
+      if (money >= opts.autoScavengeMinMoney) return false;
+      if (this.potionCount('hp') > 0 && !this.host.safe()) return false;
+      this.scavenging = true;
+      this.scavengeTownSold = false;
+      this.focus = this.engaged = this.target = null;
+      this.roam = null;
+      this.requestedTargets.clear();
+      this.host.notice(`Ngân lượng thấp: kích hoạt chế độ Nhặt rác (mục tiêu ${opts.autoScavengeTargetMoney} lượng).`);
+    } else if (money >= opts.autoScavengeTargetMoney) {
+      this.scavenging = false;
+      this.scavengeTownSold = false;
+      this.townStep = 0;
+      this.host.notice('Đạt mục tiêu ngân lượng: quay lại luyện công.');
+      return false;
+    }
+
+    if (this.host.safe()) {
+      if (now < this.townNext) return true;
+      this.townNext = now + TOWN_STEP_MS;
+      if (!this.scavengeTownSold) {
+        this.sellJunk({ ...opts, autoJunk: true, autoSellBlue: true });
+        this.scavengeTownSold = true;
+        return true;
+      }
+      if (now >= this.nextTravel) {
+        this.nextTravel = now + TRAVEL_GAP_MS;
+        this.host.train(false, false, true);
+      }
+      return true;
+    }
+
+    this.scavengeTownSold = false;
+    // Nếu vẫn còn bình máu dự phòng trong túi thì vẫn uống khi thấp, nhưng không goTown() vì hết máu.
+    if (this.potionCount('hp') > 0) this.drink(now, self, 'hp', opts.autoHp, { ...opts, autoBuyPotion: false });
+
+    const bag = this.host.bag();
+    const used = bag.reduce((n, it) => n + (it ? 1 : 0), 0);
+    if (bag.length > 0 && used / bag.length >= AUTO_SCAVENGE_BAG_FULL_RATIO && now >= this.nextTravel) {
+      this.nextTravel = now + TRAVEL_GAP_MS;
+      this.host.notice('Túi đầy: về thành bán đồ nhặt rác.');
+      this.host.goTown();
+      return true;
+    }
+
+    this.ensureMount(now, self, true);
+    const scavengeOpts: Settings = { ...opts, autoPickup: true, autoMoney: true, autoLoot: 'all' };
+    this.pickInRange(now, self, scavengeOpts);
+    if (this.pick(now, self, AUTO_LOOT_PRIORITY_RADIUS, false, scavengeOpts)) return true;
+
+    // Ưu tiên chạy lại gần cụm người chơi khác trong tầm nhìn để nhặt đồ rơi bỏ lại.
+    let nearestPlayer: AutoActor | undefined;
+    let nearestDist = Infinity;
+    for (const v of this.host.actors()) {
+      if (v.isSelf || v.state.kind !== 'player' || v.state.hp <= 0) continue;
+      const d = isoDistance(self.x, self.y, v.x, v.y);
+      if (d < nearestDist) { nearestPlayer = v; nearestDist = d; }
+    }
+    if (nearestPlayer && nearestDist > 350) {
+      if (now - this.lastScavengeMove >= AUTO_SCAVENGE_CROWD_MOVE_GAP_MS) {
+        this.lastScavengeMove = now;
+        this.host.move(nearestPlayer.x, nearestPlayer.y);
+      }
+      return true;
+    }
+
+    this.roamForTargets(now, self);
+    return true;
+  }
+
   private potionCount(stat: PotionStat): number {
     return this.host.bag().reduce((n, it) => n + (potionTotal(itemDef(it), stat) > 0 ? itemQty(it) : 0), 0);
   }
 
-  /** Up to POTION_BUY of the best potion of the drug store whose cost stays within POTION_BUDGET of the money. */
+  /**
+   * Mua bình hồi phục phù hợp với lượng máu/nội lực tối đa và ngân sách; khi thiếu tiền sẽ tự hạ bậc
+   * và hạ dần số lượng `n` để tránh rơi về 0 bình trong túi.
+   */
   private buyPotions(stat: PotionStat): void {
     const have = this.potionCount(stat);
     if (have >= POTION_BUY[stat]) return;
-    const n = POTION_BUY[stat] - have;
-    const budget = this.host.money() * POTION_BUDGET;
-    const best = SHOP_ITEMS.drug
-      .filter(d => potionTotal(d, stat) > 0 && potionTotal(d, stat === 'hp' ? 'mp' : 'hp') === 0 && d.price * n <= budget)
-      .sort((a, b) => potionTotal(b, stat) - potionTotal(a, stat))[0];
-    if (!best) { this.host.notice(`Không đủ ngân lượng mua thuốc ${STAT_NAMES[stat]}.`); return; }
-    this.host.buy(best.id, n);
+    const need = POTION_BUY[stat] - have;
+    const money = this.host.money();
+    const budget = money * POTION_BUDGET;
+    const pool = SHOP_ITEMS.drug
+      .filter(d => potionTotal(d, stat) > 0 && potionTotal(d, stat === 'hp' ? 'mp' : 'hp') === 0)
+      .sort((a, b) => potionTotal(a, stat) - potionTotal(b, stat));
+    if (!pool.length) return;
+
+    const self = this.host.self();
+    const maxPool = self ? (stat === 'hp' ? self.state.maxHp : self.state.maxMp) : 0;
+    let capIdx = pool.length - 1;
+    if (maxPool > 0) {
+      const targetHeal = Math.max(200, maxPool * 0.45);
+      const fitIdx = pool.findIndex(d => potionTotal(d, stat) >= targetHeal);
+      if (fitIdx >= 0) capIdx = fitIdx;
+    }
+
+    for (let i = capIdx; i >= 0; i--) {
+      const item = pool[i];
+      if (item.price * need <= budget) {
+        this.host.buy(item.id, need);
+        return;
+      }
+    }
+
+    const cheapest = pool[0];
+    let qty = Math.min(need, Math.floor(budget / cheapest.price));
+    if (qty === 0 && have === 0 && money >= cheapest.price) {
+      qty = Math.min(need, 5, Math.floor(money / cheapest.price));
+    }
+    if (qty > 0) {
+      this.host.buy(cheapest.id, qty);
+      return;
+    }
+    this.host.notice(`Không đủ ngân lượng mua thuốc ${STAT_NAMES[stat]}.`);
   }
 
   // ======================= potions =======================
@@ -1830,11 +2004,15 @@ export class AutoPlay {
     return true;
   }
 
-  /** Tự bán đồ thừa: white pieces of equipment the character cannot wear (optionally ordinary blue gear or all blue gear; never gold, potions, books, the token, or active Dã Tẩu item). */
+  /** Tự bán đồ thừa: đồ trắng (không mặc được, hoặc mọi đồ trắng khi đang Nhặt rác) và đồ xanh không thuộc nhóm bảo vệ/ItemFilter. */
   private sellJunk(opts: Settings): void {
     const dq = opts.autoDaTau ? this.getDaTauState()?.active : null;
     const protectDef = dq?.kind === 'item' ? dq.itemId : undefined;
     let protectLeft = protectDef ? Math.max(1, Math.floor(dq!.target)) : 0;
+    const filterCtx: FilterContext = {
+      equip: this.host.equip?.(),
+      charSeries: this.host.charSeries?.(),
+    };
     const indices: number[] = [];
     this.host.bag().forEach((it, i) => {
       const def = itemDef(it);
@@ -1844,8 +2022,10 @@ export class AutoPlay {
         return;
       }
       if ((it.q ?? QUALITY.normal) === QUALITY.magic) {
-        if (opts.autoSellAllBlue || (opts.autoSellBlue && (!opts.autoKeepValuable || !botTradeReasons(it).length))) indices.push(i);
-      } else if (opts.autoJunk && (it.q ?? QUALITY.normal) === QUALITY.normal && !this.host.wearable(def)) indices.push(i);
+        if (opts.autoSellAllBlue || (opts.autoSellBlue && !shouldKeepBlueItem(it, opts, filterCtx))) indices.push(i);
+      } else if (opts.autoJunk && (it.q ?? QUALITY.normal) === QUALITY.normal && (this.scavenging || !this.host.wearable(def))) {
+        indices.push(i);
+      }
     });
     if (!indices.length) return;
     if (this.host.sellBatch) this.host.sellBatch(indices);

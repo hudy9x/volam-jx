@@ -1,12 +1,13 @@
 import {
   BOT_LEVEL_BANDS, botMapIds, BOT_ROSTER, BOT_IDENTITIES, BOT_TONGKIM_TACTICS, BOT_TONGKIM_TACTIC_IDS, ELEMENT_NAMES, DEFAULT_AUTO, DEFAULT_BOT_SCENARIO, DEFAULT_BOT_TEMPLATE, FACTIONS, FACTION_IDS, HORSES, MAPS,
-  SHOP_ITEMS, potionTotal, selectBotsBalanced, type AutoSettings, type BotInfo, type BotScenario, type BotTemplate, type BotTongKimTactic,
+  SHOP_ITEMS, describeFilter, potionTotal, selectBotsBalanced, type AutoSettings, type BotInfo, type BotScenario, type BotTemplate, type BotTongKimTactic, type ItemFilter,
 } from '@vltk/shared';
 import { SERVER_URL } from './config';
 import { storage } from '../../../apps/client/src/platform/storage';
 import { SetupDialogs } from './SetupDialogs';
 import { BotReport } from './BotReport';
 import { BotFactionProfiles } from './BotFactionProfiles';
+import { ItemFilterModal } from './ItemFilterModal';
 import { matchesLevelFilter, type LevelFilterOp } from './levelFilter';
 import './botPanel.css';
 
@@ -27,6 +28,8 @@ const LAST_KEY = 'vltk.botPanel.last';
 
 const AUTO_LABELS: Record<keyof AutoSettings, string> = {
   autoMoney: 'Tự nhặt ngân lượng', autoLootPriority: 'Ưu tiên nhặt đồ (phạm vi 1200)', autoSellBlue: 'Tự bán đồ xanh trong túi', autoSellAllBlue: 'Tự bán toàn bộ đồ xanh (bất kể dòng)', autoKeepValuable: 'Giữ đồ xanh có giá trị để rao bán',
+  autoUseItemFilter: 'Dùng bộ lọc trang bị nâng cao', autoItemFilter: 'Bộ lọc trang bị nâng cao',
+  autoScavenge: 'Tự động Nhặt rác khi nghèo', autoScavengeMinMoney: 'Nhặt rác: kích hoạt khi dưới (lượng)', autoScavengeTargetMoney: 'Nhặt rác: mục tiêu dừng (lượng)',
   autoRadius: 'Bán kính quanh chỗ bắt đầu', autoMonster: 'Tự động đánh quái', autoMount: 'Tự động lên ngựa', autoSkipBoss: 'Bỏ qua boss', autoPk: 'Tự động đánh người (ưu tiên hơn quái)', autoBuff: 'Tự động buff kỹ năng đã học và duy trì hào quang', autoReturn: 'Quay về chỗ cũ khi hết quái',
   autoSeek: 'Tìm quái ở xa', autoRoam: 'Tự động dò đường khi không có quái', autoFindQuietSpot: 'Tìm bãi vắng (né khi đông người ngoài tổ đội)', autoPickup: 'Tự nhặt đồ', autoSort: 'Tự sắp xếp hành trang khi hết chỗ', autoPriority: 'Mục tiêu ưu tiên', autoRotate: 'Xoay chiêu', autoSkill120: 'Tự động sử dụng chiêu 120',
   autoFollowLeader: 'Luôn đi theo đội trưởng', autoFollowLeaderRadius: 'Phạm vi quanh đội trưởng', autoInviteTeam: 'Tự mời tổ đội',
@@ -208,6 +211,8 @@ class BotPanel {
   private setupDialogs: SetupDialogs;
   private report: BotReport;
   private factionProfiles: BotFactionProfiles;
+  private itemFilterModal: ItemFilterModal;
+  private currentItemFilter: ItemFilter | null = null;
   private availableMaps: number[] = [];
   private selectedMaps: number[] = [];
   private templateTitle = '';
@@ -221,18 +226,37 @@ class BotPanel {
 
   constructor(private root: HTMLElement) {
     this.$('bp-server').textContent = `Server: ${SERVER_URL}`;
-    this.$('sc-auto').innerHTML = (Object.keys(DEFAULT_AUTO) as (keyof AutoSettings)[]).map(k => {
-      const d = DEFAULT_AUTO[k];
-      if (typeof d === 'boolean') return chk(`sc-a-${k}`, AUTO_LABELS[k]);
-      if (SELECTS[k]) return f(AUTO_LABELS[k], sel(`sc-a-${k}`, SELECTS[k]!.map(([v, l]) => opt(v, l)).join('')), k === 'autoPriority' ? 'Chọn bậc cao nhất, gần nhất rồi đánh đến chết. Boss Xanh bỏ Hoàng Kim; bật Bỏ qua boss thì chỉ đánh quái thường.' : '');
-      return f(AUTO_LABELS[k], num(`sc-a-${k}`, 0, 100000));
-    }).join('');
+    this.$('sc-auto').innerHTML = (Object.keys(DEFAULT_AUTO) as (keyof AutoSettings)[])
+      .filter(k => k !== 'autoItemFilter')
+      .map(k => {
+        const d = DEFAULT_AUTO[k];
+        if (typeof d === 'boolean') return chk(`sc-a-${k}`, AUTO_LABELS[k]);
+        if (SELECTS[k]) return f(AUTO_LABELS[k], sel(`sc-a-${k}`, SELECTS[k]!.map(([v, l]) => opt(v, l)).join('')), k === 'autoPriority' ? 'Chọn bậc cao nhất, gần nhất rồi đánh đến chết. Boss Xanh bỏ Hoàng Kim; bật Bỏ qua boss thì chỉ đánh quái thường.' : '');
+        if (k === 'autoScavengeMinMoney') return f(AUTO_LABELS[k], num(`sc-a-${k}`, 500, 500000, 500));
+        if (k === 'autoScavengeTargetMoney') return f(AUTO_LABELS[k], num(`sc-a-${k}`, 2000, 5000000, 1000));
+        return f(AUTO_LABELS[k], num(`sc-a-${k}`, 0, 100000));
+      }).join('') + `
+      <div class="bp-if-bar">
+        <button type="button" class="bp-btn-sm" id="sc-open-item-filter">Cấu hình bộ lọc trang bị…</button>
+        <button type="button" class="bp-btn-sm" id="sc-sync-item-filter">Đồng bộ bộ lọc cho bot</button>
+        <small class="bp-note" id="sc-item-filter-summary">Chưa cấu hình bộ lọc riêng (dùng mẫu chuẩn).</small>
+      </div>`;
     this.setupDialogs = new SetupDialogs(root);
     this.report = new BotReport(root, {
       getScenarios: () => this.scenarioTitles,
       getAssignments: () => this.assignments,
     });
     this.factionProfiles = new BotFactionProfiles(root);
+    this.itemFilterModal = new ItemFilterModal(root);
+    this.$('sc-open-item-filter').addEventListener('click', () => {
+      this.itemFilterModal.open(this.currentItemFilter, filter => {
+        this.currentItemFilter = filter;
+        this.set('sc-a-autoUseItemFilter', true);
+        this.set('sc-a-autoSellAllBlue', false);
+        this.updateItemFilterSummary();
+      }, this.$('sc-open-item-filter'));
+    });
+    this.$('sc-sync-item-filter').addEventListener('click', () => void this.syncItemFilterToBots());
     this.$('bp-open-profiles').addEventListener('click', () => void this.factionProfiles.open(this.$('bp-open-profiles')));
     this.$('bp-open-report').addEventListener('click', () => this.report.open('', this.$('bp-open-report')));
     this.$('bt-level').addEventListener('change', () => {
@@ -254,10 +278,16 @@ class BotPanel {
     this.on('bt-delete', () => void this.deleteFile('templates'));
     this.$('sc-file').addEventListener('change', () => void this.chooseScenario());
     this.$('sc-a-autoSellAllBlue')?.addEventListener('change', () => {
-      if (this.on_('sc-a-autoSellAllBlue')) this.set('sc-a-autoKeepValuable', false);
+      if (this.on_('sc-a-autoSellAllBlue')) {
+        this.set('sc-a-autoKeepValuable', false);
+        this.set('sc-a-autoUseItemFilter', false);
+      }
     });
     this.$('sc-a-autoKeepValuable')?.addEventListener('change', () => {
       if (this.on_('sc-a-autoKeepValuable')) this.set('sc-a-autoSellAllBlue', false);
+    });
+    this.$('sc-a-autoUseItemFilter')?.addEventListener('change', () => {
+      if (this.on_('sc-a-autoUseItemFilter')) this.set('sc-a-autoSellAllBlue', false);
     });
     for (const id of ['sc-grind', 'sc-tongkim', 'sc-chat', 'sc-sell']) this.$(id).addEventListener('change', () => this.showActivities());
     this.on('sc-save', () => void this.saveScenario());
@@ -476,6 +506,10 @@ class BotPanel {
   private readScenario(): BotScenario {
     const auto = { ...DEFAULT_AUTO } as Record<string, unknown>;
     for (const k of Object.keys(DEFAULT_AUTO) as (keyof AutoSettings)[]) {
+      if (k === 'autoItemFilter') {
+        auto[k] = this.currentItemFilter;
+        continue;
+      }
       const d = DEFAULT_AUTO[k]; auto[k] = typeof d === 'boolean' ? this.on_(`sc-a-${k}`) : typeof d === 'number' ? this.n(`sc-a-${k}`) : this.val(`sc-a-${k}`);
     }
     return { ...this.scenarioBase, version: 1, buffVersion: 1, duration: 0, note: this.val('sc-note'), server: this.val('sc-server'),
@@ -512,8 +546,50 @@ class BotPanel {
     this.set('sc-tk-scout', Math.round((s.tongkim?.exitViaScoutRatio ?? 0.5) * 100));
     this.set('sc-tk-hp', Math.round((s.tongkim?.hpHealThreshold ?? 0.7) * 100));
     this.set('sc-tk-scan', s.tongkim?.scanRadius ?? 850);
-    for (const k of Object.keys(DEFAULT_AUTO) as (keyof AutoSettings)[]) this.set(`sc-a-${k}`, s.auto[k] as string | number | boolean);
+    for (const k of Object.keys(DEFAULT_AUTO) as (keyof AutoSettings)[]) {
+      if (k === 'autoItemFilter') continue;
+      this.set(`sc-a-${k}`, s.auto[k] as string | number | boolean);
+    }
+    this.currentItemFilter = s.auto.autoItemFilter ? structuredClone(s.auto.autoItemFilter) : null;
+    this.updateItemFilterSummary();
     this.showActivities(); this.renderList();
+  }
+
+  private updateItemFilterSummary(): void {
+    const el = this.root.querySelector<HTMLElement>('#sc-item-filter-summary');
+    if (!el) return;
+    if (!this.currentItemFilter) {
+      el.textContent = 'Chưa cấu hình bộ lọc riêng (dùng mẫu chuẩn).';
+      return;
+    }
+    const lines = describeFilter(this.currentItemFilter);
+    el.textContent = `Đang cấu hình ${lines.length} nhóm (${this.currentItemFilter.name ?? 'Tùy chỉnh'}).`;
+  }
+
+  private async syncItemFilterToBots(): Promise<void> {
+    const usernames = [...this.picked];
+    const scopeLabel = usernames.length ? `${usernames.length} bot đã chọn` : 'toàn bộ bot trong DB';
+    if (!usernames.length && !confirm('Chưa chọn bot ở mục 1. Đồng bộ bộ lọc & cài đặt Nhặt rác cho toàn bộ bot trong DB?')) return;
+    this.status(`Đang đồng bộ bộ lọc cho ${scopeLabel}…`);
+    try {
+      const r = await fetch(`${API}/sync-item-filter`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          usernames,
+          autoUseItemFilter: this.on_('sc-a-autoUseItemFilter'),
+          autoItemFilter: this.currentItemFilter,
+          autoScavenge: this.on_('sc-a-autoScavenge'),
+          autoScavengeMinMoney: this.n('sc-a-autoScavengeMinMoney'),
+          autoScavengeTargetMoney: this.n('sc-a-autoScavengeTargetMoney'),
+        }),
+      });
+      const data = await r.json() as { ok?: boolean; updated?: number; online?: number; error?: string };
+      if (!r.ok || !data.ok) throw new Error(data.error ?? `HTTP ${r.status}`);
+      this.status(`Đã đồng bộ bộ lọc cho ${data.updated ?? 0} bot (${data.online ?? 0} bot đang online nhận ngay).`);
+    } catch (e) {
+      this.status(`Đồng bộ bộ lọc thất bại: ${(e as Error).message}`, true);
+    }
   }
 
   private showCommand(): void {

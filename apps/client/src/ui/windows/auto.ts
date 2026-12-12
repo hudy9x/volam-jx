@@ -1,10 +1,11 @@
-import { SATTHU_MAX_PER_DAY, VUOTAI_MAX_PER_DAY, approachDistance, castRange, getSkill, isMelee } from '@vltk/shared';
+import { SATTHU_MAX_PER_DAY, VUOTAI_MAX_PER_DAY, approachDistance, castRange, describeFilter, getSkill, isMelee } from '@vltk/shared';
 import { keyLabel } from '../../input/keymap';
 import { settings } from '../../state/settings';
 import { skillbar } from '../../state/skillbar';
 import { dialogs } from '../kit/dialog';
 import { $, mount } from '../kit/dom';
 import { bindSettingInputs } from '../kit/settingInputs';
+import { ItemFilterDialog } from './itemFilterDialog';
 import './auto.css';
 
 const ID = 'auto-dlg';
@@ -106,7 +107,20 @@ const HTML = `
       <label class="check"><input type="checkbox" data-set="autoJunk" /> Tự bán đồ trắng không mặc được</label>
       <label class="check"><input type="checkbox" data-set="autoSellBlue" /> Tự bán đồ xanh trong túi</label>
       <label class="check"><input type="checkbox" data-set="autoSellAllBlue" /> Tự bán toàn bộ đồ xanh (bán mọi đồ xanh bất kể thuộc tính)</label>
-      <label class="check" id="auto-row-keep-valuable"><input type="checkbox" data-set="autoKeepValuable" /> Giữ đồ xanh trên 5 dòng hoặc có dòng ẩn hiếm / cao để rao bán</label>
+      <label class="check" id="auto-row-keep-valuable"><input type="checkbox" data-set="autoKeepValuable" /> Giữ đồ xanh có giá trị (theo bộ lọc chuẩn) để rao bán</label>
+      <div class="row-inline" id="auto-row-item-filter">
+        <label class="check"><input type="checkbox" data-set="autoUseItemFilter" /> Dùng bộ lọc trang bị nâng cao</label>
+        <button type="button" class="btn" id="auto-open-item-filter">Cấu hình bộ lọc…</button>
+      </div>
+      <div class="muted" id="auto-item-filter-summary"></div>
+
+      <div class="auto-h">Chế độ Nhặt rác khi nghèo</div>
+      <label class="check"><input type="checkbox" data-set="autoScavenge" /> Tự chuyển sang Nhặt rác khi hết thuốc &amp; ít bạc</label>
+      <div class="scavenge-grid" id="auto-row-scavenge-nums">
+        <label class="row">Kích hoạt khi dưới (lượng) <input type="number" min="500" max="500000" step="500" data-set="autoScavengeMinMoney" /></label>
+        <label class="row">Mục tiêu dừng (lượng) <input type="number" min="2000" max="5000000" step="1000" data-set="autoScavengeTargetMoney" /></label>
+      </div>
+      <p class="muted">Khi kích hoạt, nhân vật tạm ngừng đánh quái, cưỡi ngựa sang bãi đông người an toàn nhặt mọi đồ rơi và về thành bán cho tới khi đủ ngân lượng mục tiêu.</p>
     </div>
 
     <div id="auto-panel-potions" role="tabpanel" aria-labelledby="auto-tab-potions" tabindex="0" hidden>
@@ -127,8 +141,11 @@ const HTML = `
 
 /** Tự động đánh (Hệ thống, or the auto key): the switch and its options (state/settings.ts). The fighting: shared auto/AutoPlay.ts. */
 export class AutoWindow {
+  private readonly filterDialog: ItemFilterDialog;
+
   constructor(parent: HTMLElement, setAuto: (on: boolean) => void) {
     const el = mount(parent, HTML);
+    this.filterDialog = new ItemFilterDialog(parent);
     dialogs.register(ID);
     $('auto-on').addEventListener('click', () => setAuto($('auto-on').dataset.on !== 'true'));
     const tabs = [...el.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
@@ -157,11 +174,20 @@ export class AutoWindow {
     bindSettingInputs(el);
     const sellAllBlue = el.querySelector<HTMLInputElement>('[data-set="autoSellAllBlue"]');
     const keepValuable = el.querySelector<HTMLInputElement>('[data-set="autoKeepValuable"]');
+    const useFilter = el.querySelector<HTMLInputElement>('[data-set="autoUseItemFilter"]');
     sellAllBlue?.addEventListener('change', () => {
-      if (sellAllBlue.checked) settings.set({ autoSellAllBlue: true, autoKeepValuable: false });
+      if (sellAllBlue.checked) settings.set({ autoSellAllBlue: true, autoKeepValuable: false, autoUseItemFilter: false });
     });
     keepValuable?.addEventListener('change', () => {
       if (keepValuable.checked) settings.set({ autoKeepValuable: true, autoSellAllBlue: false });
+    });
+    useFilter?.addEventListener('change', () => {
+      if (useFilter.checked) settings.set({ autoUseItemFilter: true, autoSellAllBlue: false });
+    });
+    $('auto-open-item-filter').addEventListener('click', () => {
+      this.filterDialog.open(settings.get().autoItemFilter, filter => {
+        settings.set({ autoItemFilter: filter, autoUseItemFilter: true, autoSellAllBlue: false });
+      });
     });
     settings.watch(s => {
       $('auto-row-priority').classList.toggle('is-disabled', s.autoSkipBoss);
@@ -176,6 +202,12 @@ export class AutoWindow {
       $('auto-row-datau-buy-stall').classList.toggle('is-disabled', !s.autoDaTau);
       $('auto-row-loot-filter').classList.toggle('is-disabled', !s.autoPickup);
       $('auto-row-keep-valuable').classList.toggle('is-disabled', !s.autoSellBlue || s.autoSellAllBlue);
+      $('auto-row-item-filter').classList.toggle('is-disabled', !s.autoSellBlue || s.autoSellAllBlue);
+      $('auto-row-scavenge-nums').classList.toggle('is-disabled', !s.autoScavenge);
+      const summaryLines = s.autoItemFilter ? describeFilter(s.autoItemFilter) : [];
+      $('auto-item-filter-summary').textContent = s.autoItemFilter
+        ? `Đang cấu hình ${summaryLines.length} nhóm điều kiện (${s.autoItemFilter.name ?? 'Tùy chỉnh'}).`
+        : 'Chưa cấu hình bộ lọc riêng (dùng mẫu mặc định khi mở).';
       $('auto-hp-burst-row').hidden = s.autoHpMode !== 'burst';
       this.showReach();
     });

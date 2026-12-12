@@ -1,3 +1,9 @@
+## 2026-12-12 · Tự hủy Dã Tẩu khi kẹt không tiến độ & Phương án A cho nhiệm vụ tìm vật phẩm
+
+- **Thay đổi:**
+  - `packages/shared/src/auto/AutoPlay.ts`: thêm `AUTO_DATAU_STALL_TIMEOUT_MS` (`kill/exp/money/item = 5 phút`, `map_find = 10 phút`), `daTauProgress` và helper `cancelDaTauQuest()`. Giữ `daTauStallVisitedCities` & `daTauProgress` qua `start()` (chỉ reset khi đổi nhiệm vụ hoặc `stop()`). Khi nhiệm vụ `item` không mua được ở Thợ Rèn lẫn sạp hàng 3 thành `[78, 37, 1]`, tự hủy ngay (không rơi sang `train()` gây lặp); mọi loại nhiệm vụ không tăng tiến độ quá ngưỡng cũng tự hủy qua `datauCancelShxt` / `datauCancel`.
+  - `tests/datau-item-quest.test.ts` & `docs/auto.md`: bổ sung test Phương án A, test timeout `kill` (5 phút) / `map_find` (10 phút) và cập nhật tài liệu.
+
 ## 2026-12-12 · Chọn bãi luyện công & bản đồ Dã Tẩu thấp hơn 15–20 cấp, giải kẹt `trainingReturn` & reset Dã Tẩu bot
 
 - **Thay đổi:**
@@ -6,6 +12,29 @@
   - `apps/server/src/world/trainingReturn.ts` & `apps/server/src/net/MapRoom.ts`: thêm `shouldBypassSavedTrainingReturn()` — khi bật `autoMap` (và bot không bị khóa map cố định) mà `trainingReturn` đang lưu map quá mạnh (`isTrainingMapTooHard`), `C2S.train` xóa điểm lưu cũ và chọn lại bãi phù hợp qua `resolveTrainingTarget()`; nâng ngưỡng giữ thôn trấn cho `mode === 'village'` lên `< 29`.
   - `apps/server/src/world/activities.ts` & `apps/server/src/dev/botAdmin.ts`: mở rộng `resetAllDaTau({ botsOnly, activeOnly })` và `POST /api/dev/activities/reset-datau` hỗ trợ reset riêng nhiệm vụ Dã Tẩu đang làm của bot.
   - `tests/{bot-social-lifecycle,bot-map-confinement,starter-village-and-progression}.test.ts` & `docs/auto.md`: cập nhật test theo ngưỡng `15–20` cấp và tài liệu.
+
+## 2026-12-12 · Điều chỉnh EXP quái & bảng EXP lên cấp theo `volam-3005`
+
+- **Thay đổi:**
+  - `packages/shared/src/formulas/monster.ts`: thay đường cong EXP `standard.lua` trong `monsterExp(level, bossMul)` bằng bảng tầng thực nhận của `volam-3005` (`NPCEXP × 10`: `1–10: 1.500`, `11–20: 3.000`, `21–30: 5.000`, `31–40: 7.500`, `41–50: 10.000`, `51–60: 12.500`, `61–70: 15.000`, `71–80: 17.500`, `81–90: 20.000`, `91–100: 22.500`) và mở rộng từ `101–110: 24.000`, tăng `+2.500` mỗi 10 cấp tới `191–200: 46.500`. Giữ nguyên `monsterCurve()` (máu/AR/né/sát thương quái) và giữ `LEVEL.rate = 1` để không làm đổi `expOverride` Boss Hoàng Kim (`4.000.000`).
+  - `packages/shared/src/formulas/level.ts`: bỏ `EARLY_LEVEL_EXP`, khôi phục `expToNext(level)` đọc thẳng `LEVEL_EXP` (`level_exp.txt` gốc) cho toàn bộ cấp `1–200`.
+  - `docs/formulas/level.md` & `tests/starter-village-and-progression.test.ts`: cập nhật tài liệu, sửa test `expToNext` theo `LEVEL_EXP` gốc và bổ sung test kiểm chứng toàn bộ bảng tầng `monsterExp` (`1–200` và Boss xanh `×5`).
+- **Kiểm chứng:** `node --import tsx --test tests/starter-village-and-progression.test.ts tests/golden-boss-exp.test.ts tests/server-event.test.ts tests/bot-realtime-report.test.ts` (**26/26 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Chưa commit/push.
+
+## 2026-12-12 · Sửa tiếp tế thuốc, chế độ Nhặt rác (`autoScavenge`) & Bộ lọc trang bị nâng cao (`ItemFilter`)
+
+- **Thay đổi:**
+  - `packages/shared/src/items/filter/{types,validate,evaluate,describe,presets,index}.ts` & `packages/shared/src/items/index.ts`: xây dựng module `ItemFilter` thuần dữ liệu (AND trong nhóm, OR giữa các nhóm, kiểm tra khoảng `min–max` trực tiếp từ `MAGIC_ATTRIBS`, xử lý dòng ẩn ngũ hành qua `activeHidden`/`assume-lit`/`assume-dark`, đọc cả `def.gold.lines`, và bộ preset `PRESET_VALUABLE_DEFAULT` / `PRESET_HIGH_TIER`).
+  - `packages/shared/src/auto/settings.ts` & `packages/shared/src/protocol.ts`: thêm `autoUseItemFilter`, `autoItemFilter`, `autoScavenge`, `autoScavengeMinMoney` (`5.000`), `autoScavengeTargetMoney` (`30.000`) vào `AutoSettings` / `normalizeAuto`, và mở rộng `TrainMsg.scavenge`.
+  - `packages/shared/src/auto/AutoPlay.ts` & `apps/server/src/net/MapRoom.ts`:
+    - Đảo `sellJunk()` lên bước 0 trước `buyPotions('hp')` / `buyPotions('mp')` trong `town()` và `townResupplyStep()`; `buyPotions()` chọn bậc hợp `maxHp`/`maxMp` và fallback hạ bậc/số lượng `n` khi thiếu ngân lượng.
+    - Thêm `handleScavenge()` (tiếp quản khi nghèo, cưỡi ngựa, bỏ đánh quái, nhặt tất cả, đầy túi `>= 80%` về thành bán rồi quay lại cho tới khi đủ `autoScavengeTargetMoney`) và `resolveScavengeTarget()` trên server chọn map đông người nhất có cấp quái an toàn (`<= level`).
+    - Export `shouldKeepBlueItem()` nối `ItemFilter` & `PRESET_VALUABLE_DEFAULT` vào `sellJunk()` (loại bỏ tình trạng giữ đồ xanh cấp thấp lởm).
+    - Thêm `pushAutoConfigToOnline()` trong `MapRoom.ts` để đẩy cấu hình Auto nóng xuống bot đang online.
+  - `apps/client/src/game/WorldScene.ts`, `apps/client/src/ui/windows/{itemFilterDialog.ts,itemFilterDialog.css,auto.ts,auto.css}`: thêm dialog cấu hình bộ lọc nâng cao (preset, kiểm lỗi `min–max`, xuất/nhập JSON) và mục cài đặt Nhặt rác trong tab Nhặt đồ.
+  - `apps/server/src/dev/botAdmin.ts`, `tools/bots/runner/BotClient.ts`, `tools/bots/ui/{ItemFilterModal.ts,BotPanel.ts,botPanel.css}`, `tools/bots/data/{hanh-trinh-1-200,hanh-trinh-1-200-so-2}.json`: thêm endpoint `POST /api/dev/bots/sync-item-filter` (cập nhật DB + đẩy nóng cho bot online), modal lọc đồ + nút **Đồng bộ bộ lọc cho bot** trong `BotPanel`, và bật `autoScavenge` trong 2 kịch bản hành trình.
+  - `tests/{item-filter,auto-scavenge-and-potions}.test.ts` & `docs/auto.md`: bổ sung 10 test case mới và cập nhật tài liệu.
+- **Kiểm chứng:** `node --import tsx --test tests/item-filter.test.ts tests/auto-scavenge-and-potions.test.ts tests/auto-roam.test.ts tests/bot-combat-maintenance.test.ts tests/starter-village-and-progression.test.ts` (**48/48 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Đã commit trên `main`, chưa push.
 
 ## 2026-12-12 · Hiển thị lời mời tổ đội nhỏ gọn dưới bản đồ nhỏ (tối đa 3 lời mời FIFO)
 

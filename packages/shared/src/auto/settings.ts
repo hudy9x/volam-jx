@@ -2,6 +2,7 @@
 import { SATTHU_MAX_PER_DAY } from '../activities/satthu.js';
 import type { DaTauRewardChoice } from '../activities/types.js';
 import { VUOTAI_MAX_PER_DAY } from '../activities/vuotai.js';
+import { validateFilter, type ItemFilter } from '../items/filter/index.js';
 
 export type AutoHpMode = 'normal' | 'burst';
 
@@ -52,6 +53,16 @@ export interface AutoSettings {
   autoSellBlue: boolean;
   autoSellAllBlue: boolean;
   autoKeepValuable: boolean;
+  /** Dùng bộ lọc trang bị nâng cao (`autoItemFilter`) thay cho luật cứng giữ đồ xanh. */
+  autoUseItemFilter: boolean;
+  /** Cấu hình bộ lọc trang bị nâng cao theo từng ô/nhóm/thuộc tính. */
+  autoItemFilter: ItemFilter | null;
+  /** Chế độ Nhặt rác khi nghèo: chạy sang bãi đông người nhặt mọi thứ, đầy túi về thành bán cho tới khi đủ tiền mục tiêu. */
+  autoScavenge: boolean;
+  /** Ngưỡng ngân lượng kích hoạt Nhặt rác (lượng). */
+  autoScavengeMinMoney: number;
+  /** Ngân lượng mục tiêu để thoát chế độ Nhặt rác và quay lại luyện công. */
+  autoScavengeTargetMoney: number;
   autoLoot: 'all' | 'magic' | 'money';
   /**
    * Tiếp cận quái: chiêu tầm xa đứng cách quái bao nhiêu % tầm chiêu (30–100); chiêu cận chiến áp sát quái
@@ -91,6 +102,8 @@ export const DEFAULT_AUTO: AutoSettings = {
   autoInviteTeam: false, autoFollowLeader: false, autoFollowLeaderRadius: 500,
   autoPriority: 'boss', autoRotate: true, autoSkill120: true, autoCurse: true, autoMap: true, autoReturnTraining: true, autoRevive: true, autoBuyPotion: true, autoJunk: true,
   autoMoney: true, autoLootPriority: false, autoSellBlue: false, autoSellAllBlue: false, autoKeepValuable: true,
+  autoUseItemFilter: false, autoItemFilter: null,
+  autoScavenge: false, autoScavengeMinMoney: 5000, autoScavengeTargetMoney: 30000,
   autoLoot: 'all', autoHp: 50, autoHpMode: 'normal', autoHpBurstCount: 2, autoMp: 20, autoReachPct: 60, autoMeleeClose: true,
   autoManualPauseMs: 150,
   autoDaTau: false,
@@ -127,8 +140,16 @@ export function normalizeAuto(raw: unknown): AutoSettings {
   for (const [key, min, max] of [
     ['autoRadius', 200, 1200], ['autoFollowLeaderRadius', 150, 1200], ['autoReachPct', 30, 100], ['autoHp', 0, 90], ['autoHpBurstCount', 2, 3], ['autoMp', 0, 90], ['autoManualPauseMs', 0, 3000],
     ['autoSatThuLimit', 1, SATTHU_MAX_PER_DAY], ['autoVuotAiLimit', 1, VUOTAI_MAX_PER_DAY],
+    ['autoScavengeMinMoney', 500, 500_000], ['autoScavengeTargetMoney', 2000, 5_000_000],
   ] as const) {
     if (typeof v[key] === 'number' && Number.isFinite(v[key])) out[key] = Math.max(min, Math.min(max, Math.round(v[key])));
+  }
+  if (out.autoScavengeTargetMoney < out.autoScavengeMinMoney + 1000) {
+    out.autoScavengeTargetMoney = out.autoScavengeMinMoney + 1000;
+  }
+  if (v.autoItemFilter && typeof v.autoItemFilter === 'object') {
+    const res = validateFilter(v.autoItemFilter);
+    out.autoItemFilter = res.ok ? res.filter : null;
   }
   if (v.autoHpMode === 'normal' || v.autoHpMode === 'burst') out.autoHpMode = v.autoHpMode;
   if (v.autoPriority === 'boss' || v.autoPriority === 'near' || v.autoPriority === 'blue') out.autoPriority = v.autoPriority;
@@ -136,6 +157,9 @@ export function normalizeAuto(raw: unknown): AutoSettings {
   if (v.autoDaTauReward === 'exp' || v.autoDaTauReward === 'money' || v.autoDaTauReward === 'item' || v.autoDaTauReward === 'random') {
     out.autoDaTauReward = v.autoDaTauReward;
   }
-  if (out.autoSellAllBlue) out.autoKeepValuable = false;
+  if (out.autoSellAllBlue) {
+    out.autoKeepValuable = false;
+    out.autoUseItemFilter = false;
+  }
   return out;
 }

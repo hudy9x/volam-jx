@@ -5,13 +5,13 @@ import type { Application, NextFunction, Request, Response } from 'express';
 import {
   BOT_LEVEL_BANDS, botMapIds, BOT_IDENTITIES, BOT_ROSTER, BOT_CREATE_MAX, DEFAULT_AUTO, BOT_FILE_RE, FACTIONS, FACTION_IDS, ITEMS, MAX_MONEY, MAPS, PROGRESS_VERSION,
   QUALITY_NAMES, SATTHU_BY_ID, SERIES, SLOT_NAMES, TOWN_MAP_ID, addToBag, attrText, bestTrainingMap, combatRulesAt, defaultStarterVillage, expToNext,
-  factionAllowsGender, getActiveBotFactionProfiles, getDaTauProgress, isBotSingleSkillGrind, isPldBoatMap, isTkBattleMap, isVuotAiMap, itemDef, itemQty, newProgress, normalizeAuto, normalizeBotScenario, normalizeBotTemplate, setActiveBotFactionProfiles, snapToMap, weaponTypeOf,
+  factionAllowsGender, getActiveBotFactionProfiles, getDaTauProgress, isBotSingleSkillGrind, isPldBoatMap, isTkBattleMap, isVuotAiMap, itemDef, itemQty, newProgress, normalizeAuto, normalizeBotScenario, normalizeBotTemplate, setActiveBotFactionProfiles, snapToMap, validateFilter, weaponTypeOf,
   type BotActivityKind, type BotInfo, type BotInspectItem, type BotInspectResult, type BotLogin, type BotReportEntry, type BotTemplate, type Element, type Gender, type Item,
 } from '@vltk/shared';
 import { issueToken, newPassword } from '../account/auth.js';
 import { db, type CharacterRecord } from '../account/db.js';
 import { BOTS_DIR, MAPS_DIR, devTools } from '../env.js';
-import { LIVE_WORLDS, isOnline, trainingList } from '../net/MapRoom.js';
+import { LIVE_WORLDS, isOnline, pushAutoConfigToOnline, trainingList } from '../net/MapRoom.js';
 import { invalidateRankingsCache } from '../account/rankingRoutes.js';
 import { regearCharRecordGold, regearSimGold } from '../world/botSetup.js';
 import { activities } from '../world/activities.js';
@@ -318,6 +318,55 @@ export function registerBotRoutes(app: Application): void {
     if (updated > 0) db.flush();
     console.log(`[bots] sync-auto-rotate: matched=${matched}, updated=${updated}, online=${onlineCount}`);
     res.json({ ok: true, matched, updated, online: onlineCount });
+  });
+
+  // Đồng bộ bộ lọc trang bị nâng cao & cài đặt Nhặt rác xuống DB + bot đang online (cập nhật nóng).
+  app.post('/api/dev/bots/sync-item-filter', local, (req, res) => {
+    const body = req.body && typeof req.body === 'object' ? req.body as Record<string, unknown> : {};
+    let validatedFilter: ReturnType<typeof validateFilter> | null = null;
+    if (body.autoItemFilter !== undefined && body.autoItemFilter !== null) {
+      validatedFilter = validateFilter(body.autoItemFilter);
+      if (!validatedFilter.ok) {
+        res.status(400).json({ error: validatedFilter.errors.join(' ') });
+        return;
+      }
+    }
+    const targets = Array.isArray(body.usernames) && body.usernames.length
+      ? selected(body.usernames)
+      : botUsers();
+    let updated = 0;
+    let pushedOnline = 0;
+    const rev = Date.now();
+    for (const u of targets) {
+      for (const charId of u.characters) {
+        const char = db.getCharacter(charId);
+        if (!char) continue;
+        const prev = char.auto ?? { enabled: false, settings: { ...DEFAULT_AUTO }, revision: 0 };
+        const nextSettings = normalizeAuto({
+          ...prev.settings,
+          ...(typeof body.autoUseItemFilter === 'boolean' ? { autoUseItemFilter: body.autoUseItemFilter } : {}),
+          ...(body.autoItemFilter === null
+            ? { autoItemFilter: null }
+            : validatedFilter?.ok
+              ? { autoItemFilter: validatedFilter.filter }
+              : {}),
+          ...(typeof body.autoScavenge === 'boolean' ? { autoScavenge: body.autoScavenge } : {}),
+          ...(typeof body.autoScavengeMinMoney === 'number' ? { autoScavengeMinMoney: body.autoScavengeMinMoney } : {}),
+          ...(typeof body.autoScavengeTargetMoney === 'number' ? { autoScavengeTargetMoney: body.autoScavengeTargetMoney } : {}),
+        });
+        const nextAuto = {
+          enabled: prev.enabled ?? false,
+          settings: nextSettings,
+          revision: rev,
+        };
+        db.updateCharacter(charId, { auto: nextAuto });
+        updated++;
+        if (pushAutoConfigToOnline(charId, nextAuto)) pushedOnline++;
+      }
+    }
+    if (updated > 0) db.flush();
+    console.log(`[bots] sync-item-filter: updated=${updated}, online=${pushedOnline}`);
+    res.json({ ok: true, updated, online: pushedOnline });
   });
 
   app.post('/api/dev/activities/reset-datau', local, (req, res) => {

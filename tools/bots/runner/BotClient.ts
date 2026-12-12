@@ -1,8 +1,8 @@
 import { Client, type Room } from '@colyseus/sdk';
 import {
-  applyMapRegistry, attr1, canAttack, combatPairRules, combatRulesAt, BOT_TRADE_RULES, C2S, JX_TICK_MS, MAPS, MAP_ROOM, S2C, TOWN_MAP_ID, TOWN_PORTAL_ID, castRange, equipError, getDaTauNpcRawPos, getSatThuNpcRawPos, getSmithNpcRawPos, getSkill, isBotSingleSkillGrind, isBotSupportAttack, isCastable, isMelee, itemDef, resolveBotFactionProfile, skillCategory, skillResourceCost, canPaySkillCost,
+  applyMapRegistry, attr1, canAttack, combatPairRules, combatRulesAt, BOT_TRADE_RULES, C2S, FACTIONS, JX_TICK_MS, MAPS, MAP_ROOM, S2C, TOWN_MAP_ID, TOWN_PORTAL_ID, castRange, equipError, getDaTauNpcRawPos, getSatThuNpcRawPos, getSmithNpcRawPos, getSkill, isBotSingleSkillGrind, isBotSupportAttack, isCastable, isMelee, itemDef, normalizeAuto, resolveBotFactionProfile, seriesOf, skillCategory, skillResourceCost, canPaySkillCost,
   tuningOf, weaponOk, weaponTypeOf, autoAuraSkill, autoBuffSkills, isoDistance,
-  type ActivityStateMsg, type AutoSettings, type AutoActor, type AutoDrop, type AutoHost, type BotBehavior, type BotLogin, type BotProfileDecision, type BotScenario, type Camp, type InventoryMsg, type Item,
+  type ActivityStateMsg, type AutoSettings, type AutoActor, type AutoDrop, type AutoHost, type BotBehavior, type BotLogin, type BotProfileDecision, type BotScenario, type Camp, type CharacterAuto, type InventoryMsg, type Item,
   type SkillDef, type SkillsMsg, type StallClosedMsg, type StallDetailMsg, type StatsMsg, type TkStateMsg, type TransferMsg, type TeamMsg, type MapMarker,
 } from '@vltk/shared';
 import { TeamInviter, type TeamCandidate } from './TeamInviter.js';
@@ -85,6 +85,8 @@ export class BotClient {
   private breakTimer: NodeJS.Timeout | null = null;
   private autoSynced = false;
   private lastSyncedAutoRotate: boolean | null = null;
+  private hotAutoOverride: Partial<AutoSettings> | null = null;
+  private lastAutoRevision = 0;
   lastStallDetail: StallDetailMsg | null = null;
   stallDetailVersion = 0;
 
@@ -163,12 +165,13 @@ export class BotClient {
 
   get autoSettings(): AutoSettings {
     const level = this.stats?.progress.level ?? this.me()?.level ?? 1;
+    const base = this.hotAutoOverride ? { ...this.sc.auto, ...this.hotAutoOverride } : this.sc.auto;
     return {
-      ...this.sc.auto,
-      autoRotate: this.sc.auto.autoRotate && this.autoRotateAllowed(),
-      autoBuff: this.sc.auto.autoBuff && this.login.autoBuff !== false,
+      ...base,
+      autoRotate: base.autoRotate && this.autoRotateAllowed(),
+      autoBuff: base.autoBuff && this.login.autoBuff !== false,
       // Giai đoạn tân thủ (cấp 1–29) tập trung luyện công và ghép tổ đội lên cấp nhanh; từ cấp 30 mới chạy Dã Tẩu.
-      autoDaTau: !!this.sc.auto.autoDaTau && level >= 30,
+      autoDaTau: !!base.autoDaTau && level >= 30,
     };
   }
 
@@ -308,12 +311,26 @@ export class BotClient {
     } else {
       this.stallMarket.reset();
     }
-    room.onMessage(S2C.autoConfig, () => {
-      if (this.autoSynced) return;
-      this.autoSynced = true;
-      const settings = this.autoSettings;
-      this.lastSyncedAutoRotate = settings.autoRotate;
-      room.send(C2S.autoConfig, { enabled: this.sc.activities.grind, settings });
+    room.onMessage(S2C.autoConfig, (msg: CharacterAuto) => {
+      if (!this.autoSynced) {
+        this.autoSynced = true;
+        this.lastAutoRevision = msg?.revision ?? 0;
+        const settings = this.autoSettings;
+        this.lastSyncedAutoRotate = settings.autoRotate;
+        room.send(C2S.autoConfig, { enabled: this.sc.activities.grind, settings });
+        return;
+      }
+      if (msg && typeof msg.revision === 'number' && msg.revision > this.lastAutoRevision) {
+        this.lastAutoRevision = msg.revision;
+        const norm = normalizeAuto(msg.settings);
+        this.hotAutoOverride = {
+          autoUseItemFilter: norm.autoUseItemFilter,
+          autoItemFilter: norm.autoItemFilter,
+          autoScavenge: norm.autoScavenge,
+          autoScavengeMinMoney: norm.autoScavengeMinMoney,
+          autoScavengeTargetMoney: norm.autoScavengeTargetMoney,
+        };
+      }
     });
     room.onMessage(S2C.tradePost, () => {});
     room.onMessage(S2C.inventory, (msg: InventoryMsg) => {
@@ -697,7 +714,9 @@ export class BotClient {
         return out;
       },
       pickup: (id, noWalk) => this.send(C2S.pickup, noWalk ? { id, noWalk: true } : { id }),
-      train: (quiet, returnPrevious) => this.send(C2S.train, { quiet, returnPrevious }),
+      train: (quiet, returnPrevious, scavenge) => this.send(C2S.train, { quiet, returnPrevious, scavenge }),
+      equip: () => this.equip,
+      charSeries: () => seriesOf(this.stats?.series ?? FACTIONS[this.me()?.faction ?? '']?.element),
       goTown: () => {
         const portalIdx = this.bag.findIndex(it => it?.def === TOWN_PORTAL_ID);
         if (portalIdx >= 0) this.send(C2S.use, { index: portalIdx });

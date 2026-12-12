@@ -213,7 +213,7 @@ export interface BagSplitMsg { from: number; qty: number; target?: 'bag' | 'stas
 export interface DiscardMsg { index: number }
 /** Auto-play: go to the bãi luyện công of the own level (maps/training.ts; the server picks the map). */
 export interface TrainingReturnPoint { mapId: number; x: number; y: number }
-export interface TrainMsg { quiet?: boolean; returnPrevious?: boolean }
+export interface TrainMsg { quiet?: boolean; returnPrevious?: boolean; scavenge?: boolean }
 /** Map travel (Xa phu / "Bản đồ" button). */
 export interface TeleportMsg { mapId: number; tkCamp?: 'tong' | 'kim' }
 /** Dev: set the level of a learned skill (1..max). */

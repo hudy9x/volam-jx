@@ -188,10 +188,75 @@ export function resolveTrainingTarget(
   };
 }
 
+/**
+ * Chọn bãi đông người chơi nhất có cấp quái an toàn (`t.lo <= level` và trung bình `<= max(10, level)`)
+ * cho chế độ Nhặt rác. Nếu mọi map an toàn đều vắng người, fallback về `resolveTrainingTarget`.
+ */
+export function resolveScavengeTarget(
+  sim: Sim,
+  currentMapId: number,
+  list: TrainingMap[],
+  populationOf: (mapId: number) => number = (id) => LIVE_WORLDS.get(id)?.players.size ?? 0,
+): TrainingTargetResult {
+  const level = sim.progress?.prog.level ?? 1;
+  const key = sim.charId || sim.id || String(level);
+  const safeList = list.filter(t => t.lo <= level && (t.lo + t.hi) / 2 <= Math.max(10, level));
+  const pool = safeList.length
+    ? safeList
+    : list.length
+      ? (() => {
+          const minLo = Math.min(...list.map(t => t.lo));
+          return list.filter(t => t.lo <= minLo + 2);
+        })()
+      : [];
+  let best: TrainingMap | undefined;
+  let bestPop = 0;
+  let bestMid = -1;
+  let bestTie = Infinity;
+  for (const m of pool) {
+    const otherPop = Math.max(0, populationOf(m.mapId) - (m.mapId === currentMapId ? 1 : 0));
+    if (otherPop <= 0) continue;
+    const mid = (m.lo + m.hi) / 2;
+    const tie = hashTrainingKey(`${key}:${m.mapId}`);
+    if (
+      otherPop > bestPop
+      || (otherPop === bestPop && mid > bestMid)
+      || (otherPop === bestPop && mid === bestMid && tie < bestTie)
+    ) {
+      best = m;
+      bestPop = otherPop;
+      bestMid = mid;
+      bestTie = tie;
+    }
+  }
+  if (!best) return resolveTrainingTarget(sim, currentMapId, list, populationOf);
+  if (best.mapId === currentMapId) {
+    return {
+      alreadyThere: true,
+      message: `Đang ở bãi đông người để nhặt rác: ${best.name} (${bestPop} người chơi).`,
+    };
+  }
+  return {
+    targetMapId: best.mapId,
+    alreadyThere: false,
+    message: `Chuyển tới bãi đông người nhặt rác: ${best.name} (${bestPop} người chơi).`,
+  };
+}
+
 export const trainingList = (): TrainingMap[] => { refreshMapRegistry(); return trainingMaps(id => mapAvailable(id)); };
 
 /** Whether a character is in the game on some map (bot dev API: reset / delete only offline bots). */
 export const isOnline = (charId: string): boolean => online.has(charId);
+
+/** Đẩy cấu hình Auto mới (VD bộ lọc đồ, Nhặt rác) xuống client/bot đang online ngay lập tức. */
+export function pushAutoConfigToOnline(charId: string, auto: CharacterAuto): boolean {
+  const s = online.get(charId);
+  if (!s) return false;
+  const client = s.room.clients.find(c => c.sessionId === s.sessionId);
+  if (!client) return false;
+  client.send(S2C.autoConfig, auto);
+  return true;
+}
 
 /** Kick and clean up any active session of a character (also sweeps stale sims across live rooms). */
 export function evictCharacterSession(charId: string, reason = 'Nhân vật đã được đăng nhập ở nơi khác.'): boolean {
@@ -862,6 +927,21 @@ export class MapRoom extends Room<{ state: MapState }> {
         return;
       }
       const list = trainingList();
+      if (msg?.scavenge) {
+        const res = resolveScavengeTarget(sim, this.state.mapId, list);
+        if (res.alreadyThere) {
+          if (!msg?.quiet) this.notify(sim, res.message);
+          return;
+        }
+        if (!res.targetMapId) {
+          this.notify(sim, res.message);
+          return;
+        }
+        if (!msg?.quiet) this.notify(sim, res.message);
+        const entry = MAPS[res.targetMapId].raw.entry;
+        this.transfer(sim, res.targetMapId, entry.x, entry.y);
+        return;
+      }
       if (msg?.returnPrevious) {
         const char = sim.charId ? db.getCharacter(sim.charId) : undefined;
         if (!char) return;
