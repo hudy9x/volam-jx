@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
+  AUTO_SCAVENGE_ROTATE_MS,
   AutoPlay,
   DEFAULT_AUTO,
   ITEMS,
@@ -199,4 +202,142 @@ test('resolveScavengeTarget chọn map đông người nhất có cấp quái an
   const pop = (id: number) => (id === 30 ? 50 : id === 20 ? 12 : 3);
   const res = resolveScavengeTarget(sim, 1, list, pop);
   assert.equal(res.targetMapId, 20);
+});
+
+test('Nhặt rác: tự thoát tổ đội nếu là đội trưởng, giữ đội & không đi theo đội trưởng nếu là thành viên, đồng bộ scavengeState', () => {
+  let teamLeaveCalls = 0;
+  const scavengeStates: boolean[] = [];
+  const moves: { x: number; y: number }[] = [];
+  let isLeader = true;
+  let teamId = 't1';
+
+  const makeHost = (selfState: Partial<AutoActor['state']>): AutoHost => ({
+    self: () => ({
+      id: 'me', x: 100, y: 100, isSelf: true,
+      state: {
+        kind: 'player', level: 40, hp: 500, maxHp: 500, mp: 100, maxMp: 100,
+        boss: 0, sprite: '', name: 'BotA', team: teamId, teamLeader: isLeader, ...selfState,
+      },
+    }),
+    actors: () => [],
+    teamLeaderPos: () => ({ x: 5000, y: 5000 }),
+    safe: () => false,
+    learnedSkills: () => [1],
+    aura: () => {},
+    usable: () => true,
+    ready: () => true,
+    cost: () => 0,
+    range: () => 100,
+    melee: () => true,
+    cast: () => {},
+    move: (x, y) => moves.push({ x, y }),
+    bag: () => [null, null, null, null, null],
+    money: () => 1000,
+    use: () => {},
+    sell: () => {},
+    buy: () => {},
+    wearable: () => false,
+    drops: () => [],
+    pickup: () => {},
+    train: () => {},
+    goTown: () => {},
+    respawn: () => {},
+    teamState: () => (teamId ? { id: teamId, leader: isLeader ? 'BotA' : 'LeaderB', members: [] } : null),
+    teamLeave: () => { teamLeaveCalls++; teamId = ''; isLeader = false; },
+    scavengeState: active => scavengeStates.push(active),
+    notice: () => {},
+    stop: () => {},
+  });
+
+  // 1) Đội trưởng bật Nhặt rác -> tự rời đội & bật scavengeState(true); stop() -> scavengeState(false)
+  const autoLeader = new AutoPlay(makeHost({}));
+  const opts = { ...DEFAULT_AUTO, autoScavenge: true, autoScavengeMinMoney: 5000, autoScavengeTargetMoney: 20000, autoFollowLeader: true };
+  autoLeader.start();
+  autoLeader.update(1000, opts);
+  assert.equal(autoLeader.isScavenging(), true);
+  assert.equal(teamLeaveCalls, 1);
+  assert.deepEqual(scavengeStates, [true]);
+  autoLeader.stop();
+  assert.deepEqual(scavengeStates, [true, false]);
+
+  // 2) Thành viên thường (không phải đội trưởng) -> KHÔNG rời đội và KHÔNG đi theo đội trưởng ở xa
+  isLeader = false;
+  teamId = 't1';
+  teamLeaveCalls = 0;
+  moves.length = 0;
+  const autoMember = new AutoPlay(makeHost({ teamLeader: false }));
+  autoMember.start();
+  autoMember.update(2000, opts);
+  assert.equal(autoMember.isScavenging(), true);
+  assert.equal(teamLeaveCalls, 0, 'Thành viên thường không tự rời tổ đội');
+  // Không chạy về phía LeaderB (5000, 5000) qua follow-leader
+  assert.equal(moves.some(m => m.x === 5000 && m.y === 5000), false);
+});
+
+test('Nhặt rác đa bản đồ: AutoPlay xoay vòng qua các map đông người khi không có đồ nhặt & resolveScavengeTarget xoay map', () => {
+  const trainCalls: { quiet: boolean; scavenge?: boolean; excludeMaps?: number[] }[] = [];
+  let curMap = 10;
+  const auto = new AutoPlay({
+    self: () => ({
+      id: 'me', x: 100, y: 100, isSelf: true,
+      state: { kind: 'player', level: 50, hp: 500, maxHp: 500, mp: 100, maxMp: 100, boss: 0, sprite: '' },
+    }),
+    actors: () => [],
+    safe: () => false,
+    mapId: () => curMap,
+    learnedSkills: () => [1],
+    aura: () => {},
+    usable: () => true,
+    ready: () => true,
+    cost: () => 0,
+    range: () => 100,
+    melee: () => true,
+    cast: () => {},
+    move: () => {},
+    bag: () => [null, null, null, null, null],
+    money: () => 500,
+    use: () => {},
+    sell: () => {},
+    buy: () => {},
+    wearable: () => false,
+    drops: () => [],
+    pickup: () => {},
+    train: (quiet, _ret, scavenge, excludeMaps) => {
+      trainCalls.push({ quiet, scavenge, excludeMaps });
+      curMap = 20;
+    },
+    goTown: () => {},
+    respawn: () => {},
+    notice: () => {},
+    stop: () => {},
+  });
+
+  const opts = { ...DEFAULT_AUTO, autoScavenge: true, autoScavengeMinMoney: 5000, autoScavengeTargetMoney: 20000 };
+  auto.start();
+  auto.update(1000, opts);
+  assert.equal(trainCalls.length, 0);
+
+  // Sau AUTO_SCAVENGE_ROTATE_MS không nhặt được gì -> gọi train với excludeMaps=[10]
+  auto.update(1000 + AUTO_SCAVENGE_ROTATE_MS + 100, opts);
+  assert.equal(trainCalls.length, 1);
+  assert.equal(trainCalls[0].scavenge, true);
+  assert.deepEqual(trainCalls[0].excludeMaps, [10]);
+
+  // Kiểm tra resolveScavengeTarget loại trừ map đã đi và xoay vòng khi đi hết
+  const sim = { charId: 'c1', id: 's1', progress: { prog: { level: 50 } } } as any;
+  const list = [
+    { mapId: 10, name: 'Map A', lo: 30, hi: 40 },
+    { mapId: 20, name: 'Map B', lo: 40, hi: 50 },
+  ];
+  const pop = (id: number) => (id === 10 ? 15 : 8);
+  const next1 = resolveScavengeTarget(sim, 10, list, pop, [10]);
+  assert.equal(next1.targetMapId, 20);
+  // Khi cả 10 và 20 đều nằm trong excludeMaps, từ 20 vẫn xoay về 10 (không kẹt tại 20)
+  const next2 = resolveScavengeTarget(sim, 20, list, pop, [10, 20]);
+  assert.equal(next2.targetMapId, 10);
+});
+
+test('ActorView hiển thị hậu tố [Nhặt rác] khi s.scavenging bật', () => {
+  const src = fs.readFileSync(path.resolve(import.meta.dirname, '../apps/client/src/game/actors/ActorView.ts'), 'utf8');
+  assert.match(src, /s\.scavenging\s*\?\s*' \[Nhặt rác\]'\s*:\s*''/);
 });

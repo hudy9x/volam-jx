@@ -87,8 +87,11 @@ export class BotClient {
   private lastSyncedAutoRotate: boolean | null = null;
   private hotAutoOverride: Partial<AutoSettings> | null = null;
   private lastAutoRevision = 0;
+  private scavenging = false;
   lastStallDetail: StallDetailMsg | null = null;
   stallDetailVersion = 0;
+
+  isScavenging(): boolean { return this.scavenging; }
 
   constructor(readonly login: BotLogin, private sc: BotScenario, readonly rand: () => number, private run: RunStats) {
     this.announcer = new LootAnnouncer({
@@ -268,6 +271,7 @@ export class BotClient {
   async stop(): Promise<void> {
     this.stopped = true;
     this.leaving = true;
+    this.scavenging = false;
     if (this.breakTimer) { clearTimeout(this.breakTimer); this.breakTimer = null; }
     this.stallMarket.reset();
     this.room?.send(C2S.autoConfig, { enabled: false, settings: this.autoSettings });
@@ -417,7 +421,7 @@ export class BotClient {
   }
 
   private updateTeam(now: number): void {
-    if (!this.sc.activities.grind || !this.room || this.isStalling()) return;
+    if (!this.sc.activities.grind || !this.room || this.isStalling() || this.isScavenging()) return;
     const self = this.me();
     if (!self) return;
     const canInvite = this.sc.activities.autoInviteTeam
@@ -714,7 +718,7 @@ export class BotClient {
         return out;
       },
       pickup: (id, noWalk) => this.send(C2S.pickup, noWalk ? { id, noWalk: true } : { id }),
-      train: (quiet, returnPrevious, scavenge) => this.send(C2S.train, { quiet, returnPrevious, scavenge }),
+      train: (quiet, returnPrevious, scavenge, excludeMaps) => this.send(C2S.train, { quiet, returnPrevious, scavenge, excludeMaps }),
       equip: () => this.equip,
       charSeries: () => seriesOf(this.stats?.series ?? FACTIONS[this.me()?.faction ?? '']?.element),
       goTown: () => {
@@ -736,6 +740,9 @@ export class BotClient {
       satThuNpc: () => getSatThuNpcRawPos(this.mapId),
       teleport: mapId => this.send(C2S.teleport, { mapId }),
       activityAction: msg => this.send(C2S.activityAction, msg),
+      teamState: () => this.team,
+      teamLeave: () => this.send(C2S.team, { op: 'leave' }),
+      scavengeState: active => { this.scavenging = active; this.send(C2S.scavengeState, { active }); },
       teamLeaderPos: () => {
         const me = this.me();
         if (!me || me.teamLeader) return null;

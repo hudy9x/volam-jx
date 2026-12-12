@@ -130,7 +130,7 @@ export interface AutoHost {
   drops(): Iterable<AutoDrop>;
   pickup(id: string, noWalk?: boolean): void;
   /** Travel: level-based bãi or saved departure point (server resolves), town, revive. */
-  train(quiet: boolean, returnPrevious?: boolean, scavenge?: boolean): void;
+  train(quiet: boolean, returnPrevious?: boolean, scavenge?: boolean, excludeMaps?: number[]): void;
   goTown(): void;
   respawn(): void;
   equip?(): Equipment;
@@ -151,6 +151,8 @@ export interface AutoHost {
   teamLeaderPos?(): Point | null;
   teamState?(): TeamMsg | null | undefined;
   teamInvite?(name: string): void;
+  teamLeave?(): void;
+  scavengeState?(active: boolean): void;
   notice(text: string): void;
   stop(why: string): void;
 }
@@ -230,6 +232,10 @@ const REVIVE_AFTER_MS = 3000;
 export const AUTO_DATAU_MAX_DEATHS = 3;
 export const AUTO_SCAVENGE_BAG_FULL_RATIO = 0.8;
 const AUTO_SCAVENGE_CROWD_MOVE_GAP_MS = 1200;
+export const AUTO_SCAVENGE_ROTATE_MS = 45_000;
+export const AUTO_SCAVENGE_MAX_STAY_MS = 120_000;
+const AUTO_SCAVENGE_VISITED_LIMIT = 6;
+const AUTO_SCAVENGE_TEAM_LEAVE_GAP_MS = 2_000;
 
 /** Đánh giá món đồ xanh có nên giữ lại khi `sellJunk` chạy hay không (ưu tiên `autoItemFilter`, sau đó tới `PRESET_VALUABLE_DEFAULT`). */
 export function shouldKeepBlueItem(
@@ -340,6 +346,11 @@ export class AutoPlay {
   private scavenging = false;
   private scavengeTownSold = false;
   private lastScavengeMove = -Infinity;
+  private scavengeVisitedMaps: number[] = [];
+  private scavengeMapId = 0;
+  private scavengeMapEnteredAt = 0;
+  private scavengeLastLootAt = 0;
+  private lastScavengeTeamLeave = -Infinity;
   private lastDaTauSync = -Infinity;
   private lastDaTauAction = -Infinity;
   private lastDaTauMove = -Infinity;
@@ -414,6 +425,7 @@ export class AutoPlay {
     this.inVuotAiCombat = false;
     this.potion.hp.burst = 0;
     this.potion.mp.burst = 0;
+    if (this.scavenging) this.host.scavengeState?.(true);
   }
 
   stop(): void {
@@ -439,9 +451,20 @@ export class AutoPlay {
     this.daTauStallVisitedCities.clear();
     this.followingLeader = false;
     this.lastFollowLeaderMove = -Infinity;
-    this.scavenging = false;
-    this.scavengeTownSold = false;
+    this.setScavenging(false);
     this.lastScavengeMove = -Infinity;
+  }
+
+  private setScavenging(on: boolean, now?: number): void {
+    if (this.scavenging === on) return;
+    this.scavenging = on;
+    this.host.scavengeState?.(on);
+    this.scavengeTownSold = false;
+    this.scavengeVisitedMaps = [];
+    this.scavengeMapId = 0;
+    this.scavengeMapEnteredAt = on ? (now ?? 0) : 0;
+    this.scavengeLastLootAt = on ? (now ?? 0) : 0;
+    if (on) this.followingLeader = false;
   }
 
   isScavenging(): boolean {
@@ -1297,26 +1320,32 @@ export class AutoPlay {
   /** Chế độ Nhặt rác khi nghèo: tiếp quản luồng Auto, sang bãi đông nhặt mọi thứ rồi về thành bán cho tới khi đủ tiền mục tiêu. */
   private handleScavenge(now: number, self: AutoActor, opts: Settings): boolean {
     if (!opts.autoScavenge) {
-      this.scavenging = false;
-      this.scavengeTownSold = false;
+      this.setScavenging(false);
       return false;
     }
     const money = this.host.money();
     if (!this.scavenging) {
       if (money >= opts.autoScavengeMinMoney) return false;
       if (this.potionCount('hp') > 0 && !this.host.safe()) return false;
-      this.scavenging = true;
-      this.scavengeTownSold = false;
+      this.setScavenging(true, now);
       this.focus = this.engaged = this.target = null;
       this.roam = null;
       this.requestedTargets.clear();
       this.host.notice(`Ngân lượng thấp: kích hoạt chế độ Nhặt rác (mục tiêu ${opts.autoScavengeTargetMoney} lượng).`);
     } else if (money >= opts.autoScavengeTargetMoney) {
-      this.scavenging = false;
-      this.scavengeTownSold = false;
+      this.setScavenging(false);
       this.townStep = 0;
       this.host.notice('Đạt mục tiêu ngân lượng: quay lại luyện công.');
       return false;
+    }
+
+    // Khi đang Nhặt rác, không đi theo đội trưởng và tự rời tổ đội nếu mình là đội trưởng.
+    this.followingLeader = false;
+    const tm = this.host.teamState?.();
+    const isTeamLeader = Boolean(self.state.teamLeader || (tm && self.state.name && tm.leader === self.state.name));
+    if (isTeamLeader && now - this.lastScavengeTeamLeave >= AUTO_SCAVENGE_TEAM_LEAVE_GAP_MS) {
+      this.lastScavengeTeamLeave = now;
+      this.host.teamLeave?.();
     }
 
     if (this.host.safe()) {
@@ -1329,12 +1358,23 @@ export class AutoPlay {
       }
       if (now >= this.nextTravel) {
         this.nextTravel = now + TRAVEL_GAP_MS;
-        this.host.train(false, false, true);
+        this.host.train(false, false, true, this.scavengeVisitedMaps.length ? [...this.scavengeVisitedMaps] : undefined);
       }
       return true;
     }
 
     this.scavengeTownSold = false;
+    const curMapId = this.host.mapId?.() ?? 0;
+    if (curMapId && curMapId !== this.scavengeMapId) {
+      this.scavengeMapId = curMapId;
+      this.scavengeMapEnteredAt = now;
+      this.scavengeLastLootAt = now;
+      this.scavengeVisitedMaps = [...this.scavengeVisitedMaps.filter(id => id !== curMapId), curMapId].slice(-AUTO_SCAVENGE_VISITED_LIMIT);
+    } else if (this.scavengeMapEnteredAt === 0) {
+      this.scavengeMapEnteredAt = now;
+      this.scavengeLastLootAt = now;
+    }
+
     // Nếu vẫn còn bình máu dự phòng trong túi thì vẫn uống khi thấp, nhưng không goTown() vì hết máu.
     if (this.potionCount('hp') > 0) this.drink(now, self, 'hp', opts.autoHp, { ...opts, autoBuyPotion: false });
 
@@ -1349,8 +1389,13 @@ export class AutoPlay {
 
     this.ensureMount(now, self, true);
     const scavengeOpts: Settings = { ...opts, autoPickup: true, autoMoney: true, autoLoot: 'all' };
+    const prevInRangePick = this.lastInRangePick;
     this.pickInRange(now, self, scavengeOpts);
-    if (this.pick(now, self, AUTO_LOOT_PRIORITY_RADIUS, false, scavengeOpts)) return true;
+    if (this.lastInRangePick !== prevInRangePick) this.scavengeLastLootAt = now;
+    if (this.pick(now, self, AUTO_LOOT_PRIORITY_RADIUS, false, scavengeOpts)) {
+      this.scavengeLastLootAt = now;
+      return true;
+    }
 
     // Ưu tiên chạy lại gần cụm người chơi khác trong tầm nhìn để nhặt đồ rơi bỏ lại.
     let nearestPlayer: AutoActor | undefined;
@@ -1365,6 +1410,21 @@ export class AutoPlay {
         this.lastScavengeMove = now;
         this.host.move(nearestPlayer.x, nearestPlayer.y);
       }
+      return true;
+    }
+
+    // Đảo sang bãi đông người khác nếu quá lâu không nhặt được gì hoặc ở 1 map quá 2 phút.
+    if (
+      now >= this.nextTravel
+      && (now - this.scavengeLastLootAt >= AUTO_SCAVENGE_ROTATE_MS || now - this.scavengeMapEnteredAt >= AUTO_SCAVENGE_MAX_STAY_MS)
+    ) {
+      this.nextTravel = now + TRAVEL_GAP_MS;
+      this.scavengeLastLootAt = now;
+      this.scavengeMapEnteredAt = now;
+      const exclude = curMapId
+        ? [...this.scavengeVisitedMaps.filter(id => id !== curMapId), curMapId].slice(-AUTO_SCAVENGE_VISITED_LIMIT)
+        : [...this.scavengeVisitedMaps];
+      this.host.train(true, false, true, exclude.length ? exclude : undefined);
       return true;
     }
 

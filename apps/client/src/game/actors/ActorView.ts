@@ -445,7 +445,7 @@ export class ActorView {
     if (!hidePlayerLabel) {
       const text = s.kind === 'monster'
         ? (tkCamp ? s.name : `${s.name} (${s.level})`)
-        : `${s.name}${!tkCamp && s.pk === 2 ? ' [Đồ sát]' : !tkCamp && s.pk === 1 ? ' [Chiến đấu]' : ''}`;
+        : `${s.name}${!tkCamp && s.pk === 2 ? ' [Đồ sát]' : !tkCamp && s.pk === 1 ? ' [Chiến đấu]' : ''}${s.scavenging ? ' [Nhặt rác]' : ''}`;
       if (this.label.text !== text) this.label.setText(text);
       if (this.label.style.color !== color) this.label.setColor(color);
       if (this.label.scaleX !== plate.textScale) this.label.setScale(plate.textScale);

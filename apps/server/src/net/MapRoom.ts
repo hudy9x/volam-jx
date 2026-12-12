@@ -20,7 +20,7 @@ import {
   type ActivityActionMsg,
   type InspectMsg, type InspectResultMsg, type DevEditCharMsg, type DevEditCharStateMsg, type EnmityMsg, type FollowMsg, type VanLocMsg,
   CITY_TAX_RATE, VILLAGE_TAX_RATE, resolveTaxJurisdiction, villagesOfCity, type CityTreasuryMsg,
-  type ServerEventStateMsg,
+  type ServerEventStateMsg, type ScavengeStateMsg,
 } from '@vltk/shared';
 import { verifyToken } from '../account/auth.js';
 import { db } from '../account/db.js';
@@ -32,7 +32,7 @@ import {
 } from '../world/inventory.js';
 import { isRankingDisqualifyingTokenOp, markCharacterExcludedFromRankings, useToken } from '../world/token.js';
 import { handleVanLoc } from '../world/vanloc.js';
-import { teamOffline, teamOnline, teamOrder } from '../world/teams.js';
+import { teamLeaveInPlace, teamOffline, teamOnline, teamOrder } from '../world/teams.js';
 import { chatHistoryFor, chatOffline, chatOlder, chatOnline, onlineCount, chatReact, chatRoomOpen, chatSay } from '../world/chat.js';
 import { addPlayer, revive } from '../world/players.js';
 import { applyBotSetup } from '../world/botSetup.js';
@@ -197,6 +197,7 @@ export function resolveScavengeTarget(
   currentMapId: number,
   list: TrainingMap[],
   populationOf: (mapId: number) => number = (id) => LIVE_WORLDS.get(id)?.players.size ?? 0,
+  excludeMaps?: readonly number[],
 ): TrainingTargetResult {
   const level = sim.progress?.prog.level ?? 1;
   const key = sim.charId || sim.id || String(level);
@@ -209,26 +210,37 @@ export function resolveScavengeTarget(
           return list.filter(t => t.lo <= minLo + 2);
         })()
       : [];
-  let best: TrainingMap | undefined;
-  let bestPop = 0;
-  let bestMid = -1;
-  let bestTie = Infinity;
-  for (const m of pool) {
-    const otherPop = Math.max(0, populationOf(m.mapId) - (m.mapId === currentMapId ? 1 : 0));
-    if (otherPop <= 0) continue;
-    const mid = (m.lo + m.hi) / 2;
-    const tie = hashTrainingKey(`${key}:${m.mapId}`);
-    if (
-      otherPop > bestPop
-      || (otherPop === bestPop && mid > bestMid)
-      || (otherPop === bestPop && mid === bestMid && tie < bestTie)
-    ) {
-      best = m;
-      bestPop = otherPop;
-      bestMid = mid;
-      bestTie = tie;
+  const pickBest = (candidates: TrainingMap[]): { best?: TrainingMap; bestPop: number } => {
+    let best: TrainingMap | undefined;
+    let bestPop = 0;
+    let bestMid = -1;
+    let bestTie = Infinity;
+    for (const m of candidates) {
+      const otherPop = Math.max(0, populationOf(m.mapId) - (m.mapId === currentMapId ? 1 : 0));
+      if (otherPop <= 0) continue;
+      const mid = (m.lo + m.hi) / 2;
+      const tie = hashTrainingKey(`${key}:${m.mapId}`);
+      if (
+        otherPop > bestPop
+        || (otherPop === bestPop && mid > bestMid)
+        || (otherPop === bestPop && mid === bestMid && tie < bestTie)
+      ) {
+        best = m;
+        bestPop = otherPop;
+        bestMid = mid;
+        bestTie = tie;
+      }
     }
+    return { best, bestPop };
+  };
+  let picked: { best?: TrainingMap; bestPop: number } = { best: undefined, bestPop: 0 };
+  if (excludeMaps?.length) {
+    const excluded = new Set(excludeMaps);
+    picked = pickBest(pool.filter(m => !excluded.has(m.mapId)));
+    if (!picked.best) picked = pickBest(pool.filter(m => m.mapId !== currentMapId));
   }
+  if (!picked.best) picked = pickBest(pool);
+  const { best, bestPop } = picked;
   if (!best) return resolveTrainingTarget(sim, currentMapId, list, populationOf);
   if (best.mapId === currentMapId) {
     return {
@@ -392,6 +404,15 @@ export class MapRoom extends Room<{ state: MapState }> {
       const auto: CharacterAuto = { enabled: msg?.enabled === true, settings, revision: Date.now() };
       db.updateCharacter(sim.charId, { auto });
       client.send(S2C.autoConfig, auto);
+    });
+    this.onMessage(C2S.scavengeState, (client, msg: ScavengeStateMsg) => {
+      const sim = this.simOf(client); if (!sim) return;
+      const active = msg?.active === true;
+      if (sim.a.scavenging === active) return;
+      sim.a.scavenging = active;
+      if (active && sim.charId && sim.a.team && sim.a.teamLeader) {
+        teamLeaveInPlace(sim.charId, sim, this.state.mapId, 'chuyển sang chế độ Nhặt rác');
+      }
     });
     this.onMessage(C2S.tradePost, (client, msg: TradePostMsg) => {
       const sim = this.simOf(client); if (!sim) return;
@@ -928,7 +949,10 @@ export class MapRoom extends Room<{ state: MapState }> {
       }
       const list = trainingList();
       if (msg?.scavenge) {
-        const res = resolveScavengeTarget(sim, this.state.mapId, list);
+        const excludeMaps = Array.isArray(msg.excludeMaps)
+          ? msg.excludeMaps.filter(n => typeof n === 'number' && Number.isInteger(n)).slice(0, 20)
+          : undefined;
+        const res = resolveScavengeTarget(sim, this.state.mapId, list, undefined, excludeMaps);
         if (res.alreadyThere) {
           if (!msg?.quiet) this.notify(sim, res.message);
           return;

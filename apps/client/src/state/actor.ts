@@ -60,6 +60,8 @@ export interface ActorState {
   teamLeader?: boolean;
   /** Players: non-empty while player stall is open. */
   stallTitle?: string;
+  /** Players: true while AutoPlay scavenge mode is active. */
+  scavenging?: boolean;
   /** Boss tier: 0/false = normal (white), 1 = Boss Xanh (blue), 2/true = Boss Hoàng Kim (gold). */
   boss: boolean | number;
   scale: number;

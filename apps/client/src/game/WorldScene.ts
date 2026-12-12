@@ -580,7 +580,7 @@ export class WorldScene extends Phaser.Scene {
       wearable: def => { const v = itemViewer(this.self?.state ?? null); return !!v && !equipError(def, v); },
       drops: () => [...this.ground.values()].map(v => ({ id: v.id, x: v.g.x, y: v.g.y, owner: v.g.owner, team: v.g.team, def: v.g.def, q: v.g.q })),
       pickup: (id, noWalk) => this.room.send(C2S.pickup, noWalk ? { id, noWalk: true } : { id }),
-      train: (quiet, returnPrevious, scavenge) => this.room.send(C2S.train, { quiet, returnPrevious, scavenge }),
+      train: (quiet, returnPrevious, scavenge, excludeMaps) => this.room.send(C2S.train, { quiet, returnPrevious, scavenge, excludeMaps }),
       equip: () => inventory.get().equip,
       charSeries: () => seriesOf(FACTIONS[this.self?.state.faction ?? '']?.element),
       goTown: () => {
@@ -634,6 +634,8 @@ export class WorldScene extends Phaser.Scene {
       },
       teamState: () => team.get(),
       teamInvite: name => this.actions.team({ op: 'invite', name }),
+      teamLeave: () => this.actions.team({ op: 'leave' }),
+      scavengeState: active => this.room.send(C2S.scavengeState, { active }),
       notice: text => this.ui.notice(text),
       stop: why => this.ui.setAuto(false, why),
     });

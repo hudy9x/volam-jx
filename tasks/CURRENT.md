@@ -1,3 +1,12 @@
+## 2026-12-12 · Nhặt rác: tự rời đội nếu là đội trưởng, giữ đội không theo sau, gắn thẻ `[Nhặt rác]` & xoay vòng nhiều map
+
+- **Thay đổi:**
+  - `packages/shared/src/protocol.ts`, `apps/server/src/net/schema.ts`, `apps/client/src/state/actor.ts`: thêm `C2S.scavengeState`, `Actor.scavenging`, `ActorState.scavenging` và mở rộng `TrainMsg.excludeMaps`.
+  - `packages/shared/src/auto/AutoPlay.ts` & `tools/bots/runner/BotClient.ts`, `apps/client/src/game/WorldScene.ts`: khi vào chế độ Nhặt rác, chỉ tự thoát tổ đội nếu là đội trưởng (và không gửi lời mời tạo đội mới ở bot), vẫn cho phép nhận lời mời vào đội khác nhưng luôn giữ `followingLeader = false` (không chạy theo đội trưởng); đồng bộ `scavengeState` lên server và xoay vòng qua các map đông người khác khi quá `45s` không có đồ nhặt hoặc `120s` ở 1 map (`excludeMaps`).
+  - `apps/server/src/net/MapRoom.ts`: xử lý `C2S.scavengeState` (đồng bộ `sim.a.scavenging`, rời đội nếu đang làm đội trưởng) và cập nhật `resolveScavengeTarget()` hỗ trợ xoay vòng theo `excludeMaps`.
+  - `apps/client/src/game/actors/ActorView.ts`: hiển thị hậu tố `[Nhặt rác]` cạnh tên nhân vật khi `s.scavenging` bật.
+  - `tests/auto-scavenge-and-potions.test.ts` & `docs/auto.md`: bổ sung 3 test mới (tổng 7 test) và cập nhật tài liệu.
+
 ## 2026-12-12 · Sửa lỗi vùng điều hướng, entry, portal & spawns ngoài rìa đen map Điểm Thương sơn (`167`)
 
 - **Nguyên nhân:** `apps/client/tools/gen-maps.ts` trước đó giữ mọi vùng liên thông `sizes[k] >= 2000` (non-city), nên 8 hố đất rìa ngoài vách núi tiếp giáp vùng đen (`voidAdj = 76..622`) trên map `167` vẫn được giữ; do map không có `traps.json`, `autoEntry()` rơi vào hố rìa ngoài ở giữa map (`14256, 5224`), kéo theo bot, 32/48 bãi quái và toàn bộ 14 đầu portal nằm ngoài vách núi.
@@ -6,6 +15,14 @@
   - Chạy lại `gen:maps -- --nav 167` (`apps/client/public/assets/maps/167/nav.json` còn đúng 1 vùng đi bộ `68.893` ô trên đường núi chính; `packages/shared/src/maps/catalog.gen.ts` cập nhật `entry` về `16304, 7464`).
   - `packages/shared/src/maps/map-portals.json`: cập nhật lại toàn bộ 7 cổng đi từ `167` theo `maptraffic.ini` (`162, 168, 169, 170, 171×2, 332`) và 7 điểm đáp vào `167` cách cổng đi `107–128` iso px trên vùng đi bộ hợp lệ.
   - Chạy lại `gen:spawns -- 167` (`packages/shared/spawns/167.json` gồm 53 bãi giữ cấp `40–49` + Boss Hoàng Kim Đơn Tư Nam `746`, `53/53` bãi nằm trên nền hợp lệ, `0` bãi trên nền đen).
+
+## 2026-12-12 · Giảm giá bí kíp còn 10 vạn, bãi train -30 cấp từ lv50+ & tập trung bot luyện skill 90
+
+- **Thay đổi:**
+  - `packages/shared/src/items/books.ts`: giảm `PRICE.learn` cho `book-learn-90`, `book-learn-120`, `book-learn-150` xuống `100_000` lượng (`10 vạn`); giữ nguyên `PRICE.master`.
+  - `packages/shared/src/maps/training.ts` & `packages/shared/src/activities/datau.ts`: thêm `trainingLevelGap(level)` giữ chênh `15–20` cấp cho nhân vật `< 50` và nâng lên `30–35` cấp (`TRAINING_LEVEL_GAP_MIN = 30`, `TRAINING_LEVEL_GAP_MAX = 35`) từ cấp `50+` (áp dụng cả `trainingMapsForLevel`, `bestTrainingMap`, `isTrainingMapTooHard` và Dã Tẩu `pickTrainMap`).
+  - `tools/bots/runner/{BotProgression,BotStallMarket}.ts`: thêm `tierSkillsForFaction` & `isBotFocusingSkillMastery`; bot cấp `≥ 80` đủ `10` vạn ở ngoài bãi chủ động về thành mua & học bí kíp, ưu tiên mua bí kíp trước giáp/ngựa (giữ tiền nếu chưa học xong tầng 90), và tạm hoãn bày sạp/dạo mua sạp cho tới khi học xong tầng 90 và luyện chiêu 90 chính đạt cấp `16`.
+  - `tests/{bot-map-confinement,bot-social-lifecycle,starter-village-and-progression}.test.ts` & `docs/auto.md`: cập nhật và bổ sung test + tài liệu.
 
 ## 2026-12-12 · Tự hủy Dã Tẩu khi kẹt không tiến độ & Phương án A cho nhiệm vụ tìm vật phẩm
 
