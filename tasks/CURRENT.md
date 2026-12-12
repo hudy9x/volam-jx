@@ -1,3 +1,12 @@
+## 2026-12-12 · Chọn bãi luyện công & bản đồ Dã Tẩu thấp hơn 15–20 cấp, giải kẹt `trainingReturn` & reset Dã Tẩu bot
+
+- **Thay đổi:**
+  - `packages/shared/src/maps/training.ts`: đặt `TRAINING_LEVEL_GAP_MIN = 15`, `TRAINING_LEVEL_GAP_MAX = 20`, `TRAINING_STARTER_MAX_MID = 6.5`; cập nhật `trainingMapsForLevel()`, `bestTrainingMap()` và `isTrainingMapTooHard()` chọn bãi có cấp trung bình quái thấp hơn nhân vật `15–20` cấp (cấp `1–28` phân tán qua các bãi tân thủ `mid <= 6.5`).
+  - `packages/shared/src/activities/datau.ts`: cập nhật `pickTrainMap()` ưu tiên bản đồ `Field`/`Cave` có `mid` thấp hơn nhân vật `15–20` cấp (fallback `<= lv - 15` rồi bãi thấp nhất cho cấp `10–28`); nhiệm vụ luyện công (`exp`/`money`) tiếp tục dùng Auto `train` tìm bãi `≥ 15` cấp thấp hơn.
+  - `apps/server/src/world/trainingReturn.ts` & `apps/server/src/net/MapRoom.ts`: thêm `shouldBypassSavedTrainingReturn()` — khi bật `autoMap` (và bot không bị khóa map cố định) mà `trainingReturn` đang lưu map quá mạnh (`isTrainingMapTooHard`), `C2S.train` xóa điểm lưu cũ và chọn lại bãi phù hợp qua `resolveTrainingTarget()`; nâng ngưỡng giữ thôn trấn cho `mode === 'village'` lên `< 29`.
+  - `apps/server/src/world/activities.ts` & `apps/server/src/dev/botAdmin.ts`: mở rộng `resetAllDaTau({ botsOnly, activeOnly })` và `POST /api/dev/activities/reset-datau` hỗ trợ reset riêng nhiệm vụ Dã Tẩu đang làm của bot.
+  - `tests/{bot-social-lifecycle,bot-map-confinement,starter-village-and-progression}.test.ts` & `docs/auto.md`: cập nhật test theo ngưỡng `15–20` cấp và tài liệu.
+
 ## 2026-12-12 · Hiển thị lời mời tổ đội nhỏ gọn dưới bản đồ nhỏ (tối đa 3 lời mời FIFO)
 
 - **Thay đổi:**

@@ -320,9 +320,11 @@ export function registerBotRoutes(app: Application): void {
     res.json({ ok: true, matched, updated, online: onlineCount });
   });
 
-  app.post('/api/dev/activities/reset-datau', local, (_req, res) => {
-    const result = activities.resetAllDaTau();
-    console.log(`[activities] reset-datau: total=${result.total}, clearedActive=${result.clearedActive}, clearedHistory=${result.clearedHistory}`);
+  app.post('/api/dev/activities/reset-datau', local, (req, res) => {
+    const botsOnly = Boolean(req.body?.botsOnly);
+    const activeOnly = Boolean(req.body?.activeOnly);
+    const result = activities.resetAllDaTau({ botsOnly, activeOnly });
+    console.log(`[activities] reset-datau: botsOnly=${botsOnly}, activeOnly=${activeOnly}, total=${result.total}, clearedActive=${result.clearedActive}, clearedHistory=${result.clearedHistory}`);
     res.json({ ok: true, ...result });
   });
 

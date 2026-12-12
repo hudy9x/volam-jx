@@ -1,6 +1,7 @@
 import { ITEMS, type Item } from '../items/items.js';
 import { MAPS } from '../maps/index.js';
 import { SPAWN_LEVEL_BANDS } from '../maps/spawn-levels.gen.js';
+import { TRAINING_LEVEL_GAP_MAX, TRAINING_LEVEL_GAP_MIN } from '../maps/training.js';
 import { TOWN_NPCS } from '../npcs/towns.js';
 import { isNoAutoReturnMap } from './phonglangdo.js';
 import type { CharacterActivities, DaTauQuest, DaTauQuestKind } from './types.js';
@@ -174,32 +175,37 @@ export const DATAU_MILESTONES: readonly DaTauMilestoneSpec[] = [
 
 function pickTrainMap(level: number, rng: () => number, avoidMapId?: number): number {
   const lv = Math.max(10, Math.floor(level));
-  const bandLo = Math.floor(lv / 10) * 10;
-  const candidates: { id: number; lo: number; hi: number }[] = [];
+  const candidates: { id: number; lo: number; hi: number; mid: number }[] = [];
   for (const [idStr, band] of Object.entries(SPAWN_LEVEL_BANDS)) {
     const id = Number(idStr);
     const map = MAPS[id];
     if (!map || map.enabled === false || map.safe || isNoAutoReturnMap(id)) continue;
     if (map.type !== 'Field' && map.type !== 'Cave') continue;
     const [lo, hi] = band;
-    candidates.push({ id, lo, hi });
+    candidates.push({ id, lo, hi, mid: (lo + hi) / 2 });
   }
   const pickFrom = (list: { id: number }[]) => {
     const filtered = avoidMapId ? list.filter(c => c.id !== avoidMapId) : list;
     const pool = filtered.length ? filtered : list;
     return pool[Math.floor(rng() * pool.length)].id;
   };
-  const exactBand = candidates.filter(c => c.lo <= lv && c.lo >= bandLo);
-  if (exactBand.length) return pickFrom(exactBand);
 
-  const overlapBand = candidates.filter(c => c.lo <= lv && c.hi >= lv && c.lo >= Math.max(10, lv - 10));
-  if (overlapBand.length) return pickFrom(overlapBand);
+  // Ưu tiên 1: bản đồ có cấp trung bình quái thấp hơn nhân vật 15–20 cấp
+  const preferred = candidates.filter(c => c.mid <= lv - TRAINING_LEVEL_GAP_MIN && c.mid >= lv - TRAINING_LEVEL_GAP_MAX);
+  if (preferred.length) return pickFrom(preferred);
 
+  // Ưu tiên 2: bản đồ thấp hơn >= 15 cấp, lấy tầng cao nhất gần nhất trong nhóm này
+  const belowGap = candidates.filter(c => c.mid <= lv - TRAINING_LEVEL_GAP_MIN);
+  if (belowGap.length) {
+    const topMid = Math.max(...belowGap.map(c => c.mid));
+    return pickFrom(belowGap.filter(c => c.mid >= topMid - (TRAINING_LEVEL_GAP_MAX - TRAINING_LEVEL_GAP_MIN)));
+  }
+
+  // Fallback cấp thấp (10..28): chọn map có quái thấp nhất
   const below = candidates.filter(c => c.lo <= lv);
   if (below.length) {
-    const topLo = Math.max(...below.map(c => c.lo));
-    const best = below.filter(c => c.lo >= topLo - 5);
-    return pickFrom(best);
+    const minMid = Math.min(...below.map(c => c.mid));
+    return pickFrom(below.filter(c => c.mid <= minMid + 5));
   }
   return 2;
 }

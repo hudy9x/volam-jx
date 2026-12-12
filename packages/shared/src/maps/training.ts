@@ -8,13 +8,19 @@ import { spawnsOf } from './spawns.js';
 
 export interface TrainingMap { mapId: number; name: string; lo: number; hi: number }
 
-/** Khoảng chênh cấp mục tiêu khi Auto tự chọn bãi luyện công: quái thấp hơn nhân vật 5–10 cấp. */
-export const TRAINING_LEVEL_GAP_MIN = 5;
-export const TRAINING_LEVEL_GAP_MAX = 10;
+/** Khoảng chênh cấp mục tiêu khi Auto tự chọn bãi luyện công: quái thấp hơn nhân vật 15–20 cấp. */
+export const TRAINING_LEVEL_GAP_MIN = 15;
+export const TRAINING_LEVEL_GAP_MAX = 20;
+export const TRAINING_STARTER_MAX_MID = 6.5;
 
-const mapMidLevel = (t: TrainingMap): number => (t.lo + t.hi) / 2;
+const mapMidLevel = (t: Pick<TrainingMap, 'lo' | 'hi'>): number => (t.lo + t.hi) / 2;
 const compareMapOrder = (a: TrainingMap, b: TrainingMap): number =>
   (a.hi - a.lo) - (b.hi - b.lo) || a.mapId - b.mapId;
+
+/** Kiểm tra bãi luyện công có vượt ngưỡng an toàn so với `level` hiện tại hay không. */
+export function isTrainingMapTooHard(map: Pick<TrainingMap, 'lo' | 'hi'>, level: number): boolean {
+  return mapMidLevel(map) > Math.max(TRAINING_STARTER_MAX_MID, level - TRAINING_LEVEL_GAP_MIN);
+}
 
 /** Maps with monsters, outside towns, with their non-boss level range (from the spawn files; server side). */
 export function trainingMaps(available: (mapId: number) => boolean = () => true): TrainingMap[] {
@@ -31,8 +37,8 @@ export function trainingMaps(available: (mapId: number) => boolean = () => true)
 
 /**
  * Tất cả bản đồ luyện công phù hợp cùng tầng với `level`: ưu tiên các map có cấp trung bình quái
- * thấp hơn `level` ít nhất `TRAINING_LEVEL_GAP_MIN` (5–10 cấp); khi chưa có map nào đủ thấp (cấp 1–9),
- * phân tán qua các map có cấp trung bình thấp nhất (`<= minMid + 2`).
+ * thấp hơn `level` ít nhất `TRAINING_LEVEL_GAP_MIN` (mục tiêu 15–20 cấp); khi chưa có map nào
+ * vượt qua tầng tân thủ (`<= TRAINING_STARTER_MAX_MID`), phân tán qua các bãi tân thủ thấp nhất.
  */
 export function trainingMapsForLevel(list: TrainingMap[], level: number): TrainingMap[] {
   if (!list.length) return [];
@@ -44,13 +50,18 @@ export function trainingMapsForLevel(list: TrainingMap[], level: number): Traini
       .sort((a, b) => mapMidLevel(a) - mapMidLevel(b) || compareMapOrder(a, b));
   }
   const top = Math.max(...fit.map(mapMidLevel));
+  if (top <= TRAINING_STARTER_MAX_MID) {
+    return list
+      .filter(t => mapMidLevel(t) <= TRAINING_STARTER_MAX_MID)
+      .sort((a, b) => mapMidLevel(a) - mapMidLevel(b) || compareMapOrder(a, b));
+  }
   return fit
-    .filter(t => mapMidLevel(t) >= top - 2)
+    .filter(t => mapMidLevel(t) >= top - (TRAINING_LEVEL_GAP_MAX - TRAINING_LEVEL_GAP_MIN))
     .sort(compareMapOrder);
 }
 
 /**
- * The map to train on at `level`: among maps whose average monster level is at least `TRAINING_LEVEL_GAP_MIN` (5)
+ * The map to train on at `level`: among maps whose average monster level is at least `TRAINING_LEVEL_GAP_MIN` (15)
  * below `level`, pick the highest average level (then narrower range, then lower id); below every map, the easiest one.
  */
 export function bestTrainingMap(list: TrainingMap[], level: number): TrainingMap | undefined {

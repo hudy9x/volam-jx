@@ -1,4 +1,4 @@
-import { rememberTrainingReturn, resolveSavedTrainingReturn } from '../world/trainingReturn.js';
+import { rememberTrainingReturn, resolveSavedTrainingReturn, shouldBypassSavedTrainingReturn } from '../world/trainingReturn.js';
 import { mapAvailable, refreshMapRegistry, resolveCharacterMap } from '../mapRegistry.js';
 import { DEFAULT_AUTO, isBotSingleSkillGrind, itemDef, normalizeAuto, normalizeBotTemplate, resolveBotFactionProfile, weaponTypeOf, type CharacterAuto, type TradePostMsg } from '@vltk/shared';
 import { buyKnb, marketOnline, marketOffline, marketPost, marketBuy } from '../world/market.js';
@@ -120,7 +120,7 @@ export function resolveTrainingTarget(
   const level = sim.progress?.prog.level ?? 1;
   const key = sim.charId || sim.id || String(level);
   if (botMapCfg?.mode === 'village') {
-    if (level < 15 && MAPS[currentMapId]?.type === 'Country' && list.some(t => t.mapId === currentMapId)) {
+    if (level < 29 && MAPS[currentMapId]?.type === 'Country' && list.some(t => t.mapId === currentMapId)) {
       return {
         alreadyThere: true,
         message: `Đang ở thôn trấn luyện công tân thủ: ${MAPS[currentMapId]?.name ?? currentMapId}.`,
@@ -861,21 +861,26 @@ export class MapRoom extends Room<{ state: MapState }> {
         if (!msg?.quiet) this.notify(sim, 'Không thể tự đổi bãi luyện công trong chiến trường Tống Kim.');
         return;
       }
+      const list = trainingList();
       if (msg?.returnPrevious) {
         const char = sim.charId ? db.getCharacter(sim.charId) : undefined;
         if (!char) return;
         const saved = resolveSavedTrainingReturn(char, this.state.mapId);
         if (saved.error) { this.notify(sim, saved.error); return; }
         if (saved.point) {
-          const { mapId, x, y } = saved.point;
-          this.notify(sim, saved.adjusted ? 'Vị trí cũ bị chặn: trở lại điểm đứng hợp lệ gần nhất.' : `Trở lại bãi luyện công: ${MAPS[mapId].name}.`);
-          this.transfer(sim, mapId, x, y, { keepTeam: true }); return;
+          if (shouldBypassSavedTrainingReturn(char, saved.point.mapId, sim.progress.prog.level, list)) {
+            db.updateCharacter(char.id, { trainingReturn: undefined });
+          } else {
+            const { mapId, x, y } = saved.point;
+            this.notify(sim, saved.adjusted ? 'Vị trí cũ bị chặn: trở lại điểm đứng hợp lệ gần nhất.' : `Trở lại bãi luyện công: ${MAPS[mapId].name}.`);
+            this.transfer(sim, mapId, x, y, { keepTeam: true }); return;
+          }
         }
         // Existing bots in town may predate departure memory. Bootstrap within their configured maps.
         if (char.bot && char.bot.setup.map.mode !== 'village' && !char.bot.setup.map.maps.some(id => MAPS[id] && !MAPS[id].safe && mapAvailable(id, true))) { this.notify(sim, 'Không tìm thấy bãi luyện công hợp lệ trong thiết lập bot.'); return; }
         if (!char.bot && !char.auto?.settings.autoMap) { this.notify(sim, 'Chưa có điểm quay lại. Hãy đến bãi luyện công trước.'); return; }
       }
-      const res = resolveTrainingTarget(sim, this.state.mapId, trainingList());
+      const res = resolveTrainingTarget(sim, this.state.mapId, list);
       if (res.alreadyThere) {
         if (combatRulesAt(this.world.meta, sim.a, this.world.rules).safe && !this.world.meta.safe) {
           const outSlots = this.world.slots.filter(s => !combatRulesAt(this.world.meta, s, this.world.rules).safe);

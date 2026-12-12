@@ -238,7 +238,7 @@ test('Thiếu Lâm mặc định bắt đầu với Quyền pháp, chỉ đổi 
   assert.equal(guessRoute('shaolin', { 321: 1 })?.id, 'blade');
 });
 
-test('Dã Tẩu chia dải cấp độ chuẩn (10–20, 20–30, ...) và hỗ trợ NPC tại Thôn trấn', () => {
+test('Dã Tẩu chia dải cấp độ chuẩn (thấp hơn 15–20 cấp từ lv30+) và hỗ trợ NPC tại Thôn trấn', () => {
   assert.ok(getDaTauNpcRawPos(53), 'Da Tau NPC pos must be available in starter village 53');
   for (const lv of [10, 15, 20, 25, 30, 40, 50, 60, 70, 80, 90, 100, 150, 200]) {
     for (let i = 0; i < 20; i++) {
@@ -247,6 +247,10 @@ test('Dã Tẩu chia dải cấp độ chuẩn (10–20, 20–30, ...) và hỗ 
         const band = SPAWN_LEVEL_BANDS[q.mapId];
         assert.ok(band, `Map ${q.mapId} missing from SPAWN_LEVEL_BANDS`);
         assert.ok(band[0] <= lv, `Lv ${lv} got over-leveled map ${q.mapId} (${band[0]}..${band[1]})`);
+        if (lv >= 30) {
+          const mid = (band[0] + band[1]) / 2;
+          assert.ok(mid <= lv - 15, `Lv ${lv} Da Tau map ${q.mapId} (${band[0]}..${band[1]}, mid=${mid}) exceeds lv - 15`);
+        }
       }
     }
   }
@@ -363,10 +367,10 @@ test('Mọi phái yêu cầu vũ khí đều có vũ khí tương ứng ở Th�
 
 test('Dã Tẩu tự động hủy & đổi nhiệm vụ khác khi trọng thương 3 lần và tránh map vừa hủy', () => {
   // 1. rollDaTauQuest tránh giao lại map vừa hủy khi dải cấp có nhiều hơn 1 map
-  const first = rollDaTauQuest(25, () => 0.1);
+  const first = rollDaTauQuest(40, () => 0.1);
   assert.ok(first.mapId);
   for (let i = 0; i < 15; i++) {
-    const next = rollDaTauQuest(25, () => (i * 0.03) % 0.34, first.mapId);
+    const next = rollDaTauQuest(40, () => (i * 0.03) % 0.34, first.mapId);
     assert.notEqual(next.mapId, first.mapId);
   }
 

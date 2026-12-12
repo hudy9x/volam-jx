@@ -87,7 +87,7 @@ function makeStallSim(
   return { sim, seat, messages, npcs };
 }
 
-test('Đợt 2.1: trainingMapsForLevel và resolveTrainingTarget phân tán bot sang map ít người nhất (chênh 5–10 cấp)', () => {
+test('Đợt 2.1: trainingMapsForLevel và resolveTrainingTarget phân tán bot sang map ít người nhất (chênh 15–20 cấp)', () => {
   const list: TrainingMap[] = [
     { mapId: 53, name: 'Ba Lăng huyện', lo: 1, hi: 9 },
     { mapId: 4, name: 'Kim Quang Động', lo: 20, hi: 29 },
@@ -96,20 +96,20 @@ test('Đợt 2.1: trainingMapsForLevel và resolveTrainingTarget phân tán bot 
     { mapId: 39, name: 'Thục Cương Sơn', lo: 30, hi: 39 },
   ];
 
-  // Cấp 25: map 20–29 (mid 24.5) chưa thấp hơn 5 cấp -> chọn bãi 1–9 (mid 5)
-  const pool25 = trainingMapsForLevel(list, 25);
-  assert.deepEqual(pool25.map(m => m.mapId), [53]);
+  // Cấp 35: map 20–29 (mid 24.5) > 35 - 15 (20) -> vẫn chọn bãi 1–9 (mid 5)
+  const pool35 = trainingMapsForLevel(list, 35);
+  assert.deepEqual(pool35.map(m => m.mapId), [53]);
 
-  // Cấp 30: map 20–29 / 20–30 (mid 24.5..25) thấp hơn 5–5.5 cấp -> phân tán qua [4, 19, 79]
-  const pool30 = trainingMapsForLevel(list, 30);
-  assert.deepEqual(pool30.map(m => m.mapId).sort((a, b) => a - b), [4, 19, 79]);
+  // Cấp 40: map 20–29 / 20–30 (mid 24.5..25 <= 40 - 15) -> phân tán qua [4, 19, 79]
+  const pool40 = trainingMapsForLevel(list, 40);
+  assert.deepEqual(pool40.map(m => m.mapId).sort((a, b) => a - b), [4, 19, 79]);
 
   const pop: Record<number, number> = { 4: 12, 19: 1, 79: 4 };
-  const picked = resolveTrainingTarget(fakeSim('char_a', 30), TOWN_MAP_ID, list, id => pop[id] ?? 0);
+  const picked = resolveTrainingTarget(fakeSim('char_a', 40), TOWN_MAP_ID, list, id => pop[id] ?? 0);
   assert.equal(picked.alreadyThere, false);
   assert.equal(picked.targetMapId, 19);
 
-  const stay = resolveTrainingTarget(fakeSim('char_b', 30), 79, list, id => pop[id] ?? 0);
+  const stay = resolveTrainingTarget(fakeSim('char_b', 40), 79, list, id => pop[id] ?? 0);
   assert.equal(stay.alreadyThere, true);
 });
 

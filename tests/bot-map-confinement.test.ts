@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { AutoPlay, DEFAULT_AUTO, bestTrainingMap, trainingMapsForLevel, type AutoHost, type AutoActor, type TrainingMap } from '../packages/shared/src/index.js';
+import { AutoPlay, DEFAULT_AUTO, bestTrainingMap, isTrainingMapTooHard, trainingMapsForLevel, type AutoHost, type AutoActor, type TrainingMap } from '../packages/shared/src/index.js';
 import { Actor } from '../apps/server/src/net/schema.js';
 import { makeSim, type Sim } from '../apps/server/src/world/entity.js';
 import { resolveTrainingTarget } from '../apps/server/src/net/MapRoom.js';
+import { shouldBypassSavedTrainingReturn } from '../apps/server/src/world/trainingReturn.js';
 import { db, type CharacterRecord } from '../apps/server/src/account/db.js';
 
 test('AutoPlay does not trigger train on initial level sync; only triggers on real level up', () => {
@@ -121,46 +122,46 @@ test('resolveTrainingTarget confines bots to their configured setup.map.maps', (
   assert.equal(r3.alreadyThere, false);
   assert.equal(r3.targetMapId, 140, 'Bot in unapproved map 179 must redirect to allowed map 140');
 
-  // Case 4: Bot has multiple allowed maps [2 (10-19), 19 (20-29)]: selects map 5–10 levels below current level
+  // Case 4: Bot has multiple allowed maps [2 (10-19), 19 (20-29)]: selects map 15–20 levels below current level
   charRecord.bot!.setup.map.maps = [2, 19];
   db.replaceCharacter(charRecord);
 
-  // Bot level 25 in town: chooses map 2 (10-19, mid 14.5) instead of 19 (20-29, mid 24.5)
-  sim.progress.prog.level = 25;
+  // Bot level 30 in town: chooses map 2 (10-19, mid 14.5 <= 30 - 15) instead of 19 (20-29, mid 24.5)
+  sim.progress.prog.level = 30;
   const r4 = resolveTrainingTarget(sim, 37, dummyTrainingList);
   assert.equal(r4.alreadyThere, false);
   assert.equal(r4.targetMapId, 2);
 
-  // Bot level 30 in town: chooses map 19 (20-29, mid 24.5)
-  sim.progress.prog.level = 30;
+  // Bot level 40 in town: chooses map 19 (20-29, mid 24.5 <= 40 - 15)
+  sim.progress.prog.level = 40;
   const r4b = resolveTrainingTarget(sim, 37, dummyTrainingList);
   assert.equal(r4b.alreadyThere, false);
   assert.equal(r4b.targetMapId, 19);
 
-  // Bot level 25 already in map 2 (allowed map): stays in map 2
-  sim.progress.prog.level = 25;
+  // Bot level 30 already in map 2 (allowed map): stays in map 2
+  sim.progress.prog.level = 30;
   const r5 = resolveTrainingTarget(sim, 2, dummyTrainingList);
   assert.equal(r5.alreadyThere, true);
 
-  // Case 5: Ordinary player (no bot record) chooses map 5–10 levels below current level across whole server
+  // Case 5: Ordinary player (no bot record) chooses map 15–20 levels below current level across whole server
   const playerActor = new Actor();
-  Object.assign(playerActor, { kind: 'player', name: 'Player', level: 125, hp: 1000, maxHp: 1000, mp: 500, maxMp: 500 });
+  Object.assign(playerActor, { kind: 'player', name: 'Player', level: 130, hp: 1000, maxHp: 1000, mp: 500, maxMp: 500 });
   const playerSim = makeSim('player_sess', 'player', playerActor, 'kim', 100);
-  playerSim.progress = { series: 'kim', prog: { level: 125, exp: 0, potential: 0, skillPoints: 0 }, skillExp: new Map() };
+  playerSim.progress = { series: 'kim', prog: { level: 130, exp: 0, potential: 0, skillPoints: 0 }, skillExp: new Map() };
 
-  // Level 125 -> Trúc Tơ Động tầng 1 (110-119, mid 114.5)
+  // Level 130 -> Trúc Tơ Động tầng 1 (110-119, mid 114.5 <= 130 - 15)
   const r6 = resolveTrainingTarget(playerSim, 37, dummyTrainingList);
   assert.equal(r6.alreadyThere, false);
-  assert.equal(r6.targetMapId, 26, 'Level 125 should train in map 26 (110-119), 5–10 levels below');
+  assert.equal(r6.targetMapId, 26, 'Level 130 should train in map 26 (110-119), 15–20 levels below');
 
-  // Level 130 -> La Tiêu Sơn (120-129, mid 124.5)
-  playerSim.progress.prog.level = 130;
+  // Level 140 -> La Tiêu Sơn (120-129, mid 124.5 <= 140 - 15)
+  playerSim.progress.prog.level = 140;
   const r7 = resolveTrainingTarget(playerSim, 37, dummyTrainingList);
   assert.equal(r7.alreadyThere, false);
-  assert.equal(r7.targetMapId, 179, 'Level 130 should train in map 179 (120-129), 5–10 levels below');
+  assert.equal(r7.targetMapId, 179, 'Level 140 should train in map 179 (120-129), 15–20 levels below');
 });
 
-test('trainingMapsForLevel and bestTrainingMap pick maps 5–10 levels below and disperse low levels (1–9)', () => {
+test('trainingMapsForLevel and bestTrainingMap pick maps 15–20 levels below and disperse low levels (1–28)', () => {
   const maps: TrainingMap[] = [
     { mapId: 53, name: 'Ba Lăng huyện', lo: 1, hi: 11 }, // mid 6
     { mapId: 54, name: 'Nam Nhạc trấn', lo: 1, hi: 10 }, // mid 5.5
@@ -168,27 +169,73 @@ test('trainingMapsForLevel and bestTrainingMap pick maps 5–10 levels below and
     { mapId: 2, name: 'Hoa Sơn', lo: 10, hi: 18 }, // mid 14
     { mapId: 4, name: 'Kim Quang động', lo: 20, hi: 29 }, // mid 24.5
     { mapId: 43, name: 'Kiếm Các Trung Nguyên', lo: 30, hi: 39 }, // mid 34.5
+    { mapId: 26, name: 'Trúc Tơ động tầng 1', lo: 110, hi: 119 }, // mid 114.5
   ];
 
-  // Cấp 1..9: chưa có map nào mid <= level - 5 -> phân tán qua các map thấp nhất (<= minMid + 2 = 7)
-  for (const lv of [1, 5, 9]) {
+  // Cấp 1..28: chưa có map > TRAINING_STARTER_MAX_MID (6.5) thỏa <= level - 15 -> phân tán qua bãi tân thủ [53, 54, 175]
+  for (const lv of [1, 5, 9, 25, 28]) {
     assert.deepEqual(trainingMapsForLevel(maps, lv).map(m => m.mapId).sort((a, b) => a - b), [53, 54, 175]);
-    assert.equal(bestTrainingMap(maps, lv)?.mapId, 175);
   }
+  assert.equal(bestTrainingMap(maps, 1)?.mapId, 175);
 
-  // Biên cấp 19: Hoa Sơn mid = 14 <= 19 - 5 (14) -> chọn Hoa Sơn
-  assert.deepEqual(trainingMapsForLevel(maps, 19).map(m => m.mapId), [2]);
-  assert.equal(bestTrainingMap(maps, 19)?.mapId, 2);
-
-  // Biên cấp 29: Kim Quang động mid = 24.5 > 29 - 5 (24) -> vẫn ở Hoa Sơn (10-18)
+  // Biên cấp 29: Hoa Sơn mid = 14 <= 29 - 15 (14) -> chọn Hoa Sơn
+  assert.deepEqual(trainingMapsForLevel(maps, 29).map(m => m.mapId), [2]);
   assert.equal(bestTrainingMap(maps, 29)?.mapId, 2);
 
-  // Biên cấp 30: Kim Quang động mid = 24.5 <= 30 - 5 (25) -> chuyển sang Kim Quang động (20-29)
-  assert.equal(bestTrainingMap(maps, 30)?.mapId, 4);
+  // Biên cấp 39: Kim Quang động mid = 24.5 > 39 - 15 (24) -> vẫn ở Hoa Sơn (10-18)
+  assert.equal(bestTrainingMap(maps, 39)?.mapId, 2);
 
-  // Cấp 40: Kiếm Các Trung Nguyên mid = 34.5 <= 40 - 5 (35) -> chuyển sang 43 (30-39)
-  assert.equal(bestTrainingMap(maps, 40)?.mapId, 43);
+  // Biên cấp 40: Kim Quang động mid = 24.5 <= 40 - 15 (25) -> chuyển sang Kim Quang động (20-29)
+  assert.equal(bestTrainingMap(maps, 40)?.mapId, 4);
+
+  // Cấp 50: Kiếm Các Trung Nguyên mid = 34.5 <= 50 - 15 (35) -> chuyển sang 43 (30-39)
+  assert.equal(bestTrainingMap(maps, 50)?.mapId, 43);
+
+  // Cấp 130: Trúc Tơ động (110-119, mid 114.5 <= 130 - 15)
+  assert.equal(bestTrainingMap(maps, 130)?.mapId, 26);
 
   assert.deepEqual(trainingMapsForLevel([], 30), []);
   assert.equal(bestTrainingMap([], 30), undefined);
+});
+
+test('isTrainingMapTooHard và shouldBypassSavedTrainingReturn giải kẹt bãi quá mạnh khi bật autoMap', () => {
+  const list: TrainingMap[] = [
+    { mapId: 53, name: 'Ba Lăng huyện', lo: 1, hi: 11 },
+    { mapId: 4, name: 'Kim Quang động', lo: 20, hi: 29 },
+    { mapId: 43, name: 'Kiếm Các Trung Nguyên', lo: 30, hi: 39 },
+    { mapId: 75, name: 'Khoa Phụ', lo: 60, hi: 70 },
+  ];
+
+  assert.equal(isTrainingMapTooHard({ lo: 1, hi: 11 }, 5), false);
+  assert.equal(isTrainingMapTooHard({ lo: 60, hi: 70 }, 30), true);
+  assert.equal(isTrainingMapTooHard({ lo: 20, hi: 29 }, 40), false);
+  assert.equal(isTrainingMapTooHard({ lo: 20, hi: 29 }, 35), true);
+
+  const autoOnChar = { auto: { enabled: true, settings: { ...DEFAULT_AUTO, autoMap: true } } };
+  const autoOffChar = { auto: { enabled: true, settings: { ...DEFAULT_AUTO, autoMap: false } } };
+  const botVillage = {
+    ...autoOnChar,
+    bot: {
+      template: 't', level: 35, faction: 'shaolin', pending: false,
+      setup: {
+        prefix: 'b', password: 'p', faction: 'shaolin', gender: 'male' as const, level: [1, 200] as [number, number],
+        potential: 'suggest' as const, skills: 'suggest' as const, tiers: true, autoBuff: true, gear: 'blue' as const, ring: false,
+        horse: 'random' as const, money: 0, hpPotion: 'p', hpCount: 1, mpPotion: 'p', mpCount: 1,
+        map: { mode: 'village' as const, maps: [], radius: 200 },
+      },
+    },
+  };
+  const botLocked = {
+    ...botVillage,
+    bot: { ...botVillage.bot, setup: { ...botVillage.bot.setup, map: { mode: 'training' as const, maps: [75], radius: 200 } } },
+  };
+
+  // Khi bật autoMap và map lưu quá mạnh (lv 35 lưu map 75 hoặc map 4 quái 20-29) -> bypass để đổi bãi
+  assert.equal(shouldBypassSavedTrainingReturn(autoOnChar, 75, 35, list), true);
+  assert.equal(shouldBypassSavedTrainingReturn(botVillage, 4, 35, list), true);
+  // Khi map lưu đã phù hợp (lv 40 lưu map 4 quái 20-29, mid 24.5 <= 25) -> không bypass
+  assert.equal(shouldBypassSavedTrainingReturn(autoOnChar, 4, 40, list), false);
+  // Khi tắt autoMap hoặc bot bị khóa map cố định -> giữ nguyên trainingReturn
+  assert.equal(shouldBypassSavedTrainingReturn(autoOffChar, 75, 35, list), false);
+  assert.equal(shouldBypassSavedTrainingReturn(botLocked, 75, 35, list), false);
 });

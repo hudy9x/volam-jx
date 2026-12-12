@@ -988,30 +988,36 @@ export class ActivityManager {
     return { ok: true, invChanged: true };
   }
 
-  /** Reset toàn bộ trạng thái & nhiệm vụ Dã Tẩu của mọi nhân vật (cả người chơi và bot) và đẩy lại state cho người đang online. */
-  resetAllDaTau(): { total: number; clearedActive: number; clearedHistory: number } {
-    this.lastCancelledDaTauMap.clear();
+  /** Reset trạng thái & nhiệm vụ Dã Tẩu (mặc định toàn bộ; có thể lọc `botsOnly` và `activeOnly`) và đẩy lại state cho người đang online. */
+  resetAllDaTau(opts?: { botsOnly?: boolean; activeOnly?: boolean }): { total: number; clearedActive: number; clearedHistory: number } {
+    const botsOnly = Boolean(opts?.botsOnly);
+    const activeOnly = Boolean(opts?.activeOnly);
+    if (!botsOnly && !activeOnly) this.lastCancelledDaTauMap.clear();
     let total = 0;
     let clearedActive = 0;
     let clearedHistory = 0;
     for (const char of db.allCharacters()) {
+      if (botsOnly && !char.bot) continue;
       total++;
       const dt = char.activities?.daTau;
       if (!dt) continue;
       if (dt.active) clearedActive++;
-      if (dt.completedToday > 0 || dt.totalCompleted > 0 || dt.streak > 0 || (dt.claimedMilestones?.length ?? 0) > 0) {
+      if (!activeOnly && (dt.completedToday > 0 || dt.totalCompleted > 0 || dt.streak > 0 || (dt.claimedMilestones?.length ?? 0) > 0)) {
         clearedHistory++;
       }
+      this.lastCancelledDaTauMap.delete(char.id);
       db.updateCharacter(char.id, {
         activities: {
           ...char.activities!,
-          daTau: {
-            active: null,
-            completedToday: 0,
-            streak: 0,
-            totalCompleted: 0,
-            claimedMilestones: [],
-          },
+          daTau: activeOnly
+            ? { ...dt, active: null }
+            : {
+                active: null,
+                completedToday: 0,
+                streak: 0,
+                totalCompleted: 0,
+                claimedMilestones: [],
+              },
         },
       });
     }

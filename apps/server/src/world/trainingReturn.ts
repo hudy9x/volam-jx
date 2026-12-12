@@ -1,7 +1,27 @@
-import { MAPS, isNoAutoReturnMap, isVuotAiMap, snapToMap, type TrainingReturnPoint } from '@vltk/shared';
+import { MAPS, isNoAutoReturnMap, isTrainingMapTooHard, isVuotAiMap, snapToMap, type TrainingMap, type TrainingReturnPoint } from '@vltk/shared';
 import { db, type CharacterRecord } from '../account/db.js';
 import { mapAvailable } from '../mapRegistry.js';
 import type { Sim } from './entity.js';
+
+/**
+ * Khi nhân vật bật `autoMap` (và không bị khóa map cố định cho bot), nếu điểm quay lại
+ * đã lưu (`trainingReturn`) có quái vượt ngưỡng an toàn so với cấp hiện tại thì bỏ qua
+ * để hệ thống tự chọn bãi phù hợp thay vì đẩy nhân vật quay lại bãi quá mạnh.
+ */
+export function shouldBypassSavedTrainingReturn(
+  char: Pick<CharacterRecord, 'auto' | 'bot'>,
+  savedMapId: number,
+  level: number,
+  list: Pick<TrainingMap, 'mapId' | 'lo' | 'hi'>[],
+): boolean {
+  if (!char.auto?.settings.autoMap) return false;
+  const botMapCfg = char.bot?.setup?.map;
+  if (botMapCfg && botMapCfg.mode !== 'village' && Array.isArray(botMapCfg.maps) && botMapCfg.maps.length > 0) {
+    return false;
+  }
+  const savedMap = list.find(t => t.mapId === savedMapId);
+  return !!savedMap && isTrainingMapTooHard(savedMap, level);
+}
 
 /** Remember the departure point only on a valid field → town transfer, including revival. */
 export function rememberTrainingReturn(sim: Sim, fromMapId: number, toMapId: number): void {
