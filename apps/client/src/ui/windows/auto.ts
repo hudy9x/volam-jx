@@ -53,6 +53,7 @@ const HTML = `
       <label class="check" id="auto-row-return"><input type="checkbox" data-set="autoReturn" /> Hết quái thì quay về chỗ bắt đầu (khi không tự tìm quái)</label>
 
       <div class="auto-h">Tổ đội</div>
+      <label class="check"><input type="checkbox" data-set="autoInviteTeam" /> Tự mời tổ đội</label>
       <label class="check"><input type="checkbox" data-set="autoFollowLeader" /> Luôn đi theo đội trưởng</label>
       <label class="slider" id="auto-row-follow-radius">Phạm vi quanh đội trưởng <input type="range" min="150" max="1200" step="50" data-set="autoFollowLeaderRadius" /><span></span></label>
 

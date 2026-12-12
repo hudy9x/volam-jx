@@ -7,10 +7,27 @@ export interface TeamCandidate { id: string; kind: string; name: string; hp: num
 /** A map-local view: only known, living players, no team stealing and no invitation spam. */
 export class TeamInviter {
   private nextAt = 0;
+  private started = false;
   private invited = new Map<string, number>();
 
+  constructor(private initialDelayMs = 0) {}
+
+  reset(): void {
+    this.nextAt = 0;
+    this.started = false;
+    this.invited.clear();
+  }
+
   next(now: number, self: TeamCandidate | undefined, actors: TeamCandidate[], team: TeamMsg | null | undefined): string | null {
-    if (!self || self.hp <= 0 || team === undefined || now < this.nextAt) return null;
+    if (!self || self.hp <= 0 || team === undefined) return null;
+    if (!this.started) {
+      this.started = true;
+      if (this.initialDelayMs > 0) {
+        this.nextAt = now + this.initialDelayMs;
+        return null;
+      }
+    }
+    if (now < this.nextAt) return null;
     if (self.team && (!team || team.id !== self.team || team.leader !== self.name)) return null;
     if (team && (team.leader !== self.name || team.members.length >= MAX_TEAM)) return null;
     for (const [name, until] of this.invited) if (until <= now) this.invited.delete(name);

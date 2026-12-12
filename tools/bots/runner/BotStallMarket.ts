@@ -70,6 +70,8 @@ export interface StallMarketHost {
     faction?: string;
     mounted?: boolean;
     stallTitle?: string;
+    team?: string;
+    teamLeader?: boolean;
   } | undefined;
   actors(): AutoActor[];
   sessionId(): string;
@@ -383,6 +385,7 @@ export class BotStallMarket {
     me: NonNullable<ReturnType<StallMarketHost['me']>>,
   ): boolean {
     if (!this.bot.scenario.activities.sell) return false;
+    if (me.team && !me.teamLeader && this.bot.scenario.auto.autoFollowLeader) return false;
     if (!isStallSellerBot(this.bot.name)) return false;
     const level = this.bot.stats?.progress.level ?? me.level ?? 1;
     if (level < STALL_MIN_LEVEL || now < this.nextSellAt) return false;

@@ -70,11 +70,9 @@ Ba hoạt động có thể bật cùng lúc:
 | Chat | Chỉ báo món đáng chú ý vừa nhặt trên kênh Thế giới; không chat ngẫu nhiên |
 | Rao bán đồ | Chỉ rao xanh/hoàng kim vừa nhặt đạt bộ tiêu chí `formulas/data/market-pricing.json`, trên kênh Mua bán kèm link ảnh/thuộc tính, giá lượng/KNB và nút mua ngay. Giá khởi điểm cấu hình, chưa học thị trường. Bật cả Chat và Rao bán thì chỉ gửi một tin rao |
 
-Luyện công có radio **Chủ động mời người khác / Tự chấp nhận lời mời / Tắt tự động tổ đội**; chỉ chọn một chế độ, mặc định Tự chấp nhận. Chọn Mời thì Tự chấp nhận được bỏ chọn và ngược lại. Tắt Luyện công thì không tự mời hoặc nhận; lựa chọn vẫn được giữ khi bật lại.
+Luyện công có hai checkbox độc lập **Tự động mời tổ đội** (`autoInviteTeam`) và **Tự động nhận lời mời tổ đội** (`autoAcceptTeam`); mặc định bật cả hai để bot tự ghép tổ đội với nhau và với người chơi cùng bản đồ. Tắt Luyện công hoặc khi đang bày sạp thì không tự mời hoặc nhận; lựa chọn vẫn được giữ khi bật lại.
 
-Chủ động mời: chọn người chơi còn sống, chưa có đội, gần nhất trong cùng bản đồ; không mời bản thân/quái/NPC. Bot chỉ mời khi chưa có đội hoặc là đội trưởng còn chỗ. Mỗi bot tối đa1lời mời/5giây, không mời lại cùng tên trong60giây; lời mời đang chờ được tính giữ chỗ đến hết hạn để tránh mời vượt8người. Bot ở chế độ này không tự chấp nhận lời mời đến. Server vẫn xác minh quyền đội trưởng, giới hạn đội và hạn lời mời.
-
-Cấu hình lưu hai khóa tương thích `activities.autoInviteTeam` và `autoAcceptTeam`: mời=true/false; nhận=false/true; tắt=false/false. Dữ liệu cũ thiếu autoInviteTeam mặc định false; nếu file cũ bật cả hai, chuẩn hóa ưu tiên mời và tắt nhận.
+Chủ động mời: chọn người chơi còn sống, chưa có đội, gần nhất trong cùng bản đồ; không mời bản thân/quái/NPC. Bot chỉ mời khi chưa có đội hoặc là đội trưởng còn chỗ (trễ khởi đầu ngẫu nhiên `0–6s` khi bật cả hai để gom thành đội lớn tới 8 người). Mỗi bot tối đa 1 lời mời/5 giây, không mời lại cùng tên trong 60 giây; lời mời đang chờ được tính giữ chỗ đến hết hạn để tránh mời vượt 8 người. Server vẫn xác minh quyền đội trưởng, giới hạn đội và hạn lời mời. Khi ở trong tổ đội, kịch bản bot mặc định bật `autoFollowLeader: true` (`autoFollowLeaderRadius: 300` px) để thành viên luôn bám theo đội trưởng.
 
 Món đáng chú ý là trang bị **hơn5dòng thuộc tính có giá trị** (từ6), **hoặc** có dòng ẩn hiếm/lớn. Ngưỡng CHỌN hiện tại: hiếm khi trọng số dòng phù hợp trong dữ liệu ≤1200; lớn khi giá trị đạt≥90%max toàn bảng (hoàng kim theo dòng cố định của món). Các ngưỡng tập trung tại `bots/social.ts BOT_TRADE_RULES`.
 

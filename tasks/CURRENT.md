@@ -1,3 +1,34 @@
+## 2026-12-12 · Bổ sung checkbox "Tự mời tổ đội" (`autoInviteTeam`) trong cửa sổ Auto
+
+- **Thay đổi:**
+  - `packages/shared/src/auto/{settings,AutoPlay}.ts`: thêm `autoInviteTeam: boolean` (mặc định `false`) vào `AutoSettings` / `DEFAULT_AUTO`; thêm `AUTO_TEAM_INVITE_GAP_MS = 5000`, `AUTO_TEAM_INVITE_TARGET_GAP_MS = 60_000`, `AutoHost.{teamState,teamInvite}` và `AutoPlay.maybeInviteTeam()` mời người chơi sống chưa có đội gần nhất cùng bản đồ (khi chưa có đội hoặc đang là đội trưởng còn chỗ, ngoài vùng an toàn, không trong Tống Kim / bày sạp).
+  - `apps/client/src/ui/windows/auto.ts`, `apps/client/src/game/WorldScene.ts`, `tools/bots/ui/BotPanel.ts`: thêm checkbox **Tự mời tổ đội** (`data-set="autoInviteTeam"`) vào mục **Tổ đội** của tab **Bãi luyện**, nối `teamState`/`teamInvite` trong `WorldScene` và bổ sung nhãn `autoInviteTeam` trong `AUTO_LABELS`.
+  - `tests/auto-roam.test.ts` & `docs/auto.md`: bổ sung test `normalizeAuto` + `AutoPlay.maybeInviteTeam()` và cập nhật tài liệu.
+- **Kiểm chứng:** `node --import tsx --test tests/auto-roam.test.ts tests/bot-team.test.ts`, `npm run typecheck`, `npm run build`, `git diff --check`. Chưa commit/push.
+
+## 2026-12-12 · Bot tự động mời tổ đội độc lập & hành động theo đội trưởng (300 px)
+
+- **Thay đổi:**
+  - `packages/shared/src/bots/index.ts`: bỏ loại trừ lẫn nhau giữa `autoInviteTeam` và `autoAcceptTeam`, đặt mặc định `DEFAULT_BOT_ACTIVITIES` bật cả hai (`true, true`), và đặt mặc định kịch bản bot `autoFollowLeader: true, autoFollowLeaderRadius: 300` (giữ nguyên `DEFAULT_AUTO` cho người chơi).
+  - `tools/bots/runner/{TeamInviter,BotClient}.ts`: thêm `initialDelayMs` (`0..6000 ms` khi bật cả mời & nhận) và `reset()` trong `TeamInviter`, bỏ chặn `!autoInviteTeam` khi nhận lời mời, và chặn mời/nhận khi bot đang bày sạp (`isStalling()`).
+  - `packages/shared/src/auto/AutoPlay.ts` & `tools/bots/runner/BotStallMarket.ts`: khi là thành viên tổ đội có `autoFollowLeader: true` và đội trưởng cùng map (`leaderPos !== null`), bỏ qua nhiệm vụ riêng (Vượt Ải / Sát Thủ / Dã Tẩu), bỏ qua tự đổi map khi lên cấp (`autoMap`), và không tự tách đội về thành mở sạp hàng (`tryStartSellPlan`).
+  - `tools/bots/ui/BotPanel.ts` & `tools/bots/data/{hanh-trinh-1-200,hanh-trinh-1-200-so-2}.json`: chuyển 3 radio tổ đội sang 2 checkbox độc lập (**Tự động mời tổ đội** & **Tự động nhận lời mời tổ đội**), bảo toàn `autoTeamUp`/`socialLifecycle` khi lưu, và bật `autoInviteTeam: true`, `autoFollowLeader: true`, `autoFollowLeaderRadius: 300` trong 2 kịch bản hành trình.
+  - `tests/{bot-team,auto-roam,bot-social}.test.ts` & `docs/{auto,bots-guide}.md`, `tools/bots/README.md`: cập nhật test và tài liệu.
+- **Kiểm chứng:** `node --import tsx --test tests/bot-team.test.ts tests/auto-roam.test.ts tests/bot-social.test.ts tests/bot-social-lifecycle.test.ts`, `npm run typecheck`, `npm run build`, `git diff --check`. Chưa commit/push.
+
+## 2026-12-12 · Map Manager: hiển thị đủ 65 map `type === ""`, thêm bộ lọc loại map & sửa lỗi vùng đen `nav`/`spawns` trên 29 bản đồ
+
+- **Thay đổi:**
+  - `tools/map-manager/server.ts`: bỏ bộ lọc loại trừ `m.type === ""` trong `GET /api/bootstrap` và thêm `resolveManagerMapType()` phân loại chính xác 65 map có `type` rỗng từ `maplist.ini` (VD `145..152` *Tuyết Báo động tầng 1–8* → `'Cave'`, `136, 225..227, 321..322` → `'Field'`, `337, 464` → `'Others'`) để hiển thị đầy đủ trên sidebar và dropdown Map đích của Portal.
+  - `tools/map-manager/ui/{index.html,main.ts,main.css}`: thay `<select id="map-type-filter">` bằng nhóm nút lọc nhanh `#map-type-filters` kèm bộ đếm (**Tất cả**, **Thành thị**, **Thôn trấn**, **Luyện công**, **Hang động**, **Môn phái**, **Chiến trường**, **Đơn đấu**, **Khác**).
+  - `apps/client/tools/gen-maps.ts`: thêm `maskBlackVoidFromMinimap()` lọc bỏ các ô vùng đen thuần ngoài bản đồ trước khi chọn `entry` và phân chia thành phần liên thông; cập nhật `autoEntry()` ưu tiên thành phần chứa nhiều `traps` nhất (và tâm trọng số của thành phần cho non-city); giữ đa khu vực chơi được (`trapCount > 0 && size >= 100` hoặc `size >= 2000`) cho non-city để không cắt phòng hang/đảo núi phụ.
+  - Chạy lại `gen:maps -- --nav` và `gen:spawns` cho 29 bản đồ bị lỗi vùng đen (`74, 120, 124, 125, 126, 129, 135, 141, 143, 150, 151, 158, 167, 168, 172, 173, 178, 180, 181, 182, 193, 194, 195, 196, 198, 200, 203, 204, 207`), cập nhật `catalog.gen.ts`, `spawn-levels.gen.ts` và đồng bộ lại `147` đầu portal bị chặn trong `packages/shared/src/maps/map-portals.json` (`74` đầu đi + `73` đầu đến).
+  - `tests/map-manager-routes.test.ts` & `tools/map-manager/README.md`: bổ sung kiểm thử map `151, 225, 337`, `#map-type-filters` và cập nhật README.
+- **Kiểm chứng:**
+  - Quét toàn bộ `178` bản đồ: **`inverted=0, leaked=0, fixedBad=0`**; kiểm tra `map-portals.json`: **`Remaining blocked endpoints: 0`**.
+  - `npm run test:map-manager`: **11/12 pass** (1 fail có sẵn ngoài phạm vi tại `tests/map-manager.test.ts:84` `'grocer' !== undefined`; toàn bộ test mới trong `tests/map-manager-routes.test.ts` pass).
+  - `npm run test:map-portals` (**3/3 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Chưa commit/push.
+
 ## 2026-12-12 · Giữ tổ đội khi dùng Thổ Địa Phù & Trở lại bãi luyện công; rời tổ đội khi đi Xa phu / Portal / đổi bãi
 
 - **Thay đổi:**

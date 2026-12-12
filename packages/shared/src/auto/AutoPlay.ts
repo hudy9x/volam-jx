@@ -16,7 +16,7 @@ import {
   ITEMS, KIND_SLOTS, MAX_BAG_POTIONS, QUALITY, SHOP_ITEMS, SHOP_OF, bagPotionCount, isStackablePotion, itemDef, itemQty,
   potionMs, potionTotal, roomFor, sortGridPage, type Item, type ItemDef, type PotionStat,
 } from '../items/index.js';
-import type { StallDetailMsg, TradeCurrency } from '../protocol.js';
+import { MAX_TEAM, type StallDetailMsg, type TeamMsg, type TradeCurrency } from '../protocol.js';
 import { MONSTERS } from '../monsters/index.js';
 import { getSkill, isCastable, skillCategory, canPaySkillCost, skillHpReserve, type SkillResourceCost } from '../skills/index.js';
 import { CLOSE_REACH, approachDistance, type AutoSettings } from './settings.js';
@@ -147,6 +147,8 @@ export interface AutoHost {
   activityAction?(msg: ActivityActionMsg): void;
   /** Optional fallback to locate the team leader on the same map when outside AOI (e.g. mapMarkers). */
   teamLeaderPos?(): Point | null;
+  teamState?(): TeamMsg | null | undefined;
+  teamInvite?(name: string): void;
   notice(text: string): void;
   stop(why: string): void;
 }
@@ -186,6 +188,8 @@ export const AUTO_ROAM_MOVE_GAP_MS = 1000;
 export const AUTO_FOLLOW_LEADER_ARRIVE_DIST = 30;
 export const AUTO_FOLLOW_LEADER_EDGE_RATIO = 0.85;
 export const AUTO_FOLLOW_LEADER_MOVE_GAP_MS = 350;
+export const AUTO_TEAM_INVITE_GAP_MS = 5000;
+export const AUTO_TEAM_INVITE_TARGET_GAP_MS = 60_000;
 const AUTO_DISMOUNT_DIST = 300;
 const MOUNT_GAP_MS = 1000;
 /**
@@ -273,6 +277,8 @@ export class AutoPlay {
   private tacticalTried = new Map<number, number>();
   private lastReturn = -Infinity;
   private lastMountAt = -Infinity;
+  private lastTeamInviteAt = -Infinity;
+  private invitedPlayers = new Map<string, number>();
   private lastAutoMount = true;
   private manualPauseAt = -Infinity;
   private manualMoving = false;
@@ -476,8 +482,9 @@ export class AutoPlay {
     const curMapId = this.host.mapId?.() ?? 0;
     this.inVuotAiCombat = Boolean(curMapId && isVuotAiMap(curMapId));
     this.activeSatThuBossId = null;
+    const leaderPos = opts.autoFollowLeader ? this.resolveTeamLeaderPos(self) : null;
     let daTau = { handled: false, activeQuest: false };
-    if (!this.inVuotAiCombat && !(curMapId && (isPldBoatMap(curMapId) || isTkBattleMap(curMapId)))) {
+    if (!leaderPos && !this.inVuotAiCombat && !(curMapId && (isPldBoatMap(curMapId) || isTkBattleMap(curMapId)))) {
       if (this.handleVuotAi(now, self, opts).handled) return;
       if (this.handleSatThu(now, self, opts).handled) return;
       if (this.activeSatThuBossId === null) {
@@ -487,13 +494,14 @@ export class AutoPlay {
     }
     if (this.host.safe()) { this.town(now, opts); return; }
     this.townStep = 0;
+    if (opts.autoInviteTeam && !self.state.battleCamp) this.maybeInviteTeam(now, self);
 
     // Level up: the bãi luyện công of the new level (jx-web-main Xe on level up).
     if (self.state.level !== this.level) {
       const leveledUp = this.level > 0 && self.state.level > this.level;
       this.level = self.state.level;
       const keepQuestMap = this.inVuotAiCombat || this.activeSatThuBossId !== null || (daTau.activeQuest && Boolean(this.getDaTauState()?.active?.mapId));
-      if (leveledUp && opts.autoMap && !keepQuestMap && now >= this.nextTravel) { this.nextTravel = now + TRAVEL_GAP_MS; this.host.train(true); return; }
+      if (leveledUp && opts.autoMap && !keepQuestMap && !leaderPos && now >= this.nextTravel) { this.nextTravel = now + TRAVEL_GAP_MS; this.host.train(true); return; }
     }
     // Parallel non-blocking pickup: immediately take any eligible drop already in pickupRange, regardless of combat/cast/pause.
     if (opts.autoPickup || opts.autoMoney) this.pickInRange(now, self, opts);
@@ -508,7 +516,6 @@ export class AutoPlay {
       const junkGap = bag.length > 0 && used / bag.length >= JUNK_CROWDED_RATIO ? JUNK_CROWDED_GAP_MS : JUNK_GAP_MS;
       if (now - this.lastJunk > junkGap) { this.lastJunk = now; this.sellJunk(opts); }
     }
-    const leaderPos = opts.autoFollowLeader ? this.resolveTeamLeaderPos(self) : null;
     const followRadius = Math.max(150, opts.autoFollowLeaderRadius || 500);
     if (!leaderPos) {
       this.followingLeader = false;
@@ -645,6 +652,43 @@ export class AutoPlay {
       this.lastReturn = now;
       this.host.move(this.anchor.x, this.anchor.y);
     }
+  }
+
+  /** Invite the nearest living unteamed player on the same map when unteamed or acting as team leader with open slots. */
+  private maybeInviteTeam(now: number, self: AutoActor): void {
+    if (!this.host.teamInvite || self.state.hp <= 0 || self.state.stallTitle || self.state.battleCamp) return;
+    if (now - this.lastTeamInviteAt < AUTO_TEAM_INVITE_GAP_MS) return;
+    const team = this.host.teamState ? this.host.teamState() : undefined;
+    if (self.state.team) {
+      if (!self.state.teamLeader) return;
+      if (team !== undefined && (!team || team.id !== self.state.team || team.members.length >= MAX_TEAM)) return;
+    } else if (team && team.members.length >= MAX_TEAM) {
+      return;
+    }
+    for (const [name, until] of this.invitedPlayers) {
+      if (until <= now) this.invitedPlayers.delete(name);
+    }
+    const members = new Set(team?.members.map(m => m.name) ?? []);
+    const outstanding = [...this.invitedPlayers.keys()].filter(name => !members.has(name)).length;
+    if ((team?.members.length ?? 1) + outstanding >= MAX_TEAM) return;
+
+    let best: { name: string; dist: number } | null = null;
+    for (const v of this.host.actors()) {
+      const name = v.state.name;
+      if (
+        v.isSelf || v.state.kind !== 'player' || v.state.hp <= 0 || v.state.team
+        || v.state.stallTitle || v.state.battleCamp || !name || name === self.state.name
+        || members.has(name) || this.invitedPlayers.has(name)
+      ) continue;
+      const dist = isoDistance(self.x, self.y, v.x, v.y);
+      if (!best || dist < best.dist || (dist === best.dist && name.localeCompare(best.name) < 0)) {
+        best = { name, dist };
+      }
+    }
+    if (!best) return;
+    this.lastTeamInviteAt = now;
+    this.invitedPlayers.set(best.name, now + AUTO_TEAM_INVITE_TARGET_GAP_MS);
+    this.host.teamInvite(best.name);
   }
 
   /** Locate the alive team leader on the current map (AOI actors first, then optional mapMarkers fallback). */

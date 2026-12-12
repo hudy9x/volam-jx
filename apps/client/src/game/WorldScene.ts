@@ -630,6 +630,8 @@ export class WorldScene extends Phaser.Scene {
         const marker = this.mapMarkers.find(m => m.kind === 'team' && m.name === leaderName);
         return marker ? { x: marker.x, y: marker.y } : null;
       },
+      teamState: () => team.get(),
+      teamInvite: name => this.actions.team({ op: 'invite', name }),
       notice: text => this.ui.notice(text),
       stop: why => this.ui.setAuto(false, why),
     });

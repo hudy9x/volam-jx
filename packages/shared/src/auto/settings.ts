@@ -23,6 +23,8 @@ export interface AutoSettings {
   /** Tìm bãi vắng: khi xung quanh có nhiều người/bot không cùng tổ đội, tự né sang bãi khác; nếu đa phần là đồng đội vẫn đánh. */
   autoFindQuietSpot: boolean;
   autoPickup: boolean;
+  /** Tự động mời tổ đội người chơi gần nhất chưa có đội. */
+  autoInviteTeam: boolean;
   /** Luôn đi theo đội trưởng trong phạm vi cài đặt. */
   autoFollowLeader: boolean;
   autoFollowLeaderRadius: number;
@@ -86,7 +88,7 @@ export interface AutoSettings {
 
 export const DEFAULT_AUTO: AutoSettings = {
   autoRadius: 500, autoMonster: true, autoMount: true, autoSkipBoss: false, autoPk: false, autoBuff: true, autoReturn: true, autoSeek: true, autoRoam: true, autoFindQuietSpot: false, autoPickup: true, autoSort: true,
-  autoFollowLeader: false, autoFollowLeaderRadius: 500,
+  autoInviteTeam: false, autoFollowLeader: false, autoFollowLeaderRadius: 500,
   autoPriority: 'boss', autoRotate: true, autoSkill120: true, autoCurse: true, autoMap: true, autoReturnTraining: true, autoRevive: true, autoBuyPotion: true, autoJunk: true,
   autoMoney: true, autoLootPriority: false, autoSellBlue: false, autoSellAllBlue: false, autoKeepValuable: true,
   autoLoot: 'all', autoHp: 50, autoHpMode: 'normal', autoHpBurstCount: 2, autoMp: 20, autoReachPct: 60, autoMeleeClose: true,

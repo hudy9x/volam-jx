@@ -97,9 +97,9 @@ Luật giá dùng chung Web/Desktop/Mobile; runner/tool vẫn là app Node trên
 
 ## Tổ đội khi luyện công
 
-Chọn một radio: **Chủ động mời người khác**, **Tự chấp nhận lời mời** (mặc định), hoặc **Tắt tự động tổ đội**. Hai chế độ mời/nhận không thể cùng bật. Chọn template vẫn chỉ đọc; chọn Tự cài đặt để sửa rồi lưu kịch bản. Tắt Luyện công thì không gửi lời mời/nhận.
+Có hai checkbox độc lập: **Tự động mời tổ đội** (`autoInviteTeam`) và **Tự động nhận lời mời tổ đội** (`autoAcceptTeam`), mặc định bật cả hai. Tắt Luyện công hoặc đang bày sạp thì không gửi lời mời/nhận.
 
-Bot mời người chơi sống, chưa có đội trong cùng bản đồ, ưu tiên gần; chỉ mời khi chưa có đội hoặc là đội trưởng còn chỗ. Giãn5giây/bot,60giây/tên và giữ chỗ cho lời mời chờ đến hết hạn. Không mời quái/NPC/bản thân, không giành người đã có đội. File cũ thiếu `autoInviteTeam` giữ chế độ nhận cũ; file bật cả hai được chuẩn hóa ưu tiên mời. Giá rao mới của bot/người chơi chỉ bằng lượng/KNB, không còn Liên hệ; tin liên hệ cũ chỉ xem snapshot và phải đăng lại để mua.
+Bot mời người chơi sống, chưa có đội trong cùng bản đồ, ưu tiên gần; chỉ mời khi chưa có đội hoặc là đội trưởng còn chỗ (trễ khởi đầu ngẫu nhiên `0–6s` khi bật cả hai). Giãn 5 giây/bot, 60 giây/tên và giữ chỗ cho lời mời chờ đến hết hạn. Không mời quái/NPC/bản thân, không giành người đã có đội. Khi vào đội, thành viên mặc định bật `autoFollowLeader: true` (`autoFollowLeaderRadius: 300` px) để bám theo đội trưởng. Giá rao mới của bot/người chơi chỉ bằng lượng/KNB, không còn Liên hệ; tin liên hệ cũ chỉ xem snapshot và phải đăng lại để mua.
 
 Kiểm thử mới: `test:bots` có `bot-team.test.ts` kiểm loại trừ/migration, chọn mục tiêu/cooldown/quyền đội trưởng/chỗ trống và nối protocol; WS thật với2bot +1người chơi trên server2568/DBriêng xác nhận mời→nhận→mời thêm người. UI desktop1440/390 kiểm radio, lưu/nạp/readonly và bàn phím. Chưa điện thoại/native thật.
 

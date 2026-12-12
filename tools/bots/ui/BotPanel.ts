@@ -28,7 +28,7 @@ const AUTO_LABELS: Record<keyof AutoSettings, string> = {
   autoMoney: 'Tự nhặt ngân lượng', autoLootPriority: 'Ưu tiên nhặt đồ (phạm vi 1200)', autoSellBlue: 'Tự bán đồ xanh trong túi', autoSellAllBlue: 'Tự bán toàn bộ đồ xanh (bất kể dòng)', autoKeepValuable: 'Giữ đồ xanh có giá trị để rao bán',
   autoRadius: 'Bán kính quanh chỗ bắt đầu', autoMonster: 'Tự động đánh quái', autoMount: 'Tự động lên ngựa', autoSkipBoss: 'Bỏ qua boss', autoPk: 'Tự động đánh người (ưu tiên hơn quái)', autoBuff: 'Tự động buff kỹ năng đã học và duy trì hào quang', autoReturn: 'Quay về chỗ cũ khi hết quái',
   autoSeek: 'Tìm quái ở xa', autoRoam: 'Tự động dò đường khi không có quái', autoFindQuietSpot: 'Tìm bãi vắng (né khi đông người ngoài tổ đội)', autoPickup: 'Tự nhặt đồ', autoSort: 'Tự sắp xếp hành trang khi hết chỗ', autoPriority: 'Mục tiêu ưu tiên', autoRotate: 'Xoay chiêu', autoSkill120: 'Tự động sử dụng chiêu 120',
-  autoFollowLeader: 'Luôn đi theo đội trưởng', autoFollowLeaderRadius: 'Phạm vi quanh đội trưởng',
+  autoFollowLeader: 'Luôn đi theo đội trưởng', autoFollowLeaderRadius: 'Phạm vi quanh đội trưởng', autoInviteTeam: 'Tự mời tổ đội',
   autoCurse: 'Tự dùng bùa hại', autoMap: 'Tự đổi bãi luyện công theo cấp', autoReturnTraining: 'Tự quay lại bãi luyện công trước đó', autoRevive: 'Tự hồi sinh khi trọng thương',
   autoBuyPotion: 'Hết thuốc về thành mua', autoJunk: 'Tự bán đồ trắng không mặc được', autoLoot: 'Lọc đồ nhặt',
   autoManualPauseMs: 'Độ trễ thao tác tay (ms)',
@@ -163,10 +163,9 @@ const PAGE = `
       ${tkTacticGuide('sc-tk-tactic-guide')}
     </fieldset>
     <fieldset id="sc-team-options" class="bp-team-mode"><legend>Tổ đội khi luyện công</legend>
-      <label class="bp-c"><input type="radio" name="sc-team-mode" id="sc-team-invite" value="invite">Chủ động mời người khác</label>
-      <label class="bp-c"><input type="radio" name="sc-team-mode" id="sc-team" value="accept">Tự chấp nhận lời mời</label>
-      <label class="bp-c"><input type="radio" name="sc-team-mode" id="sc-team-off" value="off">Tắt tự động tổ đội</label>
-      <p class="bp-note">Chỉ chọn một chế độ. Chủ động mời người chơi chưa có đội trong cùng bản đồ, khi chưa có đội hoặc đang làm đội trưởng còn chỗ; không mời lặp một người trong 60 giây.</p>
+      <label class="bp-c"><input type="checkbox" id="sc-team-invite">Tự động mời tổ đội</label>
+      <label class="bp-c"><input type="checkbox" id="sc-team">Tự động nhận lời mời tổ đội</label>
+      <p class="bp-note">Có thể bật đồng thời cả hai để bot tự ghép tổ đội với nhau và với người chơi cùng bản đồ. Chỉ mời người chơi sống, chưa có đội khi bot chưa có đội hoặc là đội trưởng còn chỗ; không mời lặp một người trong 60 giây.</p>
     </fieldset>
     <p class="bp-note">Luyện công, Chat và Rao bán có thể bật cùng nhau. Chat chỉ báo món vừa nhặt đáng chú ý theo thuộc tính hoặc bộ tiêu chí định giá. Bật Rao bán thì tự đánh giá đồ xanh/hoàng kim vừa nhặt và đăng giá trên kênh Mua bán để người chơi mua ngay. Giá khởi điểm theo bộ tiêu chí chung, chưa tự điều chỉnh theo thị trường. Món không đạt tiêu chí sẽ không rao.</p>
     <details id="sc-auto-options"><summary>Thiết lập luyện công</summary><div class="bp-grid" id="sc-auto"></div></details>
@@ -476,7 +475,16 @@ class BotPanel {
     }
     return { ...this.scenarioBase, version: 1, buffVersion: 1, duration: 0, note: this.val('sc-note'), server: this.val('sc-server'),
       bots: { prefix: 'botfixed', count: 0, usernames: [...this.picked] }, joinPerSecond: this.n('sc-join'), reconnect: this.on_('sc-reconnect'),
-      activities: { grind: this.on_('sc-grind'), tongkim: this.on_('sc-tongkim'), chat: this.on_('sc-chat'), sell: this.on_('sc-sell'), autoAcceptTeam: this.on_('sc-team'), autoInviteTeam: this.on_('sc-team-invite') },
+      activities: {
+        grind: this.on_('sc-grind'),
+        tongkim: this.on_('sc-tongkim'),
+        chat: this.on_('sc-chat'),
+        sell: this.on_('sc-sell'),
+        autoAcceptTeam: this.on_('sc-team'),
+        autoInviteTeam: this.on_('sc-team-invite'),
+        ...(this.scenarioBase.activities.autoTeamUp ? { autoTeamUp: true } : {}),
+        ...(this.scenarioBase.activities.socialLifecycle ? { socialLifecycle: true } : {}),
+      },
       tongkim: {
         campPreference: this.val('sc-tk-camp') as 'auto' | 'tong' | 'kim',
         tactic: this.val('sc-tk-tactic') as BotTongKimTactic,
@@ -492,7 +500,7 @@ class BotPanel {
     if (s.bots.usernames) { this.picked = new Set(s.bots.usernames); this.loadedSelection = undefined; }
     else { this.loadedSelection = [s.bots.prefix, String(s.bots.count)]; }
     this.set('sc-note', s.note); this.set('sc-server', s.server); this.set('sc-join', s.joinPerSecond); this.set('sc-reconnect', s.reconnect);
-    this.set('sc-grind', s.activities.grind); this.set('sc-tongkim', !!s.activities.tongkim); this.set('sc-chat', s.activities.chat); this.set('sc-sell', s.activities.sell); this.set('sc-team', !s.activities.autoInviteTeam && s.activities.autoAcceptTeam); this.set('sc-team-invite', s.activities.autoInviteTeam); this.set('sc-team-off', !s.activities.autoInviteTeam && !s.activities.autoAcceptTeam);
+    this.set('sc-grind', s.activities.grind); this.set('sc-tongkim', !!s.activities.tongkim); this.set('sc-chat', s.activities.chat); this.set('sc-sell', s.activities.sell); this.set('sc-team', s.activities.autoAcceptTeam); this.set('sc-team-invite', s.activities.autoInviteTeam);
     this.set('sc-tk-camp', s.tongkim?.campPreference ?? 'auto');
     this.set('sc-tk-tactic', s.tongkim?.tactic ?? 'charge');
     this.highlightTacticGuide('sc-tk-tactic-guide', s.tongkim?.tactic ?? 'charge');

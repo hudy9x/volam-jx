@@ -69,7 +69,7 @@ export class BotClient {
   private client: Client;
   private announcer: LootAnnouncer;
   private team: TeamMsg | null | undefined;
-  private inviter = new TeamInviter();
+  private inviter: TeamInviter;
   private static nextWorldChatAt = 0;
   private cooldowns = new Map<number, number>();
   private sentAt: number[] = [];
@@ -92,6 +92,9 @@ export class BotClient {
       sell: sc.activities.sell && !isStallSellerBot(login.username),
     });
     this.mapId = login.mapId;
+    this.inviter = new TeamInviter(
+      sc.activities.autoInviteTeam && sc.activities.autoAcceptTeam ? Math.floor(rand() * 6000) : 0,
+    );
     this.client = new Client(sc.server);
     this.host = this.makeHost();
     this.progression = new BotProgression(this);
@@ -234,6 +237,7 @@ export class BotClient {
     this.online = true;
     this.actorCache.at = -1;
     this.team = undefined;
+    this.inviter.reset();
     this.lastStallDetail = null;
     if (this.transferring) {
       this.transferring = false;
@@ -262,8 +266,8 @@ export class BotClient {
     });
     room.onMessage(S2C.transfer, (msg: TransferMsg) => void this.transfer(msg.mapId));
     room.onMessage(S2C.teamInvite, (msg: { from: string }) => {
-      const canAccept = this.sc.activities.autoTeamUp || (!this.sc.activities.autoInviteTeam && this.sc.activities.autoAcceptTeam);
-      if (this.online && !this.stopped && this.sc.activities.grind && canAccept && !this.me()?.team && typeof msg?.from === 'string') {
+      const canAccept = this.sc.activities.autoTeamUp || this.sc.activities.autoAcceptTeam;
+      if (this.online && !this.stopped && this.sc.activities.grind && canAccept && !this.isStalling() && !this.me()?.team && typeof msg?.from === 'string') {
         this.send(C2S.team, { op: 'accept', name: msg.from });
       }
     });
@@ -331,7 +335,7 @@ export class BotClient {
   }
 
   private updateTeam(now: number): void {
-    if (!this.sc.activities.grind || !this.room) return;
+    if (!this.sc.activities.grind || !this.room || this.isStalling()) return;
     const self = this.me();
     if (!self) return;
     const canInvite = this.sc.activities.autoInviteTeam

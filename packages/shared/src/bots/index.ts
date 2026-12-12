@@ -137,7 +137,7 @@ export interface BotActivities {
   /** Vòng đời xã hội tự nhiên: online 40–75 phút rồi nghỉ 5–15 phút và chat ngữ cảnh nhẹ. */
   socialLifecycle?: boolean;
 }
-export const DEFAULT_BOT_ACTIVITIES: BotActivities = { grind: true, chat: true, sell: true, tongkim: false, autoAcceptTeam: true, autoInviteTeam: false };
+export const DEFAULT_BOT_ACTIVITIES: BotActivities = { grind: true, chat: true, sell: true, tongkim: false, autoAcceptTeam: true, autoInviteTeam: true };
 export interface BotScenario {
   title?: string;
   /** Optional presets used only to initialise missing selected accounts, never reset existing progress. */
@@ -180,7 +180,7 @@ export const DEFAULT_BOT_SCENARIO: BotScenario = {
   wander: { radius: 300 },
   travel: { every: 60, maps: [37, 140] },
   crowd: { mapId: 37, x: 0, y: 0, radius: 80, cast: false },
-  auto: { ...DEFAULT_AUTO }, buffVersion: 1,
+  auto: { ...DEFAULT_AUTO, autoFollowLeader: true, autoFollowLeaderRadius: 300 }, buffVersion: 1,
   tongkim: { ...DEFAULT_BOT_TONGKIM },
   human: { tickMs: 150, reactionMs: [80, 250], maxOrdersPerSec: 8 },
   reconnect: true,
@@ -245,13 +245,14 @@ export function normalizeBotScenario(raw: unknown): BotScenario {
     const w = num(beh[k], 0, 0, 1000);
     if (w > 0) behaviors[k] = w;
   }
-  const auto = { ...DEFAULT_AUTO };
+  const auto = { ...d.auto };
   for (const k of Object.keys(DEFAULT_AUTO) as (keyof AutoSettings)[]) {
-    const def = DEFAULT_AUTO[k], v = a[k];
+    const def = d.auto[k], v = a[k];
     if (typeof def === 'boolean') (auto as Record<string, unknown>)[k] = bool(v, def);
     else if (typeof def === 'number') (auto as Record<string, unknown>)[k] = num(v, def, 0, 100_000);
     else if (typeof v === 'string') (auto as Record<string, unknown>)[k] = v;
   }
+  auto.autoFollowLeaderRadius = Math.max(150, Math.min(1200, auto.autoFollowLeaderRadius));
   auto.autoBuff = r.buffVersion === 1 ? auto.autoBuff : true;
   auto.autoPriority = pick(auto.autoPriority, ['near', 'boss', 'blue'] as const, DEFAULT_AUTO.autoPriority);
   auto.autoLoot = pick(auto.autoLoot, ['all', 'magic', 'money'] as const, DEFAULT_AUTO.autoLoot);
@@ -267,8 +268,8 @@ export function normalizeBotScenario(raw: unknown): BotScenario {
       chat: bool(activities.chat, true),
       sell: bool(activities.sell, true),
       tongkim: bool(activities.tongkim, false),
-      autoAcceptTeam: !bool(activities.autoInviteTeam, false) && bool(activities.autoAcceptTeam, true),
-      autoInviteTeam: bool(activities.autoInviteTeam, false),
+      autoAcceptTeam: bool(activities.autoAcceptTeam, true),
+      autoInviteTeam: bool(activities.autoInviteTeam, true),
       ...(bool(activities.autoTeamUp, false) ? { autoTeamUp: true } : {}),
       ...(bool(activities.socialLifecycle, false) ? { socialLifecycle: true } : {}),
     },

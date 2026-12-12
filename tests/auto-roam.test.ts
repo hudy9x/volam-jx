@@ -8,14 +8,18 @@ import {
   AUTO_ROAM_MOVE_GAP_MS,
   AUTO_ROAM_STALL_MS,
   AUTO_ROAM_STEP,
+  AUTO_TEAM_INVITE_GAP_MS,
+  AUTO_TEAM_INVITE_TARGET_GAP_MS,
   AutoPlay,
   DEFAULT_AUTO,
   MAPS,
+  MAX_TEAM,
   isoDistance,
   normalizeAuto,
   type AutoActor,
   type AutoHost,
   type Point,
+  type TeamMsg,
 } from '../packages/shared/src/index.js';
 
 function makeRig(opts: {
@@ -228,15 +232,18 @@ test('appearing enemy mid-roam immediately stops roaming and attacks the enemy',
 test('normalizeAuto validates autoRoam, autoFollowLeader, and autoFollowLeaderRadius', () => {
   const def = normalizeAuto({});
   assert.equal(def.autoRoam, true);
+  assert.equal(def.autoInviteTeam, false);
   assert.equal(def.autoFollowLeader, false);
   assert.equal(def.autoFollowLeaderRadius, 500);
 
   const custom = normalizeAuto({
     autoRoam: false,
+    autoInviteTeam: true,
     autoFollowLeader: true,
     autoFollowLeaderRadius: 9000,
   });
   assert.equal(custom.autoRoam, false);
+  assert.equal(custom.autoInviteTeam, true);
   assert.equal(custom.autoFollowLeader, true);
   assert.equal(custom.autoFollowLeaderRadius, 1200);
 
@@ -421,4 +428,176 @@ test('autoFindQuietSpot né khi đông người ngoài tổ đội & ít quái, 
   ]);
   rAllies.tick(1000, opts);
   assert.equal(rAllies.casts.length, 1, 'should fight when allies >= outsiders');
+});
+
+test('autoFollowLeader keeps party member with leader: skips autoDaTau and autoMap level-up transfer', () => {
+  let trainCalls = 0;
+  let goTownCalls = 0;
+  let daTauActions = 0;
+  const self: AutoActor = {
+    id: 'self',
+    x: 5000,
+    y: 3000,
+    isSelf: true,
+    state: { kind: 'player', level: 40, hp: 1000, maxHp: 1000, mp: 1000, maxMp: 1000, boss: 0, sprite: '', team: 'team-1', teamLeader: false },
+  };
+  const leader: AutoActor = {
+    id: 'leader',
+    x: 5350,
+    y: 3000,
+    isSelf: false,
+    state: { kind: 'player', level: 40, hp: 1000, maxHp: 1000, mp: 1000, maxMp: 1000, boss: 0, sprite: '', team: 'team-1', teamLeader: true },
+  };
+  const moves: Point[] = [];
+  const host: AutoHost = {
+    learnedSkills: () => [1],
+    aura: () => {},
+    self: () => self,
+    actors: () => [self, leader],
+    safe: () => false,
+    skillAt: slot => (slot === 'left' ? 1 : null),
+    usable: () => true,
+    ready: () => true,
+    cost: () => 0,
+    range: () => 120,
+    melee: () => true,
+    cast: () => {},
+    move: (x, y) => { moves.push({ x, y }); },
+    mount: () => {},
+    bag: () => [],
+    money: () => 100000,
+    use: () => {},
+    sell: () => {},
+    buy: () => {},
+    wearable: () => false,
+    drops: () => [],
+    pickup: () => {},
+    train: () => { trainCalls++; },
+    goTown: () => { goTownCalls++; },
+    respawn: () => {},
+    mapId: () => 37,
+    daTauState: () => ({ active: null, completedToday: 0, shxtPieces: 0 }),
+    activityAction: () => { daTauActions++; },
+  };
+  const auto = new AutoPlay(host);
+  auto.start();
+  const opts = {
+    ...DEFAULT_AUTO,
+    autoFollowLeader: true,
+    autoFollowLeaderRadius: 300,
+    autoDaTau: true,
+    autoMap: true,
+    autoSeek: true,
+  };
+  auto.update(1000, opts);
+  self.state.level = 41;
+  auto.update(1500, opts);
+  assert.equal(goTownCalls, 0, 'party member following leader must not goTown for DaTau');
+  assert.equal(daTauActions, 0, 'party member following leader must not run DaTau actions');
+  assert.equal(trainCalls, 0, 'party member following leader must not transfer map on level-up');
+  assert.ok(moves.length >= 1, 'party member outside 300*0.85=255px edge must move toward leader');
+  assert.deepEqual(moves[0], { x: 5350, y: 3000 });
+});
+
+test('autoInviteTeam invites nearest living unteamed player, skips non-leaders/stalls/full teams, and rate-limits invites', () => {
+  const invited: { name: string; at: number }[] = [];
+  let now = 0;
+  let teamData: TeamMsg | null = null;
+  const self: AutoActor = {
+    id: 'self',
+    x: 5000,
+    y: 3000,
+    isSelf: true,
+    state: { kind: 'player', name: 'Me', level: 40, hp: 1000, maxHp: 1000, mp: 1000, maxMp: 1000, boss: 0, sprite: '', team: '', teamLeader: false },
+  };
+  const makePlayer = (id: string, name: string, x: number, extra: Partial<AutoActor['state']> = {}): AutoActor => ({
+    id,
+    x,
+    y: 3000,
+    isSelf: false,
+    state: { kind: 'player', name, level: 40, hp: 500, maxHp: 500, mp: 100, maxMp: 100, boss: 0, sprite: '', team: '', ...extra },
+  });
+  let actors: AutoActor[] = [
+    self,
+    { id: 'mob', x: 5020, y: 3000, isSelf: false, state: { kind: 'monster', level: 10, hp: 100, maxHp: 100, mp: 0, maxMp: 0, boss: 0, sprite: 'm' } },
+    makePlayer('dead', 'Dead', 5030, { hp: 0 }),
+    makePlayer('teamed', 'Teamed', 5040, { team: 'other-team' }),
+    makePlayer('stall', 'Stall', 5050, { stallTitle: 'Sạp' }),
+    makePlayer('far', 'Far', 5400),
+    makePlayer('near', 'Near', 5100),
+  ];
+  const host: AutoHost = {
+    learnedSkills: () => [1],
+    aura: () => {},
+    self: () => self,
+    actors: () => actors,
+    safe: () => false,
+    skillAt: slot => (slot === 'left' ? 1 : null),
+    usable: () => true,
+    ready: () => true,
+    cost: () => 0,
+    range: () => 120,
+    melee: () => true,
+    cast: () => {},
+    move: () => {},
+    mount: () => {},
+    bag: () => [],
+    money: () => 100000,
+    use: () => {},
+    sell: () => {},
+    buy: () => {},
+    wearable: () => false,
+    drops: () => [],
+    pickup: () => {},
+    train: () => {},
+    goTown: () => {},
+    respawn: () => {},
+    teamState: () => teamData,
+    teamInvite: name => { invited.push({ name, at: now }); },
+  };
+  const auto = new AutoPlay(host);
+  auto.start();
+  const opts = { ...DEFAULT_AUTO, autoInviteTeam: true, autoSeek: false, autoReturn: false };
+
+  now = 10_000;
+  auto.update(now, opts);
+  assert.deepEqual(invited, [{ name: 'Near', at: 10_000 }]);
+
+  // Rate limited for AUTO_TEAM_INVITE_GAP_MS (5s)
+  now = 12_000;
+  auto.update(now, opts);
+  assert.equal(invited.length, 1);
+
+  // After 5s, invites next eligible ('Far'), skipping 'Near' for 60s
+  now = 10_000 + AUTO_TEAM_INVITE_GAP_MS;
+  auto.update(now, opts);
+  assert.deepEqual(invited.map(x => x.name), ['Near', 'Far']);
+
+  // Non-leader member cannot invite
+  self.state.team = 't1';
+  self.state.teamLeader = false;
+  teamData = { id: 't1', leader: 'Leader', members: [{ name: 'Leader', online: true, level: 40, faction: '', camp: '', mapId: 37, hp: 100, maxHp: 100 }, { name: 'Me', online: true, level: 40, faction: '', camp: '', mapId: 37, hp: 100, maxHp: 100 }] };
+  actors = [self, makePlayer('extra', 'Extra', 5060)];
+  now = 25_000;
+  auto.update(now, opts);
+  assert.equal(invited.length, 2);
+
+  // Leader with full team (MAX_TEAM) cannot invite
+  self.state.teamLeader = true;
+  teamData = {
+    id: 't1',
+    leader: 'Me',
+    members: Array.from({ length: MAX_TEAM }, (_, i) => ({ name: i === 0 ? 'Me' : `M${i}`, online: true, level: 40, faction: '', camp: '', mapId: 37, hp: 100, maxHp: 100 })),
+  };
+  now = 35_000;
+  auto.update(now, opts);
+  assert.equal(invited.length, 2);
+
+  // After 60s target cooldown expires when leader has open slot, can re-invite 'Near'
+  teamData.members = teamData.members.slice(0, 2);
+  actors = [self, makePlayer('near', 'Near', 5100)];
+  now = 10_000 + AUTO_TEAM_INVITE_TARGET_GAP_MS;
+  auto.update(now, opts);
+  assert.equal(invited.length, 3);
+  assert.equal(invited[2].name, 'Near');
 });
