@@ -19,7 +19,7 @@
   - `packages/shared/src/formulas/monster.ts`: thay đường cong EXP `standard.lua` trong `monsterExp(level, bossMul)` bằng bảng tầng thực nhận của `volam-3005` (`NPCEXP × 10`: `1–10: 1.500`, `11–20: 3.000`, `21–30: 5.000`, `31–40: 7.500`, `41–50: 10.000`, `51–60: 12.500`, `61–70: 15.000`, `71–80: 17.500`, `81–90: 20.000`, `91–100: 22.500`) và mở rộng từ `101–110: 24.000`, tăng `+2.500` mỗi 10 cấp tới `191–200: 46.500`. Giữ nguyên `monsterCurve()` (máu/AR/né/sát thương quái) và giữ `LEVEL.rate = 1` để không làm đổi `expOverride` Boss Hoàng Kim (`4.000.000`).
   - `packages/shared/src/formulas/level.ts`: bỏ `EARLY_LEVEL_EXP`, khôi phục `expToNext(level)` đọc thẳng `LEVEL_EXP` (`level_exp.txt` gốc) cho toàn bộ cấp `1–200`.
   - `docs/formulas/level.md` & `tests/starter-village-and-progression.test.ts`: cập nhật tài liệu, sửa test `expToNext` theo `LEVEL_EXP` gốc và bổ sung test kiểm chứng toàn bộ bảng tầng `monsterExp` (`1–200` và Boss xanh `×5`).
-- **Kiểm chứng:** `node --import tsx --test tests/starter-village-and-progression.test.ts tests/golden-boss-exp.test.ts tests/server-event.test.ts tests/bot-realtime-report.test.ts` (**26/26 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Chưa commit/push.
+- **Kiểm chứng:** `node --import tsx --test tests/starter-village-and-progression.test.ts tests/golden-boss-exp.test.ts tests/server-event.test.ts tests/bot-realtime-report.test.ts` (**26/26 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Đã commit trên `main`, chưa push.
 
 ## 2026-12-12 · Sửa tiếp tế thuốc, chế độ Nhặt rác (`autoScavenge`) & Bộ lọc trang bị nâng cao (`ItemFilter`)
 

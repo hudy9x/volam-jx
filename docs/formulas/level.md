@@ -16,11 +16,11 @@ Mã: `formulas/level.ts`, `formulas/monster.ts`, `characters/progression.ts`; se
 |---|---|---|
 | Exp từng cấp | `level_exp.txt` (cấp 1: 100, 2: 500, 3: 1100…; 200 cấp) | DATA |
 | Mỗi cấp | +5 điểm tiềm năng, +1 điểm kỹ năng, hồi đầy Sinh lực / Nội lực | DATA `stringresource.txt` 10027 · SRC |
-| Exp quái (script `standard.lua`) | b + 5 × (L − (đầu đoạn − 1)) theo đoạn 10 cấp (40 / 120 / 240 …), × 1,5 từ cấp 30; boss × 12 (CHỌN) | DATA |
+| Exp quái (theo `volam-3005` `NPCEXP × 10`) | Tầng 10 cấp: `1–10: 1.500`, `11–20: 3.000`, `21–30: 5.000`, `31–40: 7.500`, `41–50: 10.000`, `51–60: 12.500`, `61–70: 15.000`, `71–80: 17.500`, `81–90: 20.000`, `91–100: 22.500`; từ `101–110: 24.000` và tăng `+2.500` mỗi 10 cấp (`191–200: 46.500`). Boss xanh `×5`, Boss Hoàng Kim dùng `expOverride = 4.000.000` (CHỌN) | `volam-3005` (`GameSetting.ini` `ExpRate=10` + `death0x..10x.lua`) |
 | Chia exp | người giết quái: 100 %; đồng đội của người giết đứng trong 768: `teamExpPct` = 80 % (kể cả không đánh); người khác có đánh: exp quái × sát thương mình gây ÷ Sinh lực tối đa, trong 768 | **USER** 2026-11-13 (tổ đội); phần theo sát thương: SRC `KNpcDeathCalcExp` |
 | Chênh lệch cấp | ≤ 5: đủ; ≤ 15: × (295 − 19 × chênh) / 200; > 15: 1 exp; quái ≥ 100 và người ≥ quái: − chênh/200 | SRC `AddSelfExp` |
 
-Ví dụ: quái cấp 5 (exp 65) giết một mình, người cấp 1 (chênh 4) → 65 exp. Quái cấp 30: 435 exp.
+Ví dụ: quái cấp 5 (exp 1.500) giết một mình, người cấp 1 (chênh 4) → 1.500 exp. Quái cấp 30: 5.000 exp. Quái cấp 90: 20.000 exp. Quái cấp 100: 22.500 exp.
 
 ## Chưa làm
 

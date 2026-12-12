@@ -7,7 +7,7 @@ import {
   AutoPlay, BOT_ROSTER, C2S, DEFAULT_AUTO, DEFAULT_VILLAGE_BY_SERIES, ITEMS, LEVEL, MAPS, SHOP_ITEMS,
   STARTER_VILLAGE_IDS, TOWN_NPCS, TOWN_PORTAL_ID, VILLAGE_SAFE_RADIUS,
   combatRulesAt, createGold, createItem, defaultStarterVillage, expToNext, factionAllowsGender,
-  getDaTauNpcRawPos, guessRoute, isStarterVillage, monsterCurve, newProgress, normalizeBotScenario, planPotential, planSkills,
+  getDaTauNpcRawPos, guessRoute, isStarterVillage, monsterCurve, monsterExp, newProgress, normalizeBotScenario, planPotential, planSkills,
   registerNav, rollDaTauQuest, setSpawnLoader, spawnFileError, weaponTypeOf,
 } from '@vltk/shared';
 import { SPAWN_LEVEL_BANDS } from '../packages/shared/src/maps/spawn-levels.gen.js';
@@ -459,16 +459,40 @@ test('Quái cấp 1–10 có HP từ 15, thôn trấn chỉ có 4 loài (heo/hư
   assert.equal(sent.at(-1)?.msg.kind, 'potential');
 });
 
-test('Bảng EXP mới cấp 1–80: tăng đơn điệu theo đúng mốc đã duyệt và giữ nguyên cấp 81+', () => {
-  assert.equal(expToNext(1), 50);
-  assert.equal(expToNext(10), 1400);
-  assert.equal(expToNext(40), 26500);
-  assert.equal(expToNext(70), 680000);
-  assert.equal(expToNext(80), 2220000);
-  for (let lv = 2; lv <= 80; lv++) {
-    assert.ok(expToNext(lv) > expToNext(lv - 1), `expToNext(${lv}) must be > expToNext(${lv - 1})`);
+test('expToNext sử dụng bảng LEVEL_EXP gốc (level_exp.txt) cho toàn bộ cấp 1–200', () => {
+  assert.equal(expToNext(1), 100);
+  assert.equal(expToNext(10), 10_900);
+  assert.equal(expToNext(40), 311_400);
+  assert.equal(expToNext(70), 3_561_400);
+  assert.equal(expToNext(80), 8_891_400);
+  assert.equal(expToNext(90), 21_878_400);
+  assert.equal(expToNext(100), 50_000_000);
+  assert.equal(expToNext(200), Infinity);
+  for (let lv = 2; lv <= 100; lv++) {
+    assert.ok(expToNext(lv) >= expToNext(lv - 1), `expToNext(${lv}) must be >= expToNext(${lv - 1})`);
   }
-  assert.ok(expToNext(81) > 9_000_000, 'lv 81+ must keep original LEVEL_EXP');
+});
+
+test('monsterExp khớp bảng tầng volam-3005 (NPCEXP × 10) và mở rộng +2.500/tầng từ 101–200', () => {
+  const cases: Array<[number, number]> = [
+    [1, 1500], [10, 1500],
+    [11, 3000], [20, 3000],
+    [21, 5000], [30, 5000],
+    [31, 7500], [40, 7500],
+    [41, 10000], [50, 10000],
+    [51, 12500], [60, 12500],
+    [61, 15000], [70, 15000],
+    [71, 17500], [80, 17500],
+    [81, 20000], [90, 20000],
+    [91, 22500], [100, 22500],
+    [101, 24000], [110, 24000],
+    [111, 26500], [120, 26500],
+    [191, 46500], [200, 46500],
+  ];
+  for (const [lv, expected] of cases) {
+    assert.equal(monsterExp(lv), expected, `monsterExp(${lv})`);
+  }
+  assert.equal(monsterExp(90, 5), 100_000);
 });
 
 test('planSkills ưu tiên kỹ năng chính theo mốc 5 level (skill-milestones.json), không rải điểm vào phụ trợ khi chưa max chính', () => {

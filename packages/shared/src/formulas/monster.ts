@@ -3,24 +3,27 @@
 // 10 levels: y = b + k × (L − (first level of the segment − 1)), with multipliers from level 30. Every monster uses it
 // for now (the other 50 scripts and per-monster resists: GP10). Docs: docs/formulas/level.md, damage.md.
 
-/** [first level, b, k] segments of standard.lua's exp column (DATA). */
-const EXP_SEGMENTS: [number, number, number][] = [
-  [1, 40, 5], [11, 120, 5], [21, 240, 5], [31, 360, 5], [41, 480, 5], [51, 600, 5],
-  [61, 720, 5], [71, 800, 5], [81, 900, 5], [91, 1000, 5],
+/**
+ * EXP thực nhận mỗi con quái thường theo từng tầng 10 cấp, khớp volam-3005 (NPCEXP × ExpRate=10):
+ * 1..10 (0x) → 91..100 (9x). Từ cấp 101+ bắt đầu ở 24.000 (10x) và tăng +2.500 mỗi 10 cấp.
+ */
+const TIER_EXP: readonly number[] = [
+  1500, 3000, 5000, 7500, 10000, 12500, 15000, 17500, 20000, 22500,
 ];
-/** standard.lua multiplies exp × 1.5 from level 30 (DATA). */
-const EXP_BOOST_FROM = 30;
-const EXP_BOOST = 1.5;
+const HIGH_TIER_BASE_EXP = 24000;
+const HIGH_TIER_STEP_EXP = 2500;
 
 /**
- * Exp a monster of `level` gives (whole kill, before sharing and the level gap): b + k × (L − (first − 1)) of its
- * segment, × 1.5 from level 30. Past level 100 the original reads npcs.txt parameters; the last segment is extended (CHỌN).
+ * Exp a monster of `level` gives (whole kill, before sharing and the level gap).
+ * Matches volam-3005 (NPCEXP × 10) for levels 1..100 and scales +2,500 per 10 levels from 101+.
  * Bosses: × `bossMul`.
  */
 export function monsterExp(level: number, bossMul = 1): number {
   const L = Math.max(1, Math.floor(level));
-  const [first, b, k] = EXP_SEGMENTS.filter(([from]) => L >= from).pop()!;
-  const exp = (b + k * (L - (first - 1))) * (L >= EXP_BOOST_FROM ? EXP_BOOST : 1);
+  const tier = Math.floor((L - 1) / 10);
+  const exp = L <= 100
+    ? TIER_EXP[tier]!
+    : HIGH_TIER_BASE_EXP + Math.floor((L - 101) / 10) * HIGH_TIER_STEP_EXP;
   return Math.round(exp * bossMul);
 }
 
@@ -32,6 +35,7 @@ const CURVE: [number, number, number, number, number, number, number, number, nu
   [91, 6450, 11, 900, 5, 800, 10, 112, 1],
 ];
 /** standard.lua from level 30: Sinh lực × 5, Chính xác × 1.2, Né × 1.1 (DATA). */
+const CURVE_BOOST_FROM = 30;
 const BOOST = { life: 5, ar: 1.2, def: 1.1 };
 
 export interface MonsterCurve { life: number; ar: number; def: number; damage: number }
@@ -41,7 +45,7 @@ export function monsterCurve(level: number): MonsterCurve {
   const L = Math.max(1, Math.floor(level));
   const [first, lb, lk, ab, ak, db, dk, mb, mk] = CURVE.filter(([from]) => L >= from).pop()!;
   const x = L - (first - 1);
-  const boost = L >= EXP_BOOST_FROM;
+  const boost = L >= CURVE_BOOST_FROM;
   return {
     life: Math.round((lb + lk * x) * (boost ? BOOST.life : 1)),
     ar: Math.round((ab + ak * x) * (boost ? BOOST.ar : 1)),
