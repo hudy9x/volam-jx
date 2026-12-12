@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import {
-  AutoPlay, BAG_SIZE, DATAU_GROUP1_ITEM_PREFIXES, DEFAULT_AUTO, FORGEABLE_ITEMS, ITEMS, MAPS, QUALITY, SHOP_ITEMS,
+  AUTO_DATAU_STALL_TIMEOUT_MS, AutoPlay, BAG_SIZE, DATAU_GROUP1_ITEM_PREFIXES, DEFAULT_AUTO, FORGEABLE_ITEMS, ITEMS, MAPS, QUALITY, SHOP_ITEMS,
   getDaTauGroup1Candidates, getDaTauNpcRawPos, rollDaTauQuest,
   type AutoActor, type AutoActorState, type AutoHost, type DaTauQuest, type Item, type StallDetailMsg,
 } from '../packages/shared/src/index.js';
@@ -335,4 +335,105 @@ test('AutoPlay bảo vệ item Dã Tẩu khi sellJunk và tự mua ở Thợ Rè
 
   // Kiểm tra tổng lệnh gửi đi trong vài giây rất nhỏ, an toàn xa dưới 30 msg/s
   assert.ok(bought.length + inspected.length + stallBought.length <= 5);
+});
+
+test('AutoPlay Phương án A: nhiệm vụ item dò hết 3 thành không có hàng sẽ tự hủy ngay, không gọi train()', () => {
+  for (const shxtPieces of [0, 120]) {
+    let curMap = 78;
+    const actions: any[] = [];
+    let trainCalls = 0;
+    const teleports: number[] = [];
+    const self: AutoActor = {
+      id: 'self', x: 100, y: 100, isSelf: true,
+      state: { kind: 'player', faction: 'shaolin', level: 80, hp: 1000, maxHp: 1000, mp: 1000, maxMp: 1000, boss: 0, sprite: '' },
+    };
+    const q: DaTauQuest = {
+      id: `q-item-miss-${shxtPieces}`, kind: 'item', title: 'Tìm Lam Bảo Thạch Giới Chỉ', desc: '',
+      itemId: 'ring-0-9', target: 1, progress: 0, rewardExp: 50_000, rewardMoney: 20_000,
+    };
+    const host: AutoHost = {
+      learnedSkills: () => [1], aura: () => {}, self: () => self, actors: () => [self],
+      safe: () => true, mapId: () => curMap, prepareCombat: () => false,
+      skillAt: () => 1, usable: () => true, ready: () => true, cost: () => 0, range: () => 80, melee: () => true,
+      cast: () => {}, move: () => {}, bag: () => [], money: () => 50_000,
+      use: () => {}, sell: () => {}, buy: () => {}, wearable: () => false,
+      drops: () => [], pickup: () => {},
+      train: () => { trainCalls++; },
+      teleport: (id) => {
+        teleports.push(id);
+        curMap = id;
+        auto.start(); // mô phỏng chuyển phòng giữa 3 thành phải giữ nguyên daTauStallVisitedCities
+      },
+      goTown: () => {}, respawn: () => {},
+      daTauState: () => ({ active: q, completedToday: 0, streak: 2, totalCompleted: 2, claimedMilestones: [], shxtPieces }),
+      daTauNpc: () => ({ x: 100, y: 100 }),
+      stallInspect: () => {},
+      stallBuy: () => {},
+      stallDetail: () => ({ version: 0, detail: null }),
+      activityAction: (msg) => actions.push(msg),
+      notice: () => {}, stop: () => {},
+    };
+    const auto = new AutoPlay(host);
+    const opts = { ...DEFAULT_AUTO, autoDaTau: true, autoDaTauBuySmith: true, autoDaTauBuyStall: true, autoBuff: false };
+    auto.start();
+    // 78 -> teleport(37) -> teleport(1) -> duyệt xong 1 -> hủy ngay
+    auto.update(10_000, opts);
+    auto.update(20_000, opts);
+    auto.update(30_000, opts);
+    assert.deepEqual(teleports, [37, 1]);
+    assert.equal(trainCalls, 0, 'Không được rơi sang train() gây lặp về thành <-> ra bãi');
+    assert.deepEqual(actions, [{ op: shxtPieces >= 100 ? 'datauCancelShxt' : 'datauCancel' }]);
+  }
+});
+
+test('AutoPlay tự hủy Dã Tẩu khi quá lâu không có tiến độ (kill 5 phút, map_find 10 phút)', () => {
+  const self: AutoActor = {
+    id: 'self', x: 100, y: 100, isSelf: true,
+    state: { kind: 'player', faction: 'shaolin', level: 40, hp: 1000, maxHp: 1000, mp: 1000, maxMp: 1000, boss: 0, sprite: '' },
+  };
+  let curMap = 4;
+  let activeQuest: DaTauQuest = {
+    id: 'q-kill-stall', kind: 'kill', title: 'Đánh quái', desc: '', mapId: 4, target: 20, progress: 0, rewardExp: 1000, rewardMoney: 100,
+  };
+  const actions: any[] = [];
+  const host: AutoHost = {
+    learnedSkills: () => [1], aura: () => {}, self: () => self, actors: () => [self],
+    safe: () => false, mapId: () => curMap, prepareCombat: () => false,
+    skillAt: () => 1, usable: () => true, ready: () => true, cost: () => 0, range: () => 80, melee: () => true,
+    cast: () => {}, move: () => {}, bag: () => [], money: () => 50_000,
+    use: () => {}, sell: () => {}, buy: () => {}, wearable: () => false,
+    drops: () => [], pickup: () => {}, train: () => {}, teleport: () => {}, goTown: () => {}, respawn: () => {},
+    daTauState: () => ({ active: activeQuest, completedToday: 0, streak: 1, totalCompleted: 1, claimedMilestones: [], shxtPieces: 0 }),
+    activityAction: (msg) => actions.push(msg),
+    notice: () => {}, stop: () => {},
+  };
+  const auto = new AutoPlay(host);
+  const opts = { ...DEFAULT_AUTO, autoDaTau: true, autoBuff: false };
+  auto.start();
+
+  // 1. Khởi tạo ở t = 10_000; tới phút thứ 4 tăng tiến độ -> reset đồng hồ không hủy
+  auto.update(10_000, opts);
+  activeQuest.progress = 1;
+  auto.update(10_000 + 4 * 60_000, opts);
+  assert.equal(actions.length, 0);
+
+  // Chưa đủ 5 phút kể từ lần tăng tiến độ (t = 10_000 + 8m) -> chưa hủy
+  auto.update(10_000 + 8 * 60_000, opts);
+  assert.equal(actions.length, 0);
+
+  // Đủ 5 phút kể từ lần tăng tiến độ cuối -> hủy
+  auto.update(10_000 + 4 * 60_000 + AUTO_DATAU_STALL_TIMEOUT_MS.kill, opts);
+  assert.deepEqual(actions, [{ op: 'datauCancel' }]);
+
+  // 2. map_find có ngưỡng 10 phút: ở phút thứ 6 chưa hủy, đủ 10 phút mới hủy
+  actions.length = 0;
+  activeQuest = {
+    id: 'q-mapfind-stall', kind: 'map_find', title: 'Tìm Địa Đồ Chí', desc: '', mapId: 4, target: 2, progress: 0, rewardExp: 1000, rewardMoney: 100,
+  };
+  const t0 = 1_000_000;
+  auto.update(t0, opts);
+  auto.update(t0 + 6 * 60_000, opts);
+  assert.equal(actions.length, 0, 'map_find chưa quá 10 phút không được hủy');
+  auto.update(t0 + AUTO_DATAU_STALL_TIMEOUT_MS.map_find, opts);
+  assert.deepEqual(actions, [{ op: 'datauCancel' }]);
 });
