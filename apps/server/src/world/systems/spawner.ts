@@ -30,7 +30,8 @@ export function createSpawnSlots(w: World): void {
   const known = (id: number) => !!MONSTERS[id];
   if (file) {
     const rng = mulberry32((w.meta.id * 7919) ^ Date.now());
-    const avoid: Point[] = [w.meta.raw.entry, ...w.meta.portals, ...w.meta.portals.map(p => ({ x: p.toX, y: p.toY }))];
+    const avoidEntry = w.meta.raw.entry;
+    const avoidPortals: Point[] = [...w.meta.portals, ...w.meta.portals.map(p => ({ x: p.toX, y: p.toY }))];
     for (const f of file.fixed ?? []) {
       if (!known(f.monster)) continue;
       const [x, y] = nearestWalkable(g, f.x, f.y);
@@ -44,7 +45,8 @@ export function createSpawnSlots(w: World): void {
         const x = (cell % g.gw + 0.5) * g.cw, y = (Math.floor(cell / g.gw) + 0.5) * g.ch;
         if (!canStandAt(g, x, y)) continue;
         if (camps.some(c => isoDistance(c.x, c.y, x, y) < 380)) continue;
-        if (avoid.some(c => isoDistance(c.x, c.y, x, y) < 450)) continue;
+        if (isoDistance(avoidEntry.x, avoidEntry.y, x, y) < 450) continue;
+        if (avoidPortals.some(c => isoDistance(c.x, c.y, x, y) < 600)) continue;
         camps.push({ x, y });
         return { x, y };
       }

@@ -81,6 +81,20 @@ async function jsonBody(req: http.IncomingMessage) {
   for await (const chunk of req) { bytes += chunk.length; if (bytes > 1024 * 1024) throw Error('Cấu hình quá lớn.'); chunks.push(chunk); }
   return JSON.parse(Buffer.concat(chunks).toString());
 }
+const KNOWN_MAP_TYPES = new Set(['City', 'Capital', 'Country', 'Field', 'Cave', 'Tong', 'Battlefield', 'Others']);
+const CAVE_NAME_RE = /động|tháp|mê cung|địa đạo|huyệt|quật|giếng|tầng|mật thất|trận/i;
+const FIELD_NAME_RE = /sa mạc|trường bạch|khoái hoạt lâm/i;
+
+function resolveManagerMapType(m: { name: string; type: string }): string {
+  if (m.type === 'Battlefield' && /^Đơn đấu/i.test(m.name)) return 'Duel';
+  if (!m.type) {
+    if (CAVE_NAME_RE.test(m.name)) return 'Cave';
+    if (FIELD_NAME_RE.test(m.name)) return 'Field';
+    return 'Others';
+  }
+  return KNOWN_MAP_TYPES.has(m.type) ? m.type : 'Others';
+}
+
 const server = http.createServer(async (req, res) => {
   const json = (v: unknown, code = 200) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(v)); };
   res.setHeader('Cache-Control', 'no-store'); res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -110,7 +124,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && files.has(u.pathname)) { res.setHeader('Content-Type', u.pathname.endsWith('.css') ? 'text/css' : 'text/javascript'); res.end(files.get(u.pathname)); return; }
     if (req.method === 'GET' && u.pathname === '/api/bootstrap') {
       try { manifest = JSON.parse(fs.readFileSync(path.join(assets, 'manifest.json'), 'utf8')); } catch { /* keep existing versions */ }
-      const maps = Object.values(MAPS).filter(m => ['City', 'Capital', 'Field', 'Cave', 'Country', 'Tong', 'Battlefield', 'Others'].includes(m.type)).map(m => ({ id: m.id, name: m.name, type: m.type === 'Battlefield' && /^Đơn đấu/i.test(m.name) ? 'Duel' : m.type, size: m.raw.size, entry: m.raw.entry, enabled: m.enabled !== false, group: ['City', 'Capital'].includes(m.type) ? 'city' : 'training', editable: ['City', 'Capital'].includes(m.type), npcEditable: isNpcEditableMap(m), battlefield: m.type === 'Battlefield',
+      const maps = Object.values(MAPS).map(m => ({ id: m.id, name: m.name, type: resolveManagerMapType(m), size: m.raw.size, entry: m.raw.entry, enabled: m.enabled !== false, group: ['City', 'Capital'].includes(m.type) ? 'city' : 'training', editable: ['City', 'Capital'].includes(m.type), npcEditable: isNpcEditableMap(m), battlefield: m.type === 'Battlefield',
         available: fs.existsSync(path.join(assets, 'maps', mapAssetSuffix(m.id), 'nav.json')) && fs.existsSync(path.join(assets, 'maps', mapAssetSuffix(m.id), 'map.json')) }));
       json({ monsters: Object.values(MONSTERS).filter(m => bossTierOf(m.boss) < 2 && !m.dummy).map(m => ({ id: m.id, name: m.name, level: m.level })), maps, templates, labels: NPC_ACTION_LABELS, versions: Object.fromEntries(maps.map(m => [m.id, manifest?.packs[`map/${m.id}`]?.v ?? ''])) }); return;
     }

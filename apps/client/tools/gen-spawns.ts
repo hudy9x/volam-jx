@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MAP_CATALOG } from '../../../packages/shared/src/maps/catalog.gen.ts';
+import { MAPS } from '../../../packages/shared/src/maps/index.ts';
 import { formatSpawnFile, type SpawnFile, type SpawnZone } from '../../../packages/shared/src/maps/spawns.ts';
 import { GEN_MONSTERS } from '../../../packages/shared/src/monsters/monsters.gen.ts';
 import { GOLDEN_BOSS_LIST } from '../../../packages/shared/src/monsters/monsters.ts';
@@ -119,12 +120,15 @@ function generate(m: (typeof MAP_CATALOG)[number]): SpawnFile | null {
     ? Math.max(10, Math.min(24, Math.round(area / 420_000)))
     : Math.max(8, Math.min(50, Math.round(area / 450_000)));
   const minGap = m.type === 'Country' ? 500 : 520;
+  const portals = MAPS[m.id]?.portals ?? [];
+  const PORTAL_AVOID_ISO = 600;
   const at = (cell: number) => ({ x: (cell % g.gw + 0.5) * g.cw, y: (Math.floor(cell / g.gw) + 0.5) * g.ch });
   const iso = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, (a.y - b.y) * 2);
   const spots: { x: number; y: number }[] = [];
   for (let tries = 0; spots.length < want && tries < 80000; tries++) {
     const c = at(cells[Math.floor(rng() * cells.length)]);
     if (iso(c, m.entry) < p.away) continue;
+    if (portals.some(pt => iso(c, pt) < Math.max(PORTAL_AVOID_ISO, 220 + (pt.radius ?? 40) + 250))) continue;
     if (spots.some(s => iso(s, c) < minGap)) continue;
     spots.push(c);
   }

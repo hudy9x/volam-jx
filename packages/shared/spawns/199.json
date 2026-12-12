@@ -35,7 +35,6 @@
   {"x":3952,"y":2056,"r":220,"monsters":[[6,55]],"count":9,"respawn":15},
   {"x":14352,"y":6888,"r":220,"monsters":[[28,52]],"count":5,"respawn":14},
   {"x":4592,"y":4712,"r":220,"monsters":[[28,51]],"count":8,"respawn":14},
-  {"x":9328,"y":1928,"r":220,"monsters":[[156,50]],"count":6,"respawn":14},
   {"x":6192,"y":1800,"r":220,"monsters":[[6,52],[15,51]],"count":7,"respawn":14},
   {"x":12016,"y":3480,"r":220,"monsters":[[15,49]],"count":7,"respawn":14},
   {"x":7792,"y":1176,"r":220,"monsters":[[155,52]],"count":6,"respawn":14},

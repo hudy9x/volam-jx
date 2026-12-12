@@ -26,9 +26,23 @@ test('Manager serves Boss page/API in same process, preserves nav loader and iso
     }
     assert.ok(ready, logs);
     assert.match(await (await fetch(base)).text(), /Quái \/ Boss Xanh/);
+    const homeHtml = await (await fetch(base)).text();
+    assert.match(homeHtml, /id="map-type-filters"/);
+    assert.doesNotMatch(homeHtml, /id="map-type-filter"/);
+    const mainTs = await fs.readFile(path.join(root, 'tools/map-manager/ui/main.ts'), 'utf8');
+    for (const key of ['all', 'city', 'Country', 'Field', 'Cave', 'Tong', 'Battlefield', 'Duel', 'Others']) {
+      assert.match(mainTs, new RegExp(`id:\\s*'${key}'`), `Thiếu bộ lọc loại map '${key}'`);
+    }
     const page = await (await fetch(`${base}/boss/`)).text(); assert.match(page, /data-manager-nav aria/); assert.match(page, /src="app.js"/);
     for (const file of ['app.js', 'dialogs.js', 'style.css']) assert.equal((await fetch(`${base}/boss/${file}`)).status, 200);
     const bootstrap = await (await fetch(`${base}/api/bootstrap`)).json(); assert.ok(bootstrap.monsters.some((m: { id: number }) => m.id === 0));
+    const tuyetBao7 = bootstrap.maps.find((m: { id: number }) => m.id === 151);
+    assert.equal(tuyetBao7?.name, 'Tuyết Báo động tầng 7');
+    assert.equal(tuyetBao7?.type, 'Cave');
+    const saMac1 = bootstrap.maps.find((m: { id: number }) => m.id === 225);
+    assert.equal(saMac1?.type, 'Field');
+    const benThuyen1 = bootstrap.maps.find((m: { id: number }) => m.id === 337);
+    assert.equal(benThuyen1?.type, 'Others');
     const pldMap = bootstrap.maps.find((m: { id: number }) => m.id === 336);
     assert.ok(pldMap?.npcEditable && pldMap?.available, 'Map 336 phải chỉnh được NPC trong Map Manager');
     const pldNpcs = await (await fetch(`${base}/api/maps/336/npcs`)).json();

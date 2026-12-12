@@ -5,6 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { PortalStore } from '../tools/map-manager/PortalStore.js';
 import { configuredPortals, validatePortals } from '../packages/shared/src/maps/portals.js';
+import { MAPS } from '../packages/shared/src/maps/index.js';
+import type { SpawnFile } from '../packages/shared/src/maps/spawns.js';
 import type { MapMeta, Portal } from '../packages/shared/src/maps/types.js';
 import { checkPortals } from '../apps/server/src/world/systems/portals.js';
 import { Actor } from '../apps/server/src/net/schema.js';
@@ -56,4 +58,26 @@ test('production portal trigger uses relocated point and preserves destination; 
   actor.x = moved.x; actor.y = moved.y; checkPortals(w, sim);
   assert.deepEqual(transfers, [[140, 100, 100]]);
   portals[0].x = 200; assert.equal(moved.x, 160); assert.equal(original.x, 40);
+});
+
+test('all spawn zones stay clear of portals so bots do not accidentally step through portals', async () => {
+  const spawnsDir = path.resolve(import.meta.dirname, '../packages/shared/spawns');
+  const files = (await fs.readdir(spawnsDir)).filter(f => /^\d+\.json$/.test(f));
+  const iso = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, (ay - by) * 2);
+  const violations: string[] = [];
+  for (const f of files) {
+    const id = Number(f.slice(0, -5));
+    const portals = MAPS[id]?.portals ?? [];
+    if (!portals.length) continue;
+    const sf = JSON.parse(await fs.readFile(path.join(spawnsDir, f), 'utf8')) as SpawnFile;
+    const regularZones = (sf.zones ?? []).filter(z => !z.boss);
+    assert.ok(regularZones.length > 0, `Map ${id} phải còn ít nhất 1 bãi quái thường`);
+    for (const z of sf.zones ?? []) {
+      if (z.x === undefined || z.y === undefined) continue;
+      const minGap = (p: Portal) => Math.max(600, (z.r ?? 220) + (p.radius ?? 40) + 250);
+      const hit = portals.find(p => iso(z.x!, z.y!, p.x, p.y) < minGap(p));
+      if (hit) violations.push(`map ${id}: zone (${z.x},${z.y}) near portal ${hit.id} (${hit.x},${hit.y})`);
+    }
+  }
+  assert.deepEqual(violations, []);
 });

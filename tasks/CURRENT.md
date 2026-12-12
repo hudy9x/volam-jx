@@ -16,6 +16,14 @@
   - `tests/{bot-team,auto-roam,bot-social}.test.ts` & `docs/{auto,bots-guide}.md`, `tools/bots/README.md`: cập nhật test và tài liệu.
 - **Kiểm chứng:** `node --import tsx --test tests/bot-team.test.ts tests/auto-roam.test.ts tests/bot-social.test.ts tests/bot-social-lifecycle.test.ts`, `npm run typecheck`, `npm run build`, `git diff --check`. Chưa commit/push.
 
+## 2026-12-12 · Xóa các khu sinh quái gần cổng portal để tránh bot bước nhầm làm rời tổ đội
+
+- **Thay đổi:**
+  - `packages/shared/spawns/*.json` & `packages/shared/src/maps/spawn-levels.gen.ts`: quét toàn bộ 146 file spawn và xóa **146 khu sinh quái** nằm trong phạm vi `< max(600, r + portal.radius + 250)` iso px quanh cổng portal trên **69 bản đồ** (`0` bản đồ chỉnh tay `auto: false` bị ảnh hưởng, `0` bản đồ bị trống hết quái thường).
+  - `apps/client/tools/gen-spawns.ts` & `apps/server/src/world/systems/spawner.ts`: thêm `PORTAL_AVOID_ISO = 600` vào vòng chọn `spots` của `gen-spawns.ts` và nâng ngưỡng tránh portal ở `randomCamp()` từ `450` lên `600` iso px để không sinh lại quái sát cổng portal.
+  - `tests/map-portals.test.ts`: bổ sung test kiểm chứng toàn bộ `packages/shared/spawns/*.json` giữ khoảng cách an toàn với mọi portal và còn ít nhất 1 bãi quái thường.
+- **Kiểm chứng:** `npm run test:map-portals` (**4/4 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Chưa commit/push.
+
 ## 2026-12-12 · Map Manager: hiển thị đủ 65 map `type === ""`, thêm bộ lọc loại map & sửa lỗi vùng đen `nav`/`spawns` trên 29 bản đồ
 
 - **Thay đổi:**

@@ -211,26 +211,36 @@ async function generate(src: Source): Promise<void> {
       visit(n);
     }
   };
-  if (!src.entry) src.entry = autoEntry();
-  const findStart = (pt: [number, number]) => {
-    const ex = Math.floor(pt[0] / CELL_W), ey = Math.floor(pt[1] / CELL_H);
-    for (let r = 0; r < 64; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-      const x = ex + dx, y = ey + dy;
-      if (x >= 0 && y >= 0 && x < gw && y < gh && isFree(y * gw + x)) return y * gw + x;
+  const finalizeNav = async () => {
+    const masked = await maskBlackVoidFromMinimap(path.join(out, 'minimap.webp'), width, height, gw, gh, blocked);
+    freeCells -= masked;
+    const { comp, sizes, trapCount } = analyzeComponents();
+    if (!src.entry) src.entry = autoEntry(comp, sizes, trapCount);
+    const findStart = (pt: [number, number]) => {
+      const ex = Math.floor(pt[0] / CELL_W), ey = Math.floor(pt[1] / CELL_H);
+      for (let r = 0; r < 64; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+        const x = ex + dx, y = ey + dy;
+        if (x >= 0 && y >= 0 && x < gw && y < gh && isFree(y * gw + x)) return y * gw + x;
+      }
+      throw new Error(`[${src.id}] entry ${pt} is not near walkable ground`);
+    };
+    const keepComp = new Uint8Array(sizes.length);
+    for (const pt of [src.entry!, ...(EXTRA_REACHABLE[src.id] ?? [])]) {
+      const s = findStart(pt);
+      if (comp[s] >= 0) keepComp[comp[s]] = 1;
     }
-    throw new Error(`[${src.id}] entry ${pt} is not near walkable ground`);
+    if (src.type !== 'City' && src.type !== 'Capital') {
+      for (let k = 0; k < sizes.length; k++) {
+        if ((trapCount[k] > 0 && sizes[k] >= 100) || sizes[k] >= 2000) keepComp[k] = 1;
+      }
+    }
+    for (let c = 0; c < gw * gh; c++) {
+      if (isFree(c) && (comp[c] < 0 || !keepComp[comp[c]])) { blocked[c >> 3] |= 1 << (c & 7); freeCells--; }
+    }
+    writeNav();
   };
-  const reached = new Uint8Array(gw * gh);
-  const queue = new Int32Array(gw * gh);
-  let head = 0, tail = 0;
-  for (const pt of [src.entry!, ...(EXTRA_REACHABLE[src.id] ?? [])]) {
-    const s = findStart(pt);
-    if (!reached[s]) { queue[tail++] = s; reached[s] = 1; }
-  }
-  while (head < tail) neighbours(queue[head++], n => { if (!reached[n]) { reached[n] = 1; queue[tail++] = n; } });
-  for (let c = 0; c < gw * gh; c++) if (!reached[c] && isFree(c)) { blocked[c >> 3] |= 1 << (c & 7); freeCells--; }
 
-  if (NAV_ONLY) { writeNav(); return; }
+  if (NAV_ONLY) { await finalizeNav(); return; }
 
   // ---------- decals (flat, baked into ground), bucketed by the regions they touch ----------
   type D = Region['decals'][number] & { wx: number; wy: number; seq: number };
@@ -353,7 +363,7 @@ async function generate(src: Source): Promise<void> {
   };
   fs.writeFileSync(path.join(out, 'map.json'), JSON.stringify(meta));
 
-  writeNav();
+  await finalizeNav();
   fs.writeFileSync(path.join(out, 'traps.json'), JSON.stringify(traps));
 
   const mb = (n: number) => (n / 2 ** 20).toFixed(1);
@@ -372,11 +382,7 @@ async function generate(src: Source): Promise<void> {
     console.log(`[${src.id}] walkable cells ${freeCells}/${gw * gh}`);
   }
 
-  /**
-   * Entry for maps without a hand-picked one: the walkable area around the middle of the map (towns sit there,
-   * often walled off from the fields around them), unless that area is tiny — then the largest one.
-   */
-  function autoEntry(): [number, number] {
+  function analyzeComponents(): { comp: Int32Array; sizes: number[]; trapCount: Int32Array } {
     const comp = new Int32Array(gw * gh).fill(-1);
     const sizes: number[] = [];
     const q = new Int32Array(gw * gh);
@@ -389,30 +395,92 @@ async function generate(src: Source): Promise<void> {
       sizes.push(t);
     }
     if (!sizes.length) throw new Error('no walkable ground');
+    const trapCount = new Int32Array(sizes.length);
+    for (const t of traps) {
+      const cx = Math.floor(t.x / CELL_W), cy = Math.floor(t.y / CELL_H);
+      const seen = new Set<number>();
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+        const x = cx + dx, y = cy + dy;
+        if (x < 0 || y < 0 || x >= gw || y >= gh) continue;
+        const k = comp[y * gw + x];
+        if (k >= 0) seen.add(k);
+      }
+      for (const k of seen) trapCount[k]++;
+    }
+    return { comp, sizes, trapCount };
+  }
+
+  /**
+   * Entry for maps without a hand-picked one: the walkable area around the middle of the map (towns sit there,
+   * often walled off from the fields around them), unless that area is tiny — then the largest one.
+   */
+  function autoEntry(comp: Int32Array, sizes: number[], trapCount: Int32Array): [number, number] {
     // Among the areas big enough to be the playable one (~30 regions, or a fifth of the largest), the one that
     // comes closest to the middle: a walled town rather than the empty border around it or a courtyard island.
     const largest = Math.max(...sizes);
     const minSize = Math.min(largest * 0.2, 15000);
-    const near = new Array(sizes.length).fill(Infinity);
-    const mx = gw / 2, my = gh / 2;
-    for (let c = 0; c < gw * gh; c++) {
-      const k = comp[c];
-      if (k < 0 || sizes[k] < minSize) continue;
-      const d = ((c % gw) - mx) ** 2 * CELL_W ** 2 + (Math.floor(c / gw) - my) ** 2 * (CELL_H * 2) ** 2;
-      if (d < near[k]) near[k] = d;
+    const minTrapSize = Math.min(minSize, 20);
+    let pick = -1;
+    let bestTraps = 0;
+    for (let k = 0; k < sizes.length; k++) {
+      if (sizes[k] >= minTrapSize && (trapCount[k] > bestTraps || (trapCount[k] > 0 && trapCount[k] === bestTraps && sizes[k] > sizes[pick]))) {
+        bestTraps = trapCount[k];
+        pick = k;
+      }
     }
-    const pick = near.indexOf(Math.min(...near));
+    if (pick < 0) {
+      const near = new Array(sizes.length).fill(Infinity);
+      const mx = gw / 2, my = gh / 2;
+      for (let c = 0; c < gw * gh; c++) {
+        const k = comp[c];
+        if (k < 0 || sizes[k] < minSize) continue;
+        const d = ((c % gw) - mx) ** 2 * CELL_W ** 2 + (Math.floor(c / gw) - my) ** 2 * (CELL_H * 2) ** 2;
+        if (d < near[k]) near[k] = d;
+      }
+      pick = near.indexOf(Math.min(...near));
+    }
     if (process.env.DEBUG_ENTRY) console.log(`[${src.id}] components ${sizes.length}, picked ${sizes[pick]} (largest ${largest})`);
-    return centreCell(gw, gh, c => comp[c] === pick);
+    if (src.type === 'City' || src.type === 'Capital') return centreCell(gw, gh, c => comp[c] === pick);
+    let sumX = 0, sumY = 0, cnt = 0;
+    for (let c = 0; c < gw * gh; c++) if (comp[c] === pick) { sumX += c % gw; sumY += Math.floor(c / gw); cnt++; }
+    return centreCell(gw, gh, c => comp[c] === pick, cnt ? sumX / cnt : gw / 2, cnt ? sumY / cnt : gh / 2);
   }
 }
 
+/** Mask out pure-black void cells outside the rendered map area using minimap.webp. */
+async function maskBlackVoidFromMinimap(
+  minimapPath: string, width: number, height: number, gw: number, gh: number, blocked: Uint8Array,
+): Promise<number> {
+  if (!fs.existsSync(minimapPath)) return 0;
+  const { data, info } = await sharp(minimapPath).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const scaleX = info.width / width, scaleY = info.height / height;
+  let masked = 0;
+  for (let cy = 0; cy < gh; cy++) for (let cx = 0; cx < gw; cx++) {
+    const c = cy * gw + cx;
+    if ((blocked[c >> 3] >> (c & 7)) & 1) continue;
+    const px = Math.min(info.width - 1, Math.max(0, Math.round((cx + 0.5) * CELL_W * scaleX)));
+    const py = Math.min(info.height - 1, Math.max(0, Math.round((cy + 0.5) * CELL_H * scaleY)));
+    let sum = 0, cnt = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const x = Math.min(info.width - 1, Math.max(0, px + dx));
+      const y = Math.min(info.height - 1, Math.max(0, py + dy));
+      const idx = (y * info.width + x) * 4;
+      sum += data[idx] + data[idx + 1] + data[idx + 2];
+      cnt++;
+    }
+    if (sum / cnt < 15) {
+      blocked[c >> 3] |= 1 << (c & 7);
+      masked++;
+    }
+  }
+  return masked;
+}
+
 /**
- * Walkable cell nearest to the middle of the map, world px. Towns sit in the middle of their map, so this lands
+ * Walkable cell nearest to the target (defaults to middle of the map), world px. Towns sit in the middle of their map, so this lands
  * inside the walls rather than in the surrounding fields.
  */
-function centreCell(gw: number, gh: number, ok: (c: number) => boolean): [number, number] {
-  const mx = gw / 2, my = gh / 2;
+function centreCell(gw: number, gh: number, ok: (c: number) => boolean, mx = gw / 2, my = gh / 2): [number, number] {
   let pick = -1, pd = Infinity;
   for (let c = 0; c < gw * gh; c++) {
     if (!ok(c)) continue;

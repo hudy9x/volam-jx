@@ -32,9 +32,7 @@
   {"x":2640,"y":4120,"r":220,"monsters":[[152,105]],"count":6,"respawn":19},
   {"x":9904,"y":2024,"r":220,"monsters":[[29,105],[23,106]],"count":8,"respawn":19},
   {"x":5840,"y":3560,"r":220,"monsters":[[28,101]],"count":9,"respawn":18},
-  {"x":400,"y":3224,"r":220,"monsters":[[29,108],[28,109]],"count":6,"respawn":19},
   {"x":11888,"y":3224,"r":60,"monsters":[[152,109]],"count":1,"respawn":60,"boss":1},
-  {"x":5840,"y":5864,"r":60,"monsters":[[152,109]],"count":1,"respawn":60,"boss":1},
-  {"x":400,"y":3224,"r":40,"monsters":[[744,109]],"count":1,"respawn":180,"boss":2}
+  {"x":5840,"y":5864,"r":60,"monsters":[[152,109]],"count":1,"respawn":60,"boss":1}
  ]
 }

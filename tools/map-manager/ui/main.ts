@@ -428,21 +428,53 @@ const MAP_TYPE_LABELS: Record<string, string> = {
   Capital: 'Kinh đô',
   Battlefield: 'Chiến trường',
   Duel: 'Đơn đấu',
-  Field: 'Bãi luyện công',
+  Field: 'Luyện công',
   Cave: 'Hang động',
   Country: 'Thôn trấn',
   Tong: 'Môn phái',
   Others: 'Khác',
+  '': 'Khác',
 };
+const MAP_TYPE_FILTERS: { id: string; label: string }[] = [
+  { id: 'all', label: 'Tất cả' },
+  { id: 'city', label: 'Thành thị' },
+  { id: 'Country', label: 'Thôn trấn' },
+  { id: 'Field', label: 'Luyện công' },
+  { id: 'Cave', label: 'Hang động' },
+  { id: 'Tong', label: 'Môn phái' },
+  { id: 'Battlefield', label: 'Chiến trường' },
+  { id: 'Duel', label: 'Đơn đấu' },
+  { id: 'Others', label: 'Khác' },
+];
+let mapTypeFilter = 'all';
+function matchesTypeFilter(m: Town, filter: string): boolean {
+  if (filter === 'all') return true;
+  if (filter === 'city') return m.type === 'City' || m.type === 'Capital' || m.group === 'city';
+  if (filter === 'Others') return !m.type || m.type === 'Others';
+  return m.type === filter;
+}
+function renderMapTypeFilters() {
+  const container = $('map-type-filters');
+  container.replaceChildren(...MAP_TYPE_FILTERS.map(f => {
+    const count = towns.filter(m => matchesTypeFilter(m, f.id)).length;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'type-chip';
+    btn.dataset.type = f.id;
+    btn.setAttribute('aria-pressed', String(mapTypeFilter === f.id));
+    btn.textContent = `${f.label} (${count})`;
+    btn.onclick = () => {
+      if (mapTypeFilter === f.id) return;
+      mapTypeFilter = f.id;
+      renderMapTypeFilters();
+      renderMaps();
+    };
+    return btn;
+  }));
+}
 function renderMaps() {
   const query = field('map-search').value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().trim();
-  const typeFilter = $<HTMLSelectElement>('map-type-filter').value;
-  const matchesType = (m: Town) => typeFilter === 'all'
-    ? true
-    : typeFilter === 'city'
-      ? (m.type === 'City' || m.type === 'Capital' || m.group === 'city')
-      : m.type === typeFilter;
-  const visible = towns.filter(m => matchesType(m) && `${m.name} ${m.id}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().includes(query));
+  const visible = towns.filter(m => matchesTypeFilter(m, mapTypeFilter) && `${m.name} ${m.id}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().includes(query));
   const list = $('map-list'); list.replaceChildren();
   for (const group of ['city', 'training'] as const) {
     const items = visible.filter(m => m.group === group).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
@@ -473,7 +505,6 @@ function renderMaps() {
   if (!visible.length) list.textContent = 'Không tìm thấy bản đồ phù hợp.';
 }
 field('map-search').oninput = renderMaps;
-$<HTMLSelectElement>('map-type-filter').onchange = renderMaps;
 window.addEventListener('beforeunload', e => { if (unsaved()) { e.preventDefault(); e.returnValue = ''; } });
 let spacePan = false;
 const dialogOpen = () => !!document.querySelector('.dlg:not(.hidden)');
@@ -547,6 +578,7 @@ void run(async () => {
   const [b, l] = await Promise.all([api<{ maps: Town[]; templates: Template[]; monsters: SpawnMonster[]; versions: Record<string, string> }>('/api/bootstrap'), api<Look[]>('/api/looks')]);
   spawns.setup(b.monsters);
   towns = b.maps; templates = b.templates; versions = b.versions; looks = l;
+  renderMapTypeFilters();
   renderMaps();
   templates.forEach((t, i) => $<HTMLSelectElement>('template').add(new Option(t.name, String(i))));
   Object.entries(NPC_ACTION_LABELS).forEach(([key, name]) => $<HTMLSelectElement>('action').add(new Option(name, key)));
@@ -556,7 +588,7 @@ void run(async () => {
 
 async function refreshMapList() {
   const b = await api<{ maps: Town[]; versions: Record<string, string> }>('/api/bootstrap');
-  towns = b.maps; versions = b.versions; renderMaps();
+  towns = b.maps; versions = b.versions; renderMapTypeFilters(); renderMaps();
 }
 $('refresh-maps').onclick = () => void run(refreshMapList);
 window.addEventListener('focus', () => { if (!busy) void refreshMapList().catch(() => {}); });

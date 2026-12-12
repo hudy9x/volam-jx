@@ -3,7 +3,6 @@
  "auto": true,
  "note": "Tự sinh (ước lượng): Tây Sơn thôn, cấp 1–10, vùng Giang Nam: Heo trắng, Hươu đốm, Nhím, Heo rừng.",
  "zones": [
-  {"x":1232,"y":3816,"r":220,"monsters":[[43,9],[42,10]],"count":5,"respawn":12},
   {"x":1488,"y":3528,"r":220,"monsters":[[43,7],[42,8]],"count":8,"respawn":12},
   {"x":4592,"y":3160,"r":220,"monsters":[[43,4],[42,5]],"count":7,"respawn":11},
   {"x":2640,"y":3400,"r":220,"monsters":[[43,5]],"count":5,"respawn":11},
