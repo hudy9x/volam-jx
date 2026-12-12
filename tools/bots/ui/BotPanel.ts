@@ -6,6 +6,7 @@ import { SERVER_URL } from './config';
 import { storage } from '../../../apps/client/src/platform/storage';
 import { SetupDialogs } from './SetupDialogs';
 import { BotReport } from './BotReport';
+import { BotFactionProfiles } from './BotFactionProfiles';
 import { matchesLevelFilter, type LevelFilterOp } from './levelFilter';
 import './botPanel.css';
 
@@ -69,6 +70,7 @@ const PAGE = `
 <header class="bp-head">
   <div><small>ĐIỀU KHIỂN BOT</small><h1>Đội hình giang hồ</h1></div>
   <span id="bp-server"></span>
+  <button type="button" id="bp-open-profiles">Hồ sơ Môn phái</button>
   <button type="button" id="bp-open-report" class="bp-main">Báo cáo Realtime</button>
   <span id="bp-status" class="bp-status" role="status" aria-live="polite"></span>
 </header>
@@ -205,6 +207,7 @@ class BotPanel {
   private updating = false;
   private setupDialogs: SetupDialogs;
   private report: BotReport;
+  private factionProfiles: BotFactionProfiles;
   private availableMaps: number[] = [];
   private selectedMaps: number[] = [];
   private templateTitle = '';
@@ -229,6 +232,8 @@ class BotPanel {
       getScenarios: () => this.scenarioTitles,
       getAssignments: () => this.assignments,
     });
+    this.factionProfiles = new BotFactionProfiles(root);
+    this.$('bp-open-profiles').addEventListener('click', () => void this.factionProfiles.open(this.$('bp-open-profiles')));
     this.$('bp-open-report').addEventListener('click', () => this.report.open('', this.$('bp-open-report')));
     this.$('bt-level').addEventListener('change', () => {
       if (this.val('bt-level').startsWith('150-')) {

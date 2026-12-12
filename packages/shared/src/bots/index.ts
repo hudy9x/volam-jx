@@ -1,6 +1,7 @@
 export * from './roster.js';
 export * from './equipment.js';
 export * from './social.js';
+export * from './profiles.js';
 // Bot giả lập người chơi (docs/bots.md). Hai loại cài đặt, dùng chung cho trang /?bots (client dev), API dev của server
 // (apps/server/src/dev/botAdmin.ts) và runner `npm run bots` (tools/bots/runner/):
 //  - BotTemplate: mẫu tài khoản, áp một lần khi tạo / đặt lại bot (cấp, phái, điểm, chiêu, đồ, tiền, thuốc, bản đồ);

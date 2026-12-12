@@ -1,6 +1,6 @@
 import { rememberTrainingReturn, resolveSavedTrainingReturn } from '../world/trainingReturn.js';
 import { mapAvailable, refreshMapRegistry, resolveCharacterMap } from '../mapRegistry.js';
-import { DEFAULT_AUTO, isBotSingleSkillGrind, itemDef, normalizeAuto, normalizeBotTemplate, weaponTypeOf, type CharacterAuto, type TradePostMsg } from '@vltk/shared';
+import { DEFAULT_AUTO, isBotSingleSkillGrind, itemDef, normalizeAuto, normalizeBotTemplate, resolveBotFactionProfile, weaponTypeOf, type CharacterAuto, type TradePostMsg } from '@vltk/shared';
 import { buyKnb, marketOnline, marketOffline, marketPost, marketBuy } from '../world/market.js';
 import {
   inspectStall, stallBuy, stallClose, stallOffline, stallOnline, stallOpen, stallSetPrice,
@@ -321,7 +321,7 @@ export class MapRoom extends Room<{ state: MapState }> {
       const sim = this.simOf(client); if (!sim?.charId) return;
       const char = db.getCharacter(sim.charId);
       const settings = normalizeAuto(msg?.settings);
-      if (char?.bot && isBotSingleSkillGrind(sim.a.faction, Object.fromEntries(sim.skills), weaponTypeOf(itemDef(sim.equip?.weapon)))) {
+      if (char?.bot && isBotSingleSkillOff(sim, char.owner)) {
         settings.autoRotate = false;
       }
       const auto: CharacterAuto = { enabled: msg?.enabled === true, settings, revision: Date.now() };
@@ -962,7 +962,7 @@ export class MapRoom extends Room<{ state: MapState }> {
       if (configureBotBuffs(this.world, sim, normalizeBotTemplate(char.bot.setup))) this.saveCharacter(sim);
       const auto = char.auto ?? { enabled: false, settings: { ...DEFAULT_AUTO }, revision: 0 };
       const settings = { ...normalizeAuto(auto.settings), autoBuff: normalizeBotTemplate(char.bot.setup).autoBuff };
-      const singleSkill = isBotSingleSkillGrind(sim.a.faction, Object.fromEntries(sim.skills), weaponTypeOf(itemDef(sim.equip?.weapon)));
+      const singleSkill = isBotSingleSkillOff(sim, char.owner);
       if (singleSkill) settings.autoRotate = false;
       const changed = singleSkill && auto.settings?.autoRotate !== false;
       char.auto = { ...auto, settings, revision: changed ? Date.now() : auto.revision };
@@ -1339,4 +1339,16 @@ export class MapRoom extends Room<{ state: MapState }> {
     if (banner) msg.banner = true;
     this.clients.find(c => c.sessionId === sim.sessionId)?.send(S2C.notice, msg);
   }
+}
+
+function isBotSingleSkillOff(sim: Sim, botName: string): boolean {
+  const skills: Record<number, number> = Object.fromEntries(sim.skills);
+  const weaponType = weaponTypeOf(itemDef(sim.equip?.weapon));
+  const level = sim.progress?.prog.level ?? sim.a.level ?? 1;
+  const prof = resolveBotFactionProfile({ faction: sim.a.faction, level, botName, levels: skills, weaponType });
+  if (prof && !prof.autoRotate) return true;
+  if (sim.a.faction === 'tianren' && (!prof || prof.mainSkills.length === 0)) {
+    return isBotSingleSkillGrind('tianren', skills, weaponType);
+  }
+  return !prof && isBotSingleSkillGrind(sim.a.faction, skills, weaponType);
 }

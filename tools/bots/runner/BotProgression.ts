@@ -1,6 +1,6 @@
 import {
   BOT_IDENTITIES, C2S, DATAU_MILESTONES, HORSES, ITEMS, KIND_SLOTS, LEVEL, SHOP_ITEMS, TOWN_MAP_ID, TOWN_PORTAL_ID,
-  botHorsePool, factionsFor, getSkill, guessRoute, isBotSupportAttack, isCastable, itemDef, learnTiers, planSkills, skillCategory, weaponTypeOf,
+  botHorsePool, factionsFor, getSkill, guessRoute, isBotSupportAttack, isCastable, itemDef, learnTiers, planSkills, resolveBotFactionProfile, skillCategory, skillRoutes, weaponTypeOf,
   type EquipSlot, type Item, type ItemDef, type SkillDef,
 } from '@vltk/shared';
 import type { BotClient } from './BotClient.js';
@@ -14,8 +14,34 @@ const GO_TOWN_WEAPON_GAP_MS = 20_000;
  * - `>= 0`: loại vũ khí bắt buộc phải cầm để xuất chiêu (Kiếm 0, Đao 1, Côn 2, Thương 3, Chùy 4, Phi tiêu 100, Cầm 103...)
  * - `null`: kỹ năng đang dùng không yêu cầu vũ khí (VD: Hàng Long Bất Vũ / Quyền pháp `-1`, Chưởng, Khí, Bùa, Bẫy) → không mua/không mặc vũ khí.
  */
-export function requiredWeaponType(faction: string, levels: Record<number, number>): number | null {
+export function requiredWeaponType(
+  faction: string,
+  levels: Record<number, number>,
+  level?: number,
+  botName?: string,
+): number | null {
   if (!faction) return null;
+  const prof = level !== undefined
+    ? resolveBotFactionProfile({ faction, level, botName, levels })
+    : null;
+  if (prof) {
+    if (prof.weaponMode === 'none') return null;
+    if (prof.mainSkills.length > 0) {
+      const mainSkill = getSkill(prof.mainSkills[0]);
+      if (mainSkill) return mainSkill.weapon !== undefined && mainSkill.weapon >= 0 ? mainSkill.weapon : null;
+    }
+    if (prof.routeId) {
+      const routeObj = skillRoutes(faction).find(r => r.id === prof.routeId);
+      if (routeObj) {
+        const routeSkill = routeObj.skills
+          .map(id => getSkill(id))
+          .filter((s): s is SkillDef => !!s && isCastable(s) && skillCategory(s) === 'attack' && !isBotSupportAttack(s.id) && s.weapon !== undefined && s.weapon >= 0)
+          .sort((a, b) => (b.reqLevel ?? 0) - (a.reqLevel ?? 0))[0];
+        if (routeSkill) return routeSkill.weapon!;
+      }
+    }
+  }
+
   const learnedAttacks = Object.entries(levels)
     .filter(([id, lv]) => Number(id) !== 1 && lv > 0)
     .map(([id]) => getSkill(Number(id)))
@@ -76,29 +102,31 @@ export class BotProgression {
       }
     }
 
+    const prof = this.bot.profileDecision?.() ?? null;
+
     // 2. Tự cộng Tiềm năng (tân thủ lv 1–9 gom mỗi ~2 cấp = 10 điểm; từ lv 10+ cộng ngay) & Kỹ năng
     const minPotBatch = level < LEVEL.factionJoin ? 10 : 1;
     if (stats.progress.potentialPoints >= minPotBatch) {
-      this.bot.send(C2S.suggest, { kind: 'potential' });
+      this.bot.send(C2S.suggest, { kind: 'potential', route: prof?.routeId });
       this.nextActionAt = now + ACTION_GAP_MS;
       return true;
     }
     if (stats.progress.skillPoints > 0 && me.faction) {
       const hasSkills = Object.keys(this.bot.levels).length > 0;
-      const skillKey = `${me.faction}:${level}:${stats.progress.skillPoints}`;
+      const skillKey = `${me.faction}:${level}:${stats.progress.skillPoints}:${prof?.routeId ?? ''}`;
       const canSpend = hasSkills
-        ? planSkills(me.faction, undefined, this.bot.levels, level, stats.progress.skillPoints).spent > 0
+        ? planSkills(me.faction, prof?.routeId, this.bot.levels, level, stats.progress.skillPoints).spent > 0
         : this.lastSkillSuggestKey !== skillKey;
       if (canSpend) {
         this.lastSkillSuggestKey = skillKey;
-        this.bot.send(C2S.suggest, { kind: 'skills' });
+        this.bot.send(C2S.suggest, { kind: 'skills', route: prof?.routeId });
         this.nextActionAt = now + ACTION_GAP_MS;
         return true;
       }
     }
 
     // 3. Tự tháo vũ khí nếu kỹ năng hiện tại không dùng vũ khí; ngược lại mặc đồ mạnh hơn trong túi
-    const reqWt = requiredWeaponType(me.faction, this.bot.levels);
+    const reqWt = requiredWeaponType(me.faction, this.bot.levels, level, this.bot.name);
     if (me.faction && reqWt === null && this.bot.equip.weapon && this.bot.bag.some(it => !it)) {
       this.bot.send(C2S.unequip, { slot: 'weapon' });
       this.nextActionAt = now + ACTION_GAP_MS;

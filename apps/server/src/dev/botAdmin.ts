@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Application, NextFunction, Request, Response } from 'express';
 import {
-  BOT_LEVEL_BANDS, botMapIds, BOT_IDENTITIES, BOT_ROSTER, BOT_CREATE_MAX, BOT_FILE_RE, DEFAULT_AUTO, FACTIONS, FACTION_IDS, ITEMS, MAX_MONEY, MAPS, PROGRESS_VERSION,
+  BOT_LEVEL_BANDS, botMapIds, BOT_IDENTITIES, BOT_ROSTER, BOT_CREATE_MAX, DEFAULT_AUTO, BOT_FILE_RE, FACTIONS, FACTION_IDS, ITEMS, MAX_MONEY, MAPS, PROGRESS_VERSION,
   QUALITY_NAMES, SATTHU_BY_ID, SERIES, SLOT_NAMES, TOWN_MAP_ID, addToBag, attrText, bestTrainingMap, combatRulesAt, defaultStarterVillage, expToNext,
-  factionAllowsGender, getDaTauProgress, isBotSingleSkillGrind, isPldBoatMap, isTkBattleMap, isVuotAiMap, itemDef, itemQty, newProgress, normalizeAuto, normalizeBotScenario, normalizeBotTemplate, snapToMap, weaponTypeOf,
+  factionAllowsGender, getActiveBotFactionProfiles, getDaTauProgress, isBotSingleSkillGrind, isPldBoatMap, isTkBattleMap, isVuotAiMap, itemDef, itemQty, newProgress, normalizeAuto, normalizeBotScenario, normalizeBotTemplate, setActiveBotFactionProfiles, snapToMap, weaponTypeOf,
   type BotActivityKind, type BotInfo, type BotInspectItem, type BotInspectResult, type BotLogin, type BotReportEntry, type BotTemplate, type Element, type Gender, type Item,
 } from '@vltk/shared';
 import { issueToken, newPassword } from '../account/auth.js';
@@ -25,6 +25,10 @@ import { addMoney } from '../world/inventory.js';
  */
 export function registerBotRoutes(app: Application): void {
   if (!devTools()) return;
+  const profilesPath = path.join(BOTS_DIR, 'faction-profiles.json');
+  if (fs.existsSync(profilesPath)) {
+    try { setActiveBotFactionProfiles(JSON.parse(fs.readFileSync(profilesPath, 'utf8'))); } catch { /* keep defaults */ }
+  }
   const local = (req: Request, res: Response, next: NextFunction) => {
     const ip = req.socket.remoteAddress ?? '';
     if (process.env.BOT_API_REMOTE === '1' || ip === '::1' || ip.startsWith('127.') || ip === '::ffff:127.0.0.1') { next(); return; }
@@ -32,6 +36,13 @@ export function registerBotRoutes(app: Application): void {
   };
 
   app.get('/api/dev/bots/maps', local, (_req, res) => { res.json(Object.keys(MAPS).map(Number).filter(id => fs.existsSync(path.join(MAPS_DIR, String(id), 'nav.json')))); });
+
+  app.get('/api/dev/bots/faction-profiles', local, (_req, res) => {
+    res.json(getActiveBotFactionProfiles());
+  });
+  app.put('/api/dev/bots/faction-profiles', local, (req, res) => {
+    res.json(setActiveBotFactionProfiles(req.body));
+  });
 
   app.get('/api/dev/bots', local, (_req, res) => {
     res.json(botUsers().map(info).filter((b): b is BotInfo => !!b));

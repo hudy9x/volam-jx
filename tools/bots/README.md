@@ -133,3 +133,9 @@ Khi có bot Tống Kim đang chạy, mục **Chiến thuật Tống Kim đang ch
 
 
 Khi đánh, bot tự xuống ngựa nếu chiêu phái ưu tiên yêu cầu đi bộ và có quái trong600px; chờ server xác nhận rồi mới dùng chiêu90/150 đã học. Buff cần đi bộ cũng có thể khiến bot xuống ngựa. Giữ cưỡi khi chiêu cho phép; không tự lên lại liên tục. Chỉ xoay chiêu phái khi có chiêu dùng được, không xen các đòn Công kích vật lý common. Trong lúc chờ xuống ngựa vẫn xử lý thuốc/hồi sinh/về thành theo Auto.
+
+## Hồ sơ luyện công theo Môn phái (`faction-profiles.json`)
+
+- Nút **Hồ sơ Môn phái** trên thanh đầu trang (`localhost:4568`) mở modal chỉnh sửa cấu hình luyện công theo khoảng cấp cho cả **13 môn phái** (gồm: dải cấp `1–200`, nhánh kỹ năng chia đều tự động, chọn **chiêu chính ưu tiên có icon chiêu thức**, chế độ ngựa, vũ khí và bật/tắt xoay chiêu).
+- Mặc định lưu tại `packages/shared/src/bots/faction-profiles.json`; bản ghi đè lưu tại `tools/bots/data/faction-profiles.json` qua `GET/PUT /api/faction-profiles` và `POST /api/faction-profiles/reset` (đồng bộ sang server qua `/api/dev/bots/faction-profiles`).
+- Mặc định **Thiếu Lâm**: cấp `1–89` dùng `#14` **Hàng Long Bất Vũ** trên ngựa (tay không, không xoay chiêu); từ cấp `90–200` tự chia đều 3 nhánh **Đao / Côn / Quyền** theo tên bot.

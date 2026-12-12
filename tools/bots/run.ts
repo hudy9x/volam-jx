@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BOT_FILE_RE, normalizeBotTemplate, normalizeBotScenario, type BotLogin, type BotScenario, type BotTongKimTactic, type TkCamp } from '@vltk/shared';
+import { BOT_FILE_RE, normalizeBotTemplate, normalizeBotScenario, setActiveBotFactionProfiles, type BotLogin, type BotScenario, type BotTongKimTactic, type TkCamp } from '@vltk/shared';
 import { makeBehavior } from './runner/behaviors.js';
 import { BotClient, type RunStats } from './runner/BotClient.js';
 import { TongKimBehavior } from './runner/TongKimBehavior.js';
@@ -20,6 +20,10 @@ import { runLegacy } from './runner/legacy.js';
 import { between, rng } from './runner/rng.js';
 
 const BOTS_DIR = path.resolve(process.env.BOTS_DIR ?? path.join(path.dirname(fileURLToPath(import.meta.url)), 'data'));
+const PROFILES_FILE = path.join(BOTS_DIR, 'faction-profiles.json');
+if (fs.existsSync(PROFILES_FILE)) {
+  try { setActiveBotFactionProfiles(JSON.parse(fs.readFileSync(PROFILES_FILE, 'utf8'))); } catch { /* keep defaults */ }
+}
 const STATUS_MS = 10_000;
 const LOOP_MS = 25;
 

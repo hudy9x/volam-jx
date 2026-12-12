@@ -1,8 +1,8 @@
 import { Client, type Room } from '@colyseus/sdk';
 import {
-  applyMapRegistry, attr1, canAttack, combatPairRules, combatRulesAt, BOT_TRADE_RULES, C2S, JX_TICK_MS, MAPS, MAP_ROOM, S2C, TOWN_MAP_ID, TOWN_PORTAL_ID, castRange, equipError, getDaTauNpcRawPos, getSatThuNpcRawPos, getSmithNpcRawPos, getSkill, isBotSingleSkillGrind, isBotSupportAttack, isCastable, isMelee, itemDef, skillCategory, skillResourceCost, canPaySkillCost,
+  applyMapRegistry, attr1, canAttack, combatPairRules, combatRulesAt, BOT_TRADE_RULES, C2S, JX_TICK_MS, MAPS, MAP_ROOM, S2C, TOWN_MAP_ID, TOWN_PORTAL_ID, castRange, equipError, getDaTauNpcRawPos, getSatThuNpcRawPos, getSmithNpcRawPos, getSkill, isBotSingleSkillGrind, isBotSupportAttack, isCastable, isMelee, itemDef, resolveBotFactionProfile, skillCategory, skillResourceCost, canPaySkillCost,
   tuningOf, weaponOk, weaponTypeOf, autoAuraSkill, autoBuffSkills, isoDistance,
-  type ActivityStateMsg, type AutoSettings, type AutoActor, type AutoDrop, type AutoHost, type BotBehavior, type BotLogin, type BotScenario, type Camp, type InventoryMsg, type Item,
+  type ActivityStateMsg, type AutoSettings, type AutoActor, type AutoDrop, type AutoHost, type BotBehavior, type BotLogin, type BotProfileDecision, type BotScenario, type Camp, type InventoryMsg, type Item,
   type SkillDef, type SkillsMsg, type StallClosedMsg, type StallDetailMsg, type StatsMsg, type TkStateMsg, type TransferMsg, type TeamMsg, type MapMarker,
 } from '@vltk/shared';
 import { TeamInviter, type TeamCandidate } from './TeamInviter.js';
@@ -165,20 +165,69 @@ export class BotClient {
     const level = this.stats?.progress.level ?? this.me()?.level ?? 1;
     return {
       ...this.sc.auto,
-      autoRotate: this.sc.auto.autoRotate && !this.isSingleSkillGrind(),
+      autoRotate: this.sc.auto.autoRotate && this.autoRotateAllowed(),
       autoBuff: this.sc.auto.autoBuff && this.login.autoBuff !== false,
       // Giai đoạn tân thủ (cấp 1–29) tập trung luyện công và ghép tổ đội lên cấp nhanh; từ cấp 30 mới chạy Dã Tẩu.
       autoDaTau: !!this.sc.auto.autoDaTau && level >= 30,
     };
   }
 
+  profileDecision(): BotProfileDecision | null {
+    const me = this.me();
+    const level = this.stats?.progress.level ?? me?.level ?? 1;
+    return resolveBotFactionProfile({
+      faction: me?.faction,
+      level,
+      botName: this.name,
+      levels: this.levels,
+      weaponType: this.weapon(),
+    });
+  }
+
+  private autoRotateAllowed(): boolean {
+    const prof = this.profileDecision();
+    if (!prof) return !this.isSingleSkillGrind();
+    if (!prof.autoRotate) return false;
+    const faction = this.me()?.faction;
+    if (faction === 'tianren' && prof.mainSkills.length === 0) {
+      return !this.isSingleSkillGrind();
+    }
+    return true;
+  }
+
   private isSingleSkillGrind(): boolean {
     return isBotSingleSkillGrind(this.me()?.faction, this.levels, this.weapon());
   }
 
-  private primaryAttackFrom(learned: SkillDef[]): SkillDef | undefined {
+  private orderedFactionAttacks(learned: SkillDef[]): SkillDef[] {
     const attacks = learned.filter(s => s.pack !== 'common' && !s.aura && skillCategory(s) === 'attack');
-    return attacks.find(s => !isBotSupportAttack(s.id)) ?? attacks[0];
+    const prof = this.profileDecision();
+
+    const picked: SkillDef[] = [];
+    const seen = new Set<number>();
+    const push = (s: SkillDef | undefined) => {
+      if (s && !seen.has(s.id)) {
+        seen.add(s.id);
+        picked.push(s);
+      }
+    };
+
+    if (prof?.mainSkills.length) {
+      for (const id of prof.mainSkills) {
+        push(attacks.find(s => s.id === id));
+      }
+    }
+    for (const s of attacks) {
+      if (!isBotSupportAttack(s.id)) push(s);
+    }
+    for (const s of attacks) {
+      push(s);
+    }
+    return picked;
+  }
+
+  private primaryAttackFrom(learned: SkillDef[]): SkillDef | undefined {
+    return this.orderedFactionAttacks(learned)[0];
   }
 
   private isTeamUpLeader(): boolean {
@@ -540,12 +589,8 @@ export class BotClient {
     // để AutoPlay nhận biết đúng kỹ năng chủ lực mà chủ động xuống ngựa đánh thay vì rơi về đánh tay không.
     const learned = this.learnedDefs();
     const of = (cat: string, n: number) => learned.filter(s => !s.aura && skillCategory(s) === cat).slice(0, n).map(s => s.id);
-    const factionAttacks = learned.filter(s => s.pack !== 'common' && !s.aura && skillCategory(s) === 'attack');
-    const primaryFactionAttacks = factionAttacks.filter(s => !isBotSupportAttack(s.id));
-    const orderedFactionAttacks = primaryFactionAttacks.length
-      ? [...primaryFactionAttacks, ...factionAttacks.filter(s => isBotSupportAttack(s.id))]
-      : factionAttacks;
-    const attacks = this.isSingleSkillGrind()
+    const orderedFactionAttacks = this.orderedFactionAttacks(learned);
+    const attacks = !this.autoRotateAllowed()
       ? (() => {
         const main = orderedFactionAttacks[0]?.id ?? of('attack', 1)[0];
         return main !== undefined ? [main] : [];

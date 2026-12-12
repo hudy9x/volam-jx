@@ -199,3 +199,35 @@
   #bots-page .bp-report-filters .bp-f {flex:1 1 100%}
   #bots-page .br-inspect-btn, #bots-page .bp-scenario-report {min-height:44px}
 }
+#bots-page .bp-profiles-card {width:min(1120px,96vw);max-height:92vh}
+#bots-page .bpf-tabs {display:flex;flex-wrap:wrap;gap:6px}
+#bots-page .bpf-tab {min-height:40px;padding:6px 12px;border:1px solid #404b43;border-radius:6px;background:#111613;color:#e6e9e6;font-size:13px}
+#bots-page .bpf-tab span {color:#9ba69e;font-weight:400}
+#bots-page .bpf-tab.is-active {background:#263a2c;border-color:#b9d8bf;color:#ffffff;font-weight:700}
+#bots-page .bpf-body {flex:1;overflow:auto;display:flex;flex-direction:column;gap:14px;padding-right:4px}
+#bots-page .bpf-phase {display:flex;flex-direction:column;gap:12px;padding:14px;border:1px solid #303832;border-radius:8px;background:#141916}
+#bots-page .bpf-phase-head {display:flex;align-items:center;justify-content:space-between;gap:10px}
+#bots-page .bpf-phase-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;align-items:end}
+#bots-page .bpf-rotate-chk {min-height:40px}
+#bots-page .bpf-block {display:flex;flex-direction:column;gap:8px}
+#bots-page .bpf-label {font-size:13px;color:#b8c1ba;font-weight:600}
+#bots-page .bpf-label small {font-weight:400;color:#9ba69e}
+#bots-page .bpf-routes {display:flex;flex-wrap:wrap;gap:10px}
+#bots-page .bpf-route-pill {min-height:40px;padding:6px 12px;border:1px solid #404b43;border-radius:6px;background:#111613}
+#bots-page .bpf-skills {display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+#bots-page .bpf-skill-btn {display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 10px;border:1px solid #404b43;border-radius:6px;background:#111613;color:#e6e9e6;text-align:left}
+#bots-page .bpf-skill-btn:hover {background:#242d26;border-color:#699177}
+#bots-page .bpf-skill-btn.is-selected {background:#263a2c;border-color:#b9d8bf}
+#bots-page .bpf-skill-btn img {width:36px;height:36px;border-radius:4px;flex:0 0 auto;background:#0d100e;object-fit:contain}
+#bots-page .bpf-skill-fallback {width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:4px;background:#202621;color:#9ba69e;flex:0 0 auto}
+#bots-page .bpf-skill-info {display:flex;flex-direction:column;min-width:0;flex:1}
+#bots-page .bpf-skill-info strong {font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bots-page .bpf-skill-info small {font-size:11px;color:#9ba69e}
+#bots-page .bpf-skill-order {padding:2px 6px;border-radius:4px;background:#b9d8bf;color:#142318;font-size:11px;font-weight:700}
+#bots-page .bpf-footer {display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding-top:6px;border-top:1px solid #303832}
+#bots-page .bpf-footer .bp-status {flex:1;min-width:140px}
+#bots-page .bpf-footer .bp-status.is-error {color:#f2ad9b}
+@media (max-width:760px) {
+  #bots-page .bp-profiles-card {width:98vw;max-height:94vh;padding:12px}
+  #bots-page .bpf-skills {grid-template-columns:1fr}
+}
