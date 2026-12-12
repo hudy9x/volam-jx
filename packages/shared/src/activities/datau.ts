@@ -7,6 +7,8 @@ import type { CharacterActivities, DaTauQuest, DaTauQuestKind } from './types.js
 export const DATAU_MIN_LEVEL = 10;
 export const DATAU_MAX_PER_DAY = 40;
 export const DATAU_SHXT_CANCEL_COST = 100;
+/** Số ngân lượng tối đa của 1 nhiệm vụ Dã Tẩu loại giao nộp ngân lượng. */
+export const DATAU_MONEY_MAX = 5_000;
 /** Khoảng cách isometric tối đa để nhận hoặc trả nhiệm vụ tại Bạch Bào Tẩu (Dã Tẩu) trong thành. */
 export const DATAU_NPC_RANGE = 180;
 
@@ -215,7 +217,7 @@ export function rollDaTauQuest(level: number, rng: () => number = Math.random, a
       rewardMoney: Math.round(baseMoney * 1.2),
     };
   }
-  const targetMoney = Math.max(5_000, Math.round(lv * 250 / 1000) * 1000);
+  const targetMoney = Math.min(DATAU_MONEY_MAX, Math.max(1_000, Math.round(lv * 250 / 1000) * 1000));
   return {
     id: `money-${Date.now()}-${Math.floor(rng() * 1000)}`,
     kind: 'money',

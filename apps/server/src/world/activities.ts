@@ -2,6 +2,7 @@ import {
   DATAU_MAX_PER_DAY,
   DATAU_MILESTONES,
   DATAU_MIN_LEVEL,
+  DATAU_MONEY_MAX,
   DATAU_NPC_RANGE,
   DATAU_SHXT_CANCEL_COST,
   combatRulesAt,
@@ -280,7 +281,17 @@ export class ActivityManager {
     const dayKey = formatDayKey(now);
     const char = sim.charId ? db.getCharacter(sim.charId) : undefined;
     const norm = normalizeCharacterActivities(char?.activities, dayKey);
-    if (char && (!char.activities || char.activities.dayKey !== dayKey)) {
+    let migrated = false;
+    // Di trú: nhiệm vụ ủng hộ ngân lượng cũ vượt trần → đổi sang nhiệm vụ khác (không phải ngân lượng).
+    const cur = norm.daTau.active;
+    if (cur && cur.kind === 'money' && cur.target > DATAU_MONEY_MAX) {
+      const lv = sim.progress?.prog.level ?? DATAU_MIN_LEVEL;
+      const q = rollDaTauQuest(lv, () => Math.random() * 0.78); // < 0.78 ⇒ kill / map_find / exp
+      if (q.kind === 'exp') q.startExp = sim.progress?.prog.exp ?? 0;
+      norm.daTau.active = q;
+      migrated = true;
+    }
+    if (char && (migrated || !char.activities || char.activities.dayKey !== dayKey)) {
       db.updateCharacter(char.id, { activities: norm });
     }
     return norm;
