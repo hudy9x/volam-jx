@@ -1,6 +1,6 @@
 import { rememberTrainingReturn, resolveSavedTrainingReturn } from '../world/trainingReturn.js';
 import { mapAvailable, refreshMapRegistry, resolveCharacterMap } from '../mapRegistry.js';
-import { DEFAULT_AUTO, normalizeAuto, normalizeBotTemplate, type CharacterAuto, type TradePostMsg } from '@vltk/shared';
+import { DEFAULT_AUTO, isBotSingleSkillGrind, itemDef, normalizeAuto, normalizeBotTemplate, weaponTypeOf, type CharacterAuto, type TradePostMsg } from '@vltk/shared';
 import { buyKnb, marketOnline, marketOffline, marketPost, marketBuy } from '../world/market.js';
 import {
   inspectStall, stallBuy, stallClose, stallOffline, stallOnline, stallOpen, stallSetPrice,
@@ -120,7 +120,7 @@ export function resolveTrainingTarget(
   const level = sim.progress?.prog.level ?? 1;
   const key = sim.charId || sim.id || String(level);
   if (botMapCfg?.mode === 'village') {
-    if (level < 10 && MAPS[currentMapId]?.type === 'Country' && list.some(t => t.mapId === currentMapId)) {
+    if (level < 15 && MAPS[currentMapId]?.type === 'Country' && list.some(t => t.mapId === currentMapId)) {
       return {
         alreadyThere: true,
         message: `Đang ở thôn trấn luyện công tân thủ: ${MAPS[currentMapId]?.name ?? currentMapId}.`,
@@ -319,7 +319,12 @@ export class MapRoom extends Room<{ state: MapState }> {
     this.closeChat = chatRoomOpen((type, msg) => this.broadcast(type, msg));
     this.onMessage(C2S.autoConfig, (client, msg: CharacterAuto) => {
       const sim = this.simOf(client); if (!sim?.charId) return;
-      const auto: CharacterAuto = { enabled: msg?.enabled === true, settings: normalizeAuto(msg?.settings), revision: Date.now() };
+      const char = db.getCharacter(sim.charId);
+      const settings = normalizeAuto(msg?.settings);
+      if (char?.bot && isBotSingleSkillGrind(sim.a.faction, Object.fromEntries(sim.skills), weaponTypeOf(itemDef(sim.equip?.weapon)))) {
+        settings.autoRotate = false;
+      }
+      const auto: CharacterAuto = { enabled: msg?.enabled === true, settings, revision: Date.now() };
       db.updateCharacter(sim.charId, { auto });
       client.send(S2C.autoConfig, auto);
     });
@@ -956,7 +961,12 @@ export class MapRoom extends Room<{ state: MapState }> {
     if (char.bot) {
       if (configureBotBuffs(this.world, sim, normalizeBotTemplate(char.bot.setup))) this.saveCharacter(sim);
       const auto = char.auto ?? { enabled: false, settings: { ...DEFAULT_AUTO }, revision: 0 };
-      char.auto = { ...auto, settings: { ...normalizeAuto(auto.settings), autoBuff: normalizeBotTemplate(char.bot.setup).autoBuff } };
+      const settings = { ...normalizeAuto(auto.settings), autoBuff: normalizeBotTemplate(char.bot.setup).autoBuff };
+      const singleSkill = isBotSingleSkillGrind(sim.a.faction, Object.fromEntries(sim.skills), weaponTypeOf(itemDef(sim.equip?.weapon)));
+      if (singleSkill) settings.autoRotate = false;
+      const changed = singleSkill && auto.settings?.autoRotate !== false;
+      char.auto = { ...auto, settings, revision: changed ? Date.now() : auto.revision };
+      if (changed) db.updateCharacter(char.id, { auto: char.auto });
     }
     client.send(S2C.autoConfig, char.auto ?? { enabled: false, settings: { ...DEFAULT_AUTO }, revision: 0 });
     this.sendInventory(client, sim);

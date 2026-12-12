@@ -87,7 +87,7 @@ function makeStallSim(
   return { sim, seat, messages, npcs };
 }
 
-test('Đợt 2.1: trainingMapsForLevel và resolveTrainingTarget phân tán bot sang map ít người nhất', () => {
+test('Đợt 2.1: trainingMapsForLevel và resolveTrainingTarget phân tán bot sang map ít người nhất (chênh 5–10 cấp)', () => {
   const list: TrainingMap[] = [
     { mapId: 53, name: 'Ba Lăng huyện', lo: 1, hi: 9 },
     { mapId: 4, name: 'Kim Quang Động', lo: 20, hi: 29 },
@@ -96,15 +96,20 @@ test('Đợt 2.1: trainingMapsForLevel và resolveTrainingTarget phân tán bot 
     { mapId: 39, name: 'Thục Cương Sơn', lo: 30, hi: 39 },
   ];
 
-  const pool = trainingMapsForLevel(list, 25);
-  assert.deepEqual(pool.map(m => m.mapId).sort((a, b) => a - b), [4, 19, 79]);
+  // Cấp 25: map 20–29 (mid 24.5) chưa thấp hơn 5 cấp -> chọn bãi 1–9 (mid 5)
+  const pool25 = trainingMapsForLevel(list, 25);
+  assert.deepEqual(pool25.map(m => m.mapId), [53]);
+
+  // Cấp 30: map 20–29 / 20–30 (mid 24.5..25) thấp hơn 5–5.5 cấp -> phân tán qua [4, 19, 79]
+  const pool30 = trainingMapsForLevel(list, 30);
+  assert.deepEqual(pool30.map(m => m.mapId).sort((a, b) => a - b), [4, 19, 79]);
 
   const pop: Record<number, number> = { 4: 12, 19: 1, 79: 4 };
-  const picked = resolveTrainingTarget(fakeSim('char_a', 25), TOWN_MAP_ID, list, id => pop[id] ?? 0);
+  const picked = resolveTrainingTarget(fakeSim('char_a', 30), TOWN_MAP_ID, list, id => pop[id] ?? 0);
   assert.equal(picked.alreadyThere, false);
   assert.equal(picked.targetMapId, 19);
 
-  const stay = resolveTrainingTarget(fakeSim('char_b', 25), 79, list, id => pop[id] ?? 0);
+  const stay = resolveTrainingTarget(fakeSim('char_b', 30), 79, list, id => pop[id] ?? 0);
   assert.equal(stay.alreadyThere, true);
 });
 

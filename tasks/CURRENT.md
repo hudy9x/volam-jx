@@ -1,3 +1,23 @@
+## 2026-12-12 · Bot Thiếu Lâm, Thiên Vương, Thiên Nhẫn Thương pháp chỉ dùng 1 chiêu chính khi luyện công
+
+- **Thay đổi:**
+  - `packages/shared/src/bots/index.ts`: thêm `BOT_SUPPORT_ATTACK_SKILLS` (`[20, 40]` — Sư Tử Hống, Đoạn Hồn Thích), `isBotSupportAttack()`, và `isBotSingleSkillGrind(faction, levels, weaponType)` nhận diện toàn bộ bot Thiếu Lâm (`shaolin`), Thiên Vương (`tianwang`), và Thiên Nhẫn Thương pháp (`tianren` tuyến `spear` hoặc cầm Thương `weaponType === 3`).
+  - `tools/bots/runner/BotClient.ts`: ép `autoRotate: false` trong `autoSettings` khi `isSingleSkillGrind()` là `true`; `layoutBar()` chỉ đặt duy nhất 1 chiêu tấn công chính mạnh nhất lên tay trái/phím (ưu tiên bỏ qua `#20`/`#40` để không dùng nhầm chiêu bổ trợ và vẫn giữ `prepareCombat`/`prefersMountedCombat` tự xuống ngựa); đồng bộ lại `C2S.autoConfig` tối đa 1 lần khi `autoRotate` đổi trạng thái sau khi nhận `S2C.skills`/`S2C.inventory`.
+  - `tools/bots/runner/BotProgression.ts`: cập nhật `requiredWeaponType()` ưu tiên bỏ qua `isBotSupportAttack()` để bot Thiên Vương cấp 40–59 không bị `#40` Đoạn Hồn Thích làm trả về `null` và tháo thương.
+  - `apps/server/src/net/MapRoom.ts` & `apps/server/src/dev/botAdmin.ts`: ép `autoRotate: false` cho bot thuộc `isBotSingleSkillGrind` trong `onJoin` và `C2S.autoConfig`, đồng thời bổ sung `POST /api/dev/bots/sync-auto-rotate` để đồng bộ hàng loạt trong DB.
+  - `tests/{bot-combat-maintenance,starter-village-and-progression}.test.ts` & `docs/auto.md`: bổ sung test cho `isBotSingleSkillGrind`, `Grind` không xoay chiêu ở Thiếu Lâm/Thiên Vương/Thiên Nhẫn Thương (giữ nguyên xoay chiêu ở Ma Nhẫn), đồng bộ `C2S.autoConfig`, `requiredWeaponType` Thiên Vương lv40–59, và cập nhật tài liệu.
+- **Kiểm chứng:**
+  - `node --import tsx --test tests/bot-combat-maintenance.test.ts tests/starter-village-and-progression.test.ts tests/auto-behavior.test.ts tests/bot-tactical-skills.test.ts`: **82/83 pass** (1 fail sẵn có ngoài phạm vi tại `tests/auto-behavior.test.ts:139` cho `Vũ Hồn`).
+  - `npm run typecheck`, `npm run build`, `git diff --check`: **0 lỗi**. Chưa commit/push.
+
+## 2026-12-12 · Auto/Bot chọn bãi luyện công có quái thấp hơn 5–10 cấp
+
+- **Thay đổi:**
+  - `packages/shared/src/maps/training.ts`: thêm `TRAINING_LEVEL_GAP_MIN = 5`, `TRAINING_LEVEL_GAP_MAX = 10`, tính cấp trung bình quái trên map `mapMidLevel(t) = (t.lo + t.hi) / 2`, và cập nhật `trainingMapsForLevel()` / `bestTrainingMap()` ưu tiên chọn bãi luyện công có cấp trung bình quái thấp hơn nhân vật ít nhất `5` cấp (rơi vào khoảng `5–10` cấp theo tầng map; cấp `1–9` phân tán qua các bãi tân thủ thấp nhất).
+  - `apps/server/src/net/MapRoom.ts`: trong `resolveTrainingTarget()`, nới ngưỡng giữ thôn trấn cho bot `mode === 'village'` từ `level < 10` lên `level < 15` để tránh nhảy qua lại giữa thôn trấn ở cấp 10–18.
+  - `tests/{bot-social-lifecycle,bot-map-confinement}.test.ts` & `docs/auto.md`: cập nhật test phân tán/chọn bãi theo mức chênh 5–10 cấp, bổ sung test mốc cấp thấp `1–9` & biên `19/29/30/40`, và cập nhật tài liệu.
+- **Kiểm chứng:** `node --import tsx --test tests/bot-social-lifecycle.test.ts tests/bot-map-confinement.test.ts tests/starter-village-and-progression.test.ts` (**24/24 pass**), `npm run test:auto` (**99/101 pass**; 2 fail có sẵn ngoài phạm vi tại `tests/auto-behavior.test.ts:139` Vũ Hồn và `tests/training-return.test.mts:68`), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Chưa commit/push.
+
 ## 2026-12-12 · Bổ sung checkbox "Tự mời tổ đội" (`autoInviteTeam`) trong cửa sổ Auto
 
 - **Thay đổi:**

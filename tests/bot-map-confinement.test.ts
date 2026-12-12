@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { AutoPlay, DEFAULT_AUTO, type AutoHost, type AutoActor, type TrainingMap } from '../packages/shared/src/index.js';
+import { AutoPlay, DEFAULT_AUTO, bestTrainingMap, trainingMapsForLevel, type AutoHost, type AutoActor, type TrainingMap } from '../packages/shared/src/index.js';
 import { Actor } from '../apps/server/src/net/schema.js';
 import { makeSim, type Sim } from '../apps/server/src/world/entity.js';
 import { resolveTrainingTarget } from '../apps/server/src/net/MapRoom.js';
@@ -121,27 +121,74 @@ test('resolveTrainingTarget confines bots to their configured setup.map.maps', (
   assert.equal(r3.alreadyThere, false);
   assert.equal(r3.targetMapId, 140, 'Bot in unapproved map 179 must redirect to allowed map 140');
 
-  // Case 4: Bot has multiple allowed maps [2, 19]: selects closest fit within allowed maps
+  // Case 4: Bot has multiple allowed maps [2 (10-19), 19 (20-29)]: selects map 5–10 levels below current level
   charRecord.bot!.setup.map.maps = [2, 19];
   db.replaceCharacter(charRecord);
 
-  // Bot level 25 in town: chooses map 19
+  // Bot level 25 in town: chooses map 2 (10-19, mid 14.5) instead of 19 (20-29, mid 24.5)
   sim.progress.prog.level = 25;
   const r4 = resolveTrainingTarget(sim, 37, dummyTrainingList);
   assert.equal(r4.alreadyThere, false);
-  assert.equal(r4.targetMapId, 19);
+  assert.equal(r4.targetMapId, 2);
+
+  // Bot level 30 in town: chooses map 19 (20-29, mid 24.5)
+  sim.progress.prog.level = 30;
+  const r4b = resolveTrainingTarget(sim, 37, dummyTrainingList);
+  assert.equal(r4b.alreadyThere, false);
+  assert.equal(r4b.targetMapId, 19);
 
   // Bot level 25 already in map 2 (allowed map): stays in map 2
+  sim.progress.prog.level = 25;
   const r5 = resolveTrainingTarget(sim, 2, dummyTrainingList);
   assert.equal(r5.alreadyThere, true);
 
-  // Case 5: Ordinary player (no bot record) chooses best map by level across whole server
+  // Case 5: Ordinary player (no bot record) chooses map 5–10 levels below current level across whole server
   const playerActor = new Actor();
   Object.assign(playerActor, { kind: 'player', name: 'Player', level: 125, hp: 1000, maxHp: 1000, mp: 500, maxMp: 500 });
   const playerSim = makeSim('player_sess', 'player', playerActor, 'kim', 100);
   playerSim.progress = { series: 'kim', prog: { level: 125, exp: 0, potential: 0, skillPoints: 0 }, skillExp: new Map() };
 
+  // Level 125 -> Trúc Tơ Động tầng 1 (110-119, mid 114.5)
   const r6 = resolveTrainingTarget(playerSim, 37, dummyTrainingList);
   assert.equal(r6.alreadyThere, false);
-  assert.equal(r6.targetMapId, 179, 'Ordinary player should train in La Tiêu Sơn 179 for level 125');
+  assert.equal(r6.targetMapId, 26, 'Level 125 should train in map 26 (110-119), 5–10 levels below');
+
+  // Level 130 -> La Tiêu Sơn (120-129, mid 124.5)
+  playerSim.progress.prog.level = 130;
+  const r7 = resolveTrainingTarget(playerSim, 37, dummyTrainingList);
+  assert.equal(r7.alreadyThere, false);
+  assert.equal(r7.targetMapId, 179, 'Level 130 should train in map 179 (120-129), 5–10 levels below');
+});
+
+test('trainingMapsForLevel and bestTrainingMap pick maps 5–10 levels below and disperse low levels (1–9)', () => {
+  const maps: TrainingMap[] = [
+    { mapId: 53, name: 'Ba Lăng huyện', lo: 1, hi: 11 }, // mid 6
+    { mapId: 54, name: 'Nam Nhạc trấn', lo: 1, hi: 10 }, // mid 5.5
+    { mapId: 175, name: 'Tây Sơn thôn', lo: 2, hi: 8 }, // mid 5
+    { mapId: 2, name: 'Hoa Sơn', lo: 10, hi: 18 }, // mid 14
+    { mapId: 4, name: 'Kim Quang động', lo: 20, hi: 29 }, // mid 24.5
+    { mapId: 43, name: 'Kiếm Các Trung Nguyên', lo: 30, hi: 39 }, // mid 34.5
+  ];
+
+  // Cấp 1..9: chưa có map nào mid <= level - 5 -> phân tán qua các map thấp nhất (<= minMid + 2 = 7)
+  for (const lv of [1, 5, 9]) {
+    assert.deepEqual(trainingMapsForLevel(maps, lv).map(m => m.mapId).sort((a, b) => a - b), [53, 54, 175]);
+    assert.equal(bestTrainingMap(maps, lv)?.mapId, 175);
+  }
+
+  // Biên cấp 19: Hoa Sơn mid = 14 <= 19 - 5 (14) -> chọn Hoa Sơn
+  assert.deepEqual(trainingMapsForLevel(maps, 19).map(m => m.mapId), [2]);
+  assert.equal(bestTrainingMap(maps, 19)?.mapId, 2);
+
+  // Biên cấp 29: Kim Quang động mid = 24.5 > 29 - 5 (24) -> vẫn ở Hoa Sơn (10-18)
+  assert.equal(bestTrainingMap(maps, 29)?.mapId, 2);
+
+  // Biên cấp 30: Kim Quang động mid = 24.5 <= 30 - 5 (25) -> chuyển sang Kim Quang động (20-29)
+  assert.equal(bestTrainingMap(maps, 30)?.mapId, 4);
+
+  // Cấp 40: Kiếm Các Trung Nguyên mid = 34.5 <= 40 - 5 (35) -> chuyển sang 43 (30-39)
+  assert.equal(bestTrainingMap(maps, 40)?.mapId, 43);
+
+  assert.deepEqual(trainingMapsForLevel([], 30), []);
+  assert.equal(bestTrainingMap([], 30), undefined);
 });
