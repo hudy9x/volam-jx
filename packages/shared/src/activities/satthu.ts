@@ -1,4 +1,5 @@
 import type { Element } from '../characters/factions.js';
+import { monsterCurve } from '../formulas/monster.js';
 import { MAPS } from '../maps/index.js';
 import { TOWN_NPCS } from '../npcs/towns.js';
 
@@ -6,8 +7,29 @@ export const SATTHU_MIN_LEVEL = 80;
 export const SATTHU_MAX_PER_DAY = 20;
 export const SATTHU_EXP = 150_000;
 export const SATTHU_RESPAWN_MS = 110_000;
-export const SATTHU_BOSS_LEVEL = 100;
-export const SATTHU_BOSS_HP = 500_000;
+/** Hai bậc boss: cấp 80–89 gặp boss cấp 80, cấp 90+ gặp boss cấp 90 (cấp nhận tối thiểu vẫn là 80). */
+export type SatThuTier = 80 | 90;
+/** HP boss = Sinh lực quái thường cùng cấp × hệ số này (đủ để đội 3–4 người hạ trong ~1–1,5 phút; solo rất khó → hủy hoặc tổ đội). */
+export const SATTHU_HP_MUL = 12;
+/** Sát thương boss = sát thương quái thường cùng cấp × [min, max]. */
+export const SATTHU_DAMAGE_MUL: readonly [number, number] = [3, 4.5];
+export const SATTHU_RESIST = 15;
+
+export function satThuTierForLevel(level: number): SatThuTier {
+  return level >= 90 ? 90 : 80;
+}
+
+export interface SatThuBossStats { level: SatThuTier; hp: number; damage: [number, number]; resist: number }
+
+export function satThuBossStats(tier: SatThuTier): SatThuBossStats {
+  const c = monsterCurve(tier);
+  return {
+    level: tier,
+    hp: c.life * SATTHU_HP_MUL,
+    damage: [Math.round(c.damage * SATTHU_DAMAGE_MUL[0]), Math.round(c.damage * SATTHU_DAMAGE_MUL[1])],
+    resist: SATTHU_RESIST,
+  };
+}
 /** Khoảng cách isometric tối đa để nhận nhiệm vụ hoặc dịch chuyển tại Nhiếp Thí Trần trong thành. */
 export const SATTHU_NPC_RANGE = 180;
 
@@ -35,7 +57,7 @@ export interface SatThuBossSpec {
   ry: number;
 }
 
-/** 20 Boss Sát Thủ cấp 90 tại 5 bản đồ luyện công (sat-thu.md). Sprite chọn từ NPC_SHEETS có thật. */
+/** 20 Boss Sát Thủ (bậc 80/90, xem `satThuBossTier`) tại 5 bản đồ luyện công (sat-thu.md). Sprite chọn từ NPC_SHEETS có thật. */
 export const SATTHU_BOSSES: readonly SatThuBossSpec[] = [
   // Trường Bạch sơn Nam (321)
   { id: 1, name: 'Vạn Hồ Tinh', element: 'kim', sprite: 'enemy126', mapId: 321, rx: 0.28, ry: 0.30 },
@@ -63,6 +85,11 @@ export const SATTHU_BOSSES: readonly SatThuBossSpec[] = [
   { id: 19, name: 'Nhậm Thương Khung', element: 'hoa', sprite: 'enemy135', mapId: 340, rx: 0.68, ry: 0.55 },
   { id: 20, name: 'Tả Dật Minh', element: 'tho', sprite: 'enemy136', mapId: 340, rx: 0.42, ry: 0.38 },
 ];
+
+/** Bậc của từng boss theo bản đồ: 321 & 225 → cấp 80; 93, 75 & 340 → cấp 90. */
+export function satThuBossTier(spec: SatThuBossSpec): SatThuTier {
+  return spec.mapId === 321 || spec.mapId === 225 ? 80 : 90;
+}
 
 export const SATTHU_BY_ID: Record<number, SatThuBossSpec> = Object.fromEntries(SATTHU_BOSSES.map(b => [b.id, b]));
 export const SATTHU_BY_MAP: Record<number, SatThuBossSpec[]> = SATTHU_BOSSES.reduce<Record<number, SatThuBossSpec[]>>((acc, b) => {

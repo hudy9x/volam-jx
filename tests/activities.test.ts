@@ -39,6 +39,9 @@ import {
   PLD_WAVE_INTERVAL_MS,
   attrOf,
   SATTHU_BOSSES,
+  satThuBossStats,
+  satThuBossTier,
+  satThuTierForLevel,
   SATTHU_EXP,
   SATTHU_GIAN_ID,
   SATTHU_MAX_PER_DAY,
@@ -200,6 +203,27 @@ test('1. Nhiệm vụ Sát Thủ: kiểm tra cấp 80+, nhận & diệt đúng b
   const nextDay = normalizeCharacterActivities(act, '2099-01-01');
   assert.equal(nextDay.satThu.completedToday, 0);
   assert.equal(nextDay.satThu.totalCompleted, 1);
+});
+
+test('1b. Boss Sát Thủ: bậc 80/90, nhận ngẫu nhiên đúng bậc theo cấp, HP/sát thương giảm so với bản cũ', () => {
+  assert.equal(satThuTierForLevel(80), 80);
+  assert.equal(satThuTierForLevel(89), 80);
+  assert.equal(satThuTierForLevel(90), 90);
+  const s80 = satThuBossStats(80);
+  const s90 = satThuBossStats(90);
+  assert.ok(s80.hp < s90.hp && s90.hp < 500_000);
+  assert.ok(s80.damage[1] < 520 && s90.damage[1] < 520);
+  const mgr = new ActivityManager();
+  const { w } = createTestWorld(321);
+  mgr.setWorldProvider(() => [w]);
+  for (const lv of [80, 90]) {
+    for (let i = 0; i < 15; i++) {
+      const p = createTestPlayer(w, `st_t${lv}_${i}`, lv);
+      assert.equal(mgr.handleAction(w, p, { op: 'satthuAccept' }).ok, true);
+      const id = mgr.snapshotFor(p).me.satThu.targetBossId!;
+      assert.equal(satThuBossTier(SATTHU_BOSSES.find(b => b.id === id)!), lv);
+    }
+  }
 });
 
 test('2. Nhiệm vụ Dã Tẩu: nhận NV, đánh quái tăng tiến độ, trả thưởng, hủy 100 mảnh SHXT giữ chuỗi & nhận mốc 500', () => {

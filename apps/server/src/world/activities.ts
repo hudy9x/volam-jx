@@ -44,8 +44,9 @@ import {
   PLD_WAVE_INITIAL_COUNT,
   PLD_WAVE_INTERVAL_MS,
   SATTHU_BOSSES,
-  SATTHU_BOSS_HP,
-  SATTHU_BOSS_LEVEL,
+  satThuBossStats,
+  satThuBossTier,
+  satThuTierForLevel,
   SATTHU_BY_ID,
   SATTHU_BY_MAP,
   SATTHU_EXP,
@@ -171,6 +172,7 @@ function makeActivityMonsterDef(
   _exp: number,
   damage: [number, number],
   boss: 0 | 1 | 2,
+  resist = 25,
 ): MonsterDef {
   return {
     id,
@@ -180,7 +182,7 @@ function makeActivityMonsterDef(
     level,
     hp,
     damage,
-    resist: 25,
+    resist,
     speed: 110,
     boss: boss || undefined,
     scale: boss >= 2 ? 1.15 : 1,
@@ -189,6 +191,11 @@ function makeActivityMonsterDef(
     leash: 900,
     attackCooldown: 1.2,
   };
+}
+
+function pickSatThuBoss(tier: number) {
+  const pool = SATTHU_BOSSES.filter(b => satThuBossTier(b) === tier);
+  return pool[Math.floor(Math.random() * pool.length)]!;
 }
 
 function timeSlotKey(now: number): string {
@@ -704,16 +711,18 @@ export class ActivityManager {
     const rawY = Math.round(w.meta.raw.size.height * spec.ry);
     const [x, y] = nearestWalkable(w.grid, rawX, rawY);
     const id = `st_${spec.id}_${w.nextMonsterId++}`;
+    const stats = satThuBossStats(satThuBossTier(spec));
     const def = makeActivityMonsterDef(
       9000 + spec.id,
       `${spec.name} (Sát Thủ)`,
       spec.sprite,
       spec.element,
-      SATTHU_BOSS_LEVEL,
-      SATTHU_BOSS_HP,
+      stats.level,
+      stats.hp,
       SATTHU_EXP,
-      [350, 520],
+      stats.damage,
       1,
+      stats.resist,
     );
     const a = new Actor();
     Object.assign(a, {
@@ -799,7 +808,7 @@ export class ActivityManager {
     }
     const picked = (bossId && SATTHU_BY_ID[bossId])
       ? SATTHU_BY_ID[bossId]
-      : SATTHU_BOSSES[Math.floor(Math.random() * SATTHU_BOSSES.length)];
+      : pickSatThuBoss(satThuTierForLevel(lv));
     act.satThu.targetBossId = picked.id;
     this.saveCharActivities(sim, act);
     const mapName = MAPS[picked.mapId]?.name ?? `Map ${picked.mapId}`;
