@@ -1,3 +1,12 @@
+## 2026-12-13 · Reset trang bị 40 bot farm về 3–5 dòng (70% 3 dòng) & trần 50% max
+
+- **Thay đổi:**
+  - `packages/shared/src/bots/equipment.ts`: thêm `halfMaxCap()`, `pickFarmBotLineCount()` (70% 3 dòng, 20% 4 dòng, 10% 5 dòng), `rollFarmBotArmorLines()` (9 ô ngũ hành giữ `seriesPlan`, roll chẵn/lẻ hiện-ẩn theo trọng số `MAGIC_ATTRIBS`, trần ≤ 50% max toàn bảng) và `rollFarmBotWeaponLines()` (giữ `attackspeed_v` 20 hoặc 30; `steallifeenhance_p` 3–5% riêng Thiên Vương, `stealmanaenhance_p` 3–5% cho phái khác; các dòng khác trần ≤ 50% max). Giữ nguyên `botGreenLines()`.
+  - `tools/bots/reset-farm-bot-equip.ts` & `tools/bots/setup-farm-market-squad.ts`: tạo script reset riêng `equip` cho 40 bot trong `farm-4-map-gui-thu.json` (giữ nguyên cấp 85–90, kỹ năng/thục luyện, tiền, ngựa, túi đồ, bản đồ) và đồng bộ `setup-farm-market-squad.ts`.
+  - `tests/farm-bot-equip-reset.test.ts`: bổ sung 3 unit test kiểm chứng phân phối ~70% 3 dòng, chẵn/lẻ hiện-ẩn, trần 50% max và quy tắc vũ khí theo môn phái.
+  - `apps/server/data/db.json`: đã dừng server `:2567`, sao lưu DB tại `/tmp/db.json.before-farm-equip-reset.bak` và chạy reset 40/40 bot farm.
+- **Kiểm chứng:** `node --import tsx --test tests/farm-bot-equip-reset.test.ts` (**3/3 pass**), `npm run typecheck` (**0 lỗi**), `git diff --check` (**0 lỗi**); kiểm chứng DB: 40/40 bot giữ nguyên cấp/tiền/map/kỹ năng, 9 ô ngũ hành (360 món: `238` 3 dòng = `66.1%`, `77` 4 dòng, `45` 5 dòng), 34 vũ khí (`24` 3 dòng = `70.6%`, `6` 4 dòng, `4` 5 dòng; `15` tốc 20 + `19` tốc 30; 8 Thiên Vương hút SL + 26 phái khác hút NL), `0` dòng vượt trần 50%. Server `:2567` hiện đang dừng; đã commit trên `main`, chưa push.
+
 ## 2026-12-13 · Tăng thời gian thục luyện kỹ năng lên 36h theo độ khó tăng dần (`PRACTICE.levelTiers`) & quy đổi skill 40 bot farm
 
 - **Thay đổi:**

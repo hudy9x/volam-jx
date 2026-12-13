@@ -4,10 +4,10 @@ import path from 'node:path';
 import { MapSchema } from '@colyseus/schema';
 import {
   BOT_DUAL_POTION, BOT_ROSTER, FACTIONS, FORGEABLE_ITEMS, HORSES, ITEMS, KIND_SLOTS,
-  MAPS, PROGRESS_VERSION, QUALITY, SERIES_KEYS, botGreenLines, botHorsePool,
-  equipError, forgedMagic, getSkill, mapAssetSuffix, normalizeBotScenario, seriesPlan, setNavLoader, skillCategory,
+  MAPS, PROGRESS_VERSION, QUALITY, SERIES_KEYS, botHorsePool,
+  equipError, getSkill, mapAssetSuffix, normalizeBotScenario, rollFarmBotArmorLines, rollFarmBotWeaponLines, seriesPlan, setNavLoader, skillCategory,
   skillRoutes, starterEquipment, weaponOk, weaponTypeOf,
-  type BotTemplate, type ItemDef, type MagicLine, type NavFile,
+  type BotTemplate, type EquipSlot, type ItemDef, type NavFile,
 } from '@vltk/shared';
 
 const DEFAULT_REAL_DB = path.resolve('apps/server/data/db.json');
@@ -51,22 +51,7 @@ function pickWeaponDefForLevel70(faction: string): ItemDef {
   return cands.find(d => baseW && d.kind === baseW.kind && d.type === baseW.type) ?? cands[0] ?? ITEMS['melee-3-7'];
 }
 
-function buildFarmWeaponLines(): MagicLine[] {
-  return forgedMagic([
-    ['attackspeed_v', 30],
-    ['addcolddamage_v', 70],
-    ['steallifeenhance_p', 7],
-    ['lifemax_v', 140],
-    ['stealmanaenhance_p', 7],
-    ['manamax_v', 140],
-  ]);
-}
-
-function buildFastBootLines(def: ItemDef, series: number): MagicLine[] {
-  const base = botGreenLines(def, series);
-  base[0] = ['fastwalkrun_p', 35];
-  return forgedMagic(base);
-}
+// Giữ helper chỉ dùng riêng cho squad 40 bot farm: roll 3–5 dòng (70% 3 dòng), trần 50% max (trừ tốc đánh vũ khí 20–30).
 
 async function main(): Promise<void> {
   if (!isCustomDb && await isPortOpen(2567)) {
@@ -189,14 +174,24 @@ async function main(): Promise<void> {
     applyBotSetup(world, sim, setup, 70, bot.faction);
     configureBotBuffs(world, sim, setup);
 
-    // Trang bị vũ khí cấp 7 tốc 30 + băng sát, giày tốc chạy cao, và bộ xanh chuẩn ngũ hành
+    // Trang bị vũ khí cấp 7 tốc 20–30 + 9 ô ngũ hành 3–5 dòng (70% 3 dòng), trần 50% max
     const element = SERIES_KEYS.indexOf(FACTIONS[bot.faction].element);
     const plan = seriesPlan(element, element);
+    for (const slot of ['helm', 'armor', 'belt', 'cuff', 'amulet', 'ring1', 'ring2', 'pendant'] as EquipSlot[]) {
+      const cur = sim.equip?.[slot];
+      if (!cur) continue;
+      const def = ITEMS[cur.def];
+      if (!def) continue;
+      cur.series = plan.series[slot] ?? element;
+      cur.magic = rollFarmBotArmorLines(def, cur.series);
+      cur.q = QUALITY.magic;
+    }
+
     const wDef = pickWeaponDefForLevel70(bot.faction);
     const wItem = makeItem(wDef.id);
     if (wItem) {
       wItem.series = plan.series.weapon ?? element;
-      wItem.magic = buildFarmWeaponLines();
+      wItem.magic = rollFarmBotWeaponLines(wDef, wItem.series, bot.faction);
       wItem.q = QUALITY.magic;
       sim.equip!.weapon = wItem;
     }
@@ -207,7 +202,7 @@ async function main(): Promise<void> {
       const bItem = makeItem(bootDef.id);
       if (bItem) {
         bItem.series = plan.series.boot ?? element;
-        bItem.magic = buildFastBootLines(bootDef, bItem.series);
+        bItem.magic = rollFarmBotArmorLines(bootDef, bItem.series);
         bItem.q = QUALITY.magic;
         sim.equip!.boot = bItem;
       }
