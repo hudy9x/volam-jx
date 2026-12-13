@@ -55,7 +55,7 @@ export const SHOP_ITEMS: Record<ShopId, ItemDef[]> = {
   grocer: [TOWN_PORTAL_ITEM],
   horse: HORSE_IDS.map(id => ITEMS[id]).filter(Boolean),
   gold: ITEM_LIST.filter(it => it.gold),
-  /** Kỳ Trân Các: bí kíp (items/books.ts) + Tiên Thảo Lộ + Phi phong (100 KNB) + Phú Quý Cẩm Hạp + the GM lệnh bài for 1 lượng. */
+  /** Kỳ Trân Các: bí kíp (items/books.ts) + Tiên Thảo Lộ / Quế Hoa Tửu / Thiên Sơn Bảo Lộ + Phi phong (100 KNB) + Phú Quý Cẩm Hạp + the GM lệnh bài for 1 lượng. */
   kytran: [...MANTLE_ITEMS, ...ELIXIR_ITEMS, ...ITEM_LIST.filter(it => it.book), ...ACTIVITY_ITEMS.filter(it => it.id === PHUQUY_CAMHAP_ID), TOKEN_ITEM],
   /** Quân Nhu Quan: vật phẩm chiến trường Tống Kim mua bằng điểm tích lũy. */
   tongkim: [...TK_SHOP_ITEMS, ...ALL_GOLD_TIER_MATERIALS],

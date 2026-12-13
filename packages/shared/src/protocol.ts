@@ -1,4 +1,5 @@
 import type { EquipSlot, Item, StallPrice, TradeCurrency } from './items/items.js';
+import type { LuckBuffs } from './items/elixirs.js';
 import type { GoldTier } from './items/gold.js';
 export type { StallPrice, TradeCurrency };
 import type { Progress } from './characters/progression.js';
@@ -432,6 +433,8 @@ export interface StatsMsg {
   trainingReturn?: TrainingReturnPoint;
   /** Active Tiên Thảo Lộ EXP buff. */
   expBuff?: { until: number; tier: 'normal' | 'special'; mul: number };
+  /** Active Quế Hoa Tửu / Thiên Sơn Bảo Lộ luck buffs. */
+  luckBuffs?: LuckBuffs;
   series: Element; faction: string; progress: Progress; expNext: number; stats: CharacterStats;
   /** Tài phú Binh giáp hiện tại tính từ trang bị đang mặc (formulas/fortune.ts). */
   fortune?: number;

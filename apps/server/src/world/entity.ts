@@ -1,4 +1,4 @@
-import type { ActiveStates, CharacterStats, CombatStats, Bag, Element, Equipment, Item, MonsterDef, Point, TkCamp, TkLaneId, TkMinionType, TkNpcRole, TkTowerTier } from '@vltk/shared';
+import type { ActiveStates, CharacterStats, CombatStats, Bag, Element, Equipment, Item, LuckBuffs, MonsterDef, Point, TkCamp, TkLaneId, TkMinionType, TkNpcRole, TkTowerTier } from '@vltk/shared';
 import type { PlayerProgress } from './progress.js';
 import type { Effects } from './systems/effects.js';
 import type { Actor } from '../net/schema.js';
@@ -118,6 +118,8 @@ export interface Sim {
   potions?: { stat: 'hp' | 'mp'; per: number; left: number; next: number }[];
   /** Active Tiên Thảo Lộ EXP buff (wall-clock expiry). */
   expBuff?: { until: number; tier: 'normal' | 'special' };
+  /** Active Quế Hoa Tửu / Thiên Sơn Bảo Lộ luck buffs (wall-clock expiry). */
+  luckBuffs?: LuckBuffs;
   // monsters (ai/monster.ts)
   def?: MonsterDef;
   /** Damage each player dealt (exp is shared by it when the monster dies). */

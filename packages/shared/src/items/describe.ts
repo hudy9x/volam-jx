@@ -117,6 +117,16 @@ export function describeItem(def: ItemDef, item?: Item, viewer?: ItemViewer, ctx
     const hours = Math.round((def.elixir.durationMs / 3_600_000) * 10) / 10;
     base.push([{ text: `Nhân ${mul} lần kinh nghiệm đánh quái trong ${hours} giờ`, color: TIP_COLORS.green }]);
   }
+  if (def.luckElixir) {
+    const ms = def.luckElixir.durationMs;
+    const timeLabel = ms >= 3_600_000 && ms % 3_600_000 === 0
+      ? `${ms / 3_600_000} giờ`
+      : `${Math.round(ms / 60_000)} phút`;
+    base.push([{
+      text: `Tác dụng: +${def.luckElixir.luck} May mắn${def.luckElixir.party ? ' (bản thân & đồng đội)' : ''} trong ${timeLabel}`,
+      color: TIP_COLORS.green,
+    }]);
+  }
   if (item && maxStackOf(def) > 1) {
     base.push([{ text: `Số lượng: ${itemQty(item)} / ${maxStackOf(def)}`, color: TIP_COLORS.text }]);
   }

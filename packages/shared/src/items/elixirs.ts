@@ -7,6 +7,49 @@ export interface ExpElixirEffect {
   durationMs: number;
 }
 
+export type LuckElixirKind = 'guihuajiu' | 'tianshanyulu';
+
+export interface LuckElixirEffect {
+  kind: LuckElixirKind;
+  luck: number;
+  durationMs: number;
+  /** Áp dụng cho cả đồng đội cùng tổ đội trên cùng bản đồ (SHXT Quế Hoa Tửu). */
+  party?: boolean;
+}
+
+export interface LuckBuffEntry {
+  until: number;
+  luck: number;
+}
+
+export type LuckBuffs = Partial<Record<LuckElixirKind, LuckBuffEntry>>;
+
+const LUCK_ELIXIR_KINDS: readonly LuckElixirKind[] = ['guihuajiu', 'tianshanyulu'];
+
+export function pruneLuckBuffs(buffs: LuckBuffs | undefined, now = Date.now()): LuckBuffs | undefined {
+  if (!buffs) return undefined;
+  const out: LuckBuffs = {};
+  let count = 0;
+  for (const kind of LUCK_ELIXIR_KINDS) {
+    const entry = buffs[kind];
+    if (entry && entry.until > now && entry.luck > 0) {
+      out[kind] = { until: entry.until, luck: entry.luck };
+      count++;
+    }
+  }
+  return count > 0 ? out : undefined;
+}
+
+export function activeLuckBuffBonus(buffs: LuckBuffs | undefined, now = Date.now()): number {
+  if (!buffs) return 0;
+  let total = 0;
+  for (const kind of LUCK_ELIXIR_KINDS) {
+    const entry = buffs[kind];
+    if (entry && entry.until > now && entry.luck > 0) total += entry.luck;
+  }
+  return total;
+}
+
 export interface ExpElixirConfig {
   /** Hệ số nhân kinh nghiệm của Tiên Thảo Lộ thường (vd: 2, 10, 100). */
   normal: number;
@@ -76,5 +119,35 @@ export const ELIXIR_ITEMS: ItemDef[] = [
     base: [],
     req: [],
     elixir: { tier: 'special', durationMs: 8 * 3_600_000 },
+  },
+  {
+    id: 'guihuajiu',
+    kind: 'elixir',
+    type: 3,
+    level: 1,
+    name: 'Quế Hoa Tửu',
+    icon: 'items/guihuajiu',
+    price: 5000,
+    size: [1, 1],
+    maxStack: 50,
+    desc: 'Nội 30 phút, bản thân cùng đồng đội tăng 20 điểm May mắn (tái sử dụng làm mới thời gian, cộng dồn với Thiên Sơn Bảo Lộ).',
+    base: [],
+    req: [],
+    luckElixir: { kind: 'guihuajiu', luck: 20, durationMs: 30 * 60_000, party: true },
+  },
+  {
+    id: 'tianshanyulu',
+    kind: 'elixir',
+    type: 4,
+    level: 2,
+    name: 'Thiên Sơn Bảo Lộ',
+    icon: 'items/tianshanyulu',
+    price: 10000,
+    size: [1, 1],
+    maxStack: 50,
+    desc: 'Nội 1 giờ, tăng 10 điểm May mắn (tái sử dụng làm mới thời gian, cộng dồn với Quế Hoa Tửu).',
+    base: [],
+    req: [],
+    luckElixir: { kind: 'tianshanyulu', luck: 10, durationMs: 3_600_000 },
   },
 ];

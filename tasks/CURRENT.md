@@ -1,3 +1,14 @@
+## 2026-12-13 · Bổ sung Quế Hoa Tửu (5.000 lượng) & Thiên Sơn Bảo Lộ (1 vạn) vào Kỳ Trân Các
+
+- **Thay đổi:**
+  - `apps/client/public/assets/items/{guihuajiu,tianshanyulu}.webp`: trích xuất icon `.webp` lossless từ `\spr\item\medecine\{zq_icon_004,tianshanyulu}.spr` trong `Client_VLTK_SHXT`.
+  - `packages/shared/src/items/{elixirs,items,potions,describe,shops}.ts` & `packages/shared/src/protocol.ts`: thêm `LuckElixirKind`, `LuckBuffs`, `pruneLuckBuffs()`, `activeLuckBuffBonus()`, định nghĩa `guihuajiu` (**Quế Hoa Tửu**: `5.000` lượng, `+20` May mắn trong 30 phút cho bản thân & đồng đội) và `tianshanyulu` (**Thiên Sơn Bảo Lộ**: `10.000` lượng, `+10` May mắn trong 1 giờ) vào `ELIXIR_ITEMS` (bán tại `SHOP_ITEMS.kytran`), cập nhật `usableItem()`, tooltip `describeItem()` và `StatsMsg.luckBuffs`.
+  - `apps/server/src/{account/db,world/entity,world/players,world/progress,world/inventory,world/systems/status,net/MapRoom}.ts`: lưu/khôi phục `luckBuffs`, cộng `activeLuckBuffBonus()` vào `lucky_v` trong `refreshStats()`, xử lý `useItem()` (cộng dồn 2 loại, tái sử dụng làm mới thời gian, áp dụng cho đồng đội cùng `a.team` trên cùng bản đồ khi dùng Quế Hoa Tửu), tự dọn hết hạn trong `expireStates()`, và đồng bộ `S2C.stats`.
+  - `apps/client/src/ui/hud/status.ts`: nâng cấp `#hud-elixir` hiển thị đồng thời các buff Tiên Thảo Lộ, Quế Hoa Tửu và Thiên Sơn Bảo Lộ kèm thời gian đếm ngược.
+  - `apps/client/src/ui/windows/character.ts`: hiển thị điểm Phúc duyên / May mắn (`p.stats.luck`) vào ô `#ca-luck` kèm tooltip phân tích mặc định + trang bị + thuốc (giữ nguyên bố cục form).
+  - `tests/luck-elixirs.test.ts` & `docs/research/blue-item-rare-attributes.md`: bổ sung unit test và cập nhật tài liệu.
+- **Kiểm chứng:** `node --import tsx --test tests/luck-elixirs.test.ts tests/drop-config.test.ts` (**11/11 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Đã commit trên `main`, chưa push.
+
 ## 2026-12-13 · Sửa lỗi nhánh fallback `rollMagicLines` làm phẳng độ hiếm thuộc tính đồ xanh (`VT13`)
 
 - **Nguyên nhân:** Trong `packages/shared/src/formulas/drops.ts` (`rollMagicLines`), ở vòng lặp 2 chọn thuộc tính cho `hits` dòng, `threshold = Math.floor(rng() * LUCK.range) / f` thường vượt quá trọng số lớn nhất của pool ở mức may mắn thấp (`luck = 5`), khiến `cands` rỗng và rơi vào nhánh fallback bốc đều mọi dòng `weight > 0` — làm tỉ lệ ra dòng siêu hiếm (`allskill_v`, hút SL/NL, băng sát nội công) ở `luck = 5` cao hơn `luck = 25–60`.

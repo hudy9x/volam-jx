@@ -20,7 +20,7 @@ import { EXTRA_ITEMS } from './extra-items.js';
 import { VUHON_ITEMS } from './vuhon-items.gen.js';
 import { XIAOYAO_ITEMS } from './xiaoyao-items.gen.js';
 import { BOOK_ITEMS, CANKHON_RING, TOKEN_ITEM, TOWN_PORTAL_ITEM, type BookEffect } from './books.js';
-import { ELIXIR_ITEMS, type ExpElixirEffect } from './elixirs.js';
+import { ELIXIR_ITEMS, type ExpElixirEffect, type LuckElixirEffect } from './elixirs.js';
 import { MANTLE_ITEMS } from './mantles.js';
 import { TK_ALL_ITEMS, type TkItemEffect } from './tongkim-items.js';
 import { MAX_BAG_POTIONS, POTION_STACK_MAX, resolveMaxStack } from './stack-config.js';
@@ -62,6 +62,7 @@ export type ItemDef = GenItem & {
   gold?: GoldDataExt;
   book?: BookEffect;
   elixir?: ExpElixirEffect;
+  luckElixir?: LuckElixirEffect;
   /** Fixed magic lines of a hand-made piece: [attribute, P1, P3] (Càn Khôn Giới Chỉ, items/books.ts). */
   fixedMagic?: [string, number, number][];
   /** Worn: every hidden line of every worn piece is on (Càn Khôn Giới Chỉ, USER 2026-11-13). */

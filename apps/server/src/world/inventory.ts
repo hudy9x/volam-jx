@@ -5,7 +5,7 @@ import path from 'node:path';
 import {
   BAG_SIZE, BUY_MAX, FACTIONS, FORGEABLE_ITEMS, HORSES, ITEMS, MAGIC_SLOTS, MAPS, MAX_BAG_POTIONS, SERIES_KEYS, SMITH_KINDS, STALL_SIZE, STASH_SIZE, TOKEN_ITEM_ID, combatRulesAt, isPldBoatMap, isTkBattleMap, nearestTown, KIND_SLOTS, MAX_MONEY, QUALITY, SHOP_OF,
   addToBag, bagPotionCount, bagValid, botGreenLines, createGold, createItem, equipError, factionSuites, findPlace, fitsAt, forgeError, forgePrice, forgedMagic, fortuneRequirement,
-  getExpElixirMultiplier, goldTierSuites, isStackablePotion, itemDef, itemQty, lookOf, maxStackOf, moveOrSwapInGrid, overlappingAt, packBag, restoreItem, roomFor, sellPrice, seriesPlan, sexOf,
+  getExpElixirMultiplier, goldTierSuites, isStackablePotion, itemDef, itemQty, lookOf, maxStackOf, moveOrSwapInGrid, overlappingAt, packBag, pruneLuckBuffs, restoreItem, roomFor, sellPrice, seriesPlan, sexOf,
   sortGridPage, splitStackInGrid, starterEquipment, usableItem, weaponTypeOf,
   type Bag, type EquipSlot, type Equipment, type ForgeLines, type GoldTier, type Item, type ItemDef, type Outfit,
 } from '@vltk/shared';
@@ -617,6 +617,36 @@ export function useItem(w: World, sim: Sim, index: number): boolean {
     const hours = Math.round((def.elixir.durationMs / 3_600_000) * 10) / 10;
     w.hooks.notify(sim, `Đã dùng ${def.name}: nhân ${mul} lần kinh nghiệm trong ${hours} giờ.`);
     w.hooks.progress(sim);
+    return true;
+  }
+  if (def.luckElixir) {
+    const qty = itemQty(item);
+    if (qty > 1) item.qty = qty - 1; else sim.bag![index] = null;
+    const now = Date.now();
+    const eff = def.luckElixir;
+    const until = now + eff.durationMs;
+    const durLabel = eff.durationMs >= 3_600_000 && eff.durationMs % 3_600_000 === 0
+      ? `${eff.durationMs / 3_600_000} giờ`
+      : `${Math.round(eff.durationMs / 60_000)} phút`;
+    const applyLuck = (target: Sim) => {
+      const next = pruneLuckBuffs(target.luckBuffs, now) ?? {};
+      next[eff.kind] = { until, luck: eff.luck };
+      target.luckBuffs = next;
+      if (target.progress) refreshStats(target);
+      w.hooks.progress(target);
+    };
+    applyLuck(sim);
+    let partyCount = 0;
+    if (eff.party && sim.a.team) {
+      for (const other of w.sims.values()) {
+        if (other.kind !== 'player' || other === sim || other.dead || other.a.team !== sim.a.team) continue;
+        applyLuck(other);
+        partyCount++;
+        w.hooks.notify(other, `Đồng đội ${sim.a.name} dùng ${def.name}: tăng +${eff.luck} điểm May mắn trong ${durLabel}.`);
+      }
+    }
+    const partyNote = partyCount > 0 ? ` (áp dụng cho cả ${partyCount} đồng đội)` : '';
+    w.hooks.notify(sim, `Đã dùng ${def.name}: tăng +${eff.luck} điểm May mắn trong ${durLabel}${partyNote}.`);
     return true;
   }
   const qty = itemQty(item);

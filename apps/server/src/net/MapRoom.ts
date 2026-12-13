@@ -11,7 +11,7 @@ import { StateView } from '@colyseus/schema';
 import {
   bestTrainingMap, trainingMaps, trainingMapsForLevel, type TrainingMap, type TrainMsg, type TeamOrderMsg, type SuggestMsg, type TokenMsg,
   SAY, type SayMsg, type SaidMsg,
-  BAG_SIZE, STASH_SIZE, C2S, MAPS, MAX_MONEY, PLD_DOCK_MAP_ID, PROGRESS_VERSION, S2C, TK_SIGNUP_ENTRY, TK_SIGNUP_MAP_ID, TOKEN, TOKEN_ITEM_ID, expToNext, TICK_MS, TOWN_MAP_ID, TOWN_NPCS, combatRulesAt, getExpElixirMultiplier, getGrid, isPldBoatMap, isTkBattleMap, isVuotAiMap, isoDistance, nearestWalkable,
+  BAG_SIZE, STASH_SIZE, C2S, MAPS, MAX_MONEY, PLD_DOCK_MAP_ID, PROGRESS_VERSION, S2C, TK_SIGNUP_ENTRY, TK_SIGNUP_MAP_ID, TOKEN, TOKEN_ITEM_ID, expToNext, TICK_MS, TOWN_MAP_ID, TOWN_NPCS, combatRulesAt, getExpElixirMultiplier, getGrid, isPldBoatMap, isTkBattleMap, isVuotAiMap, isoDistance, nearestWalkable, pruneLuckBuffs,
   DEFAULT_SPEED, setActiveSpeedConfig,
   type BagMoveMsg, type BagSortMsg, type BagSplitMsg, type BagStashTransferMsg, type StashCurrencyMsg, type StashMoveMsg, type StashMsg,
   type BuyMsg, type CastMsg, type DevMoneyMsg, type DevLevelMsg, type DevSpeedMsg, type DiscardMsg, type EquipMsg, type ForgeMsg, type InventoryMsg, type MountMsg, type AuraMsg, type ChatMsg, type ChatMoreMsg, type ChatReactMsg, type MoveMsg,
@@ -1230,6 +1230,7 @@ export class MapRoom extends Room<{ state: MapState }> {
       expBuff: sim.expBuff && sim.expBuff.until > Date.now()
         ? { ...sim.expBuff, mul: getExpElixirMultiplier(sim.expBuff.tier) }
         : undefined,
+      luckBuffs: pruneLuckBuffs(sim.luckBuffs, Date.now()),
       devTools: devTools() || undefined,
       manualGear: sim.manualGear || undefined,
     } satisfies StatsMsg);
@@ -1483,6 +1484,7 @@ export class MapRoom extends Room<{ state: MapState }> {
         lockedSkills: sim.lockedSkills?.size ? [...sim.lockedSkills] : undefined,
         money: sim.money ?? 0, knb: sim.knb ?? 0,
         expBuff: sim.expBuff && sim.expBuff.until > Date.now() ? sim.expBuff : undefined,
+        luckBuffs: pruneLuckBuffs(sim.luckBuffs, Date.now()),
         fortuneOverride: sim.fortuneOverride,
         manualGear: sim.manualGear || undefined,
         ...(sim.progress ? {

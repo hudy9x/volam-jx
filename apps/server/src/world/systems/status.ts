@@ -1,4 +1,4 @@
-import { applyState, attr, attrOf, expireStatesWithRemoved, getSkill, stateDurationMs, staticShieldPool, type StateApply } from '@vltk/shared';
+import { applyState, attr, attrOf, expireStatesWithRemoved, getSkill, pruneLuckBuffs, stateDurationMs, staticShieldPool, type StateApply } from '@vltk/shared';
 import type { Sim } from '../entity.js';
 import type { World } from '../World.js';
 import { syncStates, syncVitals } from './sync.js';
@@ -124,6 +124,18 @@ export function clearStates(sim: Sim): void {
 }
 
 export function expireStates(w: World, sim: Sim): void {
+  if (sim.kind === 'player' && sim.luckBuffs) {
+    const now = Date.now();
+    const expired = (['guihuajiu', 'tianshanyulu'] as const).some(k => {
+      const entry = sim.luckBuffs?.[k];
+      return !!entry && entry.until <= now;
+    });
+    if (expired) {
+      sim.luckBuffs = pruneLuckBuffs(sim.luckBuffs, now);
+      if (sim.progress) refreshStats(sim);
+      w.hooks.progress(sim);
+    }
+  }
   const { changed, removed } = expireStatesWithRemoved(sim.states, w.now);
   if (!changed) return;
   if (!hasStaticShield(sim)) sim.shieldHp = 0;

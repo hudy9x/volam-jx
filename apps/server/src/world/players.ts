@@ -1,8 +1,8 @@
 import {
   combatRulesAt, levelOf, campOf,
   FACTIONS, HORSES, LEGACY_HORSES, MAX_MONEY, MissileForm, PLAYER_SPEED, PROGRESS_VERSION, SPAWN_PROTECTION, START_MONEY,
-  SkillStyle, attrOf, canStandAt, castRange, weaponOk, getSkill, isoDistance, nearestWalkable, skillCategory, starterEquipment,
-  type Element, type Progress,
+  SkillStyle, attrOf, canStandAt, castRange, weaponOk, getSkill, isoDistance, nearestWalkable, pruneLuckBuffs, skillCategory, starterEquipment,
+  type Element, type LuckBuffs, type Progress,
 } from '@vltk/shared';
 import { Actor } from '../net/schema.js';
 import { makeSim, type Sim } from './entity.js';
@@ -34,6 +34,7 @@ export interface PlayerRecord {
   money?: number;
   knb?: number;
   expBuff?: { until: number; tier: 'normal' | 'special' };
+  luckBuffs?: LuckBuffs;
   /** Hệ (missing on old records: the faction's), progress, its format version, practice exp of skills. */
   series?: Element; progress?: Partial<Progress>; progressVersion?: number; skillExp?: Record<string, number>;
   /** Điểm Tài phú tùy chỉnh từ Lệnh bài. */
@@ -86,6 +87,7 @@ export function addPlayer(w: World, sessionId: string, char: PlayerRecord): Sim 
   const money = Number(char.money ?? START_MONEY);
   sim.money = Number.isFinite(money) ? Math.max(0, Math.min(MAX_MONEY, Math.floor(money))) : START_MONEY;
   sim.expBuff = char.expBuff && char.expBuff.until > Date.now() ? { ...char.expBuff } : undefined;
+  sim.luckBuffs = pruneLuckBuffs(char.luckBuffs, Date.now());
   sim.fortuneOverride = typeof char.fortuneOverride === 'number' && Number.isFinite(char.fortuneOverride) && char.fortuneOverride >= 0
     ? Math.floor(char.fortuneOverride)
     : undefined;

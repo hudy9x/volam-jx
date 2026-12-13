@@ -66,6 +66,7 @@ export interface CharacterRecord {
   knb?: number;
   trainingReturn?: import('@vltk/shared').TrainingReturnPoint;
   expBuff?: { until: number; tier: import('@vltk/shared').ExpElixirTier };
+  luckBuffs?: import('@vltk/shared').LuckBuffs;
   auto?: import('@vltk/shared').CharacterAuto;
   /** Hệ chosen at creation; missing on records before 2026-11-12 (= the faction's ngũ hành). */
   series?: Element;

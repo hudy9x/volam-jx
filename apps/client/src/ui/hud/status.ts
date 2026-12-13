@@ -48,7 +48,7 @@ export class StatusIcons {
   private sig = '';
   private elixirSig = '';
   private stateNodes = new Map<string, StateNode>();
-  private elixirNode: ElixirNode | null = null;
+  private readonly elixirNodes = new Map<string, ElixirNode>();
 
   constructor(parent: HTMLElement) {
     const wrap = mount(parent, '<div id="hud-top-status"><div id="hud-states"></div><div id="hud-elixir"></div></div>');
@@ -180,41 +180,77 @@ export class StatusIcons {
       }
     }
 
-    const exp = progress.get()?.expBuff;
-    const remSec = exp && exp.until > Date.now() ? Math.max(1, Math.ceil((exp.until - Date.now()) / 1000)) : 0;
-    const nextElixirSig = remSec > 0 ? `${exp!.tier}|${exp!.mul}|${remSec}` : '';
+    const now = Date.now();
+    const statsData = progress.get();
+    const entries: Array<{ key: string; src: string; label: string; remSec: number; title: string }> = [];
+
+    const exp = statsData?.expBuff;
+    if (exp && exp.until > now) {
+      const remSec = Math.max(1, Math.ceil((exp.until - now) / 1000));
+      const iconName = exp.tier === 'special' ? 'items/xiancaolu-sp.webp' : 'items/xiancaolu.webp';
+      const label = exp.tier === 'special' ? 'Tiên Thảo Lộ đặc biệt' : 'Tiên Thảo Lộ';
+      entries.push({
+        key: 'exp',
+        src: assetUrl(iconName),
+        label,
+        remSec,
+        title: `${label} (×${exp.mul} kinh nghiệm)\nCòn lại: ${fmtFullTime(remSec)}`,
+      });
+    }
+
+    const luckMeta: ReadonlyArray<{ kind: 'guihuajiu' | 'tianshanyulu'; label: string; icon: string }> = [
+      { kind: 'guihuajiu', label: 'Quế Hoa Tửu', icon: 'items/guihuajiu.webp' },
+      { kind: 'tianshanyulu', label: 'Thiên Sơn Bảo Lộ', icon: 'items/tianshanyulu.webp' },
+    ];
+    for (const meta of luckMeta) {
+      const entry = statsData?.luckBuffs?.[meta.kind];
+      if (!entry || entry.until <= now || entry.luck <= 0) continue;
+      const remSec = Math.max(1, Math.ceil((entry.until - now) / 1000));
+      entries.push({
+        key: meta.kind,
+        src: assetUrl(meta.icon),
+        label: meta.label,
+        remSec,
+        title: `${meta.label} (+${entry.luck} May mắn)\nCòn lại: ${fmtFullTime(remSec)}`,
+      });
+    }
+
+    const nextElixirSig = entries.map(e => `${e.key}|${e.src}|${e.remSec}|${e.title}`).join(';');
     if (nextElixirSig !== this.elixirSig) {
       this.elixirSig = nextElixirSig;
-      if (remSec <= 0) {
-        if (this.elixirNode) {
-          this.elixirNode.el.remove();
-          this.elixirNode = null;
+      const activeKeys = new Set(entries.map(e => e.key));
+      for (const [k, node] of this.elixirNodes) {
+        if (!activeKeys.has(k)) {
+          node.el.remove();
+          this.elixirNodes.delete(k);
         }
-        return;
       }
-      const iconName = exp!.tier === 'special' ? 'items/xiancaolu-sp.webp' : 'items/xiancaolu.webp';
-      const label = exp!.tier === 'special' ? 'Tiên Thảo Lộ đặc biệt' : 'Tiên Thảo Lộ';
-      const src = assetUrl(iconName);
-      if (!this.elixirNode) {
-        const box = document.createElement('div');
-        box.className = 'st-icon elixir';
-        const img = document.createElement('img');
-        img.src = src;
-        img.alt = label;
-        const badge = document.createElement('span');
-        box.append(img, badge);
-        this.elixirEl.appendChild(box);
-        this.elixirNode = { el: box, img, badge, src };
-      }
-      if (this.elixirNode.src !== src) {
-        this.elixirNode.src = src;
-        this.elixirNode.img.src = src;
-      }
-      if (this.elixirNode.img.alt !== label) this.elixirNode.img.alt = label;
-      const badgeText = fmtBadge(remSec);
-      if (this.elixirNode.badge.textContent !== badgeText) this.elixirNode.badge.textContent = badgeText;
-      const title = `${label} (×${exp!.mul} kinh nghiệm)\nCòn lại: ${fmtFullTime(remSec)}`;
-      if (this.elixirNode.el.title !== title) this.elixirNode.el.title = title;
+      entries.forEach((e, idx) => {
+        let node = this.elixirNodes.get(e.key);
+        if (!node) {
+          const box = document.createElement('div');
+          box.className = 'st-icon elixir';
+          const img = document.createElement('img');
+          img.src = e.src;
+          img.alt = e.label;
+          const badge = document.createElement('span');
+          box.append(img, badge);
+          this.elixirEl.appendChild(box);
+          node = { el: box, img, badge, src: e.src };
+          this.elixirNodes.set(e.key, node);
+        }
+        if (node.src !== e.src) {
+          node.src = e.src;
+          node.img.src = e.src;
+        }
+        if (node.img.alt !== e.label) node.img.alt = e.label;
+        const badgeText = fmtBadge(e.remSec);
+        if (node.badge.textContent !== badgeText) node.badge.textContent = badgeText;
+        if (node.el.title !== e.title) node.el.title = e.title;
+        if (this.elixirEl.children[idx] !== node.el) {
+          this.elixirEl.insertBefore(node.el, this.elixirEl.children[idx] ?? null);
+        }
+      });
     }
   }
 }

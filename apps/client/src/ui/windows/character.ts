@@ -1,4 +1,4 @@
-import { EFFECTS, KIND_SLOTS, PK_MODE_NAMES, attrOf,
+import { EFFECTS, KIND_SLOTS, PK_MODE_NAMES, STATS, attrOf,
   ELEMENT_NAMES, SLOT_NAMES, wornActiveCount, canWear, equipError, getSkill, itemDef, portraitFaction, speedPoints, attackSpeedPct, castSpeedPct, totalSpeedPercents, resolveSpeed, seriesOf, skillDamage, tuningOf,
   type EquipSlot, type Gender, type InventoryMsg, type Item, type Potential,
 } from '@vltk/shared';
@@ -113,7 +113,7 @@ const HTML = `
   </form>
 </dialog>`;
 
-/** Shown for values the prototype does not have yet (danh hiệu, phúc duyên, danh vọng, xếp hạng). */
+/** Shown for values the prototype does not have yet (danh hiệu, danh vọng, xếp hạng). */
 const NA = '—';
 const NA_TIP = 'Chưa có trong bản thử nghiệm';
 
@@ -147,7 +147,7 @@ export class CharacterWindow {
     });
     $('char-items').addEventListener('click', () => this.ctx.toggleBag());
     $('char-close').addEventListener('click', () => dialogs.close(ID));
-    for (const id of ['ca-title', 'ca-luck', 'ca-fame', 'ca-rank']) {
+    for (const id of ['ca-title', 'ca-fame', 'ca-rank']) {
       const el = $(id);
       el.textContent = NA;
       el.title = NA_TIP;
@@ -171,6 +171,19 @@ export class CharacterWindow {
     const st = p.stats, pr = p.progress;
     const set = (id: string, v: string) => { const el = $(id); el.textContent = v; el.classList.remove('na'); el.title = ''; };
     set('ca-level', String(pr.level));
+    set('ca-luck', String(st.luck));
+    const now = Date.now();
+    const buffParts: string[] = [];
+    let buffTotal = 0;
+    for (const [k, label] of [['guihuajiu', 'Quế Hoa Tửu'], ['tianshanyulu', 'Thiên Sơn Bảo Lộ']] as const) {
+      const e = p.luckBuffs?.[k];
+      if (e && e.until > now && e.luck > 0) {
+        buffTotal += e.luck;
+        buffParts.push(`${label} +${e.luck}`);
+      }
+    }
+    const equipLuck = Math.max(0, st.luck - STATS.defaultLuck - buffTotal);
+    $('ca-luck').title = `Điểm Phúc duyên / May mắn: ${st.luck} (mặc định ${STATS.defaultLuck}, trang bị +${equipLuck}${buffParts.length ? `, ${buffParts.join(', ')}` : ''}).`;
     set('ca-exp', Number.isFinite(p.expNext) ? `${pr.exp}/${p.expNext}` : String(pr.exp));
     set('ca-fortune', String(p.fortune ?? 0));
     set('ca-str', String(st.str)); set('ca-dex', String(st.dex)); set('ca-vit', String(st.vit)); set('ca-ene', String(st.eng));
