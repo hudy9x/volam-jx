@@ -6,6 +6,7 @@ import { bootGame, getGame, startWorld, stopWorld } from '../game';
 import { audio } from '../game/audio/Audio';
 import { Api, session } from '../net/api';
 import { joinMap } from '../net/room';
+import { clearTeamInvites } from '../state/team';
 import { Hud } from '../ui/hud/Hud';
 import { CharactersScreen } from '../ui/screens/characters';
 import { LoadingScreen } from '../ui/screens/loading';
@@ -124,6 +125,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
   async function transfer(mapId: number): Promise<void> {
     if (transferring) return;
     transferring = true;
+    clearTeamInvites();
     logDiag('room:transfer', {
       fromMapId: Number((room?.state as { mapId?: number } | undefined)?.mapId) || 0,
       toMapId: mapId,

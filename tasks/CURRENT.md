@@ -1,3 +1,12 @@
+## 2026-12-14 · Lời mời tổ đội: mới nhất trên cùng, xóa khi đổi map & tự ẩn sau 30s
+
+- **Thay đổi:**
+  - `apps/client/src/state/team.ts`: cập nhật `receiveTeamInvite()` đưa lời mời mới (hoặc lời mời trùng) lên vị trí đầu tiên, thêm `TEAM_INVITE_TTL_MS = 30_000`, `pruneExpiredTeamInvites()` tự ẩn lời mời quá 30 giây (và làm mới TTL khi được mời lại), cùng `clearTeamInvites()` dọn sạch hàng đợi và timer.
+  - `apps/client/src/ui/hud/teamInvites.ts` & `apps/client/src/ui/windows/team.ts`: dùng `clearTeamInvites()` khi ẩn HUD hoặc bật tự từ chối lời mời.
+  - `apps/client/src/app/App.ts` & `apps/client/src/net/room.ts`: gọi `clearTeamInvites()` trong `transfer()` và `joinMap()` để xóa lời mời tổ đội khi chuyển bản đồ; bọc callback `S2C.teamInvite` tránh truyền tham số thừa vào `now`.
+  - `tests/team-invitations.test.ts`: cập nhật và bổ sung test cho thứ tự mới nhất trên cùng, xóa khi chuyển map và tự ẩn sau 30 giây.
+- **Kiểm chứng:** `node --import tsx --test tests/team-invitations.test.ts` (**7/7 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**).
+
 ## 2026-12-13 · Bổ sung Quế Hoa Tửu (5.000 lượng) & Thiên Sơn Bảo Lộ (1 vạn) vào Kỳ Trân Các
 
 - **Thay đổi:**

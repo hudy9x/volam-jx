@@ -2,10 +2,10 @@ import { beginCharacterAuto, receiveCharacterAuto } from '../state/characterAuto
 import { C2S, type CharacterAuto } from '@vltk/shared';
 import { Client, type Room } from '@colyseus/sdk';
 import { marketResult, knbPurchaseResult } from '../state/market';
-import { receiveTeam, receiveTeamInvite } from '../state/team';
+import { clearTeamInvites, receiveTeam, receiveTeamInvite } from '../state/team';
 import { receiveChat, receiveOlder, receiveOnlineCount, receiveReacts } from '../state/chat';
 import { addSyslog } from '../state/syslog';
-import { MAP_ROOM, S2C, type InventoryMsg, type StashMsg, type SkillsMsg, type StatsMsg, type ChatLine, type ChatOlderMsg, type ChatReactsMsg, type LogMsg, type OnlineMsg, type StallClosedMsg, type StallDetailMsg, type TkStateMsg, type ActivityStateMsg, type InspectResultMsg, type DevEditCharStateMsg, type ServerEventStateMsg, type CityTreasuryMsg, type MailInboxMsg, type MailResultMsg } from '@vltk/shared';
+import { MAP_ROOM, S2C, type InventoryMsg, type StashMsg, type SkillsMsg, type StatsMsg, type ChatLine, type ChatOlderMsg, type ChatReactsMsg, type LogMsg, type OnlineMsg, type StallClosedMsg, type StallDetailMsg, type TkStateMsg, type ActivityStateMsg, type InspectResultMsg, type DevEditCharStateMsg, type ServerEventStateMsg, type CityTreasuryMsg, type MailInboxMsg, type MailResultMsg, type TeamInviteMsg } from '@vltk/shared';
 import { cityTaxState } from '../state/cityTax';
 import { mailResult, setMailInbox } from '../state/mail';
 import { inventory } from '../state/inventory';
@@ -30,6 +30,7 @@ export async function joinMap(mapId: number, charId: string): Promise<Room> {
   await syncMapRegistry();
   mapId = (await Api.enterMap(charId)).mapId;
   const room = await colyseus.joinOrCreate(MAP_ROOM, { mapId, charId, token: currentToken() });
+  clearTeamInvites();
   room.onError((code, message) => logDiag('room:error', { mapId, charId, code, message }));
   room.onLeave(code => logDiag('room:leave', { mapId, charId, code }));
   beginCharacterAuto(charId, value => room.send(C2S.autoConfig, value));
@@ -48,7 +49,7 @@ export async function joinMap(mapId: number, charId: string): Promise<Room> {
   room.onMessage(S2C.chatOlder, (msg: ChatOlderMsg) => receiveOlder(msg));
   room.onMessage(S2C.log, (msg: LogMsg) => addSyslog(msg));
   room.onMessage(S2C.online, (msg: OnlineMsg) => receiveOnlineCount(msg?.n));
-  room.onMessage(S2C.teamInvite, receiveTeamInvite);
+  room.onMessage(S2C.teamInvite, (msg: TeamInviteMsg) => receiveTeamInvite(msg));
   room.onMessage(S2C.stallDetail, (msg: StallDetailMsg) => {
     stallDetailVersion.value++;
     stallDetail.set(msg);

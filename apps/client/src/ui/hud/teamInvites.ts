@@ -1,10 +1,10 @@
-import { dismissTeamInvite, teamInvites, visibleTeamInvites } from '../../state/team';
+import { clearTeamInvites, dismissTeamInvite, teamInvites, visibleTeamInvites } from '../../state/team';
 import { mount } from '../kit/dom';
 import type { HudContext } from './context';
 import './teamInvites.css';
 
 /**
- * Widget nhỏ gọn ngay dưới bản đồ nhỏ (#hud-minimap) hiển thị tối đa 3 lời mời vào tổ đội theo thứ tự FIFO;
+ * Widget nhỏ gọn ngay dưới bản đồ nhỏ (#hud-minimap) hiển thị tối đa 3 lời mời vào tổ đội (mới nhất trên cùng);
  * lời mời đang chờ chỉ xuất hiện sau khi người chơi bấm từ chối (hoặc đồng ý) một lời mời đang hiển thị.
  */
 export class TeamInviteHud {
@@ -31,7 +31,7 @@ export class TeamInviteHud {
   hide(): void {
     this.box.classList.add('hidden');
     this.listEl.replaceChildren();
-    if (teamInvites.get().length) teamInvites.set([]);
+    clearTeamInvites();
   }
 
   destroy(): void {

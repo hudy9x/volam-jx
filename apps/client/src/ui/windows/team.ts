@@ -1,7 +1,7 @@
 import { CAMP_COLORS, CAMP_NAMES, FACTIONS, MAPS, MAX_TEAM, type Camp, type TeamMsg, type TeamOrderMsg } from '@vltk/shared';
 import { keyLabel } from '../../input/keymap';
 import { settings } from '../../state/settings';
-import { dismissTeamInvite, team, teamInvites, visibleTeamInvites } from '../../state/team';
+import { clearTeamInvites, dismissTeamInvite, team, teamInvites, visibleTeamInvites } from '../../state/team';
 import { dialogs } from '../kit/dialog';
 import { $, mount } from '../kit/dom';
 import type { HudContext } from '../hud/context';
@@ -63,7 +63,7 @@ export class TeamWindow {
       if (settings.get().teamRefuse && list.length) {
         for (const from of list) this.order({ op: 'decline', name: from });
         this.seenInvites.clear();
-        teamInvites.set([]);
+        clearTeamInvites();
         return;
       }
       for (const from of list) {
