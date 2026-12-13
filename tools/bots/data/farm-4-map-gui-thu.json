@@ -12,7 +12,7 @@
   "note": "40 bot cấp 70 farm 4 map cố định, giữ đồ tốt + nhẫn/ngọc bội/dây chuyền Dã Tẩu gửi thư cho 30 thương nhân.",
   "server": "http://localhost:2567",
   "bots": {
-    "prefix": "bot",
+    "prefix": "botfixed",
     "count": 0,
     "usernames": [
       "botfixed_002",
@@ -137,12 +137,6 @@
     "autoVuotAiLimit": 20
   },
   "buffVersion": 1,
-  "maps": [
-    167,
-    77,
-    194,
-    24
-  ],
   "tongkim": {
     "campPreference": "auto",
     "tactic": "charge",
@@ -193,6 +187,12 @@
       1
     ]
   },
+  "maps": [
+    77,
+    8,
+    14,
+    67
+  ],
   "human": {
     "tickMs": 150,
     "reactionMs": [
