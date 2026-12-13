@@ -1,15 +1,32 @@
 import {
-  C2S, KIND_SLOTS, MAPS, STALL_MIN_LEVEL, STALL_NPC_CLEARANCE, STALL_SIZE,
+  C2S, KIND_SLOTS, KNB_PRICE, MAPS, STALL_MIN_LEVEL, STALL_NPC_CLEARANCE, STALL_SIZE,
   TOKEN_ITEM_ID, TOWN_NPCS, TOWN_PORTAL_ID, botTradeReasons, combatRulesAt,
-  isPldBoatMap, isTkBattleMap, isVuotAiMap, itemDef, valueMarketItem,
+  isDaTauAccessory, isPldBoatMap, isTkBattleMap, isVuotAiMap, itemDef, valueMarketItem,
   weaponTypeOf,
   type AutoActor, type BotScenario, type EquipSlot, type Item, type ItemDef,
   type StallBuyMsg, type StallDetailMsg, type StallPriceMsg, type StatsMsg,
   type TradeCurrency,
 } from '@vltk/shared';
 import { botItemScore, isBotFocusingSkillMastery, requiredWeaponType } from './BotProgression.js';
+import { NEEDS_STATS } from './BotNeeds.js';
 
-export const STALL_CITY_IDS = [78, 37, 1] as const;
+/** Phần của lớp nhu cầu (BotNeeds) mà chợ cần; thiếu thì chợ dùng luật cũ (đếm số dòng, giá valueMarketItem). */
+export interface StallNeeds {
+  readonly mode: 'earn' | 'shop' | 'content';
+  gainOf(item: Item): { gain: number } | null;
+  keepForSelf(item: Item): boolean;
+  sellPrice(item: Item): { currency: 'money' | 'knb'; price: number } | null;
+  maxPayMoney(item: Item): number;
+  wealth(): number;
+}
+/** CHỌN: món mua phải tăng độ hài lòng ít nhất mức này. */
+export const NEEDS_MIN_BUY_GAIN = 0.004;
+/** CHỌN: chuyến đi chợ (bot đang ở bãi mà cần đồ, đủ tiền): tối đa 6 phút, 4 sạp, mỗi chuyến cách nhau 15–25 phút. */
+export const SHOP_TRIP_MS = 6 * 60_000;
+export const SHOP_TRIP_VISITS = 4;
+export const SHOP_TRIP_GAP_MS: readonly [number, number] = [15 * 60_000, 25 * 60_000];
+
+export const STALL_CITY_IDS = [78, 1] as const;
 export const STALL_DURATION_RANGE_MS: readonly [number, number] = [
   3 * 60 * 60_000,
   4 * 60 * 60_000,
@@ -78,6 +95,10 @@ export interface StallMarketHost {
   wearable(def: ItemDef): boolean;
   send(type: string, msg: unknown): void;
   onStallPurchase?(itemName: string, sellerName: string): void;
+  /** Kim nguyên bảo hiện có (để mua món rao bằng KNB). */
+  readonly knb?: number;
+  /** Lớp nhu cầu của bot; không có thì dùng luật cũ. */
+  readonly needs?: StallNeeds | null;
 }
 
 interface ReservationEntry {
@@ -91,7 +112,7 @@ interface ReservationEntry {
 /**
  * Bộ điều phối sạp hàng dùng chung cho runner (và có thể inject riêng khi test):
  * - Giới hạn trần tỷ lệ bot mở sạp đồng thời để bãi train không bị trống.
- * - Phân bố đều về 3 thành chính (Tương Dương 78, Biện Kinh 37, Phượng Tường 1) và các khu vực (2 khu ở Phượng Tường).
+ * - Phân bố đều về 2 thành chính (Tương Dương 78, Phượng Tường 1) và các khu vực (2 khu ở Phượng Tường).
  * - Ghi nhớ tọa độ đặt chỗ để bot không đứng đè lên nhau.
  */
 export class StallCoordinator {
@@ -166,6 +187,28 @@ export class StallCoordinator {
     return best[Math.min(best.length - 1, Math.floor(rand() * best.length))];
   }
 
+  /** Thành có nhiều sạp bot nhất (để đi chợ); hòa thì chọn ngẫu nhiên. */
+  pickBusiestCity(rand: () => number, cities: readonly number[] = STALL_CITY_IDS): number {
+    const counts = new Map<number, number>(cities.map(c => [c, 0]));
+    for (const r of this.reservations.values()) {
+      if (counts.has(r.mapId)) counts.set(r.mapId, (counts.get(r.mapId) ?? 0) + 1);
+    }
+    const max = Math.max(...counts.values());
+    const best = cities.filter(c => (counts.get(c) ?? 0) === max);
+    return best[Math.min(best.length - 1, Math.floor(rand() * best.length))] ?? cities[0] ?? 78;
+  }
+
+  /** Khu bày bán đông sạp nhất trong thành. */
+  pickBusiestAnchor(mapId: number, anchors: readonly StallAnchor[]): StallAnchor | null {
+    let best: StallAnchor | null = null, bestN = -1;
+    for (const a of anchors) {
+      let n = 0;
+      for (const r of this.reservations.values()) if (r.mapId === mapId && r.zoneId === a.id) n++;
+      if (n > bestN) { best = a; bestN = n; }
+    }
+    return best;
+  }
+
   pickLeastCrowdedAnchor(
     mapId: number,
     anchors: readonly StallAnchor[],
@@ -211,9 +254,8 @@ export function isStallSellerBot(name: string): boolean {
 }
 
 /**
- * Lấy danh sách NPC mốc cho khu vực bày bán ở 3 đại thành chính:
+ * Lấy danh sách NPC mốc cho khu vực bày bán ở 2 thành chính:
  * - Tương Dương (78): Dã Tẩu
- * - Biện Kinh (37): Dã Tẩu
  * - Phượng Tường (1): cả 2 Chủ dược điếm
  */
 export function getStallAnchors(mapId: number): StallAnchor[] {
@@ -241,7 +283,7 @@ type SellPhase = 'travel_city' | 'dismount' | 'move_to_spot' | 'pricing' | 'open
 interface PendingSellPlan {
   phase: SellPhase;
   targetMapId: number;
-  items: { slot: number; uid: string; price: number }[];
+  items: { slot: number; uid: string; price: number; currency: TradeCurrency }[];
   priceCursor: number;
   teleportSentAt?: number;
   moveTarget?: { x: number; y: number; zoneId: string };
@@ -265,7 +307,7 @@ interface PendingShop {
 }
 
 /**
- * Tự động hóa bày bán sạp hàng tại 3 đại thành chính (Tương Dương 78, Biện Kinh 37, Phượng Tường 1)
+ * Tự động hóa bày bán sạp hàng tại 2 thành chính (Tương Dương 78, Phượng Tường 1)
  * và dạo mua đồ sạp hàng (kể cả sạp người chơi thật).
  * Mọi gói tin được giãn nhịp >= 1600 ms để luôn xa dưới ngưỡng 30 msg/s.
  */
@@ -277,6 +319,11 @@ export class BotStallMarket {
   private sellPlan: PendingSellPlan | null = null;
   private pendingShop: PendingShop | null = null;
   private inspectedAt = new Map<string, number>();
+  /** Chuyến đi chợ đang chạy (chỉ khi lớp nhu cầu ở chế độ `shop`). */
+  private shopTrip: { until: number; visits: number; mapId: number; walked: boolean } | null = null;
+  private nextShopTripAt = 0;
+  /** Mua sau khi đã đổi Kim nguyên bảo (gửi ở lượt kế tiếp). */
+  private pendingBuy: { at: number; msg: StallBuyMsg; itemName: string; sellerName: string } | null = null;
 
   constructor(
     private bot: StallMarketHost,
@@ -286,17 +333,31 @@ export class BotStallMarket {
     this.coordinator.register(bot.name);
     this.nextSellAt = initNow + (1 + bot.rand() * 3) * 60_000;
     this.nextShopAt = initNow + (20 + bot.rand() * 40) * 1000;
+    this.nextShopTripAt = initNow + (5 + bot.rand() * 10) * 60_000;
+  }
+
+  /** Đang trong chuyến đi chợ (giữ AutoPlay đứng yên trong thành). */
+  isShopping(): boolean {
+    return this.shopTrip !== null;
+  }
+
+  private wealth(): number {
+    return this.bot.needs?.wealth() ?? this.bot.money;
   }
 
   reset(): void {
     this.sellPlan = null;
     this.pendingShop = null;
+    this.shopTrip = null;
+    this.pendingBuy = null;
     this.stallUntil = 0;
     this.coordinator.release(this.bot.name);
   }
 
   onMapChanged(newMapId: number): void {
     this.pendingShop = null;
+    this.pendingBuy = null;
+    if (this.shopTrip && this.shopTrip.mapId !== newMapId) this.shopTrip = null;
     this.inspectedAt.clear();
     if (this.sellPlan) {
       if (this.sellPlan.phase === 'travel_city' && newMapId === this.sellPlan.targetMapId) {
@@ -322,6 +383,8 @@ export class BotStallMarket {
         this.coordinator.release(this.bot.name);
       }
       this.pendingShop = null;
+      this.pendingBuy = null;
+      this.shopTrip = null;
       return false;
     }
 
@@ -343,22 +406,39 @@ export class BotStallMarket {
       return true;
     }
 
-    // Nếu đang thực hiện sellPlan (kể cả đang teleport từ bãi train về 3 thành) thì xử lý ưu tiên
+    // Nếu đang thực hiện sellPlan (kể cả đang teleport từ bãi train về 2 thành) thì xử lý ưu tiên
     if (this.sellPlan) {
       if (now < this.nextActionAt) return true;
       return this.stepSellPlan(now, me);
     }
 
-    // Ngoài vùng an toàn: kiểm tra đủ điều kiện đi bày bán ở 3 thành chính chưa; không dạo chợ ngoài thành
+    // Ngoài vùng an toàn: kiểm tra đủ điều kiện đi bày bán ở 2 thành chính chưa; không dạo chợ ngoài thành
     if (!inSafe) {
       if (this.pendingShop) this.pendingShop = null;
       if (now >= this.nextActionAt && this.tryStartSellPlan(now, me)) {
         return true;
       }
+      if (now >= this.nextActionAt && this.tryStartShopTrip(now, me)) {
+        return true;
+      }
       return false;
     }
 
-    if (now < this.nextActionAt) return false;
+    if (now < this.nextActionAt) return this.shopTrip !== null;
+
+    // 1b. Mua sau khi đã đổi Kim nguyên bảo
+    if (this.pendingBuy) {
+      if (now < this.pendingBuy.at) return true;
+      const { msg, itemName, sellerName } = this.pendingBuy;
+      this.pendingBuy = null;
+      if ((msg.currency !== 'knb' || (this.bot.knb ?? 0) >= msg.price)) {
+        this.bot.send(C2S.stallBuy, msg);
+        if (this.bot.needs) NEEDS_STATS.buys++;
+        this.bot.onStallPurchase?.(itemName, sellerName);
+        this.nextActionAt = now + ACTION_INTERVAL_MS;
+        return true;
+      }
+    }
 
     // 2. Xử lý luồng dạo chợ / mua sạp đang dở
     if (this.pendingShop) {
@@ -372,7 +452,9 @@ export class BotStallMarket {
 
     // 4. Dạo xem & mua đồ từ sạp khác (chỉ trong vùng an toàn, gồm cả sạp người chơi thật)
     const level = this.bot.stats?.progress.level ?? me.level ?? 1;
-    if (!isBotFocusingSkillMastery(me.faction ?? '', level, this.bot.levels) && this.bot.money >= MIN_SHOP_MONEY && now >= this.nextShopAt) {
+    const needsMode = this.bot.needs?.mode;
+    if (this.shopTrip) return this.stepShopTrip(now, me);
+    if (needsMode !== 'content' && !isBotFocusingSkillMastery(me.faction ?? '', level, this.bot.levels) && this.wealth() >= MIN_SHOP_MONEY && now >= this.nextShopAt) {
       const started = this.tryStartShop(now, me);
       if (started) return true;
       this.nextShopAt = now + 60_000 + this.bot.rand() * 45_000;
@@ -381,33 +463,89 @@ export class BotStallMarket {
     return false;
   }
 
+  /** Đang ở bãi, lớp nhu cầu báo `shop` (thiếu đồ, đủ tiền): về thành có nhiều sạp nhất để đi chợ. */
+  private tryStartShopTrip(now: number, me: NonNullable<ReturnType<StallMarketHost['me']>>): boolean {
+    if (this.bot.needs?.mode !== 'shop' || now < this.nextShopTripAt) return false;
+    if (me.team && !me.teamLeader && this.bot.scenario.auto.autoFollowLeader) return false;
+    if (isTkBattleMap(this.bot.mapId) || isPldBoatMap(this.bot.mapId) || isVuotAiMap(this.bot.mapId)) return false;
+    const level = this.bot.stats?.progress.level ?? me.level ?? 1;
+    if (isBotFocusingSkillMastery(me.faction ?? '', level, this.bot.levels)) return false;
+    const [lo, hi] = SHOP_TRIP_GAP_MS;
+    this.nextShopTripAt = now + lo + this.bot.rand() * (hi - lo);
+    const city = this.coordinator.pickBusiestCity(this.bot.rand);
+    this.shopTrip = { until: now + SHOP_TRIP_MS, visits: 0, mapId: city, walked: false };
+    NEEDS_STATS.shopTrips++;
+    if (this.bot.mapId !== city) this.bot.send(C2S.teleport, { mapId: city });
+    this.nextActionAt = now + ACTION_INTERVAL_MS;
+    return true;
+  }
+
+  private stepShopTrip(now: number, me: NonNullable<ReturnType<StallMarketHost['me']>>): boolean {
+    const trip = this.shopTrip!;
+    if (this.bot.mapId !== trip.mapId) {
+      if (now > trip.until) { this.shopTrip = null; return false; }
+      return true; // đang chuyển bản đồ
+    }
+    if (this.pendingShop) return this.stepPendingShop(now, me);
+    if (now > trip.until || trip.visits >= SHOP_TRIP_VISITS || this.bot.needs?.mode !== 'shop') {
+      this.shopTrip = null;
+      this.nextShopAt = now + 90_000;
+      return false; // AutoPlay tự đưa bot về bãi luyện
+    }
+    if (this.tryStartShop(now, me)) { trip.visits++; return true; }
+    if (!trip.walked) {
+      // Chưa thấy sạp nào trong tầm nhìn: đi tới khu bày bán của thành.
+      trip.walked = true;
+      const anchor = this.coordinator.pickBusiestAnchor(trip.mapId, getStallAnchors(trip.mapId)) ?? getStallAnchors(trip.mapId)[0];
+      if (anchor) {
+        this.bot.send(C2S.move, { x: anchor.x, y: anchor.y });
+        this.nextActionAt = now + 4000;
+        return true;
+      }
+    }
+    this.shopTrip = null;
+    this.nextShopAt = now + 90_000;
+    return false;
+  }
+
+  /** Đánh dấu sẵn sàng mở sạp ngay ở lần tick tiếp theo (sau khi nhận đồ từ thư). */
+  triggerSellSoon(): void {
+    this.nextSellAt = 0;
+  }
+
   private tryStartSellPlan(
     now: number,
     me: NonNullable<ReturnType<StallMarketHost['me']>>,
   ): boolean {
     if (!this.bot.scenario.activities.sell) return false;
+    const forceSeller = this.bot.scenario.mail?.forceStallSeller === true;
     if (me.team && !me.teamLeader && this.bot.scenario.auto.autoFollowLeader) return false;
-    if (!isStallSellerBot(this.bot.name)) return false;
+    if (!forceSeller && !isStallSellerBot(this.bot.name)) return false;
     const level = this.bot.stats?.progress.level ?? me.level ?? 1;
-    if (isBotFocusingSkillMastery(me.faction ?? '', level, this.bot.levels)) return false;
+    if (!forceSeller && isBotFocusingSkillMastery(me.faction ?? '', level, this.bot.levels)) return false;
     if (level < STALL_MIN_LEVEL || now < this.nextSellAt) return false;
     if (isTkBattleMap(this.bot.mapId) || isPldBoatMap(this.bot.mapId) || isVuotAiMap(this.bot.mapId)) {
       return false;
     }
-    if (!this.coordinator.canClaimSlot(this.bot.name)) {
+    if (!forceSeller && !this.coordinator.canClaimSlot(this.bot.name)) {
       this.nextSellAt = now + 2 * 60_000;
       return false;
     }
 
-    const picks = this.pickItemsToSell();
-    if (picks.length < MIN_SELL_ITEMS) {
+    const picks = this.pickItemsToSell(forceSeller);
+    const minItems = forceSeller ? 1 : MIN_SELL_ITEMS;
+    if (picks.length < minItems) {
       this.nextSellAt = now + 3 * 60_000;
       return false;
     }
 
-    const targetMapId = isStallCity(this.bot.mapId)
+    const allowedCities = this.bot.scenario.mail?.stallCities;
+    const cityOk = allowedCities?.length ? allowedCities.includes(this.bot.mapId) : isStallCity(this.bot.mapId);
+    const targetMapId = cityOk
       ? this.bot.mapId
-      : this.coordinator.pickLeastCrowdedCity(this.bot.rand);
+      : (allowedCities?.length
+          ? this.coordinator.pickLeastCrowdedCity(this.bot.rand, allowedCities)
+          : this.coordinator.pickLeastCrowdedCity(this.bot.rand));
 
     this.coordinator.reserveSpot(this.bot.name, targetMapId, me.x, me.y, 'pending', now);
     this.sellPlan = {
@@ -512,9 +650,10 @@ export class BotStallMarket {
           const msg: StallPriceMsg = {
             uid: item.uid,
             price: entry.price,
-            currency: 'money',
+            currency: entry.currency,
           };
           this.bot.send(C2S.stallPrice, msg);
+          if (this.bot.needs) NEEDS_STATS.stallPrices++;
           this.nextActionAt = now + ACTION_INTERVAL_MS;
           return true;
         }
@@ -727,7 +866,7 @@ export class BotStallMarket {
     }
 
     this.pendingShop = null;
-    this.nextShopAt = now + 90_000 + this.bot.rand() * 60_000;
+    this.nextShopAt = now + (this.bot.needs?.mode === 'shop' ? 30_000 + this.bot.rand() * 20_000 : 90_000 + this.bot.rand() * 60_000);
 
     const pick = this.pickBestBuyFromStall(detail, me.faction ?? '');
     if (pick) {
@@ -737,7 +876,16 @@ export class BotStallMarket {
         price: pick.price,
         currency: pick.currency,
       };
+      if (pick.needKnb > 0) {
+        // Đổi đủ Kim nguyên bảo ở Kỳ Trân Các (chỉ được trong thành), mua ở lượt kế tiếp.
+        this.bot.send(C2S.buyKnb, { count: pick.needKnb });
+        NEEDS_STATS.knbExchanges++;
+        this.pendingBuy = { at: now + ACTION_INTERVAL_MS, msg, itemName: pick.itemName, sellerName: pending.sellerName };
+        this.nextActionAt = now + ACTION_INTERVAL_MS;
+        return true;
+      }
       this.bot.send(C2S.stallBuy, msg);
+      if (this.bot.needs) NEEDS_STATS.buys++;
       this.bot.onStallPurchase?.(pick.itemName, pending.sellerName);
       this.nextActionAt = now + ACTION_INTERVAL_MS;
       return true;
@@ -746,6 +894,50 @@ export class BotStallMarket {
   }
 
   private pickBestBuyFromStall(
+    detail: StallDetailMsg,
+    faction: string,
+  ): { uid: string; price: number; currency: TradeCurrency; itemName: string; needKnb: number } | null {
+    const needs = this.bot.needs;
+    if (needs) return this.pickNeededFromStall(detail, needs);
+    const legacy = this.pickLegacyFromStall(detail, faction);
+    return legacy ? { ...legacy, needKnb: 0 } : null;
+  }
+
+  /** Chọn theo nhu cầu: món tăng độ hài lòng nhiều nhất, giá không quá giá đề xuất, trả được bằng lượng hoặc KNB. */
+  private pickNeededFromStall(
+    detail: StallDetailMsg,
+    needs: StallNeeds,
+  ): { uid: string; price: number; currency: TradeCurrency; itemName: string; needKnb: number } | null {
+    const money = this.bot.money;
+    const knb = this.bot.knb ?? 0;
+    let best: { uid: string; price: number; currency: TradeCurrency; itemName: string; needKnb: number; score: number } | null = null;
+    for (const item of detail.items) {
+      if (!item) continue;
+      const sp = detail.prices[item.uid];
+      if (!sp || sp.price <= 0 || (sp.currency !== 'money' && sp.currency !== 'knb')) continue;
+      const def = itemDef(item);
+      if (!def) continue;
+      const gain = needs.gainOf(item)?.gain ?? 0;
+      if (gain < NEEDS_MIN_BUY_GAIN) continue;
+      const costMoney = sp.currency === 'knb' ? sp.price * KNB_PRICE : sp.price;
+      if (costMoney > needs.maxPayMoney(item)) continue;
+      let needKnb = 0;
+      if (sp.currency === 'money') {
+        if (sp.price > money) continue;
+      } else {
+        needKnb = Math.max(0, sp.price - knb);
+        if (needKnb > 99 || needKnb * KNB_PRICE > money) continue;
+      }
+      // Ưu tiên tăng nhiều; hòa thì rẻ hơn.
+      const score = gain - costMoney / 1e12;
+      if (!best || score > best.score) {
+        best = { uid: item.uid, price: sp.price, currency: sp.currency, itemName: def.name, needKnb, score };
+      }
+    }
+    return best ? { uid: best.uid, price: best.price, currency: best.currency, itemName: best.itemName, needKnb: best.needKnb } : null;
+  }
+
+  private pickLegacyFromStall(
     detail: StallDetailMsg,
     faction: string,
   ): { uid: string; price: number; currency: TradeCurrency; itemName: string } | null {
@@ -809,8 +1001,10 @@ export class BotStallMarket {
       : null;
   }
 
-  private pickItemsToSell(): { slot: number; uid: string; price: number }[] {
-    const picks: { slot: number; uid: string; price: number; score: number }[] = [];
+  private pickItemsToSell(includeDaTau = false): { slot: number; uid: string; price: number; currency: TradeCurrency }[] {
+    const needs = this.bot.needs;
+    if (needs && !includeDaTau) return this.pickNeededItemsToSell(needs);
+    const picks: { slot: number; uid: string; price: number; currency: TradeCurrency; score: number }[] = [];
     const limit = Math.min(STALL_SIZE, this.bot.bag.length);
     for (let i = 0; i < limit; i++) {
       const it = this.bot.bag[i];
@@ -818,16 +1012,55 @@ export class BotStallMarket {
       if (it.def === TOKEN_ITEM_ID || it.def === TOWN_PORTAL_ID) continue;
       const def = itemDef(it);
       if (!def || def.kind === 'potion' || def.kind === 'book' || def.kind === 'portal' || def.kind === 'token') continue;
+      if (includeDaTau && needs) {
+        const p = needs.sellPrice(it);
+        const daTau = isDaTauAccessory(it);
+        if (p) {
+          const val = p.currency === 'knb' ? p.price * KNB_PRICE : p.price;
+          if (val > Math.max(3000, Math.floor((def.price ?? 0) / 4) * 1.5) || daTau) {
+            const finalPrice = Math.max(daTau ? 5000 : 2000, p.price);
+            picks.push({ slot: i, uid: it.uid, price: finalPrice, currency: p.currency, score: val });
+            continue;
+          }
+        }
+        if (daTau) {
+          const fallback = Math.max(5000, Math.min(30_000, (def.level || 1) * 3000));
+          picks.push({ slot: i, uid: it.uid, price: fallback, currency: 'money', score: fallback });
+        }
+        continue;
+      }
       const valuation = valueMarketItem(it);
       const reasons = botTradeReasons(it);
-      if (!valuation && reasons.length === 0) continue;
-      const rawPrice = valuation?.money ?? Math.max(3000, def.price ?? 5000);
-      if (rawPrice < 3000 && reasons.length === 0) continue;
+      const daTau = includeDaTau && isDaTauAccessory(it);
+      if (!valuation && reasons.length === 0 && !daTau) continue;
+      const rawPrice = valuation?.money ?? (daTau ? Math.max(5000, Math.min(30_000, (def.level || 1) * 3000)) : Math.max(3000, def.price ?? 5000));
+      if (rawPrice < 3000 && reasons.length === 0 && !daTau) continue;
       const price = Math.max(2000, Math.round(rawPrice / 100) * 100);
-      picks.push({ slot: i, uid: it.uid, price, score: rawPrice });
+      picks.push({ slot: i, uid: it.uid, price, currency: 'money', score: rawPrice });
     }
     picks.sort((a, b) => b.score - a.score);
-    return picks.slice(0, MAX_SELL_ITEMS).map(({ slot, uid, price }) => ({ slot, uid, price }));
+    return picks.slice(0, MAX_SELL_ITEMS).map(({ slot, uid, price, currency }) => ({ slot, uid, price, currency }));
+  }
+
+  /** Bán đồ không cần cho bản thân, giá bot tự tính (formulas/pricing); bỏ qua món chỉ đáng giá NPC. */
+  private pickNeededItemsToSell(needs: StallNeeds): { slot: number; uid: string; price: number; currency: TradeCurrency }[] {
+    const picks: { slot: number; uid: string; price: number; currency: TradeCurrency; value: number }[] = [];
+    const limit = Math.min(STALL_SIZE, this.bot.bag.length);
+    for (let i = 0; i < limit; i++) {
+      const it = this.bot.bag[i];
+      if (!it || it.def === TOKEN_ITEM_ID || it.def === TOWN_PORTAL_ID) continue;
+      const def = itemDef(it);
+      if (!def || !KIND_SLOTS[def.kind]?.length || def.kind === 'horse') continue;
+      if (needs.keepForSelf(it)) continue;
+      const p = needs.sellPrice(it);
+      if (!p) continue;
+      const value = p.currency === 'knb' ? p.price * KNB_PRICE : p.price;
+      // Món chỉ đáng giá NPC thì để Auto bán NPC, không chiếm sạp.
+      if (value <= Math.max(3000, Math.floor((def.price ?? 0) / 4) * 1.5)) continue;
+      picks.push({ slot: i, uid: it.uid, price: p.price, currency: p.currency, value });
+    }
+    picks.sort((a, b) => b.value - a.value);
+    return picks.slice(0, MAX_SELL_ITEMS).map(({ slot, uid, price, currency }) => ({ slot, uid, price, currency }));
   }
 
   private hasAnyPricedItem(): boolean {

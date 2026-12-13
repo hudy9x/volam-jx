@@ -23,6 +23,8 @@ tools/map-creator/projects/
 
 # Local bot scenario assignments
 tools/bots/data/.assignments.json*
+# Mốc thu nhập bot đo tại runner (EconomyTracker)
+tools/bots/data/.economy.json*
 
 demo
 apps/client/zip

@@ -119,6 +119,8 @@ export interface AutoHost {
   /** The own hành trang, money, and orders on it. */
   bag(): readonly (Item | null)[];
   money(): number;
+  /** Giữ lại nhẫn/ngọc bội/dây chuyền khi bán rác NPC (dùng cho bot farm gửi thư đồ Dã Tẩu). */
+  keepDaTauAccessories?(): boolean;
   use(index: number): void;
   sell(index: number): void;
   sellBatch?(indices: number[]): void;
@@ -145,6 +147,8 @@ export interface AutoHost {
   stallBuy?(sellerCharId: string, uid: string, price: number, currency: TradeCurrency): void;
   stallDetail?(): { detail: StallDetailMsg | null; version: number };
   satThuNpc?(): Point | null;
+  /** Boss Sát Thủ đang được đội phối hợp săn (kể cả khi đang bám đội trưởng). */
+  partySatThuBossId?(): number | null;
   teleport?(mapId: number): void;
   activityAction?(msg: ActivityActionMsg): void;
   /** Optional fallback to locate the team leader on the same map when outside AOI (e.g. mapMarkers). */
@@ -547,8 +551,14 @@ export class AutoPlay {
     this.inVuotAiCombat = Boolean(curMapId && isVuotAiMap(curMapId));
     this.activeSatThuBossId = null;
     const leaderPos = opts.autoFollowLeader ? this.resolveTeamLeaderPos(self) : null;
+    const partyBossId = this.host.partySatThuBossId?.() ?? null;
     let daTau = { handled: false, activeQuest: false };
-    if (!leaderPos && !this.inVuotAiCombat && !(curMapId && (isPldBoatMap(curMapId) || isTkBattleMap(curMapId)))) {
+    if (partyBossId !== null && SATTHU_BY_ID[partyBossId]) {
+      this.activeSatThuBossId = partyBossId;
+      if (curMapId === SATTHU_BY_ID[partyBossId]!.mapId && this.walkToSatThuBossIfHidden(now, self, partyBossId)) {
+        return;
+      }
+    } else if (!leaderPos && !this.inVuotAiCombat && !(curMapId && (isPldBoatMap(curMapId) || isTkBattleMap(curMapId)))) {
       if (this.handleVuotAi(now, self, opts).handled) return;
       if (this.handleSatThu(now, self, opts).handled) return;
       if (this.activeSatThuBossId === null) {
@@ -1038,31 +1048,29 @@ export class AutoPlay {
     }
 
     this.activeSatThuBossId = bossId;
-    const prefix = `st_${bossId}_`;
-    let bossVisible = false;
-    for (const v of this.host.actors()) {
-      if (v.state.kind === 'monster' && v.state.hp > 0 && v.id.startsWith(prefix)) {
-        bossVisible = true;
-        break;
-      }
-    }
-    if (!bossVisible) {
-      const meta = MAPS[boss.mapId];
-      if (meta) {
-        const sx = Math.round(meta.raw.size.width * boss.rx);
-        const sy = Math.round(meta.raw.size.height * boss.ry);
-        const dist = isoDistance(self.x, self.y, sx, sy);
-        if (dist > 350) {
-          if (dist > AUTO_MOUNT_TRAVEL_DIST) this.ensureMount(now, self, true);
-          if (now - this.lastQuestMove >= 1000) {
-            this.lastQuestMove = now;
-            this.host.move(sx, sy);
-          }
-          return { handled: true };
-        }
-      }
-    }
+    if (this.walkToSatThuBossIfHidden(now, self, bossId)) return { handled: true };
     return { handled: false };
+  }
+
+  private walkToSatThuBossIfHidden(now: number, self: AutoActor, bossId: number): boolean {
+    const boss = SATTHU_BY_ID[bossId];
+    if (!boss) return false;
+    const prefix = `st_${bossId}_`;
+    for (const v of this.host.actors()) {
+      if (v.state.kind === 'monster' && v.state.hp > 0 && v.id.startsWith(prefix)) return false;
+    }
+    const meta = MAPS[boss.mapId];
+    if (!meta) return false;
+    const sx = Math.round(meta.raw.size.width * boss.rx);
+    const sy = Math.round(meta.raw.size.height * boss.ry);
+    const dist = isoDistance(self.x, self.y, sx, sy);
+    if (dist <= 350) return false;
+    if (dist > AUTO_MOUNT_TRAVEL_DIST) this.ensureMount(now, self, true);
+    if (now - this.lastQuestMove >= 1000) {
+      this.lastQuestMove = now;
+      this.host.move(sx, sy);
+    }
+    return true;
   }
 
   /**
@@ -1278,7 +1286,7 @@ export class AutoPlay {
 
         if (this.host.teleport && this.host.money() > 0) {
           if (curMapId) this.daTauStallVisitedCities.add(curMapId);
-          const stallCities = [78, 37, 1];
+          const stallCities = [78, 1];
           const nextCity = stallCities.find(id => !this.daTauStallVisitedCities.has(id));
           if (nextCity) {
             if (now >= this.nextTravel) {
@@ -2073,10 +2081,14 @@ export class AutoPlay {
       equip: this.host.equip?.(),
       charSeries: this.host.charSeries?.(),
     };
+    const protectAccessories = this.host.keepDaTauAccessories?.() === true;
     const indices: number[] = [];
     this.host.bag().forEach((it, i) => {
       const def = itemDef(it);
       if (!it || !def || !KIND_SLOTS[def.kind].length || def.kind === 'horse') return;
+      if (protectAccessories && (def.kind === 'ring' || def.kind === 'pendant' || def.kind === 'amulet')) {
+        return;
+      }
       if (protectDef && it.def === protectDef && protectLeft > 0) {
         protectLeft -= Math.max(1, Math.floor(it.qty ?? 1));
         return;

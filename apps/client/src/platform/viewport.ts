@@ -25,8 +25,8 @@ export function computeViewport(width: number, height: number, choice: ViewportC
   const frame = VIEWPORTS[id];
   const fit = Math.min(w / frame.width, h / frame.height);
   const ratio = pixelRatio && Number.isFinite(pixelRatio) && pixelRatio > 0 ? pixelRatio : null;
-  // Integer physical pixels preserve source detail. Small screens still use the full fit.
-  const scale = ratio && fit * ratio >= 1 ? Math.floor(fit * ratio + 1e-8) / ratio : fit;
+  // Integer physical pixels preserve source detail. Small screens (fit < 1) still use the full fit.
+  const scale = ratio && fit >= 1 ? Math.floor(fit * ratio + 1e-8) / ratio : fit;
   const align = (offset: number) => ratio ? Math.round(offset * ratio) / ratio : offset;
   return { id, ...frame, scale, left: align((w - frame.width * scale) / 2), top: align((h - frame.height * scale) / 2) };
 }

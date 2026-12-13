@@ -61,4 +61,5 @@
 .stall-cur-row { display: flex; gap: 6px; justify-content: center; }
 .stall-cur-row .btn.on { border-color: var(--gold); color: var(--gold); }
 .stall-form-preview { font-size: 11px; text-align: center; color: var(--muted); min-height: 15px; }
-.stall-form-btns { display: flex; gap: 6px; justify-content: center; }
+.stall-form-btns { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.stall-form-suggest { font-size: 11px; line-height: 1.4; color: var(--gold); max-width: 260px; }

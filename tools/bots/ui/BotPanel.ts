@@ -151,7 +151,7 @@ const PAGE = `
 
 <section class="bp-card" id="scenario-card">
   <h2>3. Kịch bản chạy</h2>
-  <div class="bp-row bp-file-actions">${f('Kịch bản đã lưu', sel('sc-file', '<optgroup label="Tự cài đặt">' + opt('', 'Tự cài đặt') + '</optgroup><optgroup label="Danh sách template kịch bản"></optgroup>'))}<button type="button" id="sc-delete" class="bp-danger" disabled>Xóa kịch bản</button></div>
+  <div class="bp-row bp-file-actions">${f('Kịch bản đã lưu', sel('sc-file', '<optgroup label="Tự cài đặt">' + opt('', 'Tự cài đặt') + '</optgroup><optgroup label="Danh sách template kịch bản"></optgroup>'))}<button type="button" id="sc-edit" disabled>Sửa kịch bản</button><button type="button" id="sc-cancel-edit" hidden>Hủy sửa</button><button type="button" id="sc-delete" class="bp-danger" disabled>Xóa kịch bản</button></div>
   <p id="sc-review" class="bp-note">Tự chọn hoạt động bên dưới rồi lưu kịch bản để có lệnh chạy.</p>
   <p class="bp-run-note">Chạy liên tục · không giới hạn thời gian · dừng bằng Ctrl+C</p>
   <fieldset id="sc-fields">
@@ -173,6 +173,15 @@ const PAGE = `
       <p class="bp-note">Có thể bật đồng thời cả hai để bot tự ghép tổ đội với nhau và với người chơi cùng bản đồ. Chỉ mời người chơi sống, chưa có đội khi bot chưa có đội hoặc là đội trưởng còn chỗ; không mời lặp một người trong 60 giây.</p>
     </fieldset>
     <p class="bp-note">Luyện công, Chat và Rao bán có thể bật cùng nhau. Chat chỉ báo món vừa nhặt đáng chú ý theo thuộc tính hoặc bộ tiêu chí định giá. Bật Rao bán thì tự đánh giá đồ xanh/hoàng kim vừa nhặt và đăng giá trên kênh Mua bán để người chơi mua ngay. Giá khởi điểm theo bộ tiêu chí chung, chưa tự điều chỉnh theo thị trường. Món không đạt tiêu chí sẽ không rao.</p>
+    <div class="bp-f bp-sc-maps-box">
+      <span>Bản đồ hoạt động (tùy chọn)</span>
+      <div class="bp-sc-maps">
+        <input id="sc-maps" readonly placeholder="Mặc định (theo thiết lập từng bot / tự chọn theo cấp)">
+        <button type="button" id="sc-map-edit">Chọn bản đồ…</button>
+        <button type="button" id="sc-map-clear">Xóa giới hạn</button>
+      </div>
+      <small class="bp-note">Để trống sẽ dùng thiết lập của từng bot. Nếu chọn danh sách map, khi chạy lại kịch bản toàn bộ bot sẽ tự đồng bộ sang các map này mà không bị reset cấp, trang bị hay tiền.</small>
+    </div>
     <details id="sc-auto-options"><summary>Thiết lập luyện công</summary><div class="bp-grid" id="sc-auto"></div></details>
     <details><summary>Cài đặt kịch bản nâng cao</summary><div class="bp-grid">
       ${f('Tốc độ vào game', sel('sc-join', opt('3', '3 bot/giây (mặc định)') + opt('4', '4 bot/giây') + opt('5', '5 bot/giây')), 'Bot vào lần lượt, giãn đều trong mỗi giây để giảm tải. Tổng số lấy từ những tên đã chọn ở mục 1.')}
@@ -206,6 +215,7 @@ class BotPanel {
   private loadedSelection?: string[];
   private rosterLoaded = false;
   private savedScenario = '';
+  private editingScenario = '';
   private savingScenario = false;
   private updating = false;
   private setupDialogs: SetupDialogs;
@@ -215,6 +225,7 @@ class BotPanel {
   private currentItemFilter: ItemFilter | null = null;
   private availableMaps: number[] = [];
   private selectedMaps: number[] = [];
+  private scenarioMaps: number[] = [];
   private templateTitle = '';
   private loadingTemplate = false;
   private templateRequest = 0;
@@ -291,7 +302,11 @@ class BotPanel {
     });
     for (const id of ['sc-grind', 'sc-tongkim', 'sc-chat', 'sc-sell']) this.$(id).addEventListener('change', () => this.showActivities());
     this.on('sc-save', () => void this.saveScenario());
+    this.on('sc-edit', () => this.startEditScenario());
+    this.on('sc-cancel-edit', () => void this.chooseScenario());
     this.on('sc-delete', () => void this.deleteFile('scenarios'));
+    this.on('sc-map-edit', () => void this.pickScenarioMaps());
+    this.on('sc-map-clear', () => { this.scenarioMaps = []; this.renderScenarioMaps(); });
     this.on('sc-detail-close', () => this.closeScenarioDetail(true));
     this.on('sc-detail-x', () => this.closeScenarioDetail(true));
     this.$('bp-scenario-modal').addEventListener('click', e => {
@@ -466,6 +481,25 @@ class BotPanel {
     const ids = await this.setupDialogs.pickMaps(this.mapOptions(), this.selectedMaps);
     if (ids) { this.selectedMaps = ids; this.renderMapSelection(); }
   }
+  private scenarioMapOptions(): number[] {
+    const both = botMapIds('both').filter(id => this.availableMaps.includes(id));
+    return both.length ? both : [...this.availableMaps];
+  }
+  private renderScenarioMaps(): void {
+    const input = this.root.querySelector<HTMLInputElement>('#sc-maps');
+    if (!input) return;
+    input.value = this.scenarioMaps.map(id => `${MAPS[id]?.name ?? `Map ${id}`} (${id})`).join(', ');
+    const clearBtn = this.root.querySelector<HTMLButtonElement>('#sc-map-clear');
+    if (clearBtn) clearBtn.disabled = !this.scenarioMaps.length;
+  }
+  private async pickScenarioMaps(): Promise<void> {
+    if (!this.availableMaps.length) await this.loadMaps();
+    const ids = await this.setupDialogs.pickMaps(this.scenarioMapOptions(), this.scenarioMaps, { allowEmpty: true });
+    if (ids) {
+      this.scenarioMaps = ids;
+      this.renderScenarioMaps();
+    }
+  }
   private async chooseTemplate(): Promise<void> {
     const name = this.val('bt-file'); const request = ++this.templateRequest;
     if (!name) {
@@ -512,7 +546,8 @@ class BotPanel {
       }
       const d = DEFAULT_AUTO[k]; auto[k] = typeof d === 'boolean' ? this.on_(`sc-a-${k}`) : typeof d === 'number' ? this.n(`sc-a-${k}`) : this.val(`sc-a-${k}`);
     }
-    return { ...this.scenarioBase, version: 1, buffVersion: 1, duration: 0, note: this.val('sc-note'), server: this.val('sc-server'),
+    const { maps: _oldMaps, ...baseScenario } = this.scenarioBase;
+    return { ...baseScenario, version: 1, buffVersion: 1, duration: 0, note: this.val('sc-note'), server: this.val('sc-server'),
       bots: { prefix: 'botfixed', count: 0, usernames: [...this.picked] }, joinPerSecond: this.n('sc-join'), reconnect: this.on_('sc-reconnect'),
       activities: {
         grind: this.on_('sc-grind'),
@@ -531,6 +566,7 @@ class BotPanel {
         hpHealThreshold: Math.max(10, Math.min(95, this.n('sc-tk-hp'))) / 100,
         scanRadius: Math.max(200, Math.min(1600, this.n('sc-tk-scan'))),
       },
+      ...(this.scenarioMaps.length ? { maps: [...this.scenarioMaps] } : {}),
       auto: auto as unknown as AutoSettings };
   }
 
@@ -551,6 +587,8 @@ class BotPanel {
       this.set(`sc-a-${k}`, s.auto[k] as string | number | boolean);
     }
     this.currentItemFilter = s.auto.autoItemFilter ? structuredClone(s.auto.autoItemFilter) : null;
+    this.scenarioMaps = [...(s.maps ?? [])];
+    this.renderScenarioMaps();
     this.updateItemFilterSummary();
     this.showActivities(); this.renderList();
   }
@@ -694,7 +732,16 @@ class BotPanel {
       this.$(button).title = this.val(select) ? 'Chỉ xóa mẫu đã lưu, không xóa nhân vật.' : 'Chọn một mẫu đã lưu để xóa.';
     }
     this.$<HTMLButtonElement>('bt-save').disabled = busy;
-    this.$<HTMLButtonElement>('sc-save').disabled = busy;
+    const scName = this.val('sc-file');
+    const scEditing = Boolean(this.editingScenario && this.editingScenario === scName);
+    const scEditBtn = this.$<HTMLButtonElement>('sc-edit');
+    scEditBtn.disabled = busy || this.loadingScenario || !scName || scEditing;
+    const scCancelBtn = this.$<HTMLButtonElement>('sc-cancel-edit');
+    scCancelBtn.hidden = !scEditing;
+    scCancelBtn.disabled = busy || this.loadingScenario;
+    const scSaveBtn = this.$<HTMLButtonElement>('sc-save');
+    scSaveBtn.disabled = busy || this.loadingScenario;
+    scSaveBtn.textContent = scEditing ? 'Lưu lại' : 'Lưu kịch bản';
   }
 
   private async deleteFile(kind: 'templates' | 'scenarios'): Promise<void> {
@@ -742,8 +789,21 @@ class BotPanel {
     finally { this.updateFileActions(); }
   }
 
+  private startEditScenario(): void {
+    if (this.configBusy || this.savingScenario || this.loadingScenario) return;
+    const name = this.val('sc-file');
+    if (!name) return;
+    this.editingScenario = name;
+    this.$<HTMLFieldSetElement>('sc-fields').disabled = false;
+    this.renderScenarioMaps();
+    const title = this.scenarioBase.title || this.scenarioTitles[name] || name;
+    this.$('sc-review').textContent = `Đang chỉnh sửa “${title}” — sửa xong bấm Lưu lại để cập nhật.`;
+    this.updateFileActions();
+  }
+
   private async chooseScenario(): Promise<void> {
     const name = this.val('sc-file'); const request = ++this.scenarioRequest;
+    this.editingScenario = '';
     this.savedScenario = ''; this.showCommand();
     if (!name) { this.loadingScenario = false; this.$<HTMLFieldSetElement>('sc-fields').disabled = false; this.$('sc-review').textContent = 'Tự chọn hoạt động rồi lưu kịch bản.'; this.updateFileActions(); return; }
     this.loadingScenario = true; this.$<HTMLFieldSetElement>('sc-fields').disabled = true; this.$('sc-review').textContent = 'Đang tải kịch bản…';
@@ -753,7 +813,7 @@ class BotPanel {
       this.writeScenario(data); if (this.loadedSelection && this.rosterLoaded) await this.refresh();
       if (request !== this.scenarioRequest) return;
       this.savedScenario = name; this.showCommand();
-      this.$('sc-review').textContent = `Đang xem “${data.title || name}” — chỉ đọc. Chọn Tự cài đặt để chỉnh.`;
+      this.$('sc-review').textContent = `Đang xem “${data.title || name}” — chỉ đọc. Bấm Sửa kịch bản để chỉnh.`;
     } catch (e) { if (request === this.scenarioRequest) { this.status(`Không tải được kịch bản: ${(e as Error).message}`, true); this.set('sc-file', ''); this.$<HTMLFieldSetElement>('sc-fields').disabled = false; this.$('sc-review').textContent = 'Tự cài đặt'; } }
     finally { if (request === this.scenarioRequest) this.loadingScenario = false; this.updateFileActions(); }
   }
@@ -761,18 +821,31 @@ class BotPanel {
     if (this.savingScenario || this.loadingScenario || this.configBusy) return;
     const data = this.readScenario();
     if (!data.activities.grind && !data.activities.tongkim && !data.activities.chat && !data.activities.sell) { this.status('Bật ít nhất một hoạt động.', true); return; }
-    const title = await this.setupDialogs.askName('scenario'); if (!title) return;
-    const name = title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
-    if (!name) { this.status('Tên kịch bản cần có ít nhất một chữ hoặc số.', true); return; }
-    if ([...this.$<HTMLSelectElement>('sc-file').options].some(o => o.value === name) && !confirm(`Ghi đè kịch bản “${title}”?`)) return;
+    const editingName = this.editingScenario && this.editingScenario === this.val('sc-file') ? this.editingScenario : '';
+    let name = editingName;
+    let title = '';
+    if (editingName) {
+      title = this.scenarioBase.title || this.scenarioTitles[editingName] || editingName;
+    } else {
+      const asked = await this.setupDialogs.askName('scenario'); if (!asked) return;
+      title = asked;
+      name = title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+      if (!name) { this.status('Tên kịch bản cần có ít nhất một chữ hoặc số.', true); return; }
+      if ([...this.$<HTMLSelectElement>('sc-file').options].some(o => o.value === name) && !confirm(`Ghi đè kịch bản “${title}”?`)) return;
+    }
     this.savingScenario = true;
     this.updateFileActions();
     try {
       const saved = await this.call<BotScenario>(`/files/scenarios/${name}`, 'PUT', { ...data, title });
+      this.editingScenario = '';
       await this.refreshFiles(); this.writeScenario(saved); this.set('sc-file', name); this.$<HTMLFieldSetElement>('sc-fields').disabled = true;
       this.savedScenario = name; this.showCommand(); this.remember('scenarios', name);
-      this.$('sc-review').textContent = `Đã lưu “${title}” — chỉ đọc. Chọn Tự cài đặt để chỉnh.`;
-      this.status(this.picked.size ? 'Đã lưu kịch bản chạy liên tục. Sao chép lệnh để bắt đầu.' : 'Đã lưu kịch bản. Chọn nhân vật và kịch bản ở mục 1 để chạy.');
+      this.$('sc-review').textContent = `Đã lưu “${title}” — chỉ đọc. Bấm Sửa kịch bản để chỉnh.`;
+      this.status(editingName
+        ? `Đã lưu cập nhật kịch bản “${title}”. Chạy lại kịch bản để áp dụng cho bot.`
+        : this.picked.size
+          ? 'Đã lưu kịch bản chạy liên tục. Sao chép lệnh để bắt đầu.'
+          : 'Đã lưu kịch bản. Chọn nhân vật và kịch bản ở mục 1 để chạy.');
     } catch (e) { this.status(`Không lưu được kịch bản: ${(e as Error).message}`, true); }
     finally { this.savingScenario = false; this.updateFileActions(); }
   }

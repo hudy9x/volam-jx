@@ -1,0 +1,42 @@
+{
+  "_doc": "Định giá theo công sức (docs/research/item-pricing-spec.md mục 4). Hàm quoteItem đọc file này; dùng chung cho bot (tool) và nút Đề xuất của người chơi (client). Số đánh dấu CHỌN là giá trị tự chọn, chỉnh được; sửa xong khởi động lại runner bot / tải lại client.",
+  "version": 1,
+  "income": {
+    "_doc": "Tiền kiếm được mỗi giờ luyện công theo nhóm cấp (KHÔNG tính tiền bán đồ để tránh vòng phản hồi). Số đo 2026-12-12 (spec 3.7b, 20 bot); dòng estimate=true là ước lượng chưa đo.",
+    "bands": [
+      { "levelMin": 1, "levelMax": 59, "perHour": 20000, "estimate": true },
+      { "levelMin": 60, "levelMax": 89, "perHour": 50000 },
+      { "levelMin": 90, "levelMax": 119, "perHour": 110000, "estimate": true },
+      { "levelMin": 120, "levelMax": 149, "perHour": 190000 },
+      { "levelMin": 150, "levelMax": 179, "perHour": 434000 },
+      { "levelMin": 180, "levelMax": 200, "perHour": 515000 }
+    ]
+  },
+  "ceiling": {
+    "_doc": "CHỌN: giá trần = thu nhập/giờ × giờ chơi/ngày × số ngày tích lũy tối đa.",
+    "playHoursPerDay": 4,
+    "days": 25
+  },
+  "green": {
+    "_doc": "CHỌN: giờ công đồ xanh = (1 / xác suất món cùng loại có điểm hữu dụng ≥ món này) / (số món xanh rơi mỗi giờ × tỉ lệ đúng loại) × hệ số chiết khấu. Điểm hữu dụng = Σ trọng số thuộc tính (market-pricing.json) × giá trị/tối đa. Xác suất mô phỏng bằng chính rollMagicLines (may mắn 5). Thu nhập lấy theo cấp yêu cầu của món (nhóm người mua).",
+    "dropsPerHour": 6,
+    "kindShare": 0.1,
+    "effortDiscount": 0.15,
+    "samples": 2000
+  },
+  "gold": {
+    "_doc": "CHỌN: giờ công đồ hoàng kim = số lần hạ boss cần (kích thước pool / số món HK mỗi lần hạ) × giờ mỗi lần hạ (theo cấp boss) × hệ số gq × chiết khấu. Món không thuộc boss nào dùng noBossHours.",
+    "hoursPerKill": [
+      { "bossLevelMax": 89, "hours": 6 },
+      { "bossLevelMax": 119, "hours": 5 },
+      { "bossLevelMax": 200, "hours": 4 }
+    ],
+    "killerLuck": 8,
+    "effortDiscount": 0.3,
+    "noBossHours": 40
+  },
+  "market": {
+    "_doc": "Trộn giá thị trường khi có mẫu: w = n / (n + k).",
+    "confidenceK": 5
+  }
+}

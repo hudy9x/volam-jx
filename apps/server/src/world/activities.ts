@@ -44,6 +44,9 @@ import {
   PLD_WAVE_INITIAL_COUNT,
   PLD_WAVE_INTERVAL_MS,
   SATTHU_BOSSES,
+  SAY,
+  SATTHU_REWARD_RANGE,
+  SATTHU_REWARD_WINDOW_MS,
   satThuBossStats,
   satThuBossTier,
   satThuTierForLevel,
@@ -212,6 +215,9 @@ export class ActivityManager {
 
   // Sát Thủ boss respawn timers: bossId -> respawnAt (ms)
   private satThuRespawns = new Map<number, number>();
+  /** bossId → charId → lần cuối đứng gần boss với cùng mục tiêu (cửa sổ thưởng khi có người chết/rời đội). */
+  private satThuNear = new Map<number, Map<string, number>>();
+  private satThuNearAt = 0;
   // Bản đồ Dã Tẩu vừa hủy theo charId để tránh giao lại đúng map quá khó ở lượt kế
   private lastCancelledDaTauMap = new Map<string, number>();
 
@@ -442,6 +448,7 @@ export class ActivityManager {
           this.spawnSatThuBoss(w, spec.id);
         }
       }
+      this.markSatThuNear(w, satThuList.map(b => b.id), now);
     }
 
     // 2. Phong Lăng Độ trên các map thuyền
@@ -615,6 +622,8 @@ export class ActivityManager {
           return { ok: false };
         }
         return this.satthuTeleport(w, sim, now);
+      case 'satthuAssist':
+        return this.satthuAssist(w, sim, msg.owner, now);
       case 'satthuCancel':
         return this.satthuCancel(w, sim, now);
       case 'datauAccept':
@@ -765,6 +774,27 @@ export class ActivityManager {
     w.add(sim);
   }
 
+  /** Mỗi ~1s ghi nhận người có mục tiêu = boss này đang đứng gần boss. */
+  private markSatThuNear(w: World, bossIds: number[], now: number): void {
+    if (now - this.satThuNearAt < 1000) return;
+    this.satThuNearAt = now;
+    const bosses: Sim[] = [];
+    for (const s of w.sims.values()) {
+      if (s.activityTag?.kind === 'satthu' && !s.dead) bosses.push(s);
+    }
+    if (!bosses.length) return;
+    for (const p of w.sims.values()) {
+      if (p.kind !== 'player' || !p.charId) continue;
+      const tid = this.getCharActivities(p, now).satThu.targetBossId;
+      if (!tid || !bossIds.includes(tid)) continue;
+      const b = bosses.find(x => x.activityTag?.kind === 'satthu' && x.activityTag.bossId === tid);
+      if (!b || isoDistance(p.a.x, p.a.y, b.a.x, b.a.y) > SATTHU_REWARD_RANGE) continue;
+      let m = this.satThuNear.get(tid);
+      if (!m) this.satThuNear.set(tid, m = new Map());
+      m.set(p.charId, now);
+    }
+  }
+
   private handleSatThuKill(w: World, bossId: number, killer?: Sim): void {
     if (!killer || killer.kind !== 'player') return;
     const candidates: Sim[] = [killer];
@@ -772,6 +802,19 @@ export class ActivityManager {
       for (const s of w.sims.values()) {
         if (s.kind === 'player' && s.id !== killer.id && s.a.team === killer.a.team) candidates.push(s);
       }
+    }
+    // Cửa sổ thưởng: người từng đứng gần boss (cùng mục tiêu) trong SATTHU_REWARD_WINDOW_MS, kể cả vừa chết / rời đội.
+    const near = this.satThuNear.get(bossId);
+    if (near) {
+      const have = new Set(candidates.map(c => c.charId));
+      for (const [charId, at] of near) {
+        if (have.has(charId) || w.now - at > SATTHU_REWARD_WINDOW_MS) continue;
+        for (const world of this.worldsProvider()) {
+          const s = [...world.sims.values()].find(x => x.kind === 'player' && x.charId === charId);
+          if (s) { candidates.push(s); break; }
+        }
+      }
+      this.satThuNear.delete(bossId);
     }
     for (const p of candidates) {
       const act = this.getCharActivities(p, w.now);
@@ -813,6 +856,41 @@ export class ActivityManager {
     this.saveCharActivities(sim, act);
     const mapName = MAPS[picked.mapId]?.name ?? `Map ${picked.mapId}`;
     w.hooks.notify(sim, `Đã nhận lệnh truy sát ${picked.name} tại ${mapName}!`, 'default');
+    return { ok: true };
+  }
+
+  /** Trợ giúp: nhận cùng boss với người đang giữ nhiệm vụ (cùng bản đồ, trong tầm nghe) để được tính thưởng khi hạ boss. */
+  private satthuAssist(w: World, sim: Sim, ownerName: string | undefined, now: number): { ok: boolean } {
+    const lv = sim.progress?.prog.level ?? 1;
+    if (lv < SATTHU_MIN_LEVEL) {
+      w.hooks.notify(sim, `Cần đạt cấp ${SATTHU_MIN_LEVEL} trở lên mới có thể trợ giúp Nhiệm vụ Sát Thủ.`, 'danger');
+      return { ok: false };
+    }
+    const act = this.getCharActivities(sim, now);
+    if (act.satThu.targetBossId) {
+      w.hooks.notify(sim, 'Bạn đang có Nhiệm vụ Sát Thủ chưa hoàn thành.', 'danger');
+      return { ok: false };
+    }
+    if (act.satThu.completedToday >= SATTHU_MAX_PER_DAY) {
+      w.hooks.notify(sim, `Hôm nay đã hoàn thành tối đa ${SATTHU_MAX_PER_DAY} Nhiệm vụ Sát Thủ.`, 'danger');
+      return { ok: false };
+    }
+    const owner = ownerName
+      ? [...w.sims.values()].find(s => s.kind === 'player' && s.id !== sim.id && s.a.name === ownerName)
+      : undefined;
+    if (!owner || isoDistance(owner.a.x, owner.a.y, sim.a.x, sim.a.y) > SAY.range) {
+      w.hooks.notify(sim, 'Không tìm thấy người cần trợ giúp ở gần.', 'danger');
+      return { ok: false };
+    }
+    const bossId = this.getCharActivities(owner, now).satThu.targetBossId;
+    if (!bossId || !SATTHU_BY_ID[bossId]) {
+      w.hooks.notify(sim, `${ownerName} chưa có Nhiệm vụ Sát Thủ.`, 'danger');
+      return { ok: false };
+    }
+    act.satThu.targetBossId = bossId;
+    this.saveCharActivities(sim, act);
+    const spec = SATTHU_BY_ID[bossId];
+    w.hooks.notify(sim, `Đã nhận trợ giúp ${ownerName} truy sát ${spec.name} tại ${MAPS[spec.mapId]?.name ?? `Map ${spec.mapId}`}!`, 'default');
     return { ok: true };
   }
 

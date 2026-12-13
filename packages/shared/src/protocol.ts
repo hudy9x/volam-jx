@@ -47,6 +47,10 @@ export interface CastMsg {
 /** PK mode 0 Luyện công / 1 Chiến đấu / 2 Đồ sát. */
 export interface PkMsg { mode: number }
 export interface MountMsg { on: boolean }
+/** Chat tại chỗ (USER 2026-12-13): bubble trên đầu nhân vật, chỉ người cùng bản đồ trong tầm nghe nhận. */
+export interface SayMsg { text: string }
+export interface SaidMsg { id: string; from: string; text: string }
+export const SAY = { maxLen: 80, gapMs: 1200, range: 700, bubbleMs: 5000 } as const;
 /** Kênh chat (USER 2026-11-13): 'world' = Thế giới, every online character. */
 export type ChatChannel = 'world' | 'trade';
 /** 'contact' is read-only compatibility for old chat snapshots; new posts accept money/knb only. */
@@ -69,6 +73,44 @@ export interface StallInspectMsg { charId: string }
 export interface StallPriceMsg { uid: string; price: number; currency: TradeCurrency }
 export interface StallOpenMsg { title: string }
 export interface StallBuyMsg { sellerCharId: string; uid: string; price: number; currency: TradeCurrency }
+/** Hộp thư (Mail): gửi vật phẩm và ngân lượng giữa các nhân vật (dùng chung cho người chơi và bot). */
+export const MAIL_LIMITS = {
+  maxSubject: 40,
+  maxBody: 200,
+  maxItemsPerMail: 12,
+  maxInbox: 100,
+  sendCooldownMs: 1000,
+} as const;
+export interface MailMessage {
+  id: string;
+  fromCharId: string;
+  fromName: string;
+  toCharId: string;
+  toName: string;
+  subject: string;
+  body: string;
+  items: Item[];
+  money: number;
+  sentAt: number;
+  read?: boolean;
+}
+export interface MailSendMsg {
+  toName: string;
+  subject?: string;
+  body?: string;
+  bagIndices?: number[];
+  money?: number;
+}
+export interface MailInboxMsg {
+  mails: MailMessage[];
+  unread: number;
+}
+export interface MailResultMsg {
+  ok: boolean;
+  op: 'send' | 'claim' | 'delete';
+  id?: string;
+  error?: string;
+}
 /** Chiến trường Tống Kim actions (client -> server). */
 export interface TkActionMsg {
   op: 'register' | 'exitGate' | 'scout' | 'leave' | 'exchangeExp' | 'devStart' | 'devStop' | 'devStealth' | 'devConfig';
@@ -316,6 +358,7 @@ export const C2S = {
   tradeBuy: 'tradeBuy',
   buyKnb: 'buyKnb',
   chat: 'chat',
+  say: 'say',
   chatReact: 'chatReact',
   chatMore: 'chatMore',
   stallInspect: 'stallInspect',
@@ -330,6 +373,10 @@ export const C2S = {
   enmity: 'enmity',
   follow: 'follow',
   cityTax: 'cityTax',
+  mailList: 'mailList',
+  mailSend: 'mailSend',
+  mailClaim: 'mailClaim',
+  mailDelete: 'mailDelete',
 } as const;
 
 // ---------- server -> client ----------
@@ -468,6 +515,8 @@ export const S2C = {
   tradeBuy: 'tradeBuy',
   buyKnb: 'buyKnb',
   chat: 'chat',
+  /** SaidMsg: local chat line (bubble) from a nearby character. */
+  said: 'said',
   /** ChatReactsMsg. */
   chatReacts: 'chatReacts',
   /** ChatOlderMsg. */
@@ -493,6 +542,10 @@ export const S2C = {
   serverEvent: 'serverEvent',
   /** CityTreasuryMsg: ngân khố thuế thành thị & thôn trấn trực thuộc (NPC Quan Thuế). */
   cityTax: 'cityTax',
+  /** MailInboxMsg: danh sách hộp thư đến của nhân vật. */
+  mailInbox: 'mailInbox',
+  /** MailResultMsg: kết quả gửi / nhận / xóa thư. */
+  mailResult: 'mailResult',
 } as const;
 
 // ---------- REST ----------

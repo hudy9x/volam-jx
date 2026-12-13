@@ -1,0 +1,177 @@
+// Nhu cầu trang bị của bot (docs/research/bot-needs-spec.md). Hàm thuần dữ liệu: KHÔNG gửi lệnh, KHÔNG đụng mạng.
+// Runner bot (tools/bots) gọi trong tiến trình tool; server không chạy module này.
+import { attrText } from '../../items/describe.js';
+import { itemDef, KIND_SLOTS, type EquipSlot, type Equipment, type Item, type ItemDef } from '../../items/items.js';
+import { activeHidden, activeLines, type MagicLine } from '../../items/magic.js';
+import { guessRoute, skillRoutes } from '../../characters/suggest.js';
+import { getSkill } from '../../skills/core/registry.js';
+import { isExternal } from '../../formulas/damage.js';
+import profilesRaw from './build-profiles.json' with { type: 'json' };
+
+export type BuildKind = 'external' | 'internal';
+export interface NeedSpec { attrs: string[]; target: number; weight: number }
+
+/** Các ô trang bị mà lớp nhu cầu xét (không xét ngựa, mặt nạ, phi phong…). */
+export const NEED_SLOTS: EquipSlot[] = ['weapon', 'armor', 'helm', 'boot', 'belt', 'cuff', 'amulet', 'ring1', 'ring2', 'pendant'];
+
+interface ProfilesFile {
+  version: number;
+  slotWeights: Record<string, number | string>;
+  totals: { weight: number; items: NeedSpec[] };
+  common: Record<string, NeedSpec[]>;
+  external: Record<string, NeedSpec[] | string>;
+  internal: Record<string, NeedSpec[] | string>;
+}
+const PROFILES = profilesRaw as unknown as ProfilesFile;
+
+function validSpec(s: NeedSpec): boolean {
+  return Array.isArray(s.attrs) && s.attrs.length > 0 && s.attrs.every(a => typeof a === 'string')
+    && Number.isFinite(s.target) && s.target > 0 && Number.isFinite(s.weight) && s.weight > 0;
+}
+(function validate(): void {
+  const lists: NeedSpec[][] = [PROFILES.totals.items, ...Object.values(PROFILES.common)];
+  for (const kind of ['external', 'internal'] as const) {
+    for (const [k, v] of Object.entries(PROFILES[kind])) if (k !== '_doc') lists.push(v as NeedSpec[]);
+  }
+  if (!lists.every(l => Array.isArray(l) && l.every(validSpec))) throw Error('build-profiles.json: spec không hợp lệ.');
+  for (const slot of NEED_SLOTS) {
+    const w = PROFILES.slotWeights[slot];
+    if (typeof w !== 'number' || !(w > 0)) throw Error(`build-profiles.json: thiếu trọng số ô ${slot}.`);
+  }
+})();
+
+/** Spec mục tiêu của một ô theo tuyến (riêng tuyến ghi đè chung). */
+export function slotSpecs(slot: EquipSlot, kind: BuildKind): NeedSpec[] {
+  const own = PROFILES[kind][slot];
+  if (Array.isArray(own)) return own;
+  return PROFILES.common[slot] ?? [];
+}
+
+/** Ngoại công hay nội công, cùng luật với gợi ý tiềm năng (`planPotential`). */
+export function buildKindOf(faction: string | undefined, routeId: string | undefined, levels: Record<number, number>): BuildKind {
+  if (!faction) return 'external';
+  const route = skillRoutes(faction).find(r => r.id === routeId) ?? guessRoute(faction, levels);
+  if (route?.damageKind) return route.damageKind;
+  return route?.skills.some(id => { const s = getSkill(id); return !!s && isExternal(s, 1); }) ? 'external' : 'internal';
+}
+
+function itemLines(item: Item): MagicLine[] {
+  if (item.magic?.length) return item.magic;
+  const def = itemDef(item);
+  return (def?.gold?.lines ?? []).map(([attr, lo, hi], i) => {
+    const v = Math.max(lo[0], hi[0]);
+    return (i % 2 === 1 ? [attr, v, 1] : [attr, v]) as MagicLine;
+  });
+}
+
+const RESIST_ATTRS = ['physicsres_p', 'poisonres_p', 'coldres_p', 'fireres_p', 'lightingres_p'];
+/** Hệ Dương (`*_yan_*`, đồ hoàng kim volam-3005) được công thức cộng thẳng vào thuộc tính thường (formulas/character.ts, combat.ts, speed.ts). */
+const baseAttr = (attr: string): string => attr.replace('_yan_', '_');
+
+/** Tổng từng thuộc tính trên món đang ở `slot` (dòng hiện + dòng ẩn đang sáng), đã gộp hệ Dương và kháng tất cả như công thức game. */
+function slotValues(equip: Equipment, slot: EquipSlot, charSeries: number): Map<string, number> {
+  const out = new Map<string, number>();
+  const item = equip[slot];
+  if (!item) return out;
+  const lines = itemLines(item);
+  const active = activeLines({ ...item, magic: lines }, activeHidden(equip, slot, charSeries));
+  lines.forEach(([attr, value, hidden], i) => {
+    if (!(value > 0) || (hidden && !active.has(i))) return;
+    const key = baseAttr(attr);
+    out.set(key, (out.get(key) ?? 0) + value);
+  });
+  const all = out.get('allres_p') ?? 0;
+  if (all > 0) for (const r of RESIST_ATTRS) out.set(r, (out.get(r) ?? 0) + all);
+  return out;
+}
+
+function scoreSpecs(specs: NeedSpec[], get: (attr: string) => number): { score: number; missing: string[] } {
+  let total = 0, weight = 0;
+  const missing: string[] = [];
+  for (const s of specs) {
+    const v = Math.max(0, ...s.attrs.map(get));
+    const ratio = Math.min(1, v / s.target);
+    total += s.weight * ratio;
+    weight += s.weight;
+    if (ratio < 0.5) missing.push(attrText(s.attrs[0], s.target));
+  }
+  return { score: weight ? total / weight : 1, missing };
+}
+
+export interface NeedsInput {
+  equip: Equipment;
+  /** Ngũ hành nhân vật (0–4); -1 nếu chưa biết (dòng ẩn chỉ sáng theo trang bị). */
+  charSeries: number;
+  kind: BuildKind;
+  /** Vũ khí có dùng được với chiêu chính không (tool cung cấp); sai loại thì ô vũ khí tính 0 điểm. */
+  weaponOk?: (def: ItemDef) => boolean;
+  /** Ô bỏ qua hoàn toàn (vd. vũ khí khi chiêu chính không dùng vũ khí). */
+  skipSlots?: EquipSlot[];
+}
+export interface SlotNeed { slot: EquipSlot; score: number; deficit: number; empty: boolean; missing: string[] }
+export interface TotalNeed { attr: string; value: number; target: number }
+export interface NeedsReport {
+  kind: BuildKind;
+  /** 0..1 — mức hài lòng với bộ đồ hiện tại. */
+  satisfaction: number;
+  slots: SlotNeed[];
+  totals: TotalNeed[];
+  /** Ô thiếu nặng nhất (theo thiếu hụt × trọng số ô). */
+  worst?: SlotNeed;
+}
+
+/** Đánh giá bộ đồ đang mặc: ô nào thiếu, thiếu gì, mức hài lòng chung. */
+export function evaluateNeeds(input: NeedsInput): NeedsReport {
+  const { equip, charSeries, kind } = input;
+  const slots: SlotNeed[] = [];
+  const sums = new Map<string, number>();
+  let total = 0, weight = 0;
+  let worst: { need: SlotNeed; w: number } | undefined;
+  for (const slot of NEED_SLOTS) {
+    if (input.skipSlots?.includes(slot)) continue;
+    const item = equip[slot];
+    const def = item ? itemDef(item) : undefined;
+    const values = slotValues(equip, slot, charSeries);
+    for (const [a, v] of values) sums.set(a, (sums.get(a) ?? 0) + v);
+    const badWeapon = slot === 'weapon' && !!def && !!input.weaponOk && !input.weaponOk(def);
+    const { score, missing } = item && !badWeapon
+      ? scoreSpecs(slotSpecs(slot, kind), a => values.get(a) ?? 0)
+      : { score: 0, missing: slotSpecs(slot, kind).map(s => attrText(s.attrs[0], s.target)) };
+    const need: SlotNeed = { slot, score, deficit: 1 - score, empty: !item || badWeapon, missing };
+    slots.push(need);
+    const w = PROFILES.slotWeights[slot] as number;
+    total += w * score; weight += w;
+    if (need.deficit > 0 && (!worst || need.deficit * w > worst.need.deficit * worst.w)) worst = { need, w };
+  }
+  const totals: TotalNeed[] = [];
+  let tScore = 0, tWeight = 0;
+  for (const s of PROFILES.totals.items) {
+    const value = Math.max(0, ...s.attrs.map(a => sums.get(a) ?? 0));
+    totals.push({ attr: s.attrs[0], value, target: s.target });
+    tScore += s.weight * Math.min(1, value / s.target); tWeight += s.weight;
+  }
+  if (tWeight) { total += PROFILES.totals.weight * (tScore / tWeight); weight += PROFILES.totals.weight; }
+  return { kind, satisfaction: weight ? total / weight : 1, slots, totals, ...(worst ? { worst: worst.need } : {}) };
+}
+
+/** Mức tăng độ hài lòng nếu mặc `item` vào `slot` (âm = tệ hơn). Tính cả dòng ẩn của các ô bên cạnh. */
+export function upgradeGain(input: NeedsInput, item: Item, slot: EquipSlot, base?: NeedsReport): number {
+  const before = base ?? evaluateNeeds(input);
+  const after = evaluateNeeds({ ...input, equip: { ...input.equip, [slot]: item } });
+  return after.satisfaction - before.satisfaction;
+}
+
+/** Ô tốt nhất cho `item` trong các ô nhu cầu, kèm mức tăng; null nếu món không mặc vào ô nhu cầu nào. */
+export function bestSlotFor(input: NeedsInput, item: Item, base?: NeedsReport): { slot: EquipSlot; gain: number } | null {
+  const def = itemDef(item);
+  if (!def) return null;
+  if ((def.kind === 'melee' || def.kind === 'range') && input.weaponOk && !input.weaponOk(def)) return null;
+  const before = base ?? evaluateNeeds(input);
+  let best: { slot: EquipSlot; gain: number } | null = null;
+  for (const slot of KIND_SLOTS[def.kind] ?? []) {
+    if (!NEED_SLOTS.includes(slot) || input.skipSlots?.includes(slot)) continue;
+    const gain = upgradeGain(input, item, slot, before);
+    if (!best || gain > best.gain) best = { slot, gain };
+  }
+  return best;
+}

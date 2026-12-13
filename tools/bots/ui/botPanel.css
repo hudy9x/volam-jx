@@ -253,3 +253,10 @@
   #bots-page .bp-if-slot,
   #bots-page .bp-if-bar button {min-height:44px}
 }
+#bots-page .bp-sc-maps-box {margin-top:14px}
+#bots-page .bp-sc-maps {display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#bots-page .bp-sc-maps input {flex:1 1 240px}
+#bots-page .bp-sc-maps button {flex:0 0 auto;min-height:40px;padding:6px 12px}
+@media (max-width:760px) {
+  #bots-page .bp-sc-maps button {flex:1 1 auto;min-height:44px}
+}

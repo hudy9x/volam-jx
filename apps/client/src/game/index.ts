@@ -78,6 +78,12 @@ export function bootGame(onProgress: (p: number) => void, fixedViewport = true):
       game.scale.updateBounds();
     };
     window.addEventListener('resize', resize);
+    const delayedResize = () => {
+      resize();
+      window.setTimeout(resize, 150);
+    };
+    window.addEventListener('orientationchange', delayedResize);
+    document.addEventListener('fullscreenchange', delayedResize);
     if (fixedViewport) game.events.once(Phaser.Core.Events.READY, () => {
       resize();
       let choice = settings.get().viewport;

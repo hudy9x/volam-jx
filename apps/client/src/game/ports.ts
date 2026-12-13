@@ -87,6 +87,11 @@ export interface WorldActions {
   stallOpen: (title: string) => void;
   stallClose: () => void;
   stallBuy: (sellerCharId: string, uid: string, price: number, currency: import('@vltk/shared').TradeCurrency) => void;
+  /** Hộp thư (Mail). */
+  mailList: () => void;
+  mailSend: (msg: import('@vltk/shared').MailSendMsg) => void;
+  mailClaim: (id: string) => void;
+  mailDelete: (id: string) => void;
   /** Chiến trường Tống Kim actions. */
   tkAction: (msg: import('@vltk/shared').TkActionMsg) => void;
   /** 5 Nhiệm vụ & Hoạt động actions. */
@@ -114,7 +119,7 @@ export interface PlayerMenuTarget {
 }
 
 /** Windows the scene opens (keys, NPCs). */
-export type WindowId = 'bag' | 'char' | 'skills' | 'bigmap' | 'travel' | 'shop' | 'drugstore' | 'grocer' | 'kytran' | 'tkshop' | 'horse-shop' | 'system' | 'team' | 'stash' | 'gm' | 'rankings' | 'activities';
+export type WindowId = 'bag' | 'char' | 'skills' | 'bigmap' | 'travel' | 'shop' | 'drugstore' | 'grocer' | 'kytran' | 'tkshop' | 'horse-shop' | 'system' | 'team' | 'stash' | 'gm' | 'rankings' | 'activities' | 'mail';
 export type ActivityTab = 'satthu' | 'datau' | 'lucky' | 'pld' | 'vuotai';
 
 /** Which window each NPC action opens. */

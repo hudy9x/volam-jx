@@ -206,7 +206,7 @@ export function applyBotSetup(w: World, sim: Sim, t: BotTemplate, level: number,
 }
 
 /** Đảm bảo `prog.added` đủ Sức mạnh / Thân pháp cho `equip` mới (ưu tiên lấy từ điểm dư, nếu thiếu thì điều chuyển từ vit/eng). */
-function ensurePotentialForEquip(
+export function ensurePotentialForEquip(
   prog: Progress,
   series: Element,
   faction: string,

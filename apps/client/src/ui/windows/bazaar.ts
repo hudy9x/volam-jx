@@ -1,9 +1,9 @@
 import {
   BAG_CELL_PX, MAX_MONEY, STALL_SIZE,
-  itemDef, itemQty, itemSize, moneyText,
+  itemDef, itemQty, itemSize, moneyText, quoteItem,
   type Item, type ItemViewer, type StallDetailMsg, type TradeCurrency,
 } from '@vltk/shared';
-import { itemViewer } from '../../state/progress';
+import { itemViewer, progress } from '../../state/progress';
 import { stallClosed, stallDetail, stallInspectSilent } from '../../state/stall';
 import type { HudContext } from '../hud/context';
 import { dialogs } from '../kit/dialog';
@@ -37,7 +37,9 @@ const HTML = `
     </div>
     <input id="stall-price-input" type="number" inputmode="numeric" min="1" max="${MAX_MONEY}" step="1" placeholder="Nhập giá bán" />
     <div id="stall-price-preview" class="stall-form-preview"></div>
+    <div id="stall-price-suggest-note" class="stall-form-suggest hidden"></div>
     <div class="stall-form-btns">
+      <button type="button" class="btn sm" id="stall-price-suggest" title="Tính giá gợi ý theo độ hiếm và công sức kiếm món này">Đề xuất</button>
       <button type="button" class="btn sm" id="stall-price-ok">Lưu giá</button>
       <button type="button" class="btn sm" id="stall-price-clear">Bỏ giá</button>
       <button type="button" class="btn sm" id="stall-price-cancel">Hủy</button>
@@ -63,6 +65,7 @@ export class BazaarWindow {
   private detail: StallDetailMsg | null = null;
   private pricingUid = '';
   private pricingCur: TradeCurrency = 'money';
+  private pricingItem: Item | null = null;
   private lastTitle = '';
   private mobilePickedUid = '';
 
@@ -121,6 +124,7 @@ export class BazaarWindow {
     priceInput.addEventListener('input', () => this.updatePricePreview());
     priceInput.addEventListener('keydown', e => { if (e.key === 'Enter') this.submitPrice(); });
     $('stall-price-ok').addEventListener('click', () => this.submitPrice());
+    $('stall-price-suggest').addEventListener('click', () => this.suggestPrice(setCur));
     $('stall-price-clear').addEventListener('click', () => {
       if (!this.pricingUid) return;
       this.ctx.actions()?.stallPrice(this.pricingUid, 0, this.pricingCur);
@@ -245,9 +249,31 @@ export class BazaarWindow {
     $('stall-cur-knb').classList.toggle('on', this.pricingCur === 'knb');
     const input = $<HTMLInputElement>('stall-price-input');
     input.value = existing && existing.price > 0 ? String(existing.price) : '';
+    this.pricingItem = item;
+    $('stall-price-suggest-note').classList.add('hidden');
     this.updatePricePreview();
     dialogs.toggle(PRICE_ID, true);
     setTimeout(() => input.focus(), 20);
+  }
+
+  /** Nút Đề xuất: cùng công thức với bot (formulas/pricing), tính ngay trên máy người chơi, không gửi lên server. */
+  private suggestPrice(setCur: (c: TradeCurrency) => void): void {
+    const item = this.pricingItem;
+    if (!item) return;
+    const level = progress.get()?.progress.level ?? 1;
+    const q = quoteItem(item, { level });
+    const note = $('stall-price-suggest-note');
+    if (!q) {
+      note.textContent = 'Không đề xuất được giá cho vật phẩm này.';
+      note.classList.remove('hidden');
+      return;
+    }
+    setCur(q.currency);
+    $<HTMLInputElement>('stall-price-input').value = String(q.price);
+    this.updatePricePreview();
+    const range = `${moneyText(q.low)} – ${moneyText(q.high)} lượng`;
+    note.textContent = `Gợi ý ${formatPrice(q.price, q.currency)} (khoảng ${range}; sàn NPC ${moneyText(q.floor)}). ${q.reasons.join('. ')}. Sau thuế còn ~${moneyText(q.netAfterTax)} lượng.`;
+    note.classList.remove('hidden');
   }
 
   private updatePricePreview(): void {

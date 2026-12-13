@@ -46,6 +46,8 @@ export class ActorView {
   private stallRight: Phaser.GameObjects.Image | null = null;
   private readonly stallText: Phaser.GameObjects.Text;
   private rankLabel: Phaser.GameObjects.Text | null = null;
+  private bubble: Phaser.GameObjects.Text | null = null;
+  private bubbleUntil = 0;
   private readonly leaderFlag: Phaser.GameObjects.Graphics;
   private readonly bar: Phaser.GameObjects.Graphics;
   private towerRing: Phaser.GameObjects.Graphics | null = null;
@@ -404,6 +406,31 @@ export class ActorView {
     return render(this.x, this.y, this.y, loop, s.dir & 7, n => Math.floor(running ? this.loopFrame * n : this.loopFrame) % n);
   }
 
+  /** Bubble chat trên đầu (chat tại chỗ). */
+  say(text: string, ms: number): void {
+    if (!this.bubble) {
+      this.bubble = this.scene.add.text(0, 0, '', {
+        resolution: textResolution(), fontFamily: 'Segoe UI, Tahoma, sans-serif', fontSize: uiPx(12), color: '#1b1b1b',
+        backgroundColor: '#fff8dc', padding: { x: ui(6), y: ui(3) }, align: 'center', wordWrap: { width: ui(170), useAdvancedWrap: true },
+      }).setOrigin(0.5, 1).setDepth(1e6 + 2).setVisible(false);
+    }
+    this.bubble.setText(text);
+    this.bubbleUntil = Date.now() + ms;
+  }
+
+  private drawBubble(anchorY: number): void {
+    const b = this.bubble;
+    if (!b) return;
+    if (Date.now() >= this.bubbleUntil || this.state.hp <= 0) {
+      if (b.visible) b.setVisible(false);
+      return;
+    }
+    const plate = zoomPlate();
+    if (b.scaleX !== plate.textScale) b.setScale(plate.textScale);
+    const labelH = typeof this.label.displayHeight === 'number' ? this.label.displayHeight : ui(13) * plate.textScale;
+    b.setPosition(Math.round(this.x), Math.round(anchorY - labelH * 2 - ui(6))).setVisible(true);
+  }
+
   private drawPlate(): void {
     const s = this.state;
     const hidePlayerLabel = s.kind === 'player' && !this.showPlayerName;
@@ -451,6 +478,7 @@ export class ActorView {
       if (this.label.scaleX !== plate.textScale) this.label.setScale(plate.textScale);
       this.label.setPosition(labelX, labelY);
     }
+    this.drawBubble(labelY);
     const enmityRemain = !tkTag && s.kind === 'player' && s.hp > 0 && s.enmityTarget && (s.enmityAt ?? 0) > 0
       ? Math.max(0, Math.ceil((s.enmityAt! - Date.now()) / 1000))
       : -1;
@@ -740,6 +768,7 @@ export class ActorView {
     this.stallText.destroy();
     this.rankLabel?.destroy();
     this.elementBadge?.destroy();
+    this.bubble?.destroy();
     this.label.destroy();
     this.bar.destroy();
     this.towerRing?.destroy();

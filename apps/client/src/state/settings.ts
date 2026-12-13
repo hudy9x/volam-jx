@@ -2,6 +2,7 @@ import { DEFAULT_AUTO, type AutoSettings } from '@vltk/shared';
 import { snapZoom, type ZoomPct } from '../game/display';
 import { normalizeCrowdFxMode, type CrowdFxMode } from '../game/crowdLod';
 import { storage } from '../platform/storage';
+import { isTouchDevice } from '../platform/mobile';
 import { viewportChoice, type ViewportChoice } from '../platform/viewport';
 
 /**
@@ -48,6 +49,7 @@ class SettingsStore {
     // Older builds kept the minimap flag on its own.
     if (storage.get('vltk.minimap.hidden') === '1' && saved.minimap === undefined) saved.minimap = false;
     if (saved.zoom !== undefined) saved.zoom = snapZoom(saved.zoom);
+    else if (isTouchDevice()) saved.zoom = 150;
     saved.viewport = viewportChoice(saved.viewport);
     saved.crowdFx = normalizeCrowdFxMode(saved.crowdFx);
     this.value = { ...DEFAULT_SETTINGS, ...saved, ...DEFAULT_AUTO };

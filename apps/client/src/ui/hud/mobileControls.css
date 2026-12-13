@@ -1,0 +1,123 @@
+/* Overlay toàn màn hình / gợi ý xoay ngang (ngoài #hud để không bị scale nhỏ theo khung 1280)
+   và tinh chỉnh kích thước chạm của HUD chỉ khi ở chế độ thiết bị cảm ứng (html.mobile-touch). */
+#mobile-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 20;
+  display: none;
+}
+html.mobile-touch #mobile-overlay.active {
+  display: block;
+}
+
+#mobile-fs-btn {
+  position: fixed;
+  top: max(8px, env(safe-area-inset-top));
+  left: max(8px, env(safe-area-inset-left));
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  cursor: pointer;
+  color: var(--gold);
+  background: rgba(7, 10, 9, 0.88);
+  border: 1px solid #8a7338;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px #000, 0 2px 6px rgba(0, 0, 0, 0.75);
+  font: 700 18px/1 Tahoma, sans-serif;
+}
+#mobile-fs-btn:active {
+  transform: scale(0.95);
+  border-color: var(--gold);
+}
+#mobile-fs-btn svg {
+  width: 22px;
+  height: 22px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#mobile-rotate-hint {
+  position: fixed;
+  left: max(10px, env(safe-area-inset-left));
+  right: max(10px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  pointer-events: auto;
+  background: rgba(8, 11, 10, 0.94);
+  border: 1px solid var(--teal-hi);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.85);
+  color: var(--text);
+  font: 13px/1.35 Tahoma, sans-serif;
+}
+#mobile-rotate-hint.show {
+  display: flex;
+}
+.mobile-rotate-text {
+  flex: 1;
+  min-width: 0;
+}
+.mobile-rotate-text strong {
+  color: var(--gold);
+  display: block;
+  font-size: 13px;
+}
+.mobile-rotate-go {
+  flex: none;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid #9e8346;
+  border-radius: 4px;
+  background: radial-gradient(circle at 50% 30%, #354737, #111b15);
+  color: #ffe27a;
+  font: 700 12px Tahoma, sans-serif;
+  cursor: pointer;
+}
+.mobile-rotate-close {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--teal);
+  border-radius: 4px;
+  background: #0b0d0c;
+  color: var(--muted);
+  font: 700 16px/1 Tahoma, sans-serif;
+  cursor: pointer;
+}
+
+/* ---------- Tinh chỉnh HUD cho màn hình cảm ứng (desktop không bị ảnh hưởng) ---------- */
+html.mobile-touch #hud {
+  --qb: 1.18;
+}
+html.mobile-touch #hud-chat .chat-head {
+  height: 32px;
+  gap: 4px;
+}
+html.mobile-touch #hud-chat .chat-tab {
+  height: 26px;
+  min-width: 82px;
+  font-size: 13px;
+}
+html.mobile-touch #hud-chat .chat-fold {
+  width: 28px;
+  height: 26px;
+  font-size: 15px;
+}
+html.mobile-touch #hud-char .vbar span {
+  font-size: 13px;
+}
+html.mobile-touch #quickbar .fn.b-auto {
+  box-shadow: 0 0 0 1px #a08a4a, inset 0 1px 2px #a08a4a80;
+}

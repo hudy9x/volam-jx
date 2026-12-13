@@ -1,6 +1,6 @@
 import { Client, type Room } from '@colyseus/sdk';
 import {
-  applyMapRegistry, attr1, canAttack, combatPairRules, combatRulesAt, BOT_TRADE_RULES, C2S, FACTIONS, JX_TICK_MS, MAPS, MAP_ROOM, S2C, TOWN_MAP_ID, TOWN_PORTAL_ID, castRange, equipError, getDaTauNpcRawPos, getSatThuNpcRawPos, getSmithNpcRawPos, getSkill, isBotSingleSkillGrind, isBotSupportAttack, isCastable, isMelee, itemDef, normalizeAuto, resolveBotFactionProfile, seriesOf, skillCategory, skillResourceCost, canPaySkillCost,
+  applyMapRegistry, attr1, canAttack, combatPairRules, combatRulesAt, BOT_TRADE_RULES, C2S, FACTIONS, JX_TICK_MS, MAPS, MAP_ROOM, S2C, TOWN_MAP_ID, TOWN_PORTAL_ID, castRange, equipError, getDaTauNpcRawPos, getSatThuNpcRawPos, getSmithNpcRawPos, getSkill, isBotSingleSkillGrind, isBotSupportAttack, isCastable, isMelee, isPldBoatMap, isTkBattleMap, isVuotAiMap, itemDef, normalizeAuto, resolveBotFactionProfile, seriesOf, skillCategory, skillResourceCost, canPaySkillCost,
   tuningOf, weaponOk, weaponTypeOf, autoAuraSkill, autoBuffSkills, isoDistance,
   type ActivityStateMsg, type AutoSettings, type AutoActor, type AutoDrop, type AutoHost, type BotBehavior, type BotLogin, type BotProfileDecision, type BotScenario, type Camp, type CharacterAuto, type InventoryMsg, type Item,
   type SkillDef, type SkillsMsg, type StallClosedMsg, type StallDetailMsg, type StatsMsg, type TkStateMsg, type TransferMsg, type TeamMsg, type MapMarker,
@@ -9,7 +9,10 @@ import { TeamInviter, type TeamCandidate } from './TeamInviter.js';
 import { LootAnnouncer } from './LootAnnouncer.js';
 import { BotProgression } from './BotProgression.js';
 import { BotStallMarket, isStallSellerBot } from './BotStallMarket.js';
+import { BotMailRelay } from './BotMailRelay.js';
 import { BotLifecycle } from './BotLifecycle.js';
+import { BotNeeds, NEEDS_STATS } from './BotNeeds.js';
+import { SATTHU_PARTY_LIMITS, type SatThuBotPeer, type SatThuPartyCoordinator } from './SatThuParty.js';
 import { between } from './rng.js';
 
 /** Counters the runner prints (tools/bots/run.ts). Player-simulation only: server measurements are a separate tool. */
@@ -52,6 +55,7 @@ export class BotClient {
   bag: (Item | null)[] = [];
   equip: Partial<Record<string, Item>> = {};
   money = 0;
+  knb = 0;
   stats: StatsMsg | null = null;
   tkState: TkStateMsg | null = null;
   invVersion = 0;
@@ -64,6 +68,7 @@ export class BotClient {
   private barMounted = false;
   private dismountAt = -Infinity;
   private mountAt = -Infinity;
+  private mapEnforceAt = -Infinity;
   readonly host: AutoHost;
 
   private client: Client;
@@ -81,7 +86,10 @@ export class BotClient {
   private actorCache: { at: number; list: AutoActor[] } = { at: -1, list: [] };
   private progression: BotProgression;
   private stallMarket: BotStallMarket;
+  private mailRelay: BotMailRelay;
   private lifecycle: BotLifecycle;
+  /** Lớp nhu cầu: thiếu đồ gì, đi kiếm tiền hay đi chợ, giữ/bán món nào, đặt giá bao nhiêu (BotNeeds.ts). */
+  readonly needs: BotNeeds | null;
   private breakTimer: NodeJS.Timeout | null = null;
   private autoSynced = false;
   private lastSyncedAutoRotate: boolean | null = null;
@@ -90,6 +98,10 @@ export class BotClient {
   private scavenging = false;
   lastStallDetail: StallDetailMsg | null = null;
   stallDetailVersion = 0;
+  satThuParty?: SatThuPartyCoordinator;
+  private satThuPeerCache?: SatThuBotPeer;
+  /** Mốc thời gian bot tạm nghỉ mọi nhiệm vụ để luyện công (1 tiếng sau khi hủy nhiệm vụ quá khó / tìm đội quá 3 phút). */
+  private questGrindUntil = 0;
 
   isScavenging(): boolean { return this.scavenging; }
 
@@ -107,12 +119,30 @@ export class BotClient {
     this.progression = new BotProgression(this);
     const initNow = performance.now();
     const selfRef = this;
+    // BOT_NEEDS=0: tắt lớp nhu cầu (quay về luật cũ: đếm số dòng, server định giá hộ) — để đo so sánh / tắt khẩn.
+    this.needs = process.env.BOT_NEEDS === '0' ? null : new BotNeeds({
+      get name() { return selfRef.name; },
+      get equip() { return selfRef.equip; },
+      get bag() { return selfRef.bag; },
+      get money() { return selfRef.money; },
+      get knb() { return selfRef.knb; },
+      get levels() { return selfRef.levels; },
+      get stats() { return selfRef.stats; },
+      get rand() { return selfRef.rand; },
+      me: () => selfRef.me(),
+      profileDecision: () => selfRef.profileDecision(),
+      charSeries: () => selfRef.host.charSeries?.() ?? -1,
+      wearable: def => selfRef.host.wearable(def),
+      grinding: () => selfRef.online && !selfRef.safe() && !selfRef.isStalling() && !selfRef.stallMarket.isShopping(),
+    });
     this.stallMarket = new BotStallMarket({
       get name() { return selfRef.name; },
       get mapId() { return selfRef.mapId; },
       get bag() { return selfRef.bag; },
       get equip() { return selfRef.equip; },
       get money() { return selfRef.money; },
+      get knb() { return selfRef.knb; },
+      get needs() { return selfRef.needs; },
       get levels() { return selfRef.levels; },
       get stats() { return selfRef.stats; },
       get rand() { return selfRef.rand; },
@@ -129,6 +159,17 @@ export class BotClient {
       send: (type, msg) => selfRef.send(type, msg),
       onStallPurchase: () => { selfRef.lifecycle.onStallPurchased(performance.now()); },
     }, initNow);
+    this.mailRelay = new BotMailRelay({
+      get name() { return selfRef.name; },
+      get bag() { return selfRef.bag; },
+      get scenario() { return selfRef.sc; },
+      get autoSettings() { return selfRef.autoSettings; },
+      isSelling: () => selfRef.isStalling(),
+      isSafe: () => selfRef.safe(),
+      closeStall: () => selfRef.send(C2S.stallClose, {}),
+      triggerSellSoon: () => selfRef.stallMarket.triggerSellSoon(),
+      send: (type, msg) => selfRef.send(type, msg),
+    });
     this.lifecycle = new BotLifecycle({
       get scenario() { return selfRef.sc; },
       get rand() { return selfRef.rand; },
@@ -155,11 +196,17 @@ export class BotClient {
   }
 
   updateStallMarket(now: number): boolean {
+    this.mailRelay.tick(now);
     return this.stallMarket.update(now);
   }
 
   get currentActivityState(): ActivityStateMsg | null {
     return this.activityState;
+  }
+
+  /** Đánh giá nhu cầu (30–60 giây/lần, không gửi lệnh). */
+  updateNeeds(now: number): void {
+    this.needs?.update(now);
   }
 
   updateProgression(now: number): boolean {
@@ -168,14 +215,25 @@ export class BotClient {
 
   get autoSettings(): AutoSettings {
     const level = this.stats?.progress.level ?? this.me()?.level ?? 1;
-    const base = this.hotAutoOverride ? { ...this.sc.auto, ...this.hotAutoOverride } : this.sc.auto;
+    const base = { ...(this.hotAutoOverride ? { ...this.sc.auto, ...this.hotAutoOverride } : this.sc.auto), ...this.needs?.autoOverride() };
+    const inGrindBreak = this.isInQuestGrindBreak();
     return {
       ...base,
       autoRotate: base.autoRotate && this.autoRotateAllowed(),
       autoBuff: base.autoBuff && this.login.autoBuff !== false,
       // Giai đoạn tân thủ (cấp 1–29) tập trung luyện công và ghép tổ đội lên cấp nhanh; từ cấp 30 mới chạy Dã Tẩu.
-      autoDaTau: !!base.autoDaTau && level >= 30,
+      autoDaTau: !inGrindBreak && !!base.autoDaTau && level >= 30,
+      autoSatThu: !inGrindBreak && !!base.autoSatThu,
+      autoVuotAi: !inGrindBreak && !!base.autoVuotAi,
     };
+  }
+
+  enterQuestGrindBreak(now = performance.now(), durationMs = SATTHU_PARTY_LIMITS.grindBreakMs): void {
+    this.questGrindUntil = Math.max(this.questGrindUntil, now + durationMs);
+  }
+
+  isInQuestGrindBreak(now = performance.now()): boolean {
+    return now < this.questGrindUntil;
   }
 
   profileDecision(): BotProfileDecision | null {
@@ -272,6 +330,7 @@ export class BotClient {
     this.stopped = true;
     this.leaving = true;
     this.scavenging = false;
+    this.satThuParty?.onBotLeave(this.name);
     if (this.breakTimer) { clearTimeout(this.breakTimer); this.breakTimer = null; }
     this.stallMarket.reset();
     this.room?.send(C2S.autoConfig, { enabled: false, settings: this.autoSettings });
@@ -283,6 +342,7 @@ export class BotClient {
     if (this.stopped) return;
     this.leaving = true;
     this.online = false;
+    this.satThuParty?.onBotLeave(this.name);
     this.stallMarket.reset();
     try { await this.room?.leave(true); } catch { /* gone */ }
     this.room = null;
@@ -339,6 +399,7 @@ export class BotClient {
     room.onMessage(S2C.tradePost, () => {});
     room.onMessage(S2C.inventory, (msg: InventoryMsg) => {
       this.bag = msg.bag; this.equip = msg.equip; this.money = msg.money;
+      if (typeof msg.knb === 'number') this.knb = msg.knb;
       this.invVersion++;
       this.layoutBar();
       if (msg.pickedUp) this.announcer.pickedUp(msg.pickedUp);
@@ -352,8 +413,9 @@ export class BotClient {
     });
     room.onMessage(S2C.transfer, (msg: TransferMsg) => void this.transfer(msg.mapId));
     room.onMessage(S2C.teamInvite, (msg: { from: string }) => {
-      const canAccept = this.sc.activities.autoTeamUp || this.sc.activities.autoAcceptTeam;
-      if (this.online && !this.stopped && this.sc.activities.grind && canAccept && !this.isStalling() && !this.me()?.team && typeof msg?.from === 'string') {
+      const partyAccept = typeof msg?.from === 'string' && !!this.satThuParty?.shouldAcceptTeamInvite(this.name, msg.from);
+      const canAccept = partyAccept || this.sc.activities.autoTeamUp || this.sc.activities.autoAcceptTeam;
+      if (this.online && !this.stopped && (partyAccept || this.sc.activities.grind) && canAccept && !this.isStalling() && !this.me()?.team && typeof msg?.from === 'string') {
         this.send(C2S.team, { op: 'accept', name: msg.from });
       }
     });
@@ -370,7 +432,9 @@ export class BotClient {
       if (this.lastStallDetail?.charId === msg.charId) this.lastStallDetail = null;
     });
     room.onMessage(S2C.mapMarkers, (markers: MapMarker[]) => { this.mapMarkers = markers; });
-    for (const type of [S2C.notice, S2C.chat, S2C.chatReacts, S2C.chatOlder, S2C.log, S2C.online]) {
+    room.onMessage(S2C.mailInbox, (msg: import('@vltk/shared').MailInboxMsg) => this.mailRelay.onInbox(msg));
+    room.onMessage(S2C.mailResult, (msg: import('@vltk/shared').MailResultMsg) => this.mailRelay.onResult(msg));
+    for (const type of [S2C.notice, S2C.chat, S2C.said, S2C.chatReacts, S2C.chatOlder, S2C.log, S2C.online]) {
       room.onMessage(type, () => undefined);
     }
     room.onLeave(() => {
@@ -406,6 +470,7 @@ export class BotClient {
 
   updateSocial(now: number): void {
     if (!this.online || this.stopped) return;
+    this.enforceScenarioMaps(now);
     if (this.lifecycle.update(now)) return;
     this.updateTeam(now);
     if (now < BotClient.nextWorldChatAt) return;
@@ -414,14 +479,38 @@ export class BotClient {
     const message = this.announcer.next(now, this.bag);
     if (message) {
       const item = this.announcer.lastItem;
-      if (this.sc.activities.sell && !isStallSellerBot(this.name) && item) this.send(C2S.tradePost, { uid: item.uid, currency: 'money', price: 0, text: message, autoPrice: true });
+      // Bot tự định giá trong tool (formulas/pricing); server chỉ kiểm giá hợp lệ, không tính hộ.
+      const posting = !!item && this.sc.activities.sell && !isStallSellerBot(this.name);
+      const needs = this.needs;
+      const quote = posting && needs && !needs.keepForSelf(item!) ? needs.sellPrice(item!) : null;
+      if (item && quote) { this.send(C2S.tradePost, { uid: item.uid, currency: quote.currency, price: quote.price, text: message }); NEEDS_STATS.tradePosts++; }
+      else if (item && posting && !needs) this.send(C2S.tradePost, { uid: item.uid, currency: 'money', price: 0, text: message, autoPrice: true });
       else this.send(C2S.chat, { text: message });
       BotClient.nextWorldChatAt = now + BOT_TRADE_RULES.fleetGapMs;
     }
   }
 
+  private enforceScenarioMaps(now: number): void {
+    const maps = this.sc.maps;
+    if (!maps?.length || this.sc.activities.tongkim || (this.sc.behaviors.tongkim ?? 0) > 0) return;
+    if (maps.includes(this.mapId) || this.isStalling() || this.satThuParty?.isInParty(this.name)) return;
+    if (isVuotAiMap(this.mapId) || isPldBoatMap(this.mapId) || isTkBattleMap(this.mapId)) return;
+    if (now - this.mapEnforceAt < 10_000) return;
+    const allSafe = maps.every(id => !!MAPS[id]?.safe);
+    if (allSafe) {
+      this.mapEnforceAt = now;
+      this.send(C2S.teleport, { mapId: maps[0] });
+      return;
+    }
+    if (!MAPS[this.mapId]?.safe) {
+      this.mapEnforceAt = now;
+      this.send(C2S.train, { quiet: true, returnPrevious: false });
+    }
+  }
+
   private updateTeam(now: number): void {
     if (!this.sc.activities.grind || !this.room || this.isStalling() || this.isScavenging()) return;
+    if (this.satThuParty?.isInParty(this.name)) return;
     const self = this.me();
     if (!self) return;
     const canInvite = this.sc.activities.autoInviteTeam
@@ -699,6 +788,7 @@ export class BotClient {
       mount: on => this.send(C2S.mount, { on }),
       bag: () => this.bag,
       money: () => this.money,
+      keepDaTauAccessories: () => this.sc.mail?.mode === 'sender' && this.sc.mail.sendDaTauAccessories !== false,
       use: index => this.send(C2S.use, { index }),
       sell: index => this.send(C2S.sell, { index }),
       sellBatch: indices => { if (indices.length) this.send(C2S.sell, { indices }); },
@@ -738,8 +828,14 @@ export class BotClient {
       stallBuy: (sellerCharId, uid, price, currency) => this.send(C2S.stallBuy, { sellerCharId, uid, price, currency }),
       stallDetail: () => ({ detail: this.lastStallDetail, version: this.stallDetailVersion }),
       satThuNpc: () => getSatThuNpcRawPos(this.mapId),
+      partySatThuBossId: () => this.satThuParty?.getFightBossId(this.name) ?? null,
       teleport: mapId => this.send(C2S.teleport, { mapId }),
-      activityAction: msg => this.send(C2S.activityAction, msg),
+      activityAction: msg => {
+        if (msg.op === 'datauCancel' || msg.op === 'datauCancelShxt' || msg.op === 'satthuCancel') {
+          this.enterQuestGrindBreak();
+        }
+        this.send(C2S.activityAction, msg);
+      },
       teamState: () => this.team,
       teamLeave: () => this.send(C2S.team, { op: 'leave' }),
       scavengeState: active => { this.scavenging = active; this.send(C2S.scavengeState, { active }); },
@@ -761,6 +857,48 @@ export class BotClient {
       notice: () => undefined,
       stop: () => { this.autoStopped = performance.now(); },
     };
+  }
+
+  /** Điều phối đội Sát Thủ qua chat tại chỗ; trả về `true` nếu phiên đang trực tiếp điều khiển hành vi bot. */
+  updateSatThuParty(now: number): boolean {
+    if (!this.satThuParty || !this.online || this.stopped) return false;
+    if (this.isInQuestGrindBreak(now) && !this.satThuParty.isInParty(this.name)) return false;
+    const peer = this.asSatThuPeer();
+    if (this.satThuParty.updateBot(peer, now)) return true;
+    if (this.autoSettings.autoSatThu && !this.satThuParty.isInParty(this.name)) {
+      const party = this.satThuParty.maybeStartParty(peer, now);
+      if (party) return this.satThuParty.updateBot(peer, now);
+      if (this.satThuParty.isSearchingParty(this.name, now)) return true;
+    }
+    return false;
+  }
+
+  asSatThuPeer(): SatThuBotPeer {
+    if (this.satThuPeerCache) return this.satThuPeerCache;
+    const selfRef = this;
+    this.satThuPeerCache = {
+      get name() { return selfRef.name; },
+      get online() { return selfRef.online; },
+      get stopped() { return selfRef.stopped; },
+      get mapId() { return selfRef.mapId; },
+      safe: () => selfRef.safe(),
+      isStalling: () => selfRef.isStalling(),
+      isInInstance: () => isVuotAiMap(selfRef.mapId) || isPldBoatMap(selfRef.mapId) || isTkBattleMap(selfRef.mapId),
+      me: () => selfRef.me(),
+      activityState: () => selfRef.activityState,
+      actors: () => selfRef.actors(),
+      teamState: () => selfRef.team,
+      rand: () => selfRef.rand(),
+      say: text => selfRef.send(C2S.say, { text }),
+      move: (x, y) => selfRef.send(C2S.move, { x: Math.round(x), y: Math.round(y) }),
+      teleport: mapId => selfRef.send(C2S.teleport, { mapId }),
+      activityAction: msg => selfRef.send(C2S.activityAction, msg),
+      teamInvite: name => selfRef.send(C2S.team, { op: 'invite', name }),
+      teamAccept: name => selfRef.send(C2S.team, { op: 'accept', name }),
+      teamLeave: () => selfRef.send(C2S.team, { op: 'leave' }),
+      onQuestAbandoned: now => selfRef.enterQuestGrindBreak(now, SATTHU_PARTY_LIMITS.grindBreakMs),
+    };
+    return this.satThuPeerCache;
   }
 
   /** When AutoPlay last stopped itself (the grinding behavior starts it again after a while). */

@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { dirname, resolve } from 'node:path';
 import {
   TAX_CITY_IDS, calculateStallTax,
-  type Bag, type BotTemplate, type ChatLine, type CityTreasuryRecord, type Element, type Equipment, type Gender, type Item, type Progress,
+  type Bag, type BotTemplate, type ChatLine, type CityTreasuryRecord, type Element, type Equipment, type Gender, type Item, type MailMessage, type Progress,
 } from '@vltk/shared';
 
 export interface UserRecord {
@@ -98,6 +98,8 @@ interface DbShape {
   characters: Record<string, CharacterRecord>;
   /** Kênh chat lines (with their reactions), newest last; accounts keep the ids they saw (UserRecord.chat). */
   chat?: { nextId: number; lines: ChatLine[] };
+  /** Hộp thư theo `toCharId`. */
+  mails?: Record<string, MailMessage[]>;
 }
 
 const DB_PATH = resolve(process.env.DB_PATH ?? 'data/db.json');
@@ -160,6 +162,11 @@ export const db = {
   },
   nameTaken: (name: string): boolean =>
     Object.values(data.characters).some(c => c.name.toLowerCase() === name.toLowerCase()),
+  findCharacterByName(name: string): CharacterRecord | undefined {
+    const target = name.trim().toLowerCase();
+    if (!target) return undefined;
+    return Object.values(data.characters).find(c => c.name.trim().toLowerCase() === target);
+  },
   addCharacter(char: CharacterRecord): void {
     data.characters[char.id] = char;
     db.getUser(char.owner)?.characters.push(char.id);
@@ -243,6 +250,37 @@ export const db = {
   },
   resetCityTreasuriesForTest(): void {
     data.cityTreasuries = {};
+  },
+  getMails(charId: string): MailMessage[] {
+    return (data.mails?.[charId] ?? []).map(m => ({ ...m, items: m.items.map(it => ({ ...it })) }));
+  },
+  addMail(toCharId: string, mail: MailMessage): void {
+    const store = (data.mails ??= {});
+    const list = (store[toCharId] ??= []);
+    list.push(mail);
+    scheduleSave();
+  },
+  updateMail(toCharId: string, mailId: string, updater: (m: MailMessage) => MailMessage): boolean {
+    const list = data.mails?.[toCharId];
+    if (!list) return false;
+    const idx = list.findIndex(m => m.id === mailId);
+    if (idx < 0) return false;
+    list[idx] = updater(list[idx]);
+    scheduleSave();
+    return true;
+  },
+  removeMail(toCharId: string, mailId: string): boolean {
+    const list = data.mails?.[toCharId];
+    if (!list) return false;
+    const idx = list.findIndex(m => m.id === mailId);
+    if (idx < 0) return false;
+    list.splice(idx, 1);
+    if (!list.length) delete data.mails![toCharId];
+    scheduleSave();
+    return true;
+  },
+  resetMailsForTest(): void {
+    data.mails = {};
   },
   touch: scheduleSave,
   flush,

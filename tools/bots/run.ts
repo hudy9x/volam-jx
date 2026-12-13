@@ -14,6 +14,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BOT_FILE_RE, normalizeBotTemplate, normalizeBotScenario, setActiveBotFactionProfiles, type BotLogin, type BotScenario, type BotTongKimTactic, type TkCamp } from '@vltk/shared';
 import { makeBehavior } from './runner/behaviors.js';
+import { SatThuPartyCoordinator } from './runner/SatThuParty.js';
+import { NEEDS_STATS } from './runner/BotNeeds.js';
 import { BotClient, type RunStats } from './runner/BotClient.js';
 import { TongKimBehavior } from './runner/TongKimBehavior.js';
 import { runLegacy } from './runner/legacy.js';
@@ -102,10 +104,28 @@ async function runScenario(name: string, server?: string): Promise<void> {
     console.error(`Server ${sc.server} chưa có bot tiền tố "${sc.bots.prefix}_". Tạo ở trang /?bots trước.`);
     process.exit(1);
   }
+  if (sc.maps?.length) {
+    try {
+      const syncRes = await fetch(`${sc.server}/api/dev/bots/sync-maps`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ usernames: logins.map(l => l.username), maps: sc.maps }),
+      });
+      const syncData = await syncRes.json().catch(() => ({})) as { validMaps?: number[]; updated?: number; relocated?: number; error?: string };
+      if (!syncRes.ok) throw new Error(syncData.error ?? `HTTP ${syncRes.status}`);
+      console.log(`[bots] đồng bộ bản đồ kịch bản [${(syncData.validMaps ?? sc.maps).join(', ')}] cho ${syncData.updated ?? 0} bot (chuyển map ${syncData.relocated ?? 0} bot).`);
+    } catch (e) {
+      console.error(`Không đồng bộ được bản đồ kịch bản: ${(e as Error).message}`);
+      process.exit(1);
+    }
+  }
 
   const run: RunStats = { orders: 0, dropped: 0, deaths: 0, rejoins: 0, transfers: 0, errors: 0, lastError: '' };
+  const satThuParty = new SatThuPartyCoordinator();
   const bots = logins.map((login, i) => {
     const bot = new BotClient(login, sc, rng(sc.seed * 7919 + i + 1), run);
+    bot.satThuParty = satThuParty;
+    satThuParty.register(bot.asSatThuPeer());
     bot.behavior = makeBehavior(bot, sc, i);
     return bot;
   });
@@ -148,6 +168,13 @@ async function runScenario(name: string, server?: string): Promise<void> {
     console.log(`[bots ${new Date().toLocaleTimeString('vi-VN')}] online ${online.length}/${bots.length} · bản đồ ${mapText || '-'} · ` +
       `lệnh/s ${perSec}${run.dropped ? ` (bỏ ${run.dropped} vì vượt giới hạn)` : ''} · chết ${run.deaths} · đổi bản đồ ${run.transfers} · ` +
       `vào lại ${run.rejoins} · lỗi ${run.errors}${run.lastError ? ` (gần nhất: ${run.lastError})` : ''}`);
+    if (online.some(b => b.needs)) {
+      const modes = { earn: 0, shop: 0, content: 0 };
+      for (const b of online) if (b.needs?.report) modes[b.needs.mode]++;
+      const s = NEEDS_STATS;
+      console.log(`[needs] kiếm tiền ${modes.earn} · đi chợ ${modes.shop} · đủ đồ ${modes.content} · mặc ${s.equips} · chuyến chợ ${s.shopTrips} · `
+        + `mua ${s.buys} (đổi KNB ${s.knbExchanges}) · định giá sạp ${s.stallPrices} · rao ${s.tradePosts}`);
+    }
     run.lastError = '';
   }, STATUS_MS);
 

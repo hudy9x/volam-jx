@@ -90,11 +90,26 @@ function serviceWorker(): Plugin {
   };
 }
 
+/** Emit public/manifest.webmanifest into dist/ when copyPublicDir is disabled. */
+function pwaManifest(): Plugin {
+  return {
+    name: 'pwa-manifest',
+    apply: 'build',
+    generateBundle() {
+      const file = path.join(HERE, 'public/manifest.webmanifest');
+      if (fs.existsSync(file)) {
+        this.emitFile({ type: 'asset', fileName: 'manifest.webmanifest', source: fs.readFileSync(file, 'utf8') });
+      }
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [serveGeneratedAssets(), serviceWorker()],
+  plugins: [serveGeneratedAssets(), serviceWorker(), pwaManifest()],
   server: {
     port: 5173,
     host: true,
+    allowedHosts: ['.ts.net'],
     // File-change events don't reach WSL from Windows drives (/mnt/*): poll instead. The generated art
     // (tens of thousands of files, see tools/gen-*.ts) is not watched — polling it made every request slow.
     watch: { usePolling: true, interval: 300, ignored: ['**/public/assets/**', '**/tools/.cache/**'] },

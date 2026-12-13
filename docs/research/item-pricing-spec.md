@@ -240,20 +240,22 @@ Nếu người chơi/bot có **bộ lọc nâng cao** ([item-filter-spec.md](ite
 - Mốc thu nhập lưu trong DB, làm mới chậm (mỗi ngày/tuần), trung bình trượt, có giới hạn thay đổi tối đa mỗi lần. [CHỌN]
 - Lịch sử giao dịch chỉ tính `eligible` (loại giao dịch cùng chủ tài khoản và bot–bot nội bộ nếu cần, theo `market-pricing-plan.md`).
 
-## 5. Lưu mốc thu nhập trong DB
+## 5. Lưu mốc thu nhập (đã triển khai 2026-12-12 — ở tool, không ở server)
 
-Theo yêu cầu người dùng: đo một lần, lưu giá trị trung bình trong DB làm mốc tham chiếu, không tính lại mỗi lần định giá.
+Để server không phải gánh thêm việc (tool bot được tách riêng chính vì lý do này), mốc thu nhập được đo và lưu **ngay trong tiến trình tool bot**, không lưu trong DB game:
 
 ```
-EconomyRef
+EconomyRef (packages/shared/src/formulas/pricing/index.ts)
  ├─ version
  ├─ updatedAt
- └─ bands: [{ levelMin, levelMax, incomePerHour, samples, updatedAt }]
+ └─ bands: [{ levelMin, levelMax, perHour, estimate? }]
 ```
 
-- Giá trị khởi đầu: 30 vạn/ngày cho nhóm bot cấp cao (số người dùng cung cấp), các nhóm khác ước lượng từ bảng EXP/tiền rơi, **ghi rõ là ước lượng** cho đến khi đo.
-- Cách đo: bộ đếm tiền gốc theo nhân vật theo giờ (cần thêm ở server, ghi vào bộ nhớ, tổng hợp định kỳ, không ghi DB từng lần).
-- Nơi lưu: khóa riêng trong DB (như `serverEvent`, `tongKim`); server nạp khi khởi động.
+- Giá trị khởi đầu: `packages/shared/src/formulas/data/pricing.json` → `income.bands` (số đo 3.7b; nhóm chưa đo ghi `estimate: true`).
+- Cách đo: `tools/bots/runner/EconomyTracker.ts`. Mỗi bot báo số tiền khi lớp nhu cầu đánh giá (30–60 giây/lần). Chỉ cộng khoảng tăng giữa 2 lần liên tiếp khi bot **đang luyện công ngoài thành** (không bày sạp, không đi chợ). Khoảng tiền giảm (mua thuốc, chết) và khoảng cách quá 5 phút bị bỏ. Như vậy tiền bán đồ không lọt vào mốc (chống vòng phản hồi mục 4.3).
+- Cập nhật: một nhóm cấp cần ít nhất 2 giờ đo mới được thay; mỗi lần thay chỉ lệch tối đa ±20%. Ghi file `tools/bots/data/.economy.json` (có trong `.gitignore`) và nạp lại khi runner khởi động.
+- Người chơi (nút Đề xuất) dùng số mặc định trong `pricing.json`. Muốn người chơi dùng số đo mới thì chép số từ `.economy.json` vào `pricing.json`.
+- **Còn mở:** định nghĩa "30 vạn/ngày" của người dùng chưa khớp số đo (bot cấp cao ~43 vạn/giờ). Hiện dùng số đo theo giờ, cộng trần giá = thu nhập/giờ × `playHoursPerDay` (4) × `days` (25).
 
 ## 6. Kiến trúc module
 
@@ -308,11 +310,13 @@ Yêu cầu:
 - Giao diện dùng bộ kit sẵn có; vùng bấm ≥ 44 px; không phụ thuộc hover (Web / Desktop / Mobile).
 - Hiển thị nhãn độ tin cậy rõ ràng, không giả vờ chính xác khi chỉ là ước lượng.
 
-## 8. Dùng cho bot
+## 8. Dùng cho bot (đã triển khai 2026-12-12)
 
-- Bot gọi cùng `quoteItem` trên server (`world/market.ts` đang gọi `valueMarketItem`), lấy `suggested`.
-- Bot **không** nhận khoảng; dùng giá gợi ý, có thể thêm nhiễu nhỏ để tránh mọi bot cùng một giá [CHỌN].
-- Bot mua: giữ quy tắc hiện có (≤ 1,35 × giá tham chiếu); giá tham chiếu chuyển sang `quoteItem`. Cần cho bot trả bằng KNB và mua KNB ở Kỳ Trân Các để mua được món đắt (hiện `pickBestBuyFromStall` bỏ qua giá KNB).
+- Bot gọi `quoteItem` **trong tiến trình tool** (`tools/bots/runner/BotNeeds.ts` → `sellPrice`), rồi gửi giá cụ thể khi bày sạp (`C2S.stallPrice`) hoặc khi rao (`C2S.tradePost`). Server chỉ kiểm giá hợp lệ như với người chơi thật.
+- Nhánh `autoPrice` ở `apps/server/src/world/market.ts` được giữ để tương thích (có test), nhưng bot không dùng nữa, nên server không còn định giá hộ bot.
+- Giá bán: chế độ kiếm tiền đặt mức `low` để bán nhanh, các chế độ khác đặt `suggested`. Không bao giờ dưới giá NPC. Món tăng độ hài lòng của chính bot thì không bán.
+- Bot mua: chỉ mua món tăng độ hài lòng ≥ 0,004. Giá tối đa = min(`high` × 1,25, 60% tài sản). Trả được bằng KNB: nếu thiếu thì đổi ở Kỳ Trân Các (`C2S.buyKnb`, trong thành) rồi mua ở lượt kế tiếp.
+- Đặc tả lớp nhu cầu: [bot-needs-spec.md](bot-needs-spec.md).
 
 ## 9. Kế hoạch đo (bắt buộc trước khi chốt số)
 

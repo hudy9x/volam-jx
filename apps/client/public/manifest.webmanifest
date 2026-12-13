@@ -1,0 +1,9 @@
+{
+  "name": "Võ Lâm Online",
+  "short_name": "Võ Lâm",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#050605",
+  "theme_color": "#050605"
+}

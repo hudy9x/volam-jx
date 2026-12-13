@@ -2,6 +2,7 @@ export * from './roster.js';
 export * from './equipment.js';
 export * from './social.js';
 export * from './profiles.js';
+export * from './needs/index.js';
 // Bot giả lập người chơi (docs/bots.md). Hai loại cài đặt, dùng chung cho trang /?bots (client dev), API dev của server
 // (apps/server/src/dev/botAdmin.ts) và runner `npm run bots` (tools/bots/runner/):
 //  - BotTemplate: mẫu tài khoản, áp một lần khi tạo / đặt lại bot (cấp, phái, điểm, chiêu, đồ, tiền, thuốc, bản đồ);
@@ -140,6 +141,22 @@ export interface BotActivities {
   socialLifecycle?: boolean;
 }
 export const DEFAULT_BOT_ACTIVITIES: BotActivities = { grind: true, chat: true, sell: true, tongkim: false, autoAcceptTeam: true, autoInviteTeam: true };
+export interface BotMailConfig {
+  mode: 'none' | 'sender' | 'receiver';
+  /** Danh sách tên nhân vật nhận thư (dùng cho sender). */
+  recipients?: string[];
+  /** Số món tối thiểu gom trong túi trước khi gửi 1 thư (mặc định 4). */
+  sendMinItems?: number;
+  /** Có gửi cả đồ Dã Tẩu (nhẫn, ngọc bội, dây chuyền) hay không. */
+  sendDaTauAccessories?: boolean;
+  /** Chu kỳ kiểm tra gửi/nhận thư (giây). */
+  checkIntervalSec?: number;
+  /** Cho phép nhóm receiver mở sạp bất chấp giới hạn 25% và không cần hậu tố seller. */
+  forceStallSeller?: boolean;
+  /** Danh sách thành thị mở sạp (mặc định [78, 1]). */
+  stallCities?: number[];
+}
+
 export interface BotScenario {
   title?: string;
   /** Optional presets used only to initialise missing selected accounts, never reset existing progress. */
@@ -167,6 +184,10 @@ export interface BotScenario {
   auto: AutoSettings;
   /** Cấu hình riêng cho hoạt động Chiến trường Tống Kim. */
   tongkim?: BotTongKimConfig;
+  /** Cấu hình chuyển tiếp vật phẩm qua Hộp thư giữa bot farm và bot bán hàng. */
+  mail?: BotMailConfig;
+  /** Danh sách ID bản đồ hoạt động của kịch bản; để trống = dùng thiết lập từng bot. */
+  maps?: number[];
   /** Marks an explicit choice made after learned-skill buff migration. */
   buffVersion?: 1;
   /** Giống người: chu kỳ ra quyết định (ms), độ trễ phản ứng ngẫu nhiên [min, max] ms, lệnh tối đa / giây mỗi bot. */
@@ -241,7 +262,7 @@ export function normalizeBotScenario(raw: unknown): BotScenario {
   const r = record(raw), d = DEFAULT_BOT_SCENARIO;
   const activities = record(r.activities);
   const b = record(r.bots), pk = record(r.pk), wa = record(r.wander), tr = record(r.travel), cr = record(r.crowd);
-  const h = record(r.human), a = record(r.auto), beh = record(r.behaviors), tk = record(r.tongkim);
+  const h = record(r.human), a = record(r.auto), beh = record(r.behaviors), tk = record(r.tongkim), ml = record(r.mail);
   const behaviors: Partial<Record<BotBehavior, number>> = {};
   for (const k of Object.keys(BOT_BEHAVIORS) as BotBehavior[]) {
     const w = num(beh[k], 0, 0, 1000);
@@ -261,6 +282,7 @@ export function normalizeBotScenario(raw: unknown): BotScenario {
   const rx = Array.isArray(h.reactionMs) ? h.reactionMs : [];
   const r0 = num(rx[0], d.human.reactionMs[0], 0, 5000), r1 = num(rx[1], d.human.reactionMs[1], 0, 5000);
   const crowdMap = num(cr.mapId, d.crowd.mapId, 1, 100_000);
+  const scenarioMaps = mapList(r.maps, []);
   return {
     version: 1,
     title: typeof r.title === 'string' ? r.title.trim().slice(0, 80) : '',
@@ -302,6 +324,18 @@ export function normalizeBotScenario(raw: unknown): BotScenario {
       hpHealThreshold: Math.max(0.1, Math.min(0.95, Number.isFinite(Number(tk.hpHealThreshold)) ? Number(tk.hpHealThreshold) : DEFAULT_BOT_TONGKIM.hpHealThreshold)),
       scanRadius: num(tk.scanRadius, DEFAULT_BOT_TONGKIM.scanRadius, 200, 1600),
     },
+    ...(ml.mode === 'sender' || ml.mode === 'receiver' ? {
+      mail: {
+        mode: ml.mode,
+        ...(Array.isArray(ml.recipients) ? { recipients: [...new Set(ml.recipients.map(v => String(v).trim()).filter(Boolean))].slice(0, 100) } : {}),
+        sendMinItems: num(ml.sendMinItems, 4, 1, 12),
+        sendDaTauAccessories: bool(ml.sendDaTauAccessories, true),
+        checkIntervalSec: num(ml.checkIntervalSec, 25, 5, 600),
+        forceStallSeller: bool(ml.forceStallSeller, ml.mode === 'receiver'),
+        stallCities: mapList(ml.stallCities, [78, 1]),
+      } satisfies BotMailConfig,
+    } : {}),
+    ...(scenarioMaps.length ? { maps: scenarioMaps } : {}),
     human: {
       tickMs: num(h.tickMs, d.human.tickMs, 50, 5000),
       reactionMs: [Math.min(r0, r1), Math.max(r0, r1)],

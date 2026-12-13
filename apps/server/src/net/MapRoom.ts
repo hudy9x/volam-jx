@@ -2,6 +2,7 @@ import { rememberTrainingReturn, resolveSavedTrainingReturn, shouldBypassSavedTr
 import { mapAvailable, refreshMapRegistry, resolveCharacterMap } from '../mapRegistry.js';
 import { DEFAULT_AUTO, isBotSingleSkillGrind, itemDef, normalizeAuto, normalizeBotTemplate, resolveBotFactionProfile, weaponTypeOf, type CharacterAuto, type TradePostMsg } from '@vltk/shared';
 import { buyKnb, marketOnline, marketOffline, marketPost, marketBuy } from '../world/market.js';
+import { claimMail, deleteMail, listMailInbox, mailOffline, mailOnline, sendMail } from '../world/mail.js';
 import {
   inspectStall, stallBuy, stallClose, stallOffline, stallOnline, stallOpen, stallSetPrice,
 } from '../world/stalls.js';
@@ -9,6 +10,7 @@ import { Room, ServerError, type Client } from 'colyseus';
 import { StateView } from '@colyseus/schema';
 import {
   bestTrainingMap, trainingMaps, trainingMapsForLevel, type TrainingMap, type TrainMsg, type TeamOrderMsg, type SuggestMsg, type TokenMsg,
+  SAY, type SayMsg, type SaidMsg,
   BAG_SIZE, STASH_SIZE, C2S, MAPS, MAX_MONEY, PLD_DOCK_MAP_ID, PROGRESS_VERSION, S2C, TK_SIGNUP_ENTRY, TK_SIGNUP_MAP_ID, TOKEN, TOKEN_ITEM_ID, expToNext, TICK_MS, TOWN_MAP_ID, TOWN_NPCS, combatRulesAt, getExpElixirMultiplier, getGrid, isPldBoatMap, isTkBattleMap, isVuotAiMap, isoDistance, nearestWalkable,
   DEFAULT_SPEED, setActiveSpeedConfig,
   type BagMoveMsg, type BagSortMsg, type BagSplitMsg, type BagStashTransferMsg, type StashCurrencyMsg, type StashMoveMsg, type StashMsg,
@@ -21,6 +23,7 @@ import {
   type InspectMsg, type InspectResultMsg, type DevEditCharMsg, type DevEditCharStateMsg, type EnmityMsg, type FollowMsg, type VanLocMsg,
   CITY_TAX_RATE, VILLAGE_TAX_RATE, resolveTaxJurisdiction, villagesOfCity, type CityTreasuryMsg,
   type ServerEventStateMsg, type ScavengeStateMsg,
+  MAIL_LIMITS, type MailResultMsg, type MailSendMsg,
 } from '@vltk/shared';
 import { verifyToken } from '../account/auth.js';
 import { db } from '../account/db.js';
@@ -344,6 +347,9 @@ export class MapRoom extends Room<{ state: MapState }> {
   private markerTimer = 0;
   private lastMarkerNonEmpty = new Set<string>();
   private closeChat?: () => void;
+  private readonly lastSayAt = new Map<string, number>();
+
+  private lastMailSendAt = new Map<string, number>();
 
   onCreate(options: JoinOptions): void {
     const mapId = Number(options.mapId);
@@ -433,6 +439,23 @@ export class MapRoom extends Room<{ state: MapState }> {
       if (!sim?.charId) return;
       const err = chatSay(sim.charId, sim.a.name, msg?.text, Date.now(), msg?.ch === 'trade' ? 'trade' : 'world');
       if (err) this.notify(sim, err);
+    });
+    this.onMessage(C2S.say, (client, msg: SayMsg) => {
+      const sim = this.simOf(client);
+      if (!sim || sim.dead) return;
+      const text = String(msg?.text ?? '').replace(/\s+/g, ' ').trim().slice(0, SAY.maxLen);
+      if (!text) return;
+      const now = Date.now();
+      if (now - (this.lastSayAt.get(sim.id) ?? 0) < SAY.gapMs) return;
+      this.lastSayAt.set(sim.id, now);
+      const said: SaidMsg = { id: sim.id, from: sim.a.name, text };
+      for (const c of this.clients) {
+        const o = this.simOf(c);
+        if (!o) continue;
+        if (o.id !== sim.id && isoDistance(o.a.x, o.a.y, sim.a.x, sim.a.y) > SAY.range) continue;
+        c.send(S2C.said, said);
+        c.send(S2C.log, { kind: 'notice', text: `[Quanh đây] ${sim.a.name}: ${text}` } satisfies LogMsg);
+      }
     });
     this.onMessage(C2S.chatMore, (client, msg: ChatMoreMsg) => {
       const sim = this.simOf(client);
@@ -653,6 +676,60 @@ export class MapRoom extends Room<{ state: MapState }> {
       if (sim?.charId && typeof msg?.sellerCharId === 'string' && typeof msg?.uid === 'string') {
         stallBuy(sim.charId, msg.sellerCharId, msg.uid, Number(msg?.price), msg?.currency);
       }
+    });
+    this.onMessage(C2S.mailList, client => {
+      const sim = this.simOf(client);
+      if (sim?.charId) client.send(S2C.mailInbox, listMailInbox(sim.charId));
+    });
+    this.onMessage(C2S.mailSend, (client, msg: MailSendMsg) => {
+      const sim = this.simOf(client);
+      if (!sim?.charId) return;
+      const now = Date.now();
+      const prev = this.lastMailSendAt.get(client.sessionId) ?? 0;
+      if (now - prev < MAIL_LIMITS.sendCooldownMs) {
+        client.send(S2C.mailResult, { ok: false, op: 'send', error: 'Gửi thư quá nhanh, vui lòng chờ giây lát.' } satisfies MailResultMsg);
+        return;
+      }
+      this.lastMailSendAt.set(client.sessionId, now);
+      const res = sendMail(sim, msg ?? { toName: '' });
+      if (res.error) {
+        client.send(S2C.mailResult, { ok: false, op: 'send', error: res.error } satisfies MailResultMsg);
+        return;
+      }
+      this.sendInventory(client, sim);
+      this.saveCharacter(sim);
+      client.send(S2C.mailResult, { ok: true, op: 'send', id: res.mail?.id } satisfies MailResultMsg);
+    });
+    this.onMessage(C2S.mailClaim, (client, msg: { id?: string }) => {
+      const sim = this.simOf(client);
+      if (!sim?.charId) return;
+      const mailId = typeof msg?.id === 'string' ? msg.id : '';
+      const res = claimMail(sim, mailId);
+      if (res.error) {
+        client.send(S2C.mailResult, { ok: false, op: 'claim', id: mailId, error: res.error } satisfies MailResultMsg);
+        return;
+      }
+      this.sendInventory(client, sim);
+      this.saveCharacter(sim);
+      client.send(S2C.mailInbox, listMailInbox(sim.charId));
+      client.send(S2C.mailResult, {
+        ok: true,
+        op: 'claim',
+        id: mailId,
+        ...(res.partial ? { error: 'Đã nhận một phần; hành trang đã đầy.' } : {}),
+      } satisfies MailResultMsg);
+    });
+    this.onMessage(C2S.mailDelete, (client, msg: { id?: string }) => {
+      const sim = this.simOf(client);
+      if (!sim?.charId) return;
+      const mailId = typeof msg?.id === 'string' ? msg.id : '';
+      const res = deleteMail(sim.charId, mailId);
+      if (res.error) {
+        client.send(S2C.mailResult, { ok: false, op: 'delete', id: mailId, error: res.error } satisfies MailResultMsg);
+        return;
+      }
+      client.send(S2C.mailInbox, listMailInbox(sim.charId));
+      client.send(S2C.mailResult, { ok: true, op: 'delete', id: mailId } satisfies MailResultMsg);
     });
     this.onMessage(C2S.cityTax, (client) => {
       const jur = resolveTaxJurisdiction(this.state.mapId) ?? { cityId: TOWN_MAP_ID, taxRate: CITY_TAX_RATE, isVillage: false };
@@ -1067,6 +1144,11 @@ export class MapRoom extends Room<{ state: MapState }> {
     this.aoi.attachClient(client.sessionId, client.view, sim, this.world);
     this.updatePlayerCount();
     marketOnline(sim, () => { this.sendInventory(client, sim); this.saveCharacter(sim); });
+    mailOnline(char.id, (inbox, fromName) => {
+      client.send(S2C.mailInbox, inbox);
+      if (fromName) this.notify(sim, `Bạn có thư mới từ ${fromName}.`);
+    });
+    client.send(S2C.mailInbox, listMailInbox(char.id));
     if (char.bot) {
       if (configureBotBuffs(this.world, sim, normalizeBotTemplate(char.bot.setup))) this.saveCharacter(sim);
       const auto = char.auto ?? { enabled: false, settings: { ...DEFAULT_AUTO }, revision: 0 };
@@ -1213,7 +1295,9 @@ export class MapRoom extends Room<{ state: MapState }> {
       const mapId = this.state.mapId;
       if (isTkBattleMap(mapId)) tongKim.onLeaveBattleMap(sim);
       marketOffline(sim);
+      this.lastMailSendAt.delete(sessionId);
       if (sim.charId) {
+        mailOffline(sim.charId);
         stallOffline(sim.charId, sim, false);
         activities.unregisterClient(sim.charId);
       }

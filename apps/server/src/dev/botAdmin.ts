@@ -3,10 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Application, NextFunction, Request, Response } from 'express';
 import {
-  BOT_LEVEL_BANDS, botMapIds, BOT_IDENTITIES, BOT_ROSTER, BOT_CREATE_MAX, DEFAULT_AUTO, BOT_FILE_RE, FACTIONS, FACTION_IDS, ITEMS, MAX_MONEY, MAPS, PROGRESS_VERSION,
+  BOT_LEVEL_BANDS, botMapIds, BOT_IDENTITIES, BOT_ROSTER, BOT_CREATE_MAX, DEFAULT_AUTO, DEFAULT_BOT_TEMPLATE, BOT_FILE_RE, FACTIONS, FACTION_IDS, ITEMS, MAX_MONEY, MAPS, PROGRESS_VERSION,
   QUALITY_NAMES, SATTHU_BY_ID, SERIES, SLOT_NAMES, TOWN_MAP_ID, addToBag, attrText, bestTrainingMap, combatRulesAt, defaultStarterVillage, expToNext,
   factionAllowsGender, getActiveBotFactionProfiles, getDaTauProgress, isBotSingleSkillGrind, isPldBoatMap, isTkBattleMap, isVuotAiMap, itemDef, itemQty, newProgress, normalizeAuto, normalizeBotScenario, normalizeBotTemplate, setActiveBotFactionProfiles, snapToMap, validateFilter, weaponTypeOf,
-  type BotActivityKind, type BotInfo, type BotInspectItem, type BotInspectResult, type BotLogin, type BotReportEntry, type BotTemplate, type Element, type Gender, type Item,
+  type BotActivityKind, type BotInfo, type BotInspectItem, type BotInspectResult, type BotLogin, type BotMapMode, type BotReportEntry, type BotTemplate, type Element, type Gender, type Item,
 } from '@vltk/shared';
 import { issueToken, newPassword } from '../account/auth.js';
 import { db, type CharacterRecord } from '../account/db.js';
@@ -369,6 +369,21 @@ export function registerBotRoutes(app: Application): void {
     res.json({ ok: true, updated, online: pushedOnline });
   });
 
+  app.post('/api/dev/bots/sync-maps', local, (req, res) => {
+    const usernames = Array.isArray(req.body?.usernames)
+      ? [...new Set((req.body.usernames as unknown[]).filter((u): u is string => typeof u === 'string' && u.length > 0))]
+      : [];
+    const maps = Array.isArray(req.body?.maps)
+      ? (req.body.maps as unknown[]).map(Number).filter(id => Number.isInteger(id))
+      : [];
+    if (!usernames.length) { res.status(400).json({ error: 'Danh sách usernames không được rỗng.' }); return; }
+    if (!maps.length) { res.status(400).json({ error: 'Danh sách bản đồ không được rỗng.' }); return; }
+    const result = syncBotMaps(usernames, maps);
+    if (!result.validMaps.length) { res.status(400).json({ error: 'Không có bản đồ hợp lệ (chưa sinh nav.json hoặc không tồn tại).' }); return; }
+    console.log(`[bots] sync-maps: maps=[${result.validMaps.join(',')}], updated=${result.updated}, relocated=${result.relocated}, online=${result.skippedOnline}`);
+    res.json(result);
+  });
+
   app.post('/api/dev/activities/reset-datau', local, (req, res) => {
     const botsOnly = Boolean(req.body?.botsOnly);
     const activeOnly = Boolean(req.body?.activeOnly);
@@ -709,4 +724,95 @@ export function buildBotInspect(
     bagTotal: rawBag.length || 60,
     bagItems,
   };
+}
+
+export interface SyncBotMapsResult {
+  ok: true;
+  validMaps: number[];
+  updated: number;
+  relocated: number;
+  skippedOnline: number;
+}
+
+/**
+ * Đồng bộ riêng danh sách bản đồ hoạt động (`setup.map.maps`) cho các bot theo kịch bản,
+ * rải đều bot offline sang map mới nếu đang đứng ngoài danh sách, và giữ nguyên cấp/đồ/tiền/kỹ năng.
+ */
+export function syncBotMaps(
+  usernames: string[],
+  maps: number[],
+  opts?: { hasNav?: (id: number) => boolean },
+): SyncBotMapsResult {
+  const hasNav = opts?.hasNav ?? ((id: number) => fs.existsSync(path.join(MAPS_DIR, String(id), 'nav.json')));
+  const validMaps = [...new Set(maps.map(Number).filter(id => Number.isInteger(id) && !!MAPS[id] && hasNav(id)))];
+  if (!validMaps.length) {
+    return { ok: true, validMaps: [], updated: 0, relocated: 0, skippedOnline: 0 };
+  }
+  const allSafe = validMaps.every(id => !!MAPS[id]?.safe);
+  const anySafe = validMaps.some(id => !!MAPS[id]?.safe);
+  const nextMode: BotMapMode = allSafe ? 'town' : anySafe ? 'both' : 'training';
+
+  let updated = 0;
+  let relocated = 0;
+  let skippedOnline = 0;
+  const uniqueUsers = [...new Set(usernames.filter(u => typeof u === 'string' && u.length > 0))];
+
+  for (const username of uniqueUsers) {
+    const user = db.getUser(username);
+    if (!user?.bot) continue;
+    for (const charId of user.characters) {
+      const char = db.getCharacter(charId);
+      if (!char) continue;
+      const prevBot = char.bot;
+      const prevSetup = normalizeBotTemplate(prevBot?.setup ?? DEFAULT_BOT_TEMPLATE);
+      const radius = Math.max(0, Math.min(2000, prevSetup.map.radius ?? 200));
+      const nextBot: NonNullable<CharacterRecord['bot']> = {
+        template: prevBot?.template ?? '',
+        setup: {
+          ...prevSetup,
+          map: { ...prevSetup.map, mode: nextMode, maps: validMaps },
+        },
+        level: prevBot?.level ?? char.level,
+        faction: prevBot?.faction ?? char.faction,
+        pending: prevBot?.pending ?? false,
+      };
+      const clearReturn = !!(char.trainingReturn && !validMaps.includes(char.trainingReturn.mapId));
+      if (isOnline(char.id)) {
+        db.updateCharacter(char.id, {
+          bot: nextBot,
+          ...(clearReturn ? { trainingReturn: undefined } : {}),
+        });
+        updated++;
+        skippedOnline++;
+        continue;
+      }
+      if (!validMaps.includes(char.mapId)) {
+        const targetMapId = validMaps[relocated % validMaps.length];
+        const entry = MAPS[targetMapId].raw.entry;
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.random() * radius;
+        let x = Math.round(entry.x);
+        let y = Math.round(entry.y);
+        try {
+          [x, y] = snapToMap(targetMapId, entry.x + Math.cos(a) * r, entry.y + (Math.sin(a) * r) / 2);
+        } catch { /* fallback to map entry when nav loader is not initialized in unit tests */ }
+        db.updateCharacter(char.id, {
+          mapId: targetMapId,
+          x,
+          y,
+          trainingReturn: undefined,
+          bot: nextBot,
+        });
+        relocated++;
+      } else {
+        db.updateCharacter(char.id, {
+          bot: nextBot,
+          ...(clearReturn ? { trainingReturn: undefined } : {}),
+        });
+      }
+      updated++;
+    }
+  }
+  if (updated > 0) db.flush();
+  return { ok: true, validMaps, updated, relocated, skippedOnline };
 }

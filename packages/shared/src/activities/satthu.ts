@@ -31,6 +31,9 @@ export function satThuBossStats(tier: SatThuTier): SatThuBossStats {
   };
 }
 /** Khoảng cách isometric tối đa để nhận nhiệm vụ hoặc dịch chuyển tại Nhiếp Thí Trần trong thành. */
+/** Thưởng cho người cùng mục tiêu từng đứng gần boss (≤ range) trong cửa sổ này trước lúc boss chết. */
+export const SATTHU_REWARD_RANGE = 1500;
+export const SATTHU_REWARD_WINDOW_MS = 60_000;
 export const SATTHU_NPC_RANGE = 180;
 
 /** Trả về tọa độ gốc (trước khi snap) và tên của NPC Nhiếp Thí Trần nếu `mapId` là thành thị an toàn có NPC này. */

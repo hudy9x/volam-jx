@@ -3,6 +3,7 @@ import { CHAT, itemDef, type ChatLine } from '@vltk/shared';
 import { chat, chatLoading, chatOnlineCount, type ChatView } from '../../state/chat';
 import { SYSLOG_KEEP, syslog, type SysLog } from '../../state/syslog';
 import { storage } from '../../platform/storage';
+import { isTouchDevice } from '../../platform/mobile';
 import { $, mount } from '../kit/dom';
 import type { HudContext } from './context';
 import './chat.css';
@@ -56,14 +57,22 @@ export class ChatBox {
     this.log = $('chat-log');
     this.sys = $('sys-log');
     this.input = $<HTMLInputElement>('chat-input');
-    const folded = (() => { try { return storage.getJson<boolean>(FOLD_KEY) === true; } catch { return false; } })();
-    const fold = (f: boolean) => {
+    const folded = (() => {
+      try {
+        return storage.get(FOLD_KEY) === null ? isTouchDevice() : storage.getJson<boolean>(FOLD_KEY) === true;
+      } catch {
+        return isTouchDevice();
+      }
+    })();
+    const fold = (f: boolean, persist = true) => {
       root.classList.toggle('folded', f);
       $('chat-fold').textContent = f ? '+' : '–';
       $('chat-fold').title = f ? 'Mở khung chat' : 'Thu gọn khung chat';
-      try { storage.setJson(FOLD_KEY, f); } catch { /* per-device convenience only */ }
+      if (persist) {
+        try { storage.setJson(FOLD_KEY, f); } catch { /* per-device convenience only */ }
+      }
     };
-    fold(folded);
+    fold(folded, false);
     $('chat-fold').addEventListener('click', () => fold(!root.classList.contains('folded')));
     // A tab of the folded box opens it on that channel.
     for (const ch of ['world', 'trade', 'sys'] as const) $(`chat-tab-${ch}`).addEventListener('click', () => { this.show(ch); fold(false); });

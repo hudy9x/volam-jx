@@ -1,0 +1,45 @@
+#mail-dlg { width: min(560px, 94vw); }
+.mail-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+.mail-tabs .btn.on { border-color: var(--gold); color: var(--gold); background: #262013; }
+.mail-pane.hidden { display: none; }
+
+.mail-inbox-layout { display: grid; grid-template-columns: 205px 1fr; gap: 8px; min-height: 270px; max-height: 62vh; }
+@media (max-width: 560px) {
+  .mail-inbox-layout { grid-template-columns: 1fr; max-height: 68vh; }
+}
+.mail-list { border: 1px solid rgba(255,255,255,0.12); border-radius: 4px; background: rgba(0,0,0,0.28); overflow-y: auto; max-height: 320px; display: flex; flex-direction: column; }
+.mail-row { padding: 7px 8px; border-bottom: 1px solid rgba(255,255,255,0.06); cursor: pointer; text-align: left; background: transparent; color: inherit; font: inherit; width: 100%; }
+.mail-row:hover { background: rgba(255,255,255,0.05); }
+.mail-row.on { background: rgba(212,175,55,0.14); border-left: 2px solid var(--gold); }
+.mail-row.unread .mail-row-subj { color: #ffd966; font-weight: 700; }
+.mail-row-top { display: flex; justify-content: space-between; gap: 4px; font-size: 12px; }
+.mail-row-from { color: #8ec5ff; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mail-row-badge { color: #ffd966; font-size: 11px; white-space: nowrap; }
+.mail-row-subj { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+.mail-row-time { font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+.mail-detail { border: 1px solid rgba(255,255,255,0.12); border-radius: 4px; background: rgba(0,0,0,0.24); padding: 9px 10px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; max-height: 320px; }
+.mail-detail-head { border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 6px; font-size: 12px; }
+.mail-detail-subj { font-size: 14px; font-weight: 700; color: var(--gold); margin-bottom: 2px; }
+.mail-detail-body { font-size: 12.5px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; min-height: 34px; }
+.mail-attach-box { display: flex; flex-direction: column; gap: 6px; padding-top: 4px; border-top: 1px dashed rgba(255,255,255,0.1); }
+.mail-money-tag { font-size: 12px; color: #ffd966; }
+.mail-attach-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+.mail-item-slot { width: 38px; height: 38px; border: 1px solid #594b2d; border-radius: 4px; background: rgba(10,12,11,0.8); display: flex; align-items: center; justify-content: center; position: relative; cursor: pointer; }
+.mail-item-slot img { max-width: 32px; max-height: 32px; image-rendering: pixelated; }
+.mail-item-slot .qty { position: absolute; right: 2px; bottom: 0; font-size: 10px; color: #fff; text-shadow: 0 1px 2px #000; }
+.mail-detail-actions { display: flex; gap: 8px; margin-top: auto; padding-top: 6px; flex-wrap: wrap; }
+
+.mail-compose { display: flex; flex-direction: column; gap: 7px; font-size: 12.5px; }
+.mail-field { display: flex; flex-direction: column; gap: 3px; }
+.mail-field label { font-size: 11.5px; color: var(--muted); }
+.mail-field input, .mail-field textarea { background: #0d110f; border: 1px solid #48402e; border-radius: 4px; color: #efe5c8; padding: 6px 8px; font: inherit; }
+.mail-field textarea { resize: vertical; min-height: 52px; max-height: 110px; }
+.mail-money-row { display: flex; align-items: center; gap: 8px; }
+.mail-money-row input { width: 150px; }
+.mail-bag-pick { display: flex; flex-wrap: wrap; gap: 5px; max-height: 140px; overflow-y: auto; padding: 6px; border: 1px solid rgba(255,255,255,0.1); border-radius: 4px; background: rgba(0,0,0,0.25); }
+.mail-pick-slot { width: 38px; height: 38px; border: 1px solid #464238; border-radius: 4px; background: rgba(14,17,15,0.85); display: flex; align-items: center; justify-content: center; position: relative; cursor: pointer; }
+.mail-pick-slot.on { border-color: #ffd94e; box-shadow: 0 0 0 1px #ffd94e inset; background: rgba(212,175,55,0.16); }
+.mail-pick-slot img { max-width: 32px; max-height: 32px; image-rendering: pixelated; }
+.mail-pick-slot .qty { position: absolute; right: 2px; bottom: 0; font-size: 10px; color: #fff; text-shadow: 0 1px 2px #000; }
+.mail-compose-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 2px; }

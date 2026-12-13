@@ -82,6 +82,7 @@ export type ActivityOp =
   | 'satthuAccept'
   | 'satthuTeleport'
   | 'satthuCancel'
+  | 'satthuAssist'
   | 'datauAccept'
   | 'datauComplete'
   | 'datauCancel'
@@ -100,6 +101,8 @@ export type ActivityOp =
 export interface ActivityActionMsg {
   op: ActivityOp;
   bossId?: number;
+  /** satthuAssist: tên nhân vật đang giữ nhiệm vụ Sát Thủ cần trợ giúp. */
+  owner?: string;
   rewardChoice?: DaTauRewardChoice;
   milestone?: number;
   numbers?: number[];

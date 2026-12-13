@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { AutoPlay, DEFAULT_AUTO, bestTrainingMap, isTrainingMapTooHard, trainingMapsForLevel, type AutoHost, type AutoActor, type TrainingMap } from '../packages/shared/src/index.js';
+import { AutoPlay, DEFAULT_AUTO, DEFAULT_BOT_TEMPLATE, bestTrainingMap, isTrainingMapTooHard, normalizeBotScenario, trainingMapsForLevel, type AutoHost, type AutoActor, type TrainingMap } from '../packages/shared/src/index.js';
 import { Actor } from '../apps/server/src/net/schema.js';
 import { makeSim, type Sim } from '../apps/server/src/world/entity.js';
 import { resolveTrainingTarget } from '../apps/server/src/net/MapRoom.js';
 import { shouldBypassSavedTrainingReturn } from '../apps/server/src/world/trainingReturn.js';
+import { syncBotMaps } from '../apps/server/src/dev/botAdmin.js';
 import { db, type CharacterRecord } from '../apps/server/src/account/db.js';
 
 test('AutoPlay does not trigger train on initial level sync; only triggers on real level up', () => {
@@ -252,4 +253,82 @@ test('isTrainingMapTooHard và shouldBypassSavedTrainingReturn giải kẹt bãi
   // Khi tắt autoMap hoặc bot bị khóa map cố định -> giữ nguyên trainingReturn
   assert.equal(shouldBypassSavedTrainingReturn(autoOffChar, 75, 35, list), false);
   assert.equal(shouldBypassSavedTrainingReturn(botLocked, 75, 35, list), false);
+});
+
+test('normalizeBotScenario giữ maps hợp lệ, khử trùng và bỏ maps khi rỗng', () => {
+  const scWithMaps = normalizeBotScenario({ maps: [167, 77, 167, 999999, '194', -1] });
+  assert.deepEqual(scWithMaps.maps, [167, 77, 194]);
+
+  const scEmpty = normalizeBotScenario({ maps: [] });
+  assert.equal('maps' in scEmpty, false);
+
+  const scInvalidOnly = normalizeBotScenario({ maps: [999999, -5] });
+  assert.equal('maps' in scInvalidOnly, false);
+});
+
+test('syncBotMaps cập nhật map cho bot, thoát village, xóa trainingReturn cũ và giữ nguyên cấp/đồ/tiền', () => {
+  const u1 = 'test_sync_maps_bot_1';
+  const u2 = 'test_sync_maps_bot_2';
+  const c1Id = 'test_sync_maps_char_1';
+  const c2Id = 'test_sync_maps_char_2';
+
+  const makeChar = (id: string, owner: string, mapId: number, mode: 'village' | 'training'): CharacterRecord => ({
+    id,
+    owner,
+    name: `Bot_${id.slice(-1)}`,
+    faction: 'shaolin',
+    series: 'kim',
+    gender: 'male',
+    level: 70,
+    mapId,
+    x: 1000,
+    y: 1000,
+    money: 123_456,
+    equip: { weapon: { uid: 'w1', def: 'melee-3-7', q: 1 } },
+    bag: [{ uid: 'b1', def: 'potion-2-5', q: 0, qty: 20 }],
+    trainingReturn: { mapId: 140, x: 500, y: 500 },
+    progress: { level: 70, exp: 999, potentialPoints: 10, skillPoints: 5 } as any,
+    bot: {
+      template: 'custom',
+      level: 70,
+      faction: 'shaolin',
+      pending: false,
+      setup: { ...DEFAULT_BOT_TEMPLATE, map: { mode, maps: [140], radius: 200 } },
+    },
+  });
+
+  db.addUser({ username: u1, salt: 's', hash: 'h', characters: [], bot: true });
+  db.addUser({ username: u2, salt: 's', hash: 'h', characters: [], bot: true });
+  db.addCharacter(makeChar(c1Id, u1, 53, 'village'));
+  db.addCharacter(makeChar(c2Id, u2, 77, 'training'));
+
+  try {
+    const res = syncBotMaps([u1, u2], [167, 77], { hasNav: () => true });
+    assert.deepEqual(res.validMaps, [167, 77]);
+    assert.equal(res.updated, 2);
+    assert.equal(res.relocated, 1);
+
+    const ch1 = db.getCharacter(c1Id)!;
+    assert.equal(ch1.mapId, 167);
+    assert.equal(ch1.bot?.setup.map.mode, 'training');
+    assert.deepEqual(ch1.bot?.setup.map.maps, [167, 77]);
+    assert.equal(ch1.trainingReturn, undefined);
+    // Bảo toàn cấp, tiền, trang bị, túi đồ, điểm tiến trình
+    assert.equal(ch1.level, 70);
+    assert.equal(ch1.money, 123_456);
+    assert.equal(ch1.equip?.weapon?.uid, 'w1');
+    assert.equal(ch1.bag?.[0]?.uid, 'b1');
+    assert.equal(ch1.progress?.exp, 999);
+
+    // Bot 2 đang đứng sẵn ở map 77 (nằm trong [167, 77]) -> giữ nguyên vị trí, vẫn xóa trainingReturn cũ (140)
+    const ch2 = db.getCharacter(c2Id)!;
+    assert.equal(ch2.mapId, 77);
+    assert.equal(ch2.x, 1000);
+    assert.equal(ch2.y, 1000);
+    assert.equal(ch2.trainingReturn, undefined);
+    assert.deepEqual(ch2.bot?.setup.map.maps, [167, 77]);
+  } finally {
+    db.deleteUser(u1);
+    db.deleteUser(u2);
+  }
 });

@@ -1,9 +1,10 @@
 import {
-  BOT_IDENTITIES, C2S, DATAU_MILESTONES, HORSES, ITEMS, KIND_SLOTS, LEVEL, SHOP_ITEMS, TOWN_MAP_ID, TOWN_PORTAL_ID,
+  BOT_IDENTITIES, C2S, DATAU_MILESTONES, NEED_SLOTS, HORSES, ITEMS, KIND_SLOTS, LEVEL, SHOP_ITEMS, TOWN_MAP_ID, TOWN_PORTAL_ID,
   botHorsePool, factionsFor, getSkill, guessRoute, isBotSupportAttack, isCastable, itemDef, learnTiers, planSkills, resolveBotFactionProfile, skillCategory, skillGrowth, skillRoutes, weaponTypeOf,
   type EquipSlot, type Item, type ItemDef, type SkillDef,
 } from '@vltk/shared';
 import type { BotClient } from './BotClient.js';
+import { NEEDS_STATS } from './BotNeeds.js';
 
 const ACTION_GAP_MS = 1500;
 const GEAR_SCAN_MS = 10_000;
@@ -378,6 +379,12 @@ export class BotProgression {
   }
 
   private findBetterEquip(faction = ''): { index: number; slot: EquipSlot } | null {
+    // Lớp nhu cầu quyết định các ô trang bị chính (theo dòng hợp tuyến, kể cả dòng ẩn sáng theo ngũ hành).
+    const needs = this.bot.needs;
+    if (needs?.input()) {
+      const pick = needs.bestEquipFromBag();
+      if (pick) { NEEDS_STATS.equips++; return pick; }
+    }
     const reqWt = requiredWeaponType(faction, this.bot.levels);
     let best: { index: number; slot: EquipSlot; gain: number } | null = null;
     for (let i = 0; i < this.bot.bag.length; i++) {
@@ -387,6 +394,7 @@ export class BotProgression {
       if (!def) continue;
       const slots = KIND_SLOTS[def.kind];
       if (!slots?.length || !this.bot.host.wearable(def)) continue;
+      if (needs?.input() && slots.every(sl => NEED_SLOTS.includes(sl))) continue;
       if ((def.kind === 'melee' || def.kind === 'range') && (reqWt === null || weaponTypeOf(def) !== reqWt)) {
         continue;
       }

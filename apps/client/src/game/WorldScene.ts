@@ -5,7 +5,7 @@ import { Callbacks, CloseCode } from '@colyseus/sdk';
 import {
   combatRulesAt, combatPairRules, AutoPlay, castRange, getSkill, getSmithNpcRawPos, isMelee, isoDistance, skillCategory, skillResourceCost, canPaySkillCost, equipError, SkillStyle, TOWN_MAP_ID, TOWN_PORTAL_ID, isPldBoatMap, isTkBattleMap, isEnmityActive, pvpAllowed, type Camp,
   C2S, FACTIONS, ITEMS, MAPS, NPC_LINES, S2C, TOWN_NPCS, hasNav, registerNav, seriesOf,
-  type FxEvent, type MapMarker, type MapMeta, type NavFile, type NoticeMsg, type TownNpc, type TransferMsg,
+  type FxEvent, type MapMarker, type MapMeta, type NavFile, type NoticeMsg, type SaidMsg, SAY, type TownNpc, type TransferMsg,
 } from '@vltk/shared';
 import { activityState } from '../state/activities';
 import { stallDetail, stallDetailVersion, stallInspectSilent } from '../state/stall';
@@ -146,6 +146,7 @@ export class WorldScene extends Phaser.Scene {
       this.mapMarkers = markers;
       this.ui.setMapMarkers?.(markers);
     }));
+    this.cleanups.push(this.room.onMessage(S2C.said, (msg: SaidMsg) => this.views.get(msg.id)?.say(msg.text, SAY.bubbleMs)));
     this.cleanups.push(this.room.onMessage(S2C.notice, (msg: NoticeMsg) => this.ui.notice(msg.text, msg.tone, msg.banner)));
     // Unexpected disconnects only: our own leave() (map transfer) closes with CONSENTED.
     const onLeave = (code: number) => {
@@ -523,6 +524,10 @@ export class WorldScene extends Phaser.Scene {
       stallOpen: title => this.room.send(C2S.stallOpen, { title }),
       stallClose: () => this.room.send(C2S.stallClose, {}),
       stallBuy: (sellerCharId, uid, price, currency) => this.room.send(C2S.stallBuy, { sellerCharId, uid, price, currency }),
+      mailList: () => this.room.send(C2S.mailList, {}),
+      mailSend: msg => this.room.send(C2S.mailSend, msg),
+      mailClaim: id => this.room.send(C2S.mailClaim, { id }),
+      mailDelete: id => this.room.send(C2S.mailDelete, { id }),
       tkAction: msg => this.room.send(C2S.tkAction, msg),
       activityAction: msg => this.room.send(C2S.activityAction, msg),
       requestCityTax: () => this.room.send(C2S.cityTax, {}),

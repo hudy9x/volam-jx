@@ -1,3 +1,59 @@
+## 2026-12-13 · Hỗ trợ danh sách bản đồ hoạt động (`maps`) trong Kịch bản bot & tự đồng bộ không reset nhân vật
+
+- **Thay đổi:**
+  - `packages/shared/src/bots/index.ts`: thêm trường tùy chọn `maps?: number[]` vào `BotScenario` và chuẩn hóa trong `normalizeBotScenario` (khử trùng, lọc ID hợp lệ trong `MAPS`, bỏ hẳn trường khi rỗng).
+  - `apps/server/src/dev/botAdmin.ts`: thêm `syncBotMaps()` và endpoint `POST /api/dev/bots/sync-maps` cập nhật `char.bot.setup.map` (tự chuyển `mode` khỏi `village` sang `training`/`town`/`both`), xóa `trainingReturn` cũ ngoài danh sách, rải đều `mapId` cho bot offline đang đứng ngoài danh sách mới, giữ nguyên toàn bộ cấp/trang bị/tiền/túi/kỹ năng.
+  - `tools/bots/run.ts`, `tools/bots/runner/BotClient.ts`: khi kịch bản có `maps`, runner tự gọi `POST /api/dev/bots/sync-maps` trước khi vào game và thêm `enforceScenarioMaps()` chuyển map nếu bot đang đứng ngoài danh sách.
+  - `tools/bots/ui/{SetupDialogs.ts,BotPanel.ts,botPanel.css}`: thêm mục **Bản đồ hoạt động (tùy chọn)** trong **3. Kịch bản chạy** với nút **Chọn bản đồ…** (cho phép chọn rỗng để dùng lại thiết lập từng bot) và **Xóa giới hạn**.
+  - `tools/bots/data/farm-4-map-gui-thu.json`, `docs/bots-guide.md`, `tests/bot-map-confinement.test.ts`: thêm `"maps": [167, 77, 194, 24]` vào kịch bản farm 4 map, cập nhật hướng dẫn và bổ sung unit test `normalizeBotScenario` + `syncBotMaps`.
+- **Kiểm chứng:** `node --import tsx --test tests/bot-map-confinement.test.ts` (**6/6 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `esbuild tools/bots/ui/main.ts` (**0 lỗi**), `git diff --check` (**0 lỗi**). Chưa commit.
+
+## 2026-12-13 · Chuyển địa điểm bày bán Bot/Auto sang Tương Dương (`78`) & Phượng Tường (`1`) + sửa tên người nhận thư
+
+- **Thay đổi:**
+  - `tools/bots/runner/BotStallMarket.ts`, `packages/shared/src/bots/index.ts`, `packages/shared/src/auto/AutoPlay.ts`: đổi danh sách thành bày bán/đi chợ/duyệt sạp Dã Tẩu từ `[78, 37, 1]` sang `[78, 1]` (Tương Dương & Phượng Tường), dùng `pickLeastCrowdedCity` cho cả `allowedCities`.
+  - `tools/bots/setup-farm-market-squad.ts`, `tools/bots/data/farm-4-map-gui-thu.json`, `tools/bots/data/thuong-nhan-bay-ban.json`: đổi `STALL_CITIES` / `mail.stallCities` sang `[78, 1]`, đồng thời sửa `mail.recipients` từ tên mặc định `BOT_ROSTER` sang đúng 30 tên nhân vật thật trong `db.json` (`charByOwner.get(b.id)?.name`).
+  - `tests/datau-item-quest.test.ts`, `docs/rao-ban.md`: cập nhật test duyệt sạp 2 thành `[78, 1]` và tài liệu.
+- **Kiểm chứng:** `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `node --import tsx --test tests/bot-social-lifecycle.test.ts tests/datau-item-quest.test.ts tests/mail-system.test.ts tests/city-bazaar.test.ts` (**23/23 pass**), kiểm tra đối chiếu `farm-4-map-gui-thu.json` với `apps/server/data/db.json` (`matchedRecipients: 30, missingRecipients: 0`).
+
+## 2026-12-13 · Hệ thống Hộp thư (Mail) & Đội hình 40 Bot Farm 4 Map gửi đồ + 30 Bot Thương nhân
+
+- **Thay đổi:**
+  - `packages/shared/src/protocol.ts`, `apps/server/src/account/db.ts`, `apps/server/src/world/mail.ts`, `apps/server/src/net/MapRoom.ts`: thêm cơ chế Hộp thư (`MAIL_LIMITS`, `C2S.mailList/mailSend/mailClaim/mailDelete`, `S2C.mailInbox/mailResult`) dùng chung cho người chơi lẫn bot; gửi/nhận vật phẩm (tối đa 12 món/thư, chặn Lệnh bài & Thổ Địa Phù, chặn khi đang bày bán) + ngân lượng nguyên tử, thông báo cross-room khi người nhận online.
+  - `apps/client/src/{state/mail.ts,net/room.ts,game/ports.ts,game/WorldScene.ts}`, `apps/client/src/ui/{windows/mail.ts,windows/mail.css,hud/quickbar.ts,hud/quickbar.css,hud/Hud.ts}`: thêm cửa sổ Hộp thư (Hộp thư đến + Soạn thư responsive cho Web/Desktop/Mobile) và nút **Thư** kèm badge số thư chưa đọc/chưa nhận trên Quickbar.
+  - `packages/shared/src/{bots/index.ts,bots/social.ts,auto/AutoPlay.ts}`, `tools/bots/runner/{BotMailRelay.ts,BotStallMarket.ts,BotClient.ts}`: thêm `BotMailConfig`, `isDaTauAccessory` / `shouldMailFarmItem` (giữ đồ tốt + nhẫn/ngọc bội/dây chuyền Dã Tẩu khỏi `sellJunk`), `BotMailRelay` (bot farm batch tối đa 12 món/gói giãn nhịp `>= 10s`; bot bán hàng tự nhận thư, mở sạp bất chấp trần 25% khi `forceStallSeller: true` và định giá cả đồ Dã Tẩu).
+  - `tools/bots/{setup-farm-market-squad.ts,data/farm-4-map-gui-thu.json,data/thuong-nhan-bay-ban.json,data/.assignments.json}`, `apps/server/src/world/botSetup.ts`: tạo 2 kịch bản Bot Tool và script nâng 40 bot cấp 1 lên cấp 70 (vũ khí cấp 7 tốc độ đánh 30 + băng sát 70 + ngựa cấp 60 `horse-28` + giày tốc chạy 35% + đủ bộ xanh ngũ hành) + 30 bot cấp 1 lên cấp 20 đứng 3 thành chính.
+  - `tests/mail-system.test.ts`: bổ sung unit test cho server Mail, bộ lọc đồ Dã Tẩu và `BotMailRelay`.
+- **Kiểm chứng:** `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `node --import tsx --test tests/mail-system.test.ts tests/city-bazaar.test.ts` (**8/8 pass**); chạy thử `setup-farm-market-squad.ts` trên bản sao DB tạm `/tmp/jx-farm-squad-test/db.json` xác nhận đủ 40 bot lv 70 + 30 bot lv 20. **Lưu ý:** chưa chạy `setup-farm-market-squad.ts` vào `apps/server/data/db.json` thật vì server `:2567` đang chạy live (cần tắt server → chạy script → khởi động lại server + Bot Tool). Chưa commit.
+
+## 2026-12-13 · Phối hợp bot săn Boss Sát Thủ qua chat tại chỗ, bubble & hàng đợi tuần tự
+
+- **Thay đổi:**
+  - `packages/shared/src/protocol.ts`, `apps/server/src/net/MapRoom.ts`, `apps/client/src/game/actors/ActorView.ts`, `apps/client/src/game/WorldScene.ts`: thêm chat tại chỗ `C2S.say` / `S2C.said` (`SAY`: tối đa `80` ký tự, giãn nhịp `1200ms`, tầm `700` iso px, bubble trên đầu `5s` + log `[Quanh đây]`).
+  - `packages/shared/src/activities/{satthu,types}.ts`, `apps/server/src/world/activities.ts`: thêm `satthuAssist` (nhận cùng boss với người đang giữ nhiệm vụ ở gần) và cửa sổ thưởng `60s` (`SATTHU_REWARD_RANGE = 1500`) khi người chơi chết hoặc rời đội ngay trước lúc boss chết.
+  - `tools/bots/runner/SatThuParty.ts`, `packages/shared/src/auto/AutoPlay.ts`, `tools/bots/runner/{BotClient,behaviors}.ts`, `tools/bots/run.ts`: thêm `SatThuPartyCoordinator` — tuyển `1–3` bot rảnh ở thành (tổng đội `2–4` người, ghép chéo bậc 80/90, loại trừ bot bày sạp/ngoài bãi/instance/`< 80`), ghép vào phiên đang tuyển cùng thành trước khi tạo mới, xếp đội hình vòng tròn cách đều `≥ 50` px, hội thoại bubble, xuất phát nhanh sau `10s` khi thành hết bot rảnh; quá `3` phút không tìm đủ đội hoặc hủy nhiệm vụ quá khó (Sát Thủ / Dã Tẩu) thì tự hủy và chuyển sang luyện công `1` tiếng (`questGrindUntil`) rồi mới quay lại làm nhiệm vụ, hàng đợi tuần tự đổi công cho helper có nhiệm vụ riêng, lập đội ở map boss, `partySatThuBossId` trong `AutoPlay`, xử lý chết/hủy (`helperMaxDeaths = 2`, `ownerMaxDeaths = 3`).
+  - `tests/satthu-party.test.ts`, `tests/activities.test.ts`, `docs/auto.md`: bổ sung unit test cho toàn bộ quy trình (kể cả case 2 bot cùng có quest ở Phượng Tường, timeout 3 phút & nghỉ 1 tiếng luyện công).
+- **Kiểm chứng:** `npm run typecheck` **0 lỗi**; `node --import tsx --test tests/satthu-party.test.ts tests/activities.test.ts` **33/33 pass**; `npm run test:auto` không phát sinh lỗi mới (chỉ còn 2 lỗi sẵn có từ trước: `auto-behavior` Vũ Hồn và `training-return:68`). Chưa commit.
+
+## 2026-12-12 · Lớp nhu cầu + định giá cho bot (chạy ở tool, không thêm việc cho server)
+
+- **Thay đổi (chưa commit):**
+  - `packages/shared/src/bots/needs/{build-profiles.json,index.ts}`: hồ sơ build mục tiêu theo ô/tuyến ngoại–nội công, `evaluateNeeds` / `bestSlotFor` / `upgradeGain` / `buildKindOf`. Chỉ tính dòng hiện + dòng ẩn đang sáng; cộng gộp hệ Dương `*_yan_*` và kháng tất cả như công thức game; trần làm chậm 77.
+  - `packages/shared/src/formulas/pricing/index.ts` + `formulas/data/pricing.json`: `quoteItem` (sàn = giá NPC, trần = thu nhập/giờ × 4 giờ × 25 ngày). Đồ xanh: độ hiếm mô phỏng bằng chính `rollMagicLines`. Hoàng kim: pool boss / số món mỗi lần hạ × giờ mỗi lần hạ × √(1/P(gq ≥ g)). Có trộn giá thị trường `w = n/(n+k)`. Mọi hệ số là CHỌN, chỉnh trong JSON.
+  - `tools/bots/runner/BotNeeds.ts`: đánh giá 30–60 giây/lần, không gửi lệnh. Chọn chế độ `earn` / `shop` / `content`; quyết định giữ, bán, giá bán, giá mua tối đa; trộn `autoKeepValuable` khi kiếm tiền.
+  - `tools/bots/runner/EconomyTracker.ts`: đo thu nhập lúc luyện công ngoài thành (bỏ tiền bán đồ và khoảng tiền giảm), cập nhật ±20% sau ≥ 2 giờ, lưu `tools/bots/data/.economy.json` (gitignore).
+  - `BotStallMarket.ts`: mua theo nhu cầu (gain ≥ 0,004, giá ≤ min(high × 1,25; 60% tài sản)), đổi KNB ở Kỳ Trân Các rồi mua. Đi chợ 6 phút / 4 sạp, mỗi 15–25 phút khi ở chế độ shop. Bày bán chỉ món không cần, giá do bot tự tính, rao KNB khi ≥ 5 triệu. `BotProgression.findBetterEquip` mặc đồ theo nhu cầu. `BotClient` rao `tradePost` với giá tự tính (bỏ `autoPrice`; nhánh server giữ để tương thích test).
+  - `apps/client/src/ui/windows/bazaar.{ts,css}`: nút **Đề xuất** trong hộp Định giá (tính trên máy người chơi).
+  - `tools/bots/needs-report.ts` (`npm run bots:needs`): báo cáo chạy khô, chỉ đọc DB.
+  - `tests/bot-needs.test.ts` (đã nối vào `test:market`); tài liệu `docs/research/bot-needs-spec.md`, cập nhật mục 5 và 8 của `item-pricing-spec.md`.
+- **Kiểm chứng:** `tests/bot-needs.test.ts` 6/6. Bộ liên quan (bot-social-lifecycle, bot-team, city-bazaar, market-pricing, starter-village) 45/45. `npm run test:market` 19/19. `npm run typecheck` 0 lỗi. `npm run build` đạt. `test:bots` / `test:auto` chỉ còn các lỗi có sẵn (bots-tool thiếu `cap-40-69.json`, bot-roster chọn cân đối, auto-behavior:139 Vũ Hồn, training-return:68). Báo cáo chạy khô trên DB thật: bot cấp ≥ 150 hài lòng 54–72%, 43/49 ở chế độ shop. Chưa chạy runner thật trên server sau thay đổi (chưa đo `lệnh/s`).
+- **Chạy thử đo (2026-12-13, server 2568 + bản sao DB, 30 bot, 15 phút/lượt):**
+  - Hiệu năng: tắt (A) / bật (B2) lớp nhu cầu cho cùng số lệnh/giây (30,8 / 31,7) và cùng tick server (p99 2,18 / 2,16 ms).
+  - Hành vi: 48 lần mặc đồ (không lặp), 57 món tự định giá lên 7 sạp, 6 chuyến đi chợ nhưng **0 lần mua**. Nguyên nhân: bot cấp thấp hết tiền (0–9 vạn), chợ mỏng.
+  - Đã sửa giá: tính theo cấp yêu cầu của món, độ hiếm theo điểm hữu dụng.
+  - Thêm công tắc `BOT_NEEDS=0` và dòng `[needs]` trong log runner. Chi tiết: `docs/research/bot-needs-spec.md` mục 11.
+- **Còn mở:** định nghĩa "30 vạn/ngày"; runner chưa thu giá rao trên sạp để truyền `market`; hồ sơ build chưa tách theo hệ sát thương của chiêu; cần đo lại dài hơn có dấu vết từng chuyến đi chợ.
+
 ## 2026-12-12 · Cân bằng Boss Sát Thủ theo bậc 80/90 cho tổ đội 3–4 người
 
 - **Thay đổi:** `packages/shared/src/activities/satthu.ts` (bỏ `SATTHU_BOSS_LEVEL/HP`, thêm `satThuBossStats`, `satThuTierForLevel`, `satThuBossTier`), `apps/server/src/world/activities.ts` (spawn theo bậc, nhận ngẫu nhiên đúng bậc, kháng 15%), `tests/activities.test.ts` (test 1b), `docs/auto.md`. Giữ cấp nhận tối thiểu 80 để không ảnh hưởng bot Dã Tẩu/luyện công.

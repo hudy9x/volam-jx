@@ -58,7 +58,7 @@ Tên bị tài khoản/nhân vật khác sử dụng sẽ báo lỗi, không t�
 
 ## 3. Kịch bản chạy
 
-Giống form nhân vật: chọn **Tự cài đặt** để chỉnh, hoặc chọn **template kịch bản** để tự tải và xem ở chế độ chỉ đọc. Bỏ ô tên/mã, Nạp, thời lượng và seed khỏi form. Bấm **Lưu kịch bản**, nhập tên bắt buộc; trang hiện lệnh có nút Sao chép. Chọn template cũng hiện lệnh đã lưu; đổi tên nhân vật đã chọn hoặc chuyển về Tự cài đặt thì phải lưu lại để chạy đúng cấu hình.
+Giống form nhân vật: chọn **Tự cài đặt** để chỉnh, hoặc chọn **template kịch bản** để tự tải và xem ở chế độ chỉ đọc. Bỏ ô tên/mã, Nạp, thời lượng và seed khỏi form. Mục **Bản đồ hoạt động (tùy chọn)** cho phép chọn danh sách map chạy cho cả kịch bản (để trống = dùng thiết lập từng bot); khi chạy lại kịch bản, runner tự đồng bộ danh sách map mới cho toàn bộ bot mà không reset cấp, trang bị hay tiền. Bấm **Lưu kịch bản**, nhập tên bắt buộc; trang hiện lệnh có nút Sao chép. Chọn template cũng hiện lệnh đã lưu; đổi tên nhân vật đã chọn hoặc chuyển về Tự cài đặt thì phải lưu lại để chạy đúng cấu hình.
 
 **Luôn chạy liên tục đến khi Ctrl+C**; không có giới hạn thời lượng, kể cả file cũ có duration. Khi mất kết nối, bot tự vào lại nếu bật tùy chọn tương ứng.
 
@@ -109,10 +109,9 @@ Cứ 10 giây, lệnh in một dòng trạng thái. Ví dụ thật (12 bot):
 
 ## 5. Lưu ý
 
-- **Giới hạn bản đồ:** "Danh sách bản đồ" ở mục 1 chỉ quyết định **chỗ xuất hiện**.
+- **Giới hạn bản đồ:** "Danh sách bản đồ" ở mục 1 chỉ quyết định **chỗ xuất hiện**; để đổi danh sách map hoạt động nhanh cho toàn bộ bot mà không reset nhân vật, hãy dùng **Bản đồ hoạt động (`maps`)** trong mục **3. Kịch bản chạy** rồi lưu và chạy lại kịch bản.
   - **Tự đổi bãi luyện công theo cấp** chọn bãi theo cấp; **Tự quay lại bãi luyện công trước đó** trở lại đúng map/tọa độ server đã lưu. Từ thành ưu tiên quay lại nếu bật cả hai. Bot chưa có điểm nhớ chọn bãi trong danh sách thiết lập để bắt đầu. Điểm lưu khi dùng Thổ Địa Phù, Auto về thành hoặc hồi sinh; Xa phu có nút trở lại dùng chung. Tắt cả hai thì chờ trong thành.
   - Chết thì hồi sinh về thành nếu bật Tự hồi sinh; trở lại bãi do hai tùy chọn đi bãi quyết định.
-  - Chưa có ô "chỉ hoạt động ở các bản đồ…" trong kịch bản; ô này mới là đề xuất.
 - Bot chưa tự cộng điểm khi lên cấp, chưa mặc đồ nhặt được, chưa có hành vi đi theo đội/phối hợp mục tiêu hay lịch online/offline (BACKLOG BT8); đã có mời/nhận tổ đội và chat/rao đồ.
 - Số đo hiệu năng server (tick, CPU, RAM, băng thông) là **phần 2**, chưa làm (`bots.md` §3).
 - Sửa tay file JSON cũng được: trường thiếu hoặc sai sẽ lấy giá trị mặc định.

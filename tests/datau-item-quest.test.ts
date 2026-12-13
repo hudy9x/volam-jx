@@ -362,7 +362,7 @@ test('AutoPlay Phương án A: nhiệm vụ item dò hết 3 thành không có h
       teleport: (id) => {
         teleports.push(id);
         curMap = id;
-        auto.start(); // mô phỏng chuyển phòng giữa 3 thành phải giữ nguyên daTauStallVisitedCities
+        auto.start(); // mô phỏng chuyển phòng giữa 2 thành phải giữ nguyên daTauStallVisitedCities
       },
       goTown: () => {}, respawn: () => {},
       daTauState: () => ({ active: q, completedToday: 0, streak: 2, totalCompleted: 2, claimedMilestones: [], shxtPieces }),
@@ -376,11 +376,10 @@ test('AutoPlay Phương án A: nhiệm vụ item dò hết 3 thành không có h
     const auto = new AutoPlay(host);
     const opts = { ...DEFAULT_AUTO, autoDaTau: true, autoDaTauBuySmith: true, autoDaTauBuyStall: true, autoBuff: false };
     auto.start();
-    // 78 -> teleport(37) -> teleport(1) -> duyệt xong 1 -> hủy ngay
+    // 78 -> teleport(1) -> duyệt xong 1 -> hủy ngay
     auto.update(10_000, opts);
     auto.update(20_000, opts);
-    auto.update(30_000, opts);
-    assert.deepEqual(teleports, [37, 1]);
+    assert.deepEqual(teleports, [1]);
     assert.equal(trainCalls, 0, 'Không được rơi sang train() gây lặp về thành <-> ra bãi');
     assert.deepEqual(actions, [{ op: shxtPieces >= 100 ? 'datauCancelShxt' : 'datauCancel' }]);
   }

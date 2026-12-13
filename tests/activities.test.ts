@@ -226,6 +226,31 @@ test('1b. Boss Sát Thủ: bậc 80/90, nhận ngẫu nhiên đúng bậc theo c
   }
 });
 
+test('1c. Sát Thủ: satthuAssist nhận cùng boss với chủ nhiệm vụ, được thưởng khi hạ boss, kể cả đã rời đội gần boss', () => {
+  const mgr = new ActivityManager();
+  const { w } = createTestWorld(321);
+  mgr.setWorldProvider(() => [w]);
+  const owner = createTestPlayer(w, 'as_owner', 80);
+  const helper = createTestPlayer(w, 'as_helper', 85);
+  const far = createTestPlayer(w, 'as_far', 85);
+  assert.equal(mgr.handleAction(w, helper, { op: 'satthuAssist', owner: owner.a.name }).ok, false); // chủ chưa có nhiệm vụ
+  assert.equal(mgr.handleAction(w, owner, { op: 'satthuAccept', bossId: 1 }).ok, true);
+  assert.equal(mgr.handleAction(w, helper, { op: 'satthuAssist', owner: owner.a.name }).ok, true);
+  assert.equal(mgr.snapshotFor(helper).me.satThu.targetBossId, 1);
+  assert.equal(mgr.handleAction(w, helper, { op: 'satthuAssist', owner: owner.a.name }).ok, false); // đã có mục tiêu
+  assert.equal(mgr.handleAction(w, far, { op: 'satthuAssist', owner: 'khong_ton_tai' }).ok, false);
+  mgr.tickWorld(w, Date.now());
+  const bossSim = [...w.sims.values()].find(s => s.activityTag?.kind === 'satthu' && s.activityTag.bossId === 1)!;
+  helper.a.x = bossSim.a.x; helper.a.y = bossSim.a.y; // đứng cạnh boss
+  mgr.tickWorld(w, Date.now() + 2000); // ghi nhận người đứng gần
+  helper.a.x += 5000; // rồi bị tách xa (chết / rời đội): vẫn trong cửa sổ 60s
+  const before = helper.progress!.prog.exp;
+  mgr.onEntityDeath(w, bossSim, owner);
+  assert.equal(mgr.snapshotFor(owner).me.satThu.completedToday, 1);
+  assert.equal(mgr.snapshotFor(helper).me.satThu.completedToday, 1);
+  assert.ok(helper.progress!.prog.exp >= before + SATTHU_EXP || helper.progress!.prog.level > 85);
+});
+
 test('2. Nhiệm vụ Dã Tẩu: nhận NV, đánh quái tăng tiến độ, trả thưởng, hủy 100 mảnh SHXT giữ chuỗi & nhận mốc 500', () => {
   const mgr = new ActivityManager();
   const { w } = createTestWorld(TOWN_MAP_ID);

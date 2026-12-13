@@ -40,6 +40,7 @@ import { SystemWindow } from '../windows/system';
 import { ConfirmDialog } from '../windows/confirmDialog';
 import { CoordDialog } from '../windows/coordDialog';
 import { CityTaxWindow } from '../windows/cityTax';
+import { MailWindow } from '../windows/mail';
 import { TradeConfirm } from '../windows/tradeConfirm';
 import { TravelWindow } from '../windows/travel';
 import type { HudContext, NearbyPlayer } from './context';
@@ -57,7 +58,9 @@ import { VuotAiHud } from './vuotAi';
 import { QuestTrackerHud } from './questTracker';
 import { Vitals } from './vitals';
 import './hud.css';
+import { bindMobileClasses } from '../../platform/mobile';
 import { bindHudViewport } from '../kit/viewport';
+import { MobileControls } from './mobileControls';
 
 /** Hệ thống menu actions that leave the world (app/App.ts). */
 export interface AppActions {
@@ -108,6 +111,8 @@ export class Hud implements WorldUi {
   private readonly confirmDlg: ConfirmDialog;
   private readonly coordDlg: CoordDialog;
   private readonly cityTaxWin: CityTaxWindow;
+  private readonly mailWin: MailWindow;
+  private readonly mobileControls: MobileControls;
   private actions: WorldActions | null = null;
   private currentMeta: MapMeta | null = null;
   private app: AppActions | null = null;
@@ -121,7 +126,9 @@ export class Hud implements WorldUi {
   onAuto: ((on: boolean) => void) | null = null;
 
   constructor(parent: HTMLElement, private loadingScreen: LoadingScreen) {
+    bindMobileClasses();
     this.root = mount(parent, '<div id="hud" class="hidden"></div>');
+    this.mobileControls = new MobileControls(parent);
     bindHudViewport(this.root);
     this.root.addEventListener('viewportchange', () => tooltip.hide());
     const ctx: HudContext = {
@@ -160,6 +167,7 @@ export class Hud implements WorldUi {
       rankings: () => this.toggleWindow('rankings'),
       gm: () => this.toggleWindow('gm'),
       activities: () => this.toggleWindow('activities'),
+      mail: () => this.toggleWindow('mail'),
       team: () => this.toggleWindow('team'),
       notice: text => this.notice(text),
       useItem: defId => this.actions?.useItem(defId),
@@ -210,6 +218,7 @@ export class Hud implements WorldUi {
     this.rankings = new RankingsWindow(root, ctx);
     this.activitiesWin = new ActivitiesWindow(root, ctx);
     this.cityTaxWin = new CityTaxWindow(root);
+    this.mailWin = new MailWindow(root, ctx);
     new VuotAiVictoryDialog(root);
     this.bazaar = new BazaarWindow(root, ctx, trade);
     this.bag.onStallPrice = item => this.bazaar.openPriceDialog(item);
@@ -244,6 +253,7 @@ export class Hud implements WorldUi {
     this.currentMeta = meta;
     this.actions = actions;
     this.root.classList.remove('hidden');
+    this.mobileControls.setVisible(true);
     this.death.show(false);
     this.coordDlg.close();
     this.quickbar.setPkAllowed(meta.pvp);
@@ -393,6 +403,7 @@ export class Hud implements WorldUi {
       case 'team': this.team.toggle(open); break;
       case 'rankings': this.rankings.toggle(open); break;
       case 'activities': this.activitiesWin.toggle(open); break;
+      case 'mail': this.mailWin.toggle(); break;
       case 'gm': this.gmTool.toggle(open); break;
     }
   }
@@ -453,6 +464,7 @@ export class Hud implements WorldUi {
     if (this.autoOn) { this.autoOn = false; this.autoWin.setChecked(false); this.notices.setAutoBadge(false); this.quickbar.setAuto(false); }
     this.playerMenu.close();
     this.root.classList.add('hidden');
+    this.mobileControls.setVisible(false);
     this.tongKimHud.hide();
     this.pldHud.hide();
     this.vuotAiHud.hide();

@@ -21,10 +21,10 @@
   color: var(--text);
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; overscroll-behavior: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 input, textarea, [contenteditable="true"] { user-select: text; -webkit-user-select: text; }
-#game { position: fixed; inset: 0; }
-#game canvas { display: block; }
+#game { position: fixed; inset: 0; touch-action: none; }
+#game canvas { display: block; touch-action: none; }
 .hidden { display: none !important; }
 @media (min-resolution: 2dppx) {
   #quickbar, .fn, .dlg, .frame, .panel, .dlg-head, .btn, .mm-btn, .dlg-x { image-rendering: pixelated; }

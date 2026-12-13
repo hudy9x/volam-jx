@@ -8,6 +8,7 @@ export class SetupDialogs {
   private finishName?: (name: string | null) => void;
   private ids = new Set<number>();
   private available: number[] = [];
+  private allowEmptyMaps = false;
   private root: HTMLElement;
   constructor(parent: HTMLElement) {
     this.root = document.createElement('div');
@@ -32,7 +33,7 @@ export class SetupDialogs {
     this.el('bm-list').addEventListener('change', e => { const box = e.target as HTMLInputElement; const id = Number(box.value); box.checked ? this.ids.add(id) : this.ids.delete(id); this.preview(id); this.count(); });
     this.el('bm-list').addEventListener('click', e => { const label = (e.target as HTMLElement).closest<HTMLElement>('[data-map]'); if (label) this.preview(Number(label.dataset.map)); });
     this.el('bm-cancel').onclick = () => dialogs.close('bot-map-dialog');
-    this.el('bm-ok').onclick = () => { if (!this.ids.size) { this.el('bm-count').textContent = 'Chọn ít nhất một bản đồ.'; return; } const fn = this.finishMaps; this.finishMaps = undefined; fn?.([...this.ids]); dialogs.close('bot-map-dialog'); };
+    this.el('bm-ok').onclick = () => { if (!this.ids.size && !this.allowEmptyMaps) { this.el('bm-count').textContent = 'Chọn ít nhất một bản đồ.'; return; } const fn = this.finishMaps; this.finishMaps = undefined; fn?.([...this.ids]); dialogs.close('bot-map-dialog'); };
     this.el('bn-cancel').onclick = () => dialogs.close('bot-name-dialog');
     this.el('bn-save').onclick = () => { const name = this.input('bn-name').value.trim(); if (!name) { this.el('bn-error').textContent = 'Vui lòng nhập tên template.'; this.input('bn-name').focus(); return; } const fn = this.finishName; this.finishName = undefined; fn?.(name); dialogs.close('bot-name-dialog'); };
     this.input('bn-name').addEventListener('keydown', e => { if (e.key === 'Enter') this.el('bn-save').click(); });
@@ -59,7 +60,8 @@ export class SetupDialogs {
     if (!list.childElementCount) list.textContent = 'Không có bản đồ khớp tên.';
     this.count();
   }
-  pickMaps(available: number[], selected: number[]): Promise<number[] | null> {
+  pickMaps(available: number[], selected: number[], opts?: { allowEmpty?: boolean }): Promise<number[] | null> {
+    this.allowEmptyMaps = Boolean(opts?.allowEmpty);
     this.available = available; this.ids = new Set(selected.filter(id => available.includes(id)));
     this.input('bm-search').value = ''; this.render(); if (available.length) this.preview(available[0]);
     this.el('bp-dialog-shade').classList.remove('hidden'); dialogs.open('bot-map-dialog'); this.input('bm-search').focus();
