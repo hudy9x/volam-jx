@@ -97,12 +97,33 @@ export function practiceTotal(s: SkillDef): number {
 export const practiceHours = (s: SkillDef): number =>
   tuningOf(s.id).practiceHours ?? (s.pack ? PRACTICE.factionHours[s.pack] : undefined) ?? PRACTICE.hours;
 
-/**
- * Practice exp one landed hit gives: the original +1 (addskillexp1) scaled so the whole table takes practiceHours of
- * PRACTICE.hitsPerSecond hits (USER 2026-11-12). Docs: docs/formulas/skills.md.
- */
-export function practicePerHit(s: SkillDef, _level: number): number {
+/** Practice exp one landed hit gives, scaled by `PRACTICE.levelTiers` (or evenly across `practiceHours` when empty). */
+export function practicePerHit(s: SkillDef, level: number): number {
+  const totalHours = practiceHours(s);
+  const cap = (s.reqLevel ?? 0) >= 150 ? Math.min(s.maxLevel ?? 20, LEVEL_150_CAP) : (s.maxLevel ?? 20);
+  const tiers = PRACTICE.levelTiers;
+  if (tiers.length > 0) {
+    const tierSum = tiers.reduce((acc, t) => acc + t.hours, 0);
+    let prevUpTo = 0;
+    for (const tier of tiers) {
+      const fromLv = prevUpTo + 1;
+      const toLv = Math.min(tier.upTo, cap - 1);
+      prevUpTo = tier.upTo;
+      if (level > tier.upTo) continue;
+      if (tierSum > 0 && tier.hours > 0 && fromLv <= toLv) {
+        let tierExp = 0;
+        for (let l = fromLv; l <= toLv; l++) {
+          const e = skillExpToNext(s, l);
+          if (Number.isFinite(e)) tierExp += e;
+        }
+        const tierHours = totalHours * (tier.hours / tierSum);
+        const hits = Math.max(1, tierHours * 3600 * PRACTICE.hitsPerSecond);
+        return Math.max(1, Math.ceil(tierExp / hits));
+      }
+      break;
+    }
+  }
   const total = practiceTotal(s);
-  const hits = Math.max(1, practiceHours(s) * 3600 * PRACTICE.hitsPerSecond);
+  const hits = Math.max(1, totalHours * 3600 * PRACTICE.hitsPerSecond);
   return Math.max(1, Math.ceil(total / hits));
 }

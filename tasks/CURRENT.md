@@ -1,3 +1,11 @@
+## 2026-12-13 · Tăng thời gian thục luyện kỹ năng lên 36h theo độ khó tăng dần (`PRACTICE.levelTiers`) & quy đổi skill 40 bot farm
+
+- **Thay đổi:**
+  - `packages/shared/src/formulas/tuning.ts` & `packages/shared/src/skills/core/learning.ts`: nâng `PRACTICE.hours` từ `1` lên `36` giờ và thêm `PRACTICE.levelTiers` (`1–5: 1h`, `6–10: 3h`, `11–15: 10h`, `16–19: 22h`); `practicePerHit(s, level)` tính exp/đòn theo từng chặng cấp (tự co giãn tỷ lệ theo `practiceHours(s)`).
+  - `docs/formulas/skills.md` & `tests/skill-practice-tiers.test.ts`: cập nhật tài liệu và bổ sung unit test kiểm chứng thời gian trung bình mỗi cấp tăng dần qua 4 chặng.
+  - `apps/server/data/db.json`: dừng server `:2567` và quy đổi lại cấp/exp thục luyện cho 40 bot trong kịch bản `farm-4-map-gui-thu` theo công thức 36h mới (`35` bot, `49` skill có thay đổi; cấp cao nhất sau chỉnh là `6`; bản sao lưu trước khi sửa tại `/tmp/db.json.before-practice-rescale.bak`).
+- **Kiểm chứng:** `node --import tsx --test tests/skill-practice-tiers.test.ts` (**2/2 pass**), `npm run typecheck` (**0 lỗi**), xác minh `db.json` hợp lệ đủ 40/40 bot với `maxPracticeLv = 6`. Đã commit trên `main`, chưa push.
+
 ## 2026-12-13 · Hỗ trợ danh sách bản đồ hoạt động (`maps`) trong Kịch bản bot & tự đồng bộ không reset nhân vật
 
 - **Thay đổi:**

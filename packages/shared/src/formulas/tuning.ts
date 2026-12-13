@@ -174,16 +174,27 @@ export const LUCK = {
 } as const;
 
 /**
- * Thục luyện speed (USER 2026-11-12: "within 1 hour" for every faction, 80 / 90 / 150 alike; adjustable). The original
+ * Thục luyện speed (USER 2026-12-13: 36 hours for every faction, 80 / 90 / 150 alike; adjustable). The original
  * needs 220–1250 h of hits (docs/research/skill-practice.md); here every landed hit is worth totalExp / (hours × hits per
  * hour), so any skill reaches its cap in `hours`. Override per faction here, per skill in factions/<id>/tuning.ts
  * (`practiceHours`) — e.g. make a strong faction train longer.
  */
 export const PRACTICE = {
   /** Hours of fighting from level 1 to the cap (20; 150 skills stop at 20 until their unlock items). */
-  hours: 1,
+  hours: 36,
   /** Landed hits per second the speed is computed for (CHỌN: one hit on one target per second). */
   hitsPerSecond: 1,
+  /**
+   * Phân bổ độ khó tăng dần theo chặng cấp kỹ năng (tự co giãn tỷ lệ theo `practiceHours(s)`).
+   * Tổng mặc định 36h: lv 1–5 (1h), lv 6–10 (3h), lv 11–15 (10h), lv 16–19 (22h).
+   * Để rỗng `[]` nếu muốn chia đều exp/đòn theo bảng gốc `skill_skillexp_v`.
+   */
+  levelTiers: [
+    { upTo: 5, hours: 1 },
+    { upTo: 10, hours: 3 },
+    { upTo: 15, hours: 10 },
+    { upTo: 19, hours: 22 },
+  ] as ReadonlyArray<{ upTo: number; hours: number }>,
   /** Per faction id: hours (e.g. { shaolin: 2 }). Per skill: SkillTuning.practiceHours. */
   factionHours: {} as Record<string, number>,
 };

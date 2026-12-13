@@ -40,7 +40,8 @@ Giới hạn:
   ủy thác và lượng tăng không có trong client. Có Đại thành bí kíp (Kỳ Trân Các) thì lên 20 ngay.
 - **Tốc độ trong game (USER 2026-11-12): luyện từ cấp 1 tới tối đa trong khoảng 1 giờ, mọi phái, chiêu 80/90 lẫn 150.** Mỗi đòn trúng
   được ⌈tổng exp 1→tối đa ÷ (giờ × 3600 × đòn/giây)⌉ exp (`practicePerHit`, `skills/core/learning.ts`). Cài đặt:
-  - toàn bộ: `formulas/tuning.ts` `PRACTICE.hours` (1) và `PRACTICE.hitsPerSecond` (1, giả định 1 đòn trúng / giây);
+  - toàn bộ: `formulas/tuning.ts` `PRACTICE.hours` (36) và `PRACTICE.hitsPerSecond` (1, giả định 1 đòn trúng / giây);
+  - phân bổ theo chặng cấp: `PRACTICE.levelTiers` (`1–5: 1h`, `6–10: 3h`, `11–15: 10h`, `16–19: 22h`, tự co giãn tỷ lệ theo `practiceHours`);
   - từng phái: `PRACTICE.factionHours` (vd. `{ tianwang: 3 }`);
   - từng chiêu: `factions/<phái>/tuning.ts` `practiceHours` (ưu tiên cao nhất).
   Kiểm tra: mọi chiêu 90 / 150 cần ≈ 3 600 đòn (1,00 giờ); Thiên Vương đặt 3 giờ → 10 777 đòn.
