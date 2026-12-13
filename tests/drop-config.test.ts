@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   DETAIL_KINDS,
+  ITEMS,
   applyDropConfigToGoldenSettings,
   decodeGrid,
   dropTableFor,
@@ -10,6 +11,7 @@ import {
   resetDropConfig,
   resolveDropProfile,
   rollEquipmentFromTable,
+  rollMagicLines,
   rollMoneyWithProfile,
   setDropConfig,
   syncGoldenSettingsToDropConfig,
@@ -229,5 +231,53 @@ test('rollEquipmentFromTable distributes equipment slots uniformly (~10% each ac
       assert.ok(pct >= 8.5 && pct <= 11.5, `lv ${lv} ${kind} rate ${pct.toFixed(2)}% out of [8.5%, 11.5%]`);
     }
     assert.ok(gloveCount > 0, `lv ${lv} should still drop melee-6-* (Triền Thủ)`);
+  }
+});
+
+test('rollMagicLines keeps line parity, unique attrs, and monotonic rare-attribute scaling with luck', () => {
+  const def = ITEMS['melee-0-10'];
+  assert.ok(def);
+
+  for (const luck of [0, 5, 25, 45, 60]) {
+    const rng = mulberry32(777 + luck);
+    for (let i = 0; i < 200; i++) {
+      const lines = rollMagicLines(def, 2, luck, rng);
+      const seen = new Set<string>();
+      for (let idx = 0; idx < lines.length; idx++) {
+        const [attr, , hidden] = lines[idx];
+        assert.equal(hidden, idx % 2 === 0 ? undefined : 1, `parity mismatch at idx ${idx} (luck=${luck})`);
+        assert.ok(!seen.has(attr), `duplicate attr ${attr} at luck=${luck}`);
+        seen.add(attr);
+      }
+    }
+  }
+
+  const samples = 20_000;
+  const stats = new Map<number, { spd: number; steal: number; coldExt: number; coldInt: number; allSkill: number }>();
+  for (const luck of [5, 25, 45, 60]) {
+    const rng = mulberry32(12345);
+    let spd = 0, steal = 0, coldExt = 0, coldInt = 0, allSkill = 0;
+    for (let i = 0; i < samples; i++) {
+      const lines = rollMagicLines(def, 2, luck, rng);
+      if (lines.some(([a, v]) => a === 'attackspeed_v' && v >= 20)) spd++;
+      if (lines.some(([a, v]) => (a === 'steallifeenhance_p' || a === 'stealmanaenhance_p') && v >= 6)) steal++;
+      if (lines.some(([a, v]) => a === 'addcolddamage_v' && v >= 70)) coldExt++;
+      if (lines.some(([a, v]) => a === 'addcoldmagic_v' && v >= 140)) coldInt++;
+      if (lines.some(([a]) => a === 'allskill_v')) allSkill++;
+    }
+    stats.set(luck, { spd, steal, coldExt, coldInt, allSkill });
+  }
+
+  const s5 = stats.get(5)!;
+  const s25 = stats.get(25)!;
+  const s45 = stats.get(45)!;
+  const s60 = stats.get(60)!;
+
+  assert.ok(s5.allSkill <= 5, `expected rare allskill_v at luck=5 (<=5), got ${s5.allSkill}`);
+  for (const key of ['spd', 'steal', 'coldExt', 'coldInt'] as const) {
+    assert.ok(s25[key] > s5[key], `expected ${key} at luck=25 (${s25[key]}) > luck=5 (${s5[key]})`);
+    assert.ok(s45[key] > s5[key], `expected ${key} at luck=45 (${s45[key]}) > luck=5 (${s5[key]})`);
+    assert.ok(s60[key] > s45[key], `expected ${key} at luck=60 (${s60[key]}) > luck=45 (${s45[key]})`);
+    assert.ok(s45[key] >= s25[key], `expected ${key} at luck=45 (${s45[key]}) >= luck=25 (${s25[key]})`);
   }
 });

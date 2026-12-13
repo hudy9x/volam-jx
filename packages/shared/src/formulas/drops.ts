@@ -128,13 +128,18 @@ export function rollMagicLines(def: ItemDef, series: number, luck: number, rng: 
   const used = new Set<string>();
   for (let pos = 0; pos < hits; pos++) {
     const prefix = pos % 2 === 0;
-    const threshold = Math.floor(rng() * LUCK.range) / f;
-    let cands = MAGIC_ATTRIBS.filter(r => r.prefix === prefix && r.level <= def.level && !used.has(r.attr)
-      && (prefix || r.series === -1 || r.series === series) && (r.weights[def.kind] ?? 0) > threshold);
-    if (!cands.length) {
-      cands = MAGIC_ATTRIBS.filter(r => r.prefix === prefix && r.level <= def.level && !used.has(r.attr)
-        && (prefix || r.series === -1 || r.series === series) && (r.weights[def.kind] ?? 0) > 0);
+    const pool = MAGIC_ATTRIBS.filter(r => r.prefix === prefix && r.level <= def.level && !used.has(r.attr)
+      && (prefix || r.series === -1 || r.series === series) && (r.weights[def.kind] ?? 0) > 0);
+    if (!pool.length) break;
+    let maxW = 0;
+    for (const r of pool) {
+      const w = r.weights[def.kind] ?? 0;
+      if (w > maxW) maxW = w;
     }
+    let limit = Math.max(1, Math.min(LUCK.range, Math.ceil(maxW * f)));
+    if (limit > 1 && (limit - 1) / f >= maxW) limit--;
+    const threshold = Math.floor(rng() * limit) / f;
+    const cands = pool.filter(r => (r.weights[def.kind] ?? 0) > threshold);
     if (!cands.length) break;
     const r = cands[Math.floor(rng() * cands.length)];
     used.add(r.attr);

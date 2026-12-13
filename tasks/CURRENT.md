@@ -1,3 +1,12 @@
+## 2026-12-13 · Sửa lỗi nhánh fallback `rollMagicLines` làm phẳng độ hiếm thuộc tính đồ xanh (`VT13`)
+
+- **Nguyên nhân:** Trong `packages/shared/src/formulas/drops.ts` (`rollMagicLines`), ở vòng lặp 2 chọn thuộc tính cho `hits` dòng, `threshold = Math.floor(rng() * LUCK.range) / f` thường vượt quá trọng số lớn nhất của pool ở mức may mắn thấp (`luck = 5`), khiến `cands` rỗng và rơi vào nhánh fallback bốc đều mọi dòng `weight > 0` — làm tỉ lệ ra dòng siêu hiếm (`allskill_v`, hút SL/NL, băng sát nội công) ở `luck = 5` cao hơn `luck = 25–60`.
+- **Thay đổi:**
+  - `packages/shared/src/formulas/drops.ts`: bỏ nhánh fallback bốc đều `weight > 0`; thay bằng lấy mẫu có điều kiện theo `limit = min(LUCK.range, ceil(maxW * f))` (kẹp biên dấu phẩy động `(limit - 1) / f < maxW`) để bảo toàn phân phối trọng số và giữ nguyên vòng lặp đếm `hits` + bất biến chẵn/lẻ hiện-ẩn.
+  - `tests/drop-config.test.ts`: bổ sung test kiểm chứng parity chẵn/lẻ, không trùng thuộc tính ở `luck = 0/5/25/45/60`, `allskill_v` cực hiếm ở `luck = 5`, và tỉ lệ các dòng hiếm (`attackspeed_v >= 20`, hút SL/NL `>= 6%`, băng sát ngoại `>= 70`, băng sát nội `>= 140`) tăng đơn điệu từ `luck = 5 → 25 → 45 → 60` trên `20.000` mẫu `melee-0-10`.
+  - `docs/research/blue-item-rare-attributes.md` & `tasks/BACKLOG.md`: cập nhật ghi chú kỹ thuật và đánh dấu hoàn thành `VT13`.
+- **Kiểm chứng:** `node --import tsx --test tests/drop-config.test.ts` (**9/9 pass**), `npm run test:market` (**19/19 pass**), `npm run typecheck` (**0 lỗi**), `git diff --check` (**0 lỗi**). Đã commit trên `main`, chưa push.
+
 ## 2026-12-13 · Reset trang bị 40 bot farm về 3–5 dòng (70% 3 dòng) & trần 50% max
 
 - **Thay đổi:**
