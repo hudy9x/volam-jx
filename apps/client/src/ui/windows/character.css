@@ -12,6 +12,7 @@
 .ca-v { min-height: 16px; padding: 0 4px; border: 1px solid #1c2823; background: #050706; color: rgb(255, 217, 78);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; line-height: 16px; }
 .ca-v.green, .ca-v.ca-name { color: rgb(0, 255, 0); }
+.ca-luck-bonus { color: rgb(255, 217, 78); font-size: 11px; }
 .ca-v.ca-title { color: rgb(255, 217, 78); }
 .ca-v.red { color: rgb(255, 0, 0); }
 .ca-v.na { color: #56645c; }

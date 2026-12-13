@@ -1,5 +1,5 @@
 import { EFFECTS, KIND_SLOTS, PK_MODE_NAMES, STATS, attrOf,
-  ELEMENT_NAMES, SLOT_NAMES, wornActiveCount, canWear, equipError, getSkill, itemDef, portraitFaction, speedPoints, attackSpeedPct, castSpeedPct, totalSpeedPercents, resolveSpeed, seriesOf, skillDamage, tuningOf,
+  ELEMENT_NAMES, SLOT_NAMES, wornActiveCount, canWear, equipError, getSkill, getSpecialMapBonus, itemDef, portraitFaction, speedPoints, attackSpeedPct, castSpeedPct, totalSpeedPercents, resolveSpeed, seriesOf, skillDamage, tuningOf,
   type EquipSlot, type Gender, type InventoryMsg, type Item, type Potential,
 } from '@vltk/shared';
 import { itemIconUrl } from '../../art/icons';
@@ -171,7 +171,16 @@ export class CharacterWindow {
     const st = p.stats, pr = p.progress;
     const set = (id: string, v: string) => { const el = $(id); el.textContent = v; el.classList.remove('na'); el.title = ''; };
     set('ca-level', String(pr.level));
-    set('ca-luck', String(st.luck));
+    const mapMeta = this.ctx.meta?.() ?? null;
+    const mapLuckBonus = mapMeta ? (getSpecialMapBonus(mapMeta.id)?.luckBonus ?? 0) : 0;
+    const luckEl = $('ca-luck');
+    if (mapLuckBonus > 0) {
+      luckEl.innerHTML = `${st.luck} <span class="ca-luck-bonus">(+${mapLuckBonus})</span>`;
+      luckEl.classList.remove('na');
+      luckEl.title = '';
+    } else {
+      set('ca-luck', String(st.luck));
+    }
     const now = Date.now();
     const buffParts: string[] = [];
     let buffTotal = 0;
@@ -183,7 +192,10 @@ export class CharacterWindow {
       }
     }
     const equipLuck = Math.max(0, st.luck - STATS.defaultLuck - buffTotal);
-    $('ca-luck').title = `Điểm Phúc duyên / May mắn: ${st.luck} (mặc định ${STATS.defaultLuck}, trang bị +${equipLuck}${buffParts.length ? `, ${buffParts.join(', ')}` : ''}).`;
+    const mapLuckNote = mapLuckBonus > 0
+      ? ` + ${mapLuckBonus} thưởng bản đồ ${mapMeta?.name ?? ''} khi rơi đồ (tổng ${st.luck + mapLuckBonus})`
+      : '';
+    luckEl.title = `Điểm Phúc duyên / May mắn: ${st.luck} (mặc định ${STATS.defaultLuck}, trang bị +${equipLuck}${buffParts.length ? `, ${buffParts.join(', ')}` : ''})${mapLuckNote}.`;
     set('ca-exp', Number.isFinite(p.expNext) ? `${pr.exp}/${p.expNext}` : String(pr.exp));
     set('ca-fortune', String(p.fortune ?? 0));
     set('ca-str', String(st.str)); set('ca-dex', String(st.dex)); set('ca-vit', String(st.vit)); set('ca-ene', String(st.eng));
@@ -313,7 +325,7 @@ export class CharacterWindow {
   /** Values from the own character (called every frame by the HUD; writes only what changed, only while open). */
   update(self: ActorState | null = this.ctx.self()): void {
     if (!self || !dialogs.isOpen(ID)) return;
-    const key = `${self.name}|${self.level}|${self.pk}|${self.faction}|${self.ctl}|${self.moveScale}|${self.actionMs}`;
+    const key = `${self.name}|${self.level}|${self.pk}|${self.faction}|${self.ctl}|${self.moveScale}|${self.actionMs}|${this.ctx.meta?.()?.id ?? 0}`;
     if (key === this.shown) return;
     this.shown = key;
     $('ca-name').textContent = self.name;
