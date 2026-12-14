@@ -1,16 +1,17 @@
 {
  "map": 175,
  "auto": true,
- "note": "Tự sinh (ước lượng): Tây Sơn thôn, cấp 1–10, vùng Giang Nam: Heo trắng, Hươu đốm, Nhím, Heo rừng.",
+ "note": "Tự sinh (ước lượng): Tây Sơn thôn, cấp 1–10, vùng Giang Nam: Kim Miêu, Hươu đốm, Heo trắng.",
  "zones": [
-  {"x":1488,"y":3528,"r":220,"monsters":[[43,7],[42,8]],"count":8,"respawn":12},
-  {"x":4592,"y":3160,"r":220,"monsters":[[43,4],[42,5]],"count":7,"respawn":11},
-  {"x":2640,"y":3400,"r":220,"monsters":[[43,5]],"count":5,"respawn":11},
-  {"x":4656,"y":1704,"r":220,"monsters":[[43,4],[42,5]],"count":7,"respawn":11},
-  {"x":4880,"y":2264,"r":220,"monsters":[[43,4],[42,2]],"count":6,"respawn":11},
-  {"x":4144,"y":2536,"r":220,"monsters":[[11,2]],"count":7,"respawn":10},
-  {"x":3216,"y":2872,"r":220,"monsters":[[11,2],[43,2]],"count":7,"respawn":10},
-  {"x":2064,"y":3704,"r":220,"monsters":[[43,8],[12,8]],"count":5,"respawn":12},
-  {"x":2736,"y":2008,"r":220,"monsters":[[42,2]],"count":5,"respawn":10}
+  {"x":1488,"y":3528,"r":220,"monsters":[[42,11],[43,11]],"count":5,"respawn":12},
+  {"x":4592,"y":3160,"r":220,"monsters":[[42,5],[31,7]],"count":7,"respawn":11},
+  {"x":2640,"y":3400,"r":220,"monsters":[[31,6],[43,7]],"count":5,"respawn":11},
+  {"x":4656,"y":1704,"r":220,"monsters":[[43,6],[31,5]],"count":7,"respawn":11},
+  {"x":4880,"y":2264,"r":220,"monsters":[[42,5],[31,4]],"count":8,"respawn":11},
+  {"x":4144,"y":2536,"r":220,"monsters":[[31,1],[42,1]],"count":5,"respawn":10},
+  {"x":3216,"y":2872,"r":220,"monsters":[[43,3]],"count":7,"respawn":10},
+  {"x":2064,"y":3704,"r":220,"monsters":[[31,9]],"count":7,"respawn":12},
+  {"x":2736,"y":2008,"r":220,"monsters":[[31,1],[42,1]],"count":6,"respawn":10},
+  {"x":2064,"y":3288,"r":220,"monsters":[[31,7],[42,7]],"count":6,"respawn":11}
  ]
 }

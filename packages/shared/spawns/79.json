@@ -1,18 +1,18 @@
 {
  "map": 79,
  "auto": true,
- "note": "Tự sinh (ước lượng): Mật đạo Nha môn Tương Dương, cấp 20–30, vùng Trung Nguyên: Sói đỏ, Sói xám, Gấu nâu, Sài, Trung Nguyên sơn tặc 2, Trung Nguyên sơn tặc 1; Boss Xanh + Boss Hoàng Kim Đơn Tư Nam.",
+ "note": "Tự sinh (ước lượng): Mật đạo Nha môn Tương Dương, cấp 20–30, vùng Trung Nguyên: Sói đỏ, Sói xám, Thương ưng; Boss Xanh + Boss Hoàng Kim Đơn Tư Nam.",
  "zones": [
-  {"x":2896,"y":1816,"r":220,"monsters":[[161,20],[162,20]],"count":6,"respawn":12},
-  {"x":4048,"y":2680,"r":220,"monsters":[[161,26],[6,26]],"count":7,"respawn":12},
-  {"x":4880,"y":1560,"r":220,"monsters":[[161,23],[6,22]],"count":8,"respawn":12},
+  {"x":2896,"y":1816,"r":220,"monsters":[[25,22],[6,21]],"count":9,"respawn":12},
+  {"x":4048,"y":2680,"r":220,"monsters":[[6,26],[5,28]],"count":6,"respawn":12},
+  {"x":4880,"y":1560,"r":220,"monsters":[[6,22]],"count":9,"respawn":12},
   {"x":4368,"y":1960,"r":220,"monsters":[[6,24]],"count":6,"respawn":12},
-  {"x":4848,"y":2888,"r":220,"monsters":[[6,29]],"count":6,"respawn":13},
-  {"x":3952,"y":520,"r":220,"monsters":[[162,24],[161,24]],"count":9,"respawn":12},
-  {"x":3312,"y":600,"r":220,"monsters":[[161,23]],"count":7,"respawn":12},
-  {"x":3312,"y":2040,"r":220,"monsters":[[6,23]],"count":9,"respawn":12},
-  {"x":4048,"y":2680,"r":60,"monsters":[[161,30]],"count":1,"respawn":60,"boss":1},
-  {"x":3952,"y":520,"r":60,"monsters":[[161,30]],"count":1,"respawn":60,"boss":1},
+  {"x":4848,"y":2888,"r":220,"monsters":[[25,29],[6,31]],"count":9,"respawn":13},
+  {"x":3952,"y":520,"r":220,"monsters":[[25,24]],"count":6,"respawn":12},
+  {"x":3312,"y":600,"r":220,"monsters":[[5,23]],"count":9,"respawn":12},
+  {"x":3312,"y":2040,"r":220,"monsters":[[25,23],[5,21]],"count":7,"respawn":12},
+  {"x":4048,"y":2680,"r":60,"monsters":[[25,30]],"count":1,"respawn":60,"boss":1},
+  {"x":3952,"y":520,"r":60,"monsters":[[25,30]],"count":1,"respawn":60,"boss":1},
   {"x":4848,"y":2888,"r":40,"monsters":[[746,30]],"count":1,"respawn":180,"boss":2}
  ]
 }

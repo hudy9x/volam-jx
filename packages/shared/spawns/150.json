@@ -1,13 +1,14 @@
 {
  "map": 150,
  "auto": true,
- "note": "Tự sinh (ước lượng): Tuyết Báo động tầng 6, cấp 70–80, vùng Tây Bắc: Bò cạp, Rắn xanh, Tuyết Quái, Đông Bắc hổ, Tây Bắc sơn tặc 2, Tây Bắc sơn tặc 1; Boss Xanh + Boss Hoàng Kim Thanh Tuyệt Sư Thái.",
+ "note": "Tự sinh (ước lượng): Tuyết Báo động tầng 6, cấp 70–80, vùng Tây Bắc: Bò cạp, Rắn xanh, Tây Bắc sơn tặc 1; Boss Xanh + Boss Hoàng Kim Thanh Tuyệt Sư Thái.",
  "zones": [
-  {"x":2512,"y":1432,"r":220,"monsters":[[149,74]],"count":6,"respawn":16},
-  {"x":2064,"y":2056,"r":220,"monsters":[[44,70]],"count":6,"respawn":16},
-  {"x":1616,"y":1720,"r":220,"monsters":[[0,70],[44,72]],"count":7,"respawn":16},
-  {"x":1872,"y":1448,"r":220,"monsters":[[44,73],[21,74]],"count":9,"respawn":16},
-  {"x":1872,"y":1448,"r":60,"monsters":[[149,80]],"count":1,"respawn":60,"boss":1},
-  {"x":2512,"y":1432,"r":60,"monsters":[[149,80]],"count":1,"respawn":60,"boss":1}
+  {"x":2512,"y":1432,"r":220,"monsters":[[44,78],[21,76]],"count":6,"respawn":16},
+  {"x":2064,"y":2056,"r":220,"monsters":[[44,73]],"count":6,"respawn":16},
+  {"x":1616,"y":1720,"r":220,"monsters":[[149,74]],"count":8,"respawn":16},
+  {"x":1872,"y":1448,"r":220,"monsters":[[149,80]],"count":7,"respawn":17},
+  {"x":2512,"y":1432,"r":60,"monsters":[[149,80]],"count":1,"respawn":60,"boss":1},
+  {"x":1616,"y":1720,"r":60,"monsters":[[149,80]],"count":1,"respawn":60,"boss":1},
+  {"x":1872,"y":1448,"r":40,"monsters":[[743,80]],"count":1,"respawn":180,"boss":2}
  ]
 }

@@ -1,15 +1,18 @@
 {
  "map": 27,
  "auto": true,
- "note": "Tự sinh (cấp theo yêu cầu 2026-11-13): Trúc Tơ động tầng 2, cấp 110–119, vùng Tây Nam: Rết, Dơi Dong, Voi Châu á, Bạch Hổ, Tây Nam sơn tặc 2, Tây Nam sơn tặc 1; Boss Xanh + Boss Hoàng Kim Cái Bang Trưởng Lão.",
+ "note": "Tự sinh (chuẩn gốc VLTK (volam-3005/SHXT)): Trúc Tơ động tầng 2, cấp 50–59, vùng Tây Nam: Rết, Rắn xanh, Tây Nam sơn tặc 2; Boss Xanh + Boss Hoàng Kim Cái Bang Trưởng Lão.",
  "zones": [
-  {"x":2480,"y":1336,"r":220,"monsters":[[2,110]],"count":10,"respawn":19},
-  {"x":3152,"y":1048,"r":220,"monsters":[[151,113],[46,113]],"count":9,"respawn":19},
-  {"x":1808,"y":424,"r":220,"monsters":[[151,114]],"count":8,"respawn":20},
-  {"x":432,"y":536,"r":220,"monsters":[[13,119],[46,119]],"count":10,"respawn":20},
-  {"x":1264,"y":760,"r":220,"monsters":[[46,113]],"count":10,"respawn":19},
-  {"x":848,"y":328,"r":220,"monsters":[[13,118],[29,119]],"count":7,"respawn":20},
-  {"x":848,"y":328,"r":60,"monsters":[[151,119]],"count":1,"respawn":60,"boss":1},
-  {"x":432,"y":536,"r":40,"monsters":[[1199,119]],"count":1,"respawn":180,"boss":2}
+  {"x":2480,"y":1336,"r":220,"monsters":[[152,50],[21,50]],"count":7,"respawn":14},
+  {"x":3152,"y":1048,"r":220,"monsters":[[46,54],[21,53]],"count":8,"respawn":14},
+  {"x":1808,"y":424,"r":220,"monsters":[[46,54]],"count":10,"respawn":15},
+  {"x":432,"y":536,"r":220,"monsters":[[46,59]],"count":7,"respawn":15},
+  {"x":1264,"y":760,"r":220,"monsters":[[46,52]],"count":8,"respawn":14},
+  {"x":848,"y":328,"r":220,"monsters":[[152,59],[46,59]],"count":9,"respawn":15},
+  {"x":2096,"y":664,"r":220,"monsters":[[46,51],[21,50]],"count":6,"respawn":14},
+  {"x":752,"y":1368,"r":220,"monsters":[[21,57],[152,55]],"count":7,"respawn":15},
+  {"x":848,"y":328,"r":60,"monsters":[[152,59]],"count":1,"respawn":60,"boss":1},
+  {"x":752,"y":1368,"r":60,"monsters":[[152,59]],"count":1,"respawn":60,"boss":1},
+  {"x":432,"y":536,"r":40,"monsters":[[1199,59]],"count":1,"respawn":180,"boss":2}
  ]
 }

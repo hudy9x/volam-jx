@@ -7,6 +7,15 @@
   - `tests/team-invitations.test.ts`: cập nhật và bổ sung test cho thứ tự mới nhất trên cùng, xóa khi chuyển map và tự ẩn sau 30 giây.
 - **Kiểm chứng:** `node --import tsx --test tests/team-invitations.test.ts` (**7/7 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**).
 
+## 2026-12-14 · Chuẩn hóa toàn bộ quái & cấp độ bản đồ về chuẩn gốc VLTK 1 (`volam-3005` / `volam-shxt`)
+
+- **Thay đổi:**
+  - `packages/shared/src/maps/training-levels.ts`: đưa `TRAINING_STAGES` từ thang `10–200` về chuẩn gốc `10–100` (`[10, 19]` đến `[90, 100]`), gồm Phong Lăng Độ (`336`), Mạc Bắc Thảo Nguyên (`341`), Mạc Cao Quật (`340`), Vi Sơn Đảo (`342`), Trường Bạch Nam/Bắc (`321/322`), Sa Mạc 1–3 (`225–227`) ở tầng `90–100`.
+  - `apps/client/tools/gen-spawns.ts`: bổ sung `ORIGINAL_MAP_MONSTERS` (27 bản đồ từ `volam-3005/trainingmap.lua` & `npcs.txt` của SHXT/3005), đặt `COUNTRY_ANIMALS = [31, 42, 43]`, kẹp trần `deeper()` tối đa `85–95`, và thu gọn `poolOf()` các map phụ còn tối đa `2–3` loại quái nhất quán theo chủ đề/vùng.
+  - Chạy lại `gen:spawns` (`136` file ghi mới, giữ nguyên `140.json` chỉnh tay, `146` map trong `packages/shared/src/maps/spawn-levels.gen.ts`), `gen:skills` (`3` fx sheet mới) và `gen:assets` (`167` sprite mới, `121` res trong spawn files, `0` thiếu sprite ở `NPC_SHEETS`).
+  - `tests/starter-village-and-progression.test.ts`: cập nhật `allowedCountry` sang `[31, 42, 43]` (Kim Miêu, Hươu Đốm, Heo trắng).
+- **Kiểm chứng:** `npm run test:map-portals` (**4/4 pass**), `node --import tsx --test tests/starter-village-and-progression.test.ts tests/bot-map-confinement.test.ts tests/bot-social-lifecycle.test.ts` (**30/30 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), kiểm tra `146` file spawn có `0` file `auto: true` vượt cấp `100` và `0` thiếu art trong `NPC_SHEETS`. Đã commit trên `main`, chưa push.
+
 ## 2026-12-13 · Bổ sung Quế Hoa Tửu (5.000 lượng) & Thiên Sơn Bảo Lộ (1 vạn) vào Kỳ Trân Các
 
 - **Thay đổi:**

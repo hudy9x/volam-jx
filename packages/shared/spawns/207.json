@@ -1,17 +1,19 @@
 {
  "map": 207,
  "auto": true,
- "note": "Tự sinh (ước lượng): Tần Lăng tầng 3, cấp 80–90, vùng Tây Bắc: Đông Bắc hổ, Hoa Nam hổ, Xích Luyện mãng xà, Kim Tiền báo, Tây Bắc sơn tặc 2, Tây Bắc sơn tặc 1; Boss Xanh + Boss Hoàng Kim Đoan Mộc Duệ.",
+ "note": "Tự sinh (ước lượng): Tần Lăng tầng 3, cấp 80–90, vùng Tây Bắc: Hoa Nam hổ, Kim Tiền báo, Tây Bắc sơn tặc 2; Boss Xanh + Boss Hoàng Kim Đoan Mộc Duệ.",
  "zones": [
-  {"x":3152,"y":1048,"r":220,"monsters":[[0,85],[1,87]],"count":6,"respawn":17},
-  {"x":6512,"y":1656,"r":220,"monsters":[[3,90],[1,90]],"count":7,"respawn":17},
-  {"x":3696,"y":2632,"r":220,"monsters":[[23,85]],"count":6,"respawn":17},
-  {"x":2576,"y":2536,"r":220,"monsters":[[3,87],[149,89]],"count":6,"respawn":17},
-  {"x":5904,"y":2520,"r":220,"monsters":[[1,89]],"count":8,"respawn":17},
-  {"x":2320,"y":1688,"r":220,"monsters":[[23,87],[3,86]],"count":9,"respawn":17},
-  {"x":5936,"y":968,"r":220,"monsters":[[23,90]],"count":9,"respawn":18},
-  {"x":5520,"y":1672,"r":220,"monsters":[[0,83]],"count":7,"respawn":17},
-  {"x":5936,"y":968,"r":60,"monsters":[[149,90]],"count":1,"respawn":60,"boss":1},
-  {"x":6512,"y":1656,"r":60,"monsters":[[149,90]],"count":1,"respawn":60,"boss":1}
+  {"x":3152,"y":1048,"r":220,"monsters":[[1,88],[3,88]],"count":10,"respawn":17},
+  {"x":6512,"y":1656,"r":220,"monsters":[[150,89],[3,90]],"count":6,"respawn":17},
+  {"x":3696,"y":2632,"r":220,"monsters":[[1,86]],"count":8,"respawn":17},
+  {"x":2576,"y":2536,"r":220,"monsters":[[1,89]],"count":6,"respawn":17},
+  {"x":5904,"y":2520,"r":220,"monsters":[[3,88]],"count":9,"respawn":17},
+  {"x":2320,"y":1688,"r":220,"monsters":[[150,88],[3,88]],"count":9,"respawn":17},
+  {"x":5936,"y":968,"r":220,"monsters":[[150,90],[3,90]],"count":6,"respawn":18},
+  {"x":5520,"y":1672,"r":220,"monsters":[[1,85],[3,84]],"count":7,"respawn":17},
+  {"x":3504,"y":2088,"r":220,"monsters":[[3,80]],"count":10,"respawn":17},
+  {"x":6512,"y":1656,"r":60,"monsters":[[150,90]],"count":1,"respawn":60,"boss":1},
+  {"x":5904,"y":2520,"r":60,"monsters":[[150,90]],"count":1,"respawn":60,"boss":1},
+  {"x":5936,"y":968,"r":40,"monsters":[[565,90]],"count":1,"respawn":180,"boss":2}
  ]
 }

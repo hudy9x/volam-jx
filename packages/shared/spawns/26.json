@@ -1,16 +1,18 @@
 {
  "map": 26,
  "auto": true,
- "note": "Tự sinh (cấp theo yêu cầu 2026-11-13): Trúc Tơ động tầng 1, cấp 110–119, vùng Tây Nam: Dơi hút máu, Dơi Dong, Kim Tiền báo, Bạch Hổ, Tây Nam sơn tặc 2, Tây Nam sơn tặc 1; Boss Xanh + Boss Hoàng Kim Hà Nhân Ngã.",
+ "note": "Tự sinh (chuẩn gốc VLTK (volam-3005/SHXT)): Trúc Tơ động tầng 1, cấp 50–59, vùng Tây Nam: Nhện, Bò cạp, Tây Nam sơn tặc 1; Boss Xanh + Boss Hoàng Kim Hà Nhân Ngã.",
  "zones": [
-  {"x":2672,"y":1208,"r":220,"monsters":[[3,110]],"count":7,"respawn":19},
-  {"x":2576,"y":712,"r":220,"monsters":[[29,119],[3,117]],"count":8,"respawn":20},
-  {"x":3440,"y":696,"r":220,"monsters":[[29,117]],"count":9,"respawn":20},
-  {"x":3440,"y":968,"r":220,"monsters":[[152,116]],"count":7,"respawn":20},
-  {"x":4208,"y":792,"r":220,"monsters":[[30,119]],"count":7,"respawn":20},
-  {"x":1680,"y":1240,"r":220,"monsters":[[152,113]],"count":8,"respawn":20},
-  {"x":3440,"y":696,"r":60,"monsters":[[151,119]],"count":1,"respawn":60,"boss":1},
-  {"x":2576,"y":712,"r":60,"monsters":[[151,119]],"count":1,"respawn":60,"boss":1},
-  {"x":4208,"y":792,"r":40,"monsters":[[745,119]],"count":1,"respawn":180,"boss":2}
+  {"x":2672,"y":1208,"r":220,"monsters":[[44,50],[45,50]],"count":10,"respawn":14},
+  {"x":2576,"y":712,"r":220,"monsters":[[151,59]],"count":9,"respawn":15},
+  {"x":3440,"y":696,"r":220,"monsters":[[45,58]],"count":6,"respawn":15},
+  {"x":3440,"y":968,"r":220,"monsters":[[45,56],[44,55]],"count":9,"respawn":15},
+  {"x":4208,"y":792,"r":220,"monsters":[[151,59]],"count":9,"respawn":15},
+  {"x":1680,"y":1240,"r":220,"monsters":[[151,54],[45,55]],"count":7,"respawn":15},
+  {"x":4912,"y":1080,"r":220,"monsters":[[45,59]],"count":7,"respawn":15},
+  {"x":1520,"y":2168,"r":220,"monsters":[[45,51],[44,51]],"count":7,"respawn":14},
+  {"x":4208,"y":792,"r":60,"monsters":[[151,59]],"count":1,"respawn":60,"boss":1},
+  {"x":3440,"y":696,"r":60,"monsters":[[151,59]],"count":1,"respawn":60,"boss":1},
+  {"x":4912,"y":1080,"r":40,"monsters":[[745,59]],"count":1,"respawn":180,"boss":2}
  ]
 }

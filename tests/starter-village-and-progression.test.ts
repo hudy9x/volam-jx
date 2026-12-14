@@ -425,12 +425,12 @@ test('Dã Tẩu tự động hủy & đổi nhiệm vụ khác khi trọng thư�
   }
 });
 
-test('Quái cấp 1–10 có HP từ 15, thôn trấn chỉ có 4 loài (heo/hươu/nhím/heo rừng) & tân thủ lv1–9 tự cộng tiềm năng', () => {
+test('Quái cấp 1–10 có HP từ 15, thôn trấn chỉ có 3 loài chuẩn volam-3005 (Kim Miêu/Hươu Đốm/Heo trắng) & tân thủ lv1–9 tự cộng tiềm năng', () => {
   assert.equal(monsterCurve(1).life, 15);
   assert.equal(monsterCurve(10).life, 42);
   assert.equal(monsterCurve(11).life, 130);
 
-  const allowedCountry = new Set([43, 42, 12, 11]);
+  const allowedCountry = new Set([31, 42, 43]);
   for (const mapId of [20, 53, 101, 121, 153]) {
     const sp = JSON.parse(readFileSync(join(process.cwd(), `packages/shared/spawns/${mapId}.json`), 'utf8'));
     for (const z of sp.zones) {

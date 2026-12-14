@@ -1,13 +1,13 @@
 {
  "map": 28,
  "auto": true,
- "note": "Tự sinh (cấp theo yêu cầu 2026-11-13): Trúc Tơ động tầng 3, cấp 140–149, vùng Tây Nam: Dơi hút máu, Rắn xanh, Đông Bắc hổ, Tuyết Báo, Tây Nam sơn tặc 2, Tây Nam sơn tặc 1; Boss Xanh + Boss Hoàng Kim Bành Liên Ân.",
+ "note": "Tự sinh (chuẩn gốc VLTK (volam-3005/SHXT)): Trúc Tơ động tầng 3, cấp 60–69, vùng Tây Nam: Dơi hút máu, Rắn xanh, Tây Nam sơn tặc 1; Boss Xanh + Boss Hoàng Kim Bành Liên Ân.",
  "zones": [
-  {"x":1040,"y":872,"r":220,"monsters":[[30,140],[152,140]],"count":7,"respawn":22},
-  {"x":2032,"y":504,"r":220,"monsters":[[0,146]],"count":10,"respawn":22},
-  {"x":656,"y":664,"r":220,"monsters":[[151,141]],"count":7,"respawn":22},
-  {"x":2032,"y":504,"r":60,"monsters":[[151,149]],"count":1,"respawn":60,"boss":1},
-  {"x":656,"y":664,"r":60,"monsters":[[151,149]],"count":1,"respawn":60,"boss":1},
-  {"x":1040,"y":872,"r":40,"monsters":[[515,149]],"count":1,"respawn":180,"boss":2}
+  {"x":1040,"y":872,"r":220,"monsters":[[151,60],[21,60]],"count":8,"respawn":15},
+  {"x":2032,"y":504,"r":220,"monsters":[[21,68]],"count":7,"respawn":16},
+  {"x":656,"y":664,"r":220,"monsters":[[30,61]],"count":6,"respawn":15},
+  {"x":2032,"y":504,"r":60,"monsters":[[151,69]],"count":1,"respawn":60,"boss":1},
+  {"x":656,"y":664,"r":60,"monsters":[[151,69]],"count":1,"respawn":60,"boss":1},
+  {"x":1040,"y":872,"r":40,"monsters":[[515,69]],"count":1,"respawn":180,"boss":2}
  ]
 }

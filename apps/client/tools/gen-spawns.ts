@@ -40,13 +40,44 @@ const LEVELS: Record<number, [number, number]> = {
   24: [30, 40], 26: [40, 50], 27: [50, 60], 28: [60, 70], 38: [60, 70], 39: [70, 80], 40: [80, 90], 50: [70, 80],
   51: [60, 70], 52: [70, 80], 65: [50, 60], 66: [60, 70], 67: [70, 80], 69: [50, 60], 71: [30, 40], 72: [40, 50],
   73: [50, 60], 75: [60, 70], 76: [30, 40], 77: [40, 50], 79: [20, 30], 82: [50, 60], 83: [60, 70], 91: [70, 80],
-  93: [90, 100], 94: [70, 80], 224: [90, 100], 336: [90, 100], 340: [100, 110], 341: [100, 110],
+  93: [90, 100], 94: [70, 80], 224: [80, 89], 336: [90, 100], 340: [90, 100], 341: [90, 100],
   55: [70, 80], 113: [40, 50], 114: [60, 70], 136: [30, 40], 206: [70, 80], 207: [80, 90],
   225: [90, 100], 226: [90, 100], 227: [90, 100], 321: [90, 100], 322: [90, 100],
 };
 
+/** Bộ quái chuẩn gốc theo bản đồ từ volam-3005 (trainingmap.lua) & volam-shxt (npcs.txt). */
+const ORIGINAL_MAP_MONSTERS: Record<number, number[]> = {
+  2: [11, 12],                  // Hoa Sơn
+  21: [24, 25, 26],             // Thanh Thành sơn
+  70: [10, 25, 26],             // Vũ Lăng sơn
+  90: [7, 8, 10],               // Phục Ngưu Sơn Đông
+  92: [17, 36, 37],             // Thục Cương sơn
+  41: [7, 8, 10],               // Phục Ngưu Sơn Tây
+  122: [2, 4, 26],              // Hoàng Hà Nguyên Đầu
+  125: [146, 161, 162],         // Lưu Tiên động tầng 1
+  163: [176, 151, 152],         // Ác Bá địa đạo (176 Quái nhân + Tây Nam sơn tặc thay 1206/1207)
+  9: [412],                     // Trường Giang Nguyên Đầu
+  56: [24, 552, 26],            // Hoành Sơn Phái
+  319: [588, 589],              // Lâm Du Quan
+  123: [140, 149, 150],         // Lão Hổ động
+  224: [556, 557, 558],         // Sa mạc địa biểu
+  320: [590, 591, 592, 593],    // Chân núi Trường Bạch
+  321: [598, 599, 600, 601],    // Trường Bạch sơn Nam
+  322: [594, 595, 596, 597],    // Trường Bạch sơn Bắc
+  75: [155, 156],               // Khoả Lang động
+  225: [560, 561, 917],         // Sa Mạc 1
+  226: [560, 561, 917],         // Sa Mạc 2
+  227: [534, 535, 536, 537, 538], // Sa Mạc 3
+  336: [707, 708],              // Phong Lăng Độ
+  340: [703, 704, 705, 706],    // Mạc Cao Quật
+  124: [13, 14],                // Cán Viên động
+  93: [838, 147, 148],          // Tiến Cúc động
+  341: [709, 710],              // Mạc Bắc Thảo Nguyên
+  342: [711, 712, 713],         // Vi Sơn Đảo
+};
+
 /** npcs.txt rows of wild animals by strength. */
-const COUNTRY_ANIMALS = [43, 42, 12, 11]; // Heo trắng, Hươu Đốm, Nhím, Heo rừng
+const COUNTRY_ANIMALS = [31, 42, 43]; // Kim Miêu, Hươu Đốm, Heo trắng (volam-3005)
 const TIER1 = [31, 34, 42, 35, 36, 37, 38, 43, 41, 12, 9, 10, 11];
 const TIER2 = [5, 6, 7, 21, 20, 27, 29, 30, 44, 45, 46, 15, 16, 17, 19, 39, 25];
 const TIER3 = [0, 1, 2, 3, 4, 8, 13, 14, 18, 22, 23, 24, 26, 28, 40];
@@ -83,7 +114,10 @@ function plan(m: (typeof MAP_CATALOG)[number]): { band: [number, number]; away: 
   const training = TRAINING_BANDS.get(m.id);
   if (training) return { band: training, away: 700, perZone: [6, 10] };
   const floor = Number(/tầng\s*(\d+)/i.exec(m.name)?.[1] ?? 1);
-  const deeper = (b: [number, number]): [number, number] => [b[0] + 5 * (floor - 1), b[1] + 5 * (floor - 1)];
+  const deeper = (b: [number, number]): [number, number] => [
+    Math.min(85, b[0] + 5 * (floor - 1)),
+    Math.min(95, b[1] + 5 * (floor - 1)),
+  ];
   if (LEVELS[m.id]) return { band: LEVELS[m.id], away: 700, perZone: [6, 10] };
   switch (m.type) {
     case 'Field': return { band: [30, 50], away: 700, perZone: [6, 10] };
@@ -94,15 +128,18 @@ function plan(m: (typeof MAP_CATALOG)[number]): { band: [number, number]; away: 
   }
 }
 
-/** Monster types of a map: themed animals + level-tier animals (+ regional bandits from level 20). */
+/** Monster types of a map: original curated pool first, otherwise max 2–3 themed/tier monsters. */
 function poolOf(m: (typeof MAP_CATALOG)[number], mid: number, rng: () => number): number[] {
+  const curated = ORIGINAL_MAP_MONSTERS[m.id];
+  if (curated) return curated.filter(id => known.has(id));
   if (m.type === 'Country') return COUNTRY_ANIMALS.filter(id => known.has(id));
   const tier = mid <= 20 ? TIER1 : mid <= 50 ? TIER2 : TIER3;
   const pick = (list: number[], n: number) => [...list].filter(id => known.has(id)).sort(() => rng() - 0.5).slice(0, n);
   const themed = THEMES.filter(([re]) => re.test(m.name)).flatMap(([, ids]) => ids);
-  const animals = [...new Set([...pick(themed, 2), ...pick(tier, 4)])].slice(0, 4);
-  const bandits = mid >= 20 ? pick(BANDITS[m.region ?? ''] ?? [], 2) : [];
-  return [...animals, ...bandits];
+  const base = themed.length ? pick(themed, 2) : pick(tier, 2);
+  const bandits = mid >= 30 ? pick(BANDITS[m.region ?? ''] ?? [], 1) : [];
+  const extra = bandits.length ? bandits : pick(tier.filter(id => !base.includes(id)), 1);
+  return [...new Set([...base, ...extra])].slice(0, 3);
 }
 
 function generate(m: (typeof MAP_CATALOG)[number]): SpawnFile | null {
@@ -178,9 +215,10 @@ function generate(m: (typeof MAP_CATALOG)[number]): SpawnFile | null {
     }
   }
   const names = [...new Set(pool.map(id => nameOf.get(id)))].join(', ');
+  const sourceLabel = ORIGINAL_MAP_MONSTERS[m.id] || TRAINING_BANDS.has(m.id) ? 'chuẩn gốc VLTK (volam-3005/SHXT)' : 'ước lượng';
   return {
     map: m.id, auto: true,
-    note: `Tự sinh (${TRAINING_BANDS.has(m.id) ? 'cấp theo yêu cầu 2026-11-13' : 'ước lượng'}): ${m.name}, cấp ${p.band[0]}–${p.band[1]}${m.region ? `, vùng ${m.region}` : ''}: ${names}${m.type !== 'Country' && goldBoss ? `; Boss Xanh + Boss Hoàng Kim ${goldBoss.name}` : ''}.`,
+    note: `Tự sinh (${sourceLabel}): ${m.name}, cấp ${p.band[0]}–${p.band[1]}${m.region ? `, vùng ${m.region}` : ''}: ${names}${m.type !== 'Country' && goldBoss ? `; Boss Xanh + Boss Hoàng Kim ${goldBoss.name}` : ''}.`,
     zones,
   };
 }
