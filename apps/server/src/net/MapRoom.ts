@@ -11,7 +11,7 @@ import { StateView } from '@colyseus/schema';
 import {
   bestTrainingMap, trainingMaps, trainingMapsForLevel, type TrainingMap, type TrainMsg, type TeamOrderMsg, type SuggestMsg, type TokenMsg,
   SAY, type SayMsg, type SaidMsg,
-  BAG_SIZE, STASH_SIZE, C2S, MAPS, MAX_MONEY, PLD_DOCK_MAP_ID, PROGRESS_VERSION, S2C, TK_SIGNUP_ENTRY, TK_SIGNUP_MAP_ID, TOKEN, TOKEN_ITEM_ID, expToNext, TICK_MS, TOWN_MAP_ID, TOWN_NPCS, combatRulesAt, getExpElixirMultiplier, getGrid, isPldBoatMap, isTkBattleMap, isTkTier, isVuotAiMap, isoDistance, nearestWalkable, pruneLuckBuffs,
+  BAG_SIZE, STASH_SIZE, C2S, MAPS, MAX_MONEY, PLD_DOCK_MAP_ID, PROGRESS_VERSION, S2C, TK_SIGNUP_ENTRY, TK_SIGNUP_MAP_ID, TOKEN, TOKEN_ITEM_ID, expToNext, TICK_MS, TOWN_MAP_ID, TOWN_NPCS, combatRulesAt, getExpElixirMultiplier, getGrid, isPldBoatMap, isPldTeamClusterMap, isPldTeamClusterTransition, isTkBattleMap, isTkTier, isVuotAiMap, isoDistance, nearestWalkable, pruneLuckBuffs,
   DEFAULT_SPEED, setActiveSpeedConfig,
   type BagMoveMsg, type BagSortMsg, type BagSplitMsg, type BagStashTransferMsg, type StashCurrencyMsg, type StashMoveMsg, type StashMsg,
   type BuyMsg, type CastMsg, type DevMoneyMsg, type DevLevelMsg, type DevSpeedMsg, type DiscardMsg, type EquipMsg, type ForgeMsg, type InventoryMsg, type MountMsg, type AuraMsg, type ChatMsg, type ChatMoreMsg, type ChatReactMsg, type MoveMsg,
@@ -1053,7 +1053,13 @@ export class MapRoom extends Room<{ state: MapState }> {
         this.transfer(sim, mapId, sx, sy);
         return;
       }
-      this.transfer(sim, mapId, entry.x, entry.y);
+      this.transfer(
+        sim,
+        mapId,
+        entry.x,
+        entry.y,
+        isPldTeamClusterTransition(this.state.mapId, mapId) ? { keepTeam: true } : undefined,
+      );
     });
 
     // Auto-play: the bãi luyện công of the character's level (shared maps/training.ts, monster levels of the spawn files).
@@ -1143,6 +1149,9 @@ export class MapRoom extends Room<{ state: MapState }> {
         return;
       }
       const town = MAPS[TOWN_MAP_ID].raw.entry;
+      if (isPldTeamClusterMap(this.state.mapId) && sim.charId) {
+        db.updateCharacter(sim.charId, { trainingReturn: undefined });
+      }
       if (this.state.mapId === TOWN_MAP_ID) revive(this.world, sim, town.x, town.y);
       else this.transfer(sim, TOWN_MAP_ID, town.x, town.y);
     });

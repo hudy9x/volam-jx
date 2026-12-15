@@ -7,11 +7,17 @@ import { MapSchema } from '@colyseus/schema';
 import {
   BAG_SIZE,
   C2S,
+  MACBAC_MAP_ID,
   MAPS,
+  PLD_ARRIVING_SEC,
+  PLD_DOCK_MAP_ID,
+  PLD_SAILING_SEC,
   TOWN_MAP_ID,
   TOWN_PORTAL_ID,
   addToBag,
   createItem,
+  isPldTeamClusterMap,
+  isPldTeamClusterTransition,
 } from '@vltk/shared';
 
 const tmpDir = mkdtempSync(join(tmpdir(), 'vltk-team-transfer-'));
@@ -29,7 +35,7 @@ let teams: typeof import('../apps/server/src/world/teams.ts');
 
 test.before(async () => {
   const sharedEsm = await import('@vltk/shared');
-  for (const mapId of [37, 53]) {
+  for (const mapId of [37, 53, 336, 337, 341]) {
     const raw = JSON.parse(readFileSync(join(process.cwd(), 'apps/client/public/assets/maps', String(mapId), 'nav.json'), 'utf8'));
     sharedEsm.registerNav(mapId, raw.navigation);
   }
@@ -248,6 +254,14 @@ test('4. Kiểm tra wiring MapRoom, BotClient, BotProgression và WorldScene', (
     mapRoomSrc.includes("const keepTeam = !!opts?.keepTeam;\n    teamOffline(sim.charId!, sim, !keepTeam, 'đã chuyển bản đồ');"),
     'MapRoom.transfer chỉ giữ tổ đội khi keepTeam = true; mọi trường hợp khác (kể cả cùng map) đều thoát tổ đội',
   );
+  assert.ok(
+    mapRoomSrc.includes('isPldTeamClusterTransition(this.state.mapId, mapId) ? { keepTeam: true } : undefined'),
+    'C2S.travel trong cụm PLD phải truyền keepTeam: true',
+  );
+  assert.ok(
+    mapRoomSrc.includes('if (isPldTeamClusterMap(this.state.mapId) && sim.charId)'),
+    'C2S.respawn trong cụm PLD phải xóa trainingReturn',
+  );
 
   const botClientSrc = readFileSync(join(process.cwd(), 'tools/bots/runner/BotClient.ts'), 'utf8');
   assert.ok(
@@ -266,4 +280,121 @@ test('4. Kiểm tra wiring MapRoom, BotClient, BotProgression và WorldScene', (
     worldSceneSrc.includes('inventory.get().bag.findIndex(it => it?.def === TOWN_PORTAL_ID)'),
     'WorldScene.goTown phải ưu tiên dùng Thổ Địa Phù trong túi',
   );
+});
+
+test('5. Cụm Phong Lăng Độ (336) ↔ Thuyền (337..339) ↔ Mạc Bắc (341): giữ tổ đội khi di chuyển trong cụm, rời đội & không lưu bãi khi chết hoặc rời cụm', async () => {
+  const { ActivityManager } = await import('../apps/server/src/world/activities.ts');
+  const { rememberTrainingReturn } = await import('../apps/server/src/world/trainingReturn.ts');
+
+  // 1. Helper cụm bản đồ
+  assert.equal(isPldTeamClusterMap(PLD_DOCK_MAP_ID), true);
+  assert.equal(isPldTeamClusterMap(337), true);
+  assert.equal(isPldTeamClusterMap(MACBAC_MAP_ID), true);
+  assert.equal(isPldTeamClusterMap(TOWN_MAP_ID), false);
+
+  assert.equal(isPldTeamClusterTransition(336, 337), true);
+  assert.equal(isPldTeamClusterTransition(337, 336), true);
+  assert.equal(isPldTeamClusterTransition(336, 341), true);
+  assert.equal(isPldTeamClusterTransition(341, 336), true);
+  assert.equal(isPldTeamClusterTransition(336, 121), false);
+  assert.equal(isPldTeamClusterTransition(341, 319), false);
+  assert.equal(isPldTeamClusterTransition(336, 78), false);
+  assert.equal(isPldTeamClusterTransition(78, 336), false);
+
+  // 2. Tạo tổ đội ở bờ Nam (336) -> lên thuyền (337) -> cập bến bờ Bắc (336) -> giữ nguyên tổ đội
+  const dock = createTestWorld(PLD_DOCK_MAP_ID);
+  const boat = createTestWorld(337);
+  const mgr = new ActivityManager();
+  mgr.setWorldProvider(() => [dock.w, boat.w]);
+
+  const p1 = createTestPlayer(dock.w, 'pld_team_1', 95);
+  const p2 = createTestPlayer(dock.w, 'pld_team_2', 95);
+  const p1Boat = createTestPlayer(boat.w, 'pld_team_1_b', 95);
+  p1Boat.charId = p1.charId;
+  p1Boat.a.name = p1.a.name;
+  const p2Boat = createTestPlayer(boat.w, 'pld_team_2_b', 95);
+  p2Boat.charId = p2.charId;
+  p2Boat.a.name = p2.a.name;
+
+  teams.teamOnline(p1.charId!, { sim: p1, mapId: PLD_DOCK_MAP_ID, send: () => {}, notify: () => {} });
+  teams.teamOnline(p2.charId!, { sim: p2, mapId: PLD_DOCK_MAP_ID, send: () => {}, notify: () => {} });
+  teams.teamOrder(p1.charId!, 'invite', p2.a.name);
+  teams.teamOrder(p2.charId!, 'accept', p1.a.name);
+  const teamId = p1.a.team;
+  assert.ok(teamId);
+
+  const t0 = Date.now();
+  mgr.startPhongLangDo(t0);
+  assert.equal(mgr.handleAction(dock.w, p1, { op: 'pldBoard', boatIndex: 0 }).ok, true);
+  assert.equal(dock.transfers[0]?.mapId, 337);
+  assert.equal(dock.transfers[0]?.opts?.keepTeam, true, 'Lên thuyền phải giữ tổ đội');
+
+  // Chuyển sang thuyền với keepTeam = true (immediate = false) -> teamOnline ở thuyền vẫn giữ tổ đội
+  teams.teamOffline(p1.charId!, p1, false);
+  teams.teamOffline(p2.charId!, p2, false);
+  teams.teamOnline(p1Boat.charId!, { sim: p1Boat, mapId: 337, send: () => {}, notify: () => {} });
+  teams.teamOnline(p2Boat.charId!, { sim: p2Boat, mapId: 337, send: () => {}, notify: () => {} });
+  assert.equal(p1Boat.a.team, teamId);
+  assert.equal(p2Boat.a.team, teamId);
+
+  // Hết chuyến -> cập bến bờ Bắc (336) vẫn giữ tổ đội
+  assert.equal(mgr.handleAction(boat.w, p1Boat, { op: 'pldDevSail' }).ok, true);
+  boat.transfers.length = 0;
+  const endAt = Date.now() + PLD_SAILING_SEC * 1000 + 1000;
+  mgr.tick(endAt);
+  mgr.tick(endAt + PLD_ARRIVING_SEC * 1000 + 100);
+  assert.equal(boat.transfers.length, 2);
+  assert.equal(boat.transfers[0]?.opts?.keepTeam, true, 'Cập bến bờ Bắc phải giữ tổ đội');
+  assert.equal(boat.transfers[1]?.opts?.keepTeam, true, 'Cập bến bờ Bắc phải giữ tổ đội');
+
+  // 3. Portal 336 <-> 341 giữ tổ đội; Portal rời cụm (336 -> 121) không giữ tổ đội
+  teams.teamOffline(p1Boat.charId!, p1Boat, false);
+  teams.teamOnline(p1.charId!, { sim: p1, mapId: PLD_DOCK_MAP_ID, send: () => {}, notify: () => {} });
+
+  const origDockPortals = dock.w.meta.portals;
+  dock.w.meta.portals = [
+    { x: p1.a.x, y: p1.a.y, radius: 100, toMap: MACBAC_MAP_ID, toX: 1000, toY: 1000, name: 'Test336To341' },
+  ];
+  dock.transfers.length = 0;
+  try {
+    checkPortals(dock.w, p1);
+    assert.equal(dock.transfers[0]?.mapId, MACBAC_MAP_ID);
+    assert.equal(dock.transfers[0]?.opts?.keepTeam, true, 'Portal 336 -> 341 phải giữ tổ đội');
+
+    dock.w.meta.portals = [
+      { x: p1.a.x, y: p1.a.y, radius: 100, toMap: 121, toX: 1000, toY: 1000, name: 'Test336To121' },
+    ];
+    dock.transfers.length = 0;
+    checkPortals(dock.w, p1);
+    assert.equal(dock.transfers[0]?.mapId, 121);
+    assert.equal(dock.transfers[0]?.opts?.keepTeam, undefined, 'Portal rời cụm (336 -> 121) không giữ tổ đội');
+  } finally {
+    dock.w.meta.portals = origDockPortals;
+  }
+
+  const macbac = createTestWorld(MACBAC_MAP_ID);
+  const p1Mb = createTestPlayer(macbac.w, 'pld_team_1_mb', 95);
+  p1Mb.charId = p1.charId;
+  p1Mb.a.name = p1.a.name;
+  teams.teamOffline(p1.charId!, p1, false);
+  teams.teamOnline(p1Mb.charId!, { sim: p1Mb, mapId: MACBAC_MAP_ID, send: () => {}, notify: () => {} });
+  const origMbPortals = macbac.w.meta.portals;
+  macbac.w.meta.portals = [
+    { x: p1Mb.a.x, y: p1Mb.a.y, radius: 100, toMap: PLD_DOCK_MAP_ID, toX: 1000, toY: 1000, name: 'Test341To336' },
+  ];
+  try {
+    checkPortals(macbac.w, p1Mb);
+    assert.equal(macbac.transfers[0]?.mapId, PLD_DOCK_MAP_ID);
+    assert.equal(macbac.transfers[0]?.opts?.keepTeam, true, 'Portal 341 -> 336 phải giữ tổ đội');
+  } finally {
+    macbac.w.meta.portals = origMbPortals;
+  }
+
+  // 4. Chết trong cụm PLD -> mất tổ đội ngay và không lưu trainingReturn
+  rememberTrainingReturn(p1Mb, MACBAC_MAP_ID, TOWN_MAP_ID);
+  assert.equal(db.getCharacter(p1Mb.charId!)!.trainingReturn, undefined);
+
+  teams.teamLeaveOnDeath(p1Mb.charId!, p1Mb, MACBAC_MAP_ID);
+  assert.equal(p1Mb.a.team, '', 'Chết trong Mạc Bắc phải rời tổ đội ngay');
+  assert.equal(p2Boat.a.team, '', 'Đội còn 1 người tự giải tán');
 });

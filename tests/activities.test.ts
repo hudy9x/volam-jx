@@ -28,6 +28,7 @@ import {
   PLD_DOCK_MAP_ID,
   PLD_ELEMENTS,
   PLD_MAX_ALIVE_MOBS,
+  PLD_MIN_LEVEL,
   PLD_MOB_ATTACK_COOLDOWN,
   PLD_MOB_ATTACK_CYCLE_MS,
   PLD_MOB_BASE_DAMAGE,
@@ -379,9 +380,10 @@ test('3. Con Số May Mắn: chọn 3 số (0–9), quay ngay, 3 bậc quà tăn
   assert.equal(savedLucky.lastSpin?.results.length, 3);
 });
 
-test('4. Phong Lăng Độ: mở bến (30s), vượt sông (5p), quái 5 hệ đều 20% mạnh dần, 4 Boss Xanh 9x & cập bến bờ Bắc', async () => {
+test('4. Phong Lăng Độ: mở bến (30s), chặn cấp < 90, vượt sông (5p), quái 5 hệ đều 20% mạnh dần, 2 Boss Xanh 9x & cập bến bờ Bắc', async () => {
   const { useItem } = await import('../apps/server/src/world/inventory.js');
   const { canStandAt, getGrid } = await import('@vltk/shared');
+  assert.equal(PLD_MIN_LEVEL, 90);
   assert.equal(PLD_BOARDING_SEC, 30);
   assert.equal(PLD_SAILING_SEC, 300);
   assert.equal(canStandAt(getGrid(PLD_DOCK_MAP_ID), PLD_NORTH_BANK_POS.x, PLD_NORTH_BANK_POS.y), true);
@@ -395,17 +397,19 @@ test('4. Phong Lăng Độ: mở bến (30s), vượt sông (5p), quái 5 hệ �
   const boat = createTestWorld(boats[0]);
   mgr.setWorldProvider(() => [dock.w, boat.w]);
 
-  const p = createTestPlayer(dock.w, 'pld_1', 85, 100_000);
+  const pLow = createTestPlayer(dock.w, 'pld_low', 85, 100_000);
+  const p = createTestPlayer(dock.w, 'pld_1', 90, 100_000);
   const t0 = Date.now();
   mgr.startPhongLangDo(t0);
   assert.equal(mgr.snapshotFor(p, t0).pld.phase, 'boarding');
   assert.equal(mgr.snapshotFor(p, t0).pld.remainSec, 30);
 
+  assert.equal(mgr.handleAction(dock.w, pLow, { op: 'pldBoard', boatIndex: 0 }).ok, false, 'Cấp dưới 90 không được lên thuyền');
   assert.equal(mgr.handleAction(dock.w, p, { op: 'pldBoard', boatIndex: 0 }).ok, true);
   assert.equal(dock.transfers[0]?.mapId, boats[0]);
 
   // Đang ở trên thuyền trong pha boarding: chỉ cho pldLeave (về bờ Nam entry), chặn các lệnh chuyển map khác
-  const pBoat = createTestPlayer(boat.w, 'pld_2', 85, 100_000);
+  const pBoat = createTestPlayer(boat.w, 'pld_2', 90, 100_000);
   addToBag(pBoat.bag!, createItem(ITEMS[TOWN_PORTAL_ID])!);
   assert.equal(mgr.handleAction(boat.w, pBoat, { op: 'pldEnterDock' }).ok, false);
   assert.equal(mgr.handleAction(boat.w, pBoat, { op: 'satthuTeleport' }).ok, false);
@@ -436,8 +440,8 @@ test('4. Phong Lăng Độ: mở bến (30s), vượt sông (5p), quái 5 hệ �
   const wave1At = Date.now() + 1000;
   mgr.tickWorld(boat.w, wave1At);
   const mobs1 = [...boat.w.sims.values()].filter(s => s.activityTag?.kind === 'pld' && !s.activityTag.isBoss);
-  assert.equal(mobs1.length, PLD_WAVE_INITIAL_COUNT, 'Phải spawn Thủy Tặc đợt đầu gấp đôi (32 con)');
-  assert.equal(PLD_MAX_ALIVE_MOBS, 72);
+  assert.equal(mobs1.length, PLD_WAVE_INITIAL_COUNT, 'Phải spawn Thủy Tặc đợt đầu (24 con)');
+  assert.equal(PLD_MAX_ALIVE_MOBS, 44);
   const firstHp = mobs1[0].a.maxHp;
   assert.equal(mobs1[0].def?.attackCooldown, PLD_MOB_ATTACK_COOLDOWN);
   assert.equal(mobs1[0].def?.attackCycleMs, PLD_MOB_ATTACK_CYCLE_MS);
@@ -451,13 +455,14 @@ test('4. Phong Lăng Độ: mở bến (30s), vượt sông (5p), quái 5 hệ �
   const wave2At = wave1At + PLD_WAVE_INTERVAL_MS + 1000;
   mgr.tickWorld(boat.w, wave2At);
   const mobs2 = [...boat.w.sims.values()].filter(s => s.activityTag?.kind === 'pld' && !s.activityTag.isBoss);
-  assert.equal(mobs2.length, PLD_WAVE_INITIAL_COUNT + PLD_WAVE_ADD_COUNT, 'Phải tiếp tục spawn thêm Thủy Tặc (52 con)');
+  assert.equal(mobs2.length, PLD_WAVE_INITIAL_COUNT + PLD_WAVE_ADD_COUNT, 'Phải tiếp tục spawn thêm Thủy Tặc (34 con)');
   const newerMob = mobs2[mobs2.length - 1];
   assert.ok(newerMob.a.maxHp > firstHp, 'Quái spawn sau phải có HP lớn hơn đợt đầu');
 
-  // Kiểm tra pldWaveScaling tăng đều từ 1x -> 2.5x HP
+  // Kiểm tra pldWaveScaling tăng nhẹ từ 1x -> 1.25x HP, 1x -> 1.2x dmg
   assert.equal(pldWaveScaling(0).hpMul, 1);
-  assert.equal(pldWaveScaling(1).hpMul, 2.5);
+  assert.equal(pldWaveScaling(1).hpMul, 1.25);
+  assert.equal(pldWaveScaling(1).dmgMul, 1.2);
 
   // Tỉ lệ 5 hệ đều 20%/hệ
   const counts: Record<string, number> = { kim: 0, moc: 0, thuy: 0, hoa: 0, tho: 0 };
@@ -467,11 +472,11 @@ test('4. Phong Lăng Độ: mở bến (30s), vượt sông (5p), quái 5 hệ �
   }
   assert.equal(mgr.snapshotFor(pBoat, wave2At).pld.bossSpawned, false);
 
-  // Sau 1/2 thời gian (150s) -> spawn 4 Boss Xanh có chiêu 9x, tốc đánh ×2, sát thương ×4, giảm khống chế -60%
+  // Sau 1/2 thời gian (150s) -> spawn 2 Boss Xanh có chiêu 9x
   const bossAt = Date.now() + (PLD_SAILING_SEC * 1000) / 2 + 1000;
   mgr.tickWorld(boat.w, bossAt);
   const bosses = [...boat.w.sims.values()].filter(s => s.activityTag?.kind === 'pld' && s.activityTag.isBoss);
-  assert.equal(bosses.length, PLD_BOSS_COUNT, 'Phải spawn đúng 4 Boss Xanh Thủy Tặc Đầu Lĩnh');
+  assert.equal(bosses.length, PLD_BOSS_COUNT, 'Phải spawn đúng 2 Boss Xanh Thủy Tặc Đầu Lĩnh');
   for (const b of bosses) {
     assert.equal(b.a.boss, 1, 'Boss Phong Lăng Độ phải là Boss Xanh (1), không phải Hoàng Kim');
     assert.ok(b.a.maxHp >= PLD_BOSS_HP, 'Boss Xanh phải có lượng máu lớn');

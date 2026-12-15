@@ -39,6 +39,7 @@ import {
   PLD_DOCK_MAP_ID,
   PLD_ELEMENTS,
   PLD_MAX_ALIVE_MOBS,
+  PLD_MIN_LEVEL,
   PLD_MOB_ATTACK_COOLDOWN,
   PLD_MOB_ATTACK_CYCLE_MS,
   PLD_MOB_BASE_DAMAGE,
@@ -99,6 +100,7 @@ import {
   getLuckyReward,
   getSkill,
   isPldBoatMap,
+  isPldTeamClusterTransition,
   isoDistance,
   maxLevelOf,
   nearestWalkable,
@@ -720,7 +722,13 @@ export class ActivityManager {
         if (!dock) return { ok: false };
         if (sim.charId) this.pldParticipants.delete(sim.charId);
         w.hooks.notify(sim, 'Đã xuống thuyền quay về bến Phong Lăng Độ.');
-        w.hooks.transfer(sim, PLD_DOCK_MAP_ID, dock.raw.entry.x, dock.raw.entry.y);
+        w.hooks.transfer(
+          sim,
+          PLD_DOCK_MAP_ID,
+          dock.raw.entry.x,
+          dock.raw.entry.y,
+          isPldTeamClusterTransition(w.meta.id, PLD_DOCK_MAP_ID) ? { keepTeam: true } : undefined,
+        );
         return { ok: true };
       }
       case 'pldDevStart':
@@ -1552,6 +1560,11 @@ export class ActivityManager {
       w.hooks.notify(sim, 'Hiện không phải thời gian lên thuyền Phong Lăng Độ.', 'danger');
       return { ok: false };
     }
+    const level = sim.progress?.prog.level ?? sim.a.level;
+    if (level < PLD_MIN_LEVEL) {
+      w.hooks.notify(sim, `Trên thuyền thật sự rất nguy hiểm, cần đạt cấp ${PLD_MIN_LEVEL} mới có thể lên thuyền Phong Lăng Độ.`, 'danger');
+      return { ok: false };
+    }
     const boats = availablePldBoatMapIds();
     const mapId = boats[Math.max(0, Math.min(boats.length - 1, boatIndex))];
     const meta = MAPS[mapId];
@@ -1560,7 +1573,13 @@ export class ActivityManager {
     act.phongLangDo.runsToday++;
     this.saveCharActivities(sim, act);
     if (sim.charId) this.pldParticipants.add(sim.charId);
-    w.hooks.transfer(sim, mapId, meta.raw.entry.x, meta.raw.entry.y);
+    w.hooks.transfer(
+      sim,
+      mapId,
+      meta.raw.entry.x,
+      meta.raw.entry.y,
+      isPldTeamClusterTransition(w.meta.id, mapId) ? { keepTeam: true } : undefined,
+    );
     return { ok: true };
   }
 
@@ -1644,7 +1663,7 @@ export class ActivityManager {
       const skills = new Map<number, number>([[BASIC_ATTACK, 1]]);
       for (const sid of PLD_BOSS_9X_SKILLS[element]) {
         const sk = getSkill(sid);
-        if (sk) skills.set(sid, Math.min(15, maxLevelOf(sk)));
+        if (sk) skills.set(sid, Math.min(5, maxLevelOf(sk)));
       }
       sim.skills = skills;
       sim.baseDamage = def.damage;
@@ -1673,7 +1692,13 @@ export class ActivityManager {
         const dock = MAPS[PLD_DOCK_MAP_ID];
         if (dock) {
           const dest = toNorthBank ? PLD_NORTH_BANK_POS : dock.raw.entry;
-          w.hooks.transfer(sim, PLD_DOCK_MAP_ID, dest.x, dest.y);
+          w.hooks.transfer(
+            sim,
+            PLD_DOCK_MAP_ID,
+            dest.x,
+            dest.y,
+            isPldTeamClusterTransition(w.meta.id, PLD_DOCK_MAP_ID) ? { keepTeam: true } : undefined,
+          );
         }
       }
     }

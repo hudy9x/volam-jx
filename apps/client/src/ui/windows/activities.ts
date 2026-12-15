@@ -13,6 +13,7 @@ import {
   LUCKY_PICK_COUNT,
   LUCKY_REWARD_TIERS,
   MAPS,
+  PLD_MIN_LEVEL,
   SATTHU_BY_ID,
   SATTHU_EXP,
   SATTHU_MAX_PER_DAY,
@@ -669,8 +670,8 @@ export class ActivitiesWindow {
           <span class="act-badge ${st.pld.phase !== 'closed' ? 'live' : ''}">${phaseLabel}</span>
         </div>
         <div class="act-muted">
-          • Lịch hàng ngày: ${st.pld.schedule.join(', ')}.<br/>
-          • Đánh Thủy Tặc (1.400 EXP) & Boss Thủy Tặc Đầu Lĩnh (150.000 EXP + 5 Mảnh SHXT).<br/>
+          • Yêu cầu: cấp <b>${PLD_MIN_LEVEL}+</b> · Lịch hàng ngày: ${st.pld.schedule.join(', ')}.<br/>
+          • Đánh Thủy Tặc (1.400 EXP) &amp; 2 Boss Thủy Tặc Đầu Lĩnh (150.000 EXP + 5 Mảnh SHXT).<br/>
           • Đã đi hôm nay: <b>${st.me.phongLangDo.runsToday}</b> · Boss đã hạ: <b>${st.me.phongLangDo.bossKills}</b> · Người trên thuyền: <b>${st.pld.playersOnBoats}</b>.
         </div>
         <div class="act-row" id="act-pld-btns"></div>

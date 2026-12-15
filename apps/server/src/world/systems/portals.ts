@@ -1,4 +1,4 @@
-import { isoDistance, nearestWalkable } from '@vltk/shared';
+import { isPldTeamClusterTransition, isoDistance, nearestWalkable } from '@vltk/shared';
 import type { Sim } from '../entity.js';
 import { teamLeaveInPlace } from '../teams.js';
 import { tongKim } from '../tongkim.js';
@@ -15,8 +15,9 @@ export function snapPortals(w: World): void {
 export function checkPortals(w: World, sim: Sim): void {
   for (const portal of w.meta.portals) {
     if (isoDistance(sim.a.x, sim.a.y, portal.x, portal.y) <= portal.radius) {
+      const keepTeam = isPldTeamClusterTransition(w.meta.id, portal.toMap);
       if (portal.toMap === w.meta.id) {
-        if (sim.charId) teamLeaveInPlace(sim.charId, sim, w.meta.id, 'đã chuyển bản đồ');
+        if (!keepTeam && sim.charId) teamLeaveInPlace(sim.charId, sim, w.meta.id, 'đã chuyển bản đồ');
         if (w.tkTier && w.meta.id === tongKim.battleMapIdOf(w.tkTier) && tongKim.useBattlePortal(w, sim, portal)) return;
         const [x, y] = nearestWalkable(w.grid, portal.toX, portal.toY);
         sim.a.x = x;
@@ -24,7 +25,7 @@ export function checkPortals(w: World, sim: Sim): void {
         sim.path = [];
         return;
       }
-      w.hooks.transfer(sim, portal.toMap, portal.toX, portal.toY);
+      w.hooks.transfer(sim, portal.toMap, portal.toX, portal.toY, keepTeam ? { keepTeam: true } : undefined);
       return;
     }
   }
