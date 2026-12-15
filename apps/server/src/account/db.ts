@@ -83,6 +83,10 @@ export interface CharacterRecord {
   fortuneOverride?: number;
   /** Phe Tống Kim gần nhất (để reset công trạng khi đổi phe). */
   tkCampLast?: 'tong' | 'kim';
+  /** Đảo Tẩy Tủy: đã dùng lần miễn phí, quyền tẩy hiện tại và thành thị xuất phát. */
+  tayTuyFreeUsed?: boolean;
+  tayTuyMode?: import('@vltk/shared').TayTuyMode | null;
+  tayTuyReturnMap?: number;
   /** Tiến độ 5 Nhiệm vụ & Hoạt động (Sát Thủ, Dã Tẩu, Số May Mắn, Phong Lăng Độ, Vượt Ải). */
   activities?: import('@vltk/shared').CharacterActivities;
   /** Ẩn nhân vật khỏi mọi bảng xếp hạng (cấp, tài phú…). */

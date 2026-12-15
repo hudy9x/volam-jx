@@ -68,6 +68,9 @@ import {
   SATTHU_MIN_LEVEL,
   SATTHU_RESPAWN_MS,
   SHXT_PIECE_ID,
+  TAYTUY_STONE_IDS,
+  THUY_TINH_IDS,
+  TINH_HONG_ID,
   TOWN_MAP_ID,
   TOWN_NPCS,
   TRANGBI_THACH_ID,
@@ -884,11 +887,16 @@ export class ActivityManager {
       act.satThu.totalCompleted++;
       gainExp(w, p, SATTHU_EXP);
       const gotToken = giveBagItem(p, SATTHU_GIAN_ID, 1);
-      if (gotToken) w.hooks.inventory(p);
+      let bonusStoneName = '';
+      if (Math.random() < 0.2) {
+        const stoneId = TAYTUY_STONE_IDS[Math.floor(Math.random() * TAYTUY_STONE_IDS.length)];
+        if (giveBagItem(p, stoneId, 1)) bonusStoneName = ITEMS[stoneId]?.name ?? stoneId;
+      }
+      if (gotToken || bonusStoneName) w.hooks.inventory(p);
       this.saveCharActivities(p, act);
       w.hooks.notify(
         p,
-        `Hoàn thành Nhiệm vụ Sát Thủ! +${SATTHU_EXP.toLocaleString('vi-VN')} EXP${gotToken ? ' & 1 Sát Thủ Giản' : ' (hành trang đầy)'}.`,
+        `Hoàn thành Nhiệm vụ Sát Thủ! +${SATTHU_EXP.toLocaleString('vi-VN')} EXP${gotToken ? ' & 1 Sát Thủ Giản' : ' (hành trang đầy)'}${bonusStoneName ? ` & 1 ${bonusStoneName}` : ''}.`,
         'victory',
       );
     }
@@ -1325,6 +1333,14 @@ export class ActivityManager {
       w.hooks.notify(sim, `Hoàn thành Dã Tẩu! Nhận ${pieces} Mảnh Sơn Hà Xã Tắc.`, 'victory');
     }
 
+    if (Math.random() < 0.15) {
+      const stoneId = TAYTUY_STONE_IDS[Math.floor(Math.random() * TAYTUY_STONE_IDS.length)];
+      if (giveBagItem(sim, stoneId, 1)) {
+        invChanged = true;
+        w.hooks.notify(sim, `Dã Tẩu tặng thêm 1 ${ITEMS[stoneId]?.name ?? stoneId}!`, 'victory');
+      }
+    }
+
     return { ok: true, invChanged };
   }
 
@@ -1426,6 +1442,13 @@ export class ActivityManager {
     giveBagItem(sim, SHXT_PIECE_ID, spec.shxtPieces);
     if (spec.elixirId) giveBagItem(sim, spec.elixirId, 1);
     if (spec.horseId) giveBagItem(sim, spec.horseId, 1);
+    if (spec.tayTuyStones) {
+      if (spec.tayTuyStones.tinhHong > 0) giveBagItem(sim, TINH_HONG_ID, spec.tayTuyStones.tinhHong);
+      for (let i = 0; i < spec.tayTuyStones.thuyTinh; i++) {
+        const tid = THUY_TINH_IDS[Math.floor(Math.random() * THUY_TINH_IDS.length)];
+        giveBagItem(sim, tid, 1);
+      }
+    }
     act.daTau.claimedMilestones.push(spec.count);
     this.saveCharActivities(sim, act);
     if (bonusGoldName) {

@@ -1,5 +1,5 @@
 import { syncMapRegistry } from '../../net/api';
-import { isMapEnabled, MAPS, mapLevelBand, mapTypeLabel, resolveTkSignupCamp, TK_SIGNUP_MAP_ID, type MapMeta, type TkCamp } from '@vltk/shared';
+import { isMapEnabled, isTayTuyMap, MAPS, mapLevelBand, mapTypeLabel, resolveTkSignupCamp, TK_SIGNUP_MAP_ID, type MapMeta, type TkCamp } from '@vltk/shared';
 import { dialogs } from '../kit/dialog';
 import { $, mount } from '../kit/dom';
 import type { HudContext } from '../hud/context';
@@ -76,7 +76,7 @@ export class TravelWindow {
   private render(): void {
     this.renderReturn();
     const level = progress.get()?.progress.level ?? this.ctx.self()?.level ?? 0;
-    const all = Object.values(MAPS).filter(m => isMapEnabled(m.id)).sort((a, b) => Number(b.safe) - Number(a.safe)
+    const all = Object.values(MAPS).filter(m => isMapEnabled(m.id) && !isTayTuyMap(m.id)).sort((a, b) => Number(b.safe) - Number(a.safe)
       || (mapLevelBand(a.id)?.[0] ?? Infinity) - (mapLevelBand(b.id)?.[0] ?? Infinity)
       || (mapLevelBand(a.id)?.[1] ?? Infinity) - (mapLevelBand(b.id)?.[1] ?? Infinity)
       || a.name.localeCompare(b.name, 'vi'));

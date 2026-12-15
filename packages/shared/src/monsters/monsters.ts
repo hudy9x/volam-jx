@@ -103,8 +103,12 @@ const HAND: Record<number, MonsterDef> = {
     speed: 160, skills: [[53, 5]], attackCooldown: 1.5, vision: 240, leash: 650, scale: 1 },
   38: { id: 38, name: 'Kim Tơ Hầu', sprite: 'ani056', level: 7, element: 'thuy', hp: 360, damage: [30, 42], resist: 0.06,
     speed: 180, skills: [[196, 7]], attackCooldown: 1.7, vision: 280, leash: 650, scale: 1 },
-  // npcs.txt row 413 "Cọc gỗ" (enemy178).
+  // npcs.txt row 413 "Cọc gỗ" (enemy178), 414 "Mộc nhân" (enemy179), 415 "Bao cát" (enemy180).
   413: { id: 413, name: 'Cọc gỗ', sprite: 'enemy178', level: 1, element: 'kim', hp: 50000, damage: [0, 0], resist: 0,
+    speed: 0, skills: [], attackCooldown: 99, vision: 0, leash: 0, scale: 1, dummy: true },
+  414: { id: 414, name: 'Mộc nhân', sprite: 'enemy179', level: 1, element: 'moc', hp: 1000000, damage: [0, 0], resist: 0,
+    speed: 0, skills: [], attackCooldown: 99, vision: 0, leash: 0, scale: 1, dummy: true },
+  415: { id: 415, name: 'Bao cát', sprite: 'enemy180', level: 1, element: 'tho', hp: 3000000, damage: [0, 0], resist: 0,
     speed: 0, skills: [], attackCooldown: 99, vision: 0, leash: 0, scale: 1, dummy: true },
   ...Object.fromEntries(GOLDEN_BOSS_LIST.map(b => [b.id, b])),
   ...Object.fromEntries(WILD_HORSE_MONSTERS.map(h => [h.id, h])),

@@ -35,7 +35,7 @@ export function createSpawnSlots(w: World): void {
     for (const f of file.fixed ?? []) {
       if (!known(f.monster)) continue;
       const [x, y] = nearestWalkable(g, f.x, f.y);
-      w.slots.push({ monsterId: f.monster, level: f.level, x, y, respawnMs: 3000, respawnAt: 0, simId: null, boss: 0, fixed: true });
+      w.slots.push({ monsterId: f.monster, level: f.level, x, y, respawnMs: 3000, respawnAt: 0, simId: null, boss: 0, fixed: true, hp: f.hp, element: f.element, name: f.name });
     }
     const camps: Point[] = [];
     const randomCamp = (): Point | null => {
@@ -130,25 +130,28 @@ export function updateSlots(w: World): void {
       ? (slot.boss || bossTierOf(def.boss))
       : (slot.boss || (!slot.fixed && !def.dummy && Math.random() < DROPS.blueBossChance ? 1 : 0));
     const baseStats = monsterAt(def, slot.level, bossTier);
+    const slotHp = slot.hp && slot.hp > 0 ? slot.hp : baseStats.hp;
+    const slotElement = slot.element ?? def.element;
+    const slotName = slot.name || def.name;
     const mapBonus = getSpecialMapBonus(w.meta.id);
     const stats = mapBonus && (mapBonus.hpMul !== 1 || mapBonus.dmgMul !== 1)
       ? {
           ...baseStats,
-          hp: Math.round(baseStats.hp * mapBonus.hpMul),
+          hp: Math.round(slotHp * mapBonus.hpMul),
           damage: [Math.round(baseStats.damage[0] * mapBonus.dmgMul), Math.round(baseStats.damage[1] * mapBonus.dmgMul)] as [number, number],
         }
-      : baseStats;
+      : { ...baseStats, hp: slotHp };
     // Skills this build knows (others: the basic attack), at most their max level.
     const skills = stats.skills.filter(([sid]) => getSkill(sid)).map(([sid, lvl]) => [sid, Math.min(lvl, maxLevelOf(getSkill(sid)!))] as [number, number]);
     if (!skills.length && !def.dummy) skills.push([BASIC_ATTACK, 1]);
     const id = `m${w.nextMonsterId++}`;
     const a = new Actor();
     Object.assign(a, {
-      kind: 'monster', name: def.name, sprite: def.sprite, faction: '', series: def.element, level: stats.level,
+      kind: 'monster', name: slotName, sprite: def.sprite, faction: '', series: slotElement, level: stats.level,
       x: Math.round(slot.x), y: Math.round(slot.y), dir: def.dummy ? 1 : Math.floor(Math.random() * 8), anim: 'idle', animSeq: 0, jumpMs: 0, moveScale: 1,
       hp: stats.hp, maxHp: stats.hp, mp: 0, maxMp: 0, pk: 0, camp: '', team: '', boss: bossTier, scale: def.scale, protectedUntil: 0, mantle: -1,
     });
-    const sim = makeSim(id, 'monster', a, def.element, def.speed);
+    const sim = makeSim(id, 'monster', a, slotElement, def.speed);
     sim.hp = stats.hp;
     sim.def = def;
     sim.skills = new Map(skills);

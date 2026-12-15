@@ -444,7 +444,7 @@ export function applySuggestion(w: World, sim: Sim, kind: 'skills' | 'potential'
 }
 
 /** Tẩy tủy (lệnh bài): every potential point back (unspent), or reset all non-basic skills to 0 (including 90/120/150) and return skill points. */
-export function washPoints(w: World, sim: Sim, what: 'potential' | 'skills'): boolean {
+export function washPoints(w: World, sim: Sim, what: 'potential' | 'skills', opts?: { keepTierSkills?: boolean }): boolean {
   const p = sim.progress!.prog;
   const pts = pointsAtLevel(p.level);
   if (what === 'potential') {
@@ -452,15 +452,24 @@ export function washPoints(w: World, sim: Sim, what: 'potential' | 'skills'): bo
     p.potentialPoints = pts.potential;
     w.hooks.notify(sim, `Tẩy tủy tiềm năng: trả lại ${pts.potential} điểm tiềm năng.`);
   } else {
+    const keepTier = !!opts?.keepTierSkills;
     for (const [id] of [...sim.skills]) {
       if (BASIC_SKILLS.includes(id)) continue;
-      if (sim.a.faction && TIER_BOOKS.includes(tierOf(sim.a.faction, id)?.level ?? 0)) sim.skills.delete(id);
-      else sim.skills.set(id, 0);
+      if (sim.a.faction && TIER_BOOKS.includes(tierOf(sim.a.faction, id)?.level ?? 0)) {
+        if (!keepTier) sim.skills.delete(id);
+      } else {
+        sim.skills.set(id, 0);
+      }
     }
-    sim.progress!.skillExp.clear();
+    if (!keepTier) sim.progress!.skillExp.clear();
     if (sim.slotAura && !BASIC_SKILLS.includes(sim.slotAura)) sim.slotAura = 0;
     p.skillPoints = pts.skill;
-    w.hooks.notify(sim, `Tẩy tủy kỹ năng: trả lại ${pts.skill} điểm kỹ năng (toàn bộ kỹ năng kể cả 90 / 120 / 150 đã về 0).`);
+    w.hooks.notify(
+      sim,
+      keepTier
+        ? `Tẩy tủy kỹ năng: trả lại ${pts.skill} điểm kỹ năng (giữ nguyên kỹ năng 90 / 120 / 150).`
+        : `Tẩy tủy kỹ năng: trả lại ${pts.skill} điểm kỹ năng (toàn bộ kỹ năng kể cả 90 / 120 / 150 đã về 0).`,
+    );
     w.hooks.skills(sim);
   }
   refreshStats(sim);

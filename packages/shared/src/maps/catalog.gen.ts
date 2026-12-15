@@ -150,6 +150,7 @@ export const MAP_CATALOG: MapCatalogEntry[] = [
   {"id":225,"name":"Sa Mạc 1","type":"","region":"Tây Bắc","size":{"width":15360,"height":7680},"entry":{"x":8144,"y":3848}},
   {"id":226,"name":"Sa Mạc 2","type":"","region":"Tây Bắc","size":{"width":13312,"height":7680},"entry":{"x":6672,"y":3848}},
   {"id":227,"name":"Sa Mạc 3","type":"","region":"Tây Bắc","size":{"width":15872,"height":9728},"entry":{"x":7952,"y":4872}},
+  {"id":242,"name":"Tẩy Tủy đảo (1)","type":"","region":"Đặc thù","size":{"width":16896,"height":10240},"entry":{"x":8912,"y":5224}},
   {"id":319,"name":"Lâm Du Quan","type":"Field","region":"Đông Bắc","size":{"width":16384,"height":14848},"entry":{"x":8208,"y":7432}},
   {"id":320,"name":"Chân núi Trường Bạch","type":"Field","region":"Đông Bắc","size":{"width":18432,"height":17408},"entry":{"x":9232,"y":8712}},
   {"id":321,"name":"Trường Bạch sơn Nam","type":"","region":"Đông Bắc","size":{"width":22016,"height":17920},"entry":{"x":11024,"y":8968}},

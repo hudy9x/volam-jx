@@ -4,6 +4,7 @@ import {
   GOLDEN_BOSS_SPECIAL_ITEMS,
   ITEMS,
   MAX_BAG_POTIONS,
+  TAYTUY_STONE_IDS,
   addToBag,
   bagPotionCount,
   createGold,
@@ -151,11 +152,17 @@ export function dropLoot(w: World, monster: Sim, killer: Sim | undefined): void 
       }
     }
   }
+  // Boss Xanh: tỷ lệ 4% rơi 1 viên Tinh Hồng Bảo Thạch hoặc Thủy Tinh.
+  if (tier === 1 && Math.random() < 0.04) {
+    const id = TAYTUY_STONE_IDS[Math.floor(Math.random() * TAYTUY_STONE_IDS.length)];
+    const def = ITEMS[id];
+    if (def) out.push({ item: buildDroppedItem(def, false, effectiveLuck, Math.random), money: 0 });
+  }
 
   // Bảo đảm số món tối thiểu (minItems) cho Boss Xanh / Boss Hoàng Kim nếu các lượt tung bị trượt.
   const equipTable = tier >= 2 ? (dropTableFor(Math.max(90, level)) ?? t) : (levelTable ?? t);
   while (out.length < profile.minItems) {
-    const def = rollEquipmentFromTable(equipTable, tier >= 2 ? Math.max(90, level) : level, Math.random);
+    const def = rollEquipmentFromTable(equipTable, tier >= 2 ? Math.max(90, level) : level, Math.random, minItemLevel);
     if (!def) break;
     out.push({ item: buildDroppedItem(def, magicEnabled, effectiveLuck, Math.random), money: 0 });
   }

@@ -22,7 +22,7 @@ export interface PendingCast {
 }
 
 /** One monster place of the map (systems/spawner.ts): who spawns there, and when again after dying. */
-export interface SpawnSlot { monsterId: number; level: number; x: number; y: number; respawnMs: number; respawnAt: number; simId: string | null; boss: 0 | 1 | 2; fixed: boolean }
+export interface SpawnSlot { monsterId: number; level: number; x: number; y: number; respawnMs: number; respawnAt: number; simId: string | null; boss: 0 | 1 | 2; fixed: boolean; hp?: number; element?: Element; name?: string }
 
 export interface Sim {
   /** One-shot ground-pickup metadata, consumed by sendInventory; never persisted. */
@@ -120,6 +120,9 @@ export interface Sim {
   expBuff?: { until: number; tier: 'normal' | 'special' };
   /** Active Quế Hoa Tửu / Thiên Sơn Bảo Lộ luck buffs (wall-clock expiry). */
   luckBuffs?: LuckBuffs;
+  tayTuyFreeUsed?: boolean;
+  tayTuyMode?: import('@vltk/shared').TayTuyMode | null;
+  tayTuyReturnMap?: number;
   // monsters (ai/monster.ts)
   def?: MonsterDef;
   /** Damage each player dealt (exp is shared by it when the monster dies). */

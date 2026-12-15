@@ -4,7 +4,7 @@ import { MAPS } from '../maps/index.js';
 import placements from './town-placements.json';
 import { applyTownPlacements, type TownPlacementConfig } from './placements.js';
 
-export type NpcAction = 'shop' | 'drug' | 'grocer' | 'kytran' | 'travel' | 'horse' | 'stash' | 'tkRecruit' | 'tkQuartermaster' | 'tkScout' | 'tkGate' | 'satthu' | 'datau' | 'longngu' | 'luckyNumber' | 'phonglangdo' | 'cityTax';
+export type NpcAction = 'shop' | 'drug' | 'grocer' | 'kytran' | 'travel' | 'horse' | 'stash' | 'tkRecruit' | 'tkQuartermaster' | 'tkScout' | 'tkGate' | 'satthu' | 'datau' | 'longngu' | 'luckyNumber' | 'phonglangdo' | 'cityTax' | 'taytuy';
 
 export interface TownNpcTalk {
   text: string;
@@ -46,6 +46,7 @@ export const NPC_LINES: Record<NpcAction, { text: string; option: string }> = {
   luckyNumber: { text: 'Chọn 3 con số may mắn (0–9) rồi quay ngay! Đúng 1 số có quà, đúng 2 số quà lớn, đúng 3 số trúng Độc Đắc!', option: 'Quay Số Thần Tài' },
   phonglangdo: { text: 'Thuyền vượt sông Phong Lăng Độ khởi hành theo khung giờ cố định. Lên thuyền đánh Thủy Tặc và Thủy Tặc Đầu Lĩnh để nhận thưởng lớn!', option: 'Xem lịch & lên thuyền' },
   cityTax: { text: 'Ta là Quan Thuế (Thái Thú phủ), phụ trách thu và giữ thuế giao thương của thành thị cùng các thôn trấn trực thuộc. Khách quan muốn xem ngân khố thành chăng?', option: 'Xem ngân khố & Thuế thành' },
+  taytuy: { text: 'Bần tăng là Thích Minh, trụ trì Đảo Tẩy Tủy. Thí chủ có muốn tẩy tủy lại điểm tiềm năng, kỹ năng hay rời khỏi đảo?', option: 'Mở bảng Tẩy Tủy' },
 };
 
 /** Thợ rèn, Chủ dược điếm, Xa phu, Bán ngựa và Rương chứa đồ around the entry of every city (Biện Kinh, Lâm An, Phượng Tường, …). */
@@ -110,6 +111,11 @@ export const DEFAULT_TOWN_NPCS: Record<number, TownNpc[]> = {
   ],
   140: [
     { id: 'npc-xaphu', name: 'Xa phu', res: 'passerby040_4', action: 'travel', dx: 120, dy: -40, dir: 0 },
+  ],
+  242: [
+    { id: 'npc-taytuy-daisu', name: 'Tẩy Tủy Đại Sư (Thích Minh)', res: 'enemy041', action: 'taytuy', dx: -110, dy: 40, dir: 0 },
+    { id: 'npc-taytuy-ruong', name: 'Rương chứa đồ', res: 'passerby198', action: 'stash', dx: 0, dy: -90, dir: 0 },
+    { id: 'npc-taytuy-duoc', name: 'Chủ dược điếm', res: 'passerby007', action: 'drug', dx: 120, dy: 40, dir: 0 },
   ],
   323: [
     // Trại Tống (hướng Nam, gần điểm vào 766, 3035 từ Tương Dương)

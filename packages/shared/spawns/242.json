@@ -1,0 +1,764 @@
+{
+  "map": 242,
+  "auto": false,
+  "note": "Đảo Tẩy Tủy: Cọc gỗ, Mộc nhân, Bao cát luyện công (ngoài khu an toàn trung tâm).",
+  "zones": [],
+  "fixed": [
+    {
+      "monster": 413,
+      "level": 1,
+      "x": 9429,
+      "y": 5460,
+      "hp": 300000,
+      "element": "kim",
+      "name": "Cọc gỗ (300.000 sinh lực)"
+    },
+    {
+      "monster": 414,
+      "level": 1,
+      "x": 8313,
+      "y": 5375,
+      "hp": 300000,
+      "element": "moc",
+      "name": "Mộc nhân (300.000 sinh lực)"
+    },
+    {
+      "monster": 415,
+      "level": 1,
+      "x": 8291,
+      "y": 5108,
+      "hp": 300000,
+      "element": "thuy",
+      "name": "Bao cát (300.000 sinh lực)"
+    },
+    {
+      "monster": 413,
+      "level": 1,
+      "x": 8560,
+      "y": 4896,
+      "hp": 1000000,
+      "element": "hoa",
+      "name": "Cọc gỗ (1.000.000 sinh lực)"
+    },
+    {
+      "monster": 414,
+      "level": 1,
+      "x": 8994,
+      "y": 4837,
+      "hp": 1000000,
+      "element": "tho",
+      "name": "Mộc nhân (1.000.000 sinh lực)"
+    },
+    {
+      "monster": 415,
+      "level": 1,
+      "x": 9460,
+      "y": 5704,
+      "hp": 1000000,
+      "element": "kim",
+      "name": "Bao cát (1.000.000 sinh lực)"
+    },
+    {
+      "monster": 413,
+      "level": 1,
+      "x": 8628,
+      "y": 5781,
+      "hp": 3000000,
+      "element": "moc",
+      "name": "Cọc gỗ (3.000.000 sinh lực)"
+    },
+    {
+      "monster": 414,
+      "level": 1,
+      "x": 8010,
+      "y": 5438,
+      "hp": 3000000,
+      "element": "thuy",
+      "name": "Mộc nhân (3.000.000 sinh lực)"
+    },
+    {
+      "monster": 415,
+      "level": 1,
+      "x": 7945,
+      "y": 5182,
+      "hp": 3000000,
+      "element": "hoa",
+      "name": "Bao cát (3.000.000 sinh lực)"
+    },
+    {
+      "monster": 413,
+      "level": 1,
+      "x": 8071,
+      "y": 4934,
+      "hp": 300000,
+      "element": "tho",
+      "name": "Cọc gỗ (300.000 sinh lực)"
+    },
+    {
+      "monster": 414,
+      "level": 1,
+      "x": 8765,
+      "y": 4649,
+      "hp": 300000,
+      "element": "kim",
+      "name": "Mộc nhân (300.000 sinh lực)"
+    },
+    {
+      "monster": 415,
+      "level": 1,
+      "x": 9196,
+      "y": 4667,
+      "hp": 300000,
+      "element": "moc",
+      "name": "Bao cát (300.000 sinh lực)"
+    },
+    {
+      "monster": 413,
+      "level": 1,
+      "x": 9753,
+      "y": 5514,
+      "hp": 1000000,
+      "element": "thuy",
+      "name": "Cọc gỗ (1.000.000 sinh lực)"
+    },
+    {
+      "monster": 414,
+      "level": 1,
+      "x": 9269,
+      "y": 5968,
+      "hp": 1000000,
+      "element": "hoa",
+      "name": "Mộc nhân (1.000.000 sinh lực)"
+    },
+    {
+      "monster": 415,
+      "level": 1,
+      "x": 8824,
+      "y": 5996,
+      "hp": 1000000,
+      "element": "tho",
+      "name": "Bao cát (1.000.000 sinh lực)"
+    },
+    {
+      "monster": 413,
+      "level": 1,
+      "x": 7753,
+      "y": 5564,
+      "hp": 3000000,
+      "element": "kim",
+      "name": "Cọc gỗ (3.000.000 sinh lực)"
+    },
+    {
+      "monster": 414,
+      "level": 1,
+      "x": 7629,
+      "y": 5306,
+      "hp": 3000000,
+      "element": "moc",
+      "name": "Mộc nhân (3.000.000 sinh lực)"
+    },
+    {
+      "monster": 415,
+      "level": 1,
+      "x": 7660,
+      "y": 5038,
+      "hp": 3000000,
+      "element": "thuy",
+      "name": "Bao cát (3.000.000 sinh lực)"
+    },
+    {
+      "monster": 413,
+      "level": 1,
+      "x": 7841,
+      "y": 4792,
+      "hp": 300000,
+      "element": "hoa",
+      "name": "Cọc gỗ (300.000 sinh lực)"
+    },
+    {
+      "monster": 414,
+      "level": 1,
+      "x": 9000,
+      "y": 4452,
+      "hp": 300000,
+      "element": "tho",
+      "name": "Mộc nhân (300.000 sinh lực)"
+    },
+    {
+      "monster": 415,
+      "level": 1,
+      "x": 9435,
+      "y": 4516,
+      "hp": 300000,
+      "element": "kim",
+      "name": "Bao cát (300.000 sinh lực)"
+    },
+    {
+      "monster": 413,
+      "level": 1,
+      "x": 9807,
+      "y": 4666,
+      "hp": 1000000,
+      "element": "moc",
+      "name": "Cọc gỗ (1.000.000 sinh lực)"
+    },
+    {
+      "monster": 414,
+      "level": 1,
+      "x": 9983,
+      "y": 5656,
+      "hp": 1000000,
+      "element": "thuy",
+      "name": "Mộc nhân (1.000.000 sinh lực)"
+    },
+    {
+      "monster": 415,
+      "level": 1,
+      "x": 9672,
+      "y": 5849,
+      "hp": 1000000,
+      "element": "hoa",
+      "name": "Bao cát (1.000.000 sinh lực)"
+    },
+    {
+      "monster": 413,
+      "level": 1,
+      "x": 8849,
+      "y": 6189,
+      "hp": 3000000,
+      "element": "tho",
+      "name": "Cọc gỗ (3.000.000 sinh lực)"
+    },
+    {
+      "monster": 414,
+      "level": 1,
+      "x": 8302,
+      "y": 6118,
+      "hp": 3000000,
+      "element": "kim",
+      "name": "Mộc nhân (3.000.000 sinh lực)"
+    },
+    {
+      "monster": 415,
+      "level": 1,
+      "x": 7830,
+      "y": 5939,
+      "hp": 3000000,
+      "element": "moc",
+      "name": "Bao cát (3.000.000 sinh lực)"
+    },
+    {
+      "monster": 413,
+      "level": 1,
+      "x": 7487,
+      "y": 5674,
+      "hp": 300000,
+      "element": "thuy",
+      "name": "Cọc gỗ (300.000 sinh lực)"
+    },
+    {
+      "monster": 414,
+      "level": 1,
+      "x": 7317,
+      "y": 5354,
+      "hp": 300000,
+      "element": "hoa",
+      "name": "Mộc nhân (300.000 sinh lực)"
+    },
+    {
+      "monster": 415,
+      "level": 1,
+      "x": 7550,
+      "y": 4709,
+      "hp": 300000,
+      "element": "tho",
+      "name": "Bao cát (300.000 sinh lực)"
+    },
+    {
+      "monster": 413,
+      "level": 1,
+      "x": 7926,
+      "y": 4460,
+      "hp": 1000000,
+      "element": "kim",
+      "name": "Cọc gỗ (1.000.000 sinh lực)"
+    },
+    {
+      "monster": 414,
+      "level": 1,
+      "x": 8421,
+      "y": 4304,
+      "hp": 1000000,
+      "element": "moc",
+      "name": "Mộc nhân (1.000.000 sinh lực)"
+    },
+    {
+      "monster": 415,
+      "level": 1,
+      "x": 8975,
+      "y": 4259,
+      "hp": 1000000,
+      "element": "thuy",
+      "name": "Bao cát (1.000.000 sinh lực)"
+    },
+    {
+      "monster": 413,
+      "level": 1,
+      "x": 9522,
+      "y": 4330,
+      "hp": 3000000,
+      "element": "hoa",
+      "name": "Cọc gỗ (3.000.000 sinh lực)"
+    },
+    {
+      "monster": 414,
+      "level": 1,
+      "x": 9994,
+      "y": 4509,
+      "hp": 3000000,
+      "element": "tho",
+      "name": "Mộc nhân (3.000.000 sinh lực)"
+    },
+    {
+      "monster": 415,
+      "level": 1,
+      "x": 10337,
+      "y": 4774,
+      "hp": 3000000,
+      "element": "kim",
+      "name": "Bao cát (3.000.000 sinh lực)"
+    },
+    {
+      "monster": 413,
+      "level": 1,
+      "x": 10485,
+      "y": 5429,
+      "hp": 300000,
+      "element": "moc",
+      "name": "Cọc gỗ (300.000 sinh lực)"
+    },
+    {
+      "monster": 414,
+      "level": 1,
+      "x": 9898,
+      "y": 5988,
+      "hp": 300000,
+      "element": "thuy",
+      "name": "Mộc nhân (300.000 sinh lực)"
+    },
+    {
+      "monster": 415,
+      "level": 1,
+      "x": 8234,
+      "y": 6308,
+      "hp": 300000,
+      "element": "hoa",
+      "name": "Bao cát (300.000 sinh lực)"
+    },
+    {
+      "monster": 413,
+      "level": 1,
+      "x": 7656,
+      "y": 6103,
+      "hp": 1000000,
+      "element": "tho",
+      "name": "Cọc gỗ (1.000.000 sinh lực)"
+    },
+    {
+      "monster": 414,
+      "level": 1,
+      "x": 7231,
+      "y": 5793,
+      "hp": 1000000,
+      "element": "kim",
+      "name": "Mộc nhân (1.000.000 sinh lực)"
+    },
+    {
+      "monster": 415,
+      "level": 1,
+      "x": 7008,
+      "y": 5414,
+      "hp": 1000000,
+      "element": "moc",
+      "name": "Bao cát (1.000.000 sinh lực)"
+    },
+    {
+      "monster": 413,
+      "level": 1,
+      "x": 7015,
+      "y": 5011,
+      "hp": 3000000,
+      "element": "thuy",
+      "name": "Cọc gỗ (3.000.000 sinh lực)"
+    },
+    {
+      "monster": 414,
+      "level": 1,
+      "x": 7250,
+      "y": 4635,
+      "hp": 3000000,
+      "element": "hoa",
+      "name": "Mộc nhân (3.000.000 sinh lực)"
+    },
+    {
+      "monster": 415,
+      "level": 1,
+      "x": 8270,
+      "y": 4132,
+      "hp": 3000000,
+      "element": "tho",
+      "name": "Bao cát (3.000.000 sinh lực)"
+    },
+    {
+      "monster": 413,
+      "level": 1,
+      "x": 8932,
+      "y": 4066,
+      "hp": 300000,
+      "element": "kim",
+      "name": "Cọc gỗ (300.000 sinh lực)"
+    },
+    {
+      "monster": 414,
+      "level": 1,
+      "x": 9590,
+      "y": 4140,
+      "hp": 300000,
+      "element": "moc",
+      "name": "Mộc nhân (300.000 sinh lực)"
+    },
+    {
+      "monster": 415,
+      "level": 1,
+      "x": 10168,
+      "y": 4345,
+      "hp": 300000,
+      "element": "thuy",
+      "name": "Bao cát (300.000 sinh lực)"
+    },
+    {
+      "monster": 413,
+      "level": 1,
+      "x": 10593,
+      "y": 4655,
+      "hp": 1000000,
+      "element": "hoa",
+      "name": "Cọc gỗ (1.000.000 sinh lực)"
+    },
+    {
+      "monster": 414,
+      "level": 1,
+      "x": 10816,
+      "y": 5034,
+      "hp": 1000000,
+      "element": "tho",
+      "name": "Mộc nhân (1.000.000 sinh lực)"
+    },
+    {
+      "monster": 415,
+      "level": 1,
+      "x": 9554,
+      "y": 6316,
+      "hp": 1000000,
+      "element": "kim",
+      "name": "Bao cát (1.000.000 sinh lực)"
+    },
+    {
+      "monster": 413,
+      "level": 1,
+      "x": 8892,
+      "y": 6382,
+      "hp": 3000000,
+      "element": "moc",
+      "name": "Cọc gỗ (3.000.000 sinh lực)"
+    },
+    {
+      "monster": 414,
+      "level": 1,
+      "x": 7499,
+      "y": 6274,
+      "hp": 3000000,
+      "element": "thuy",
+      "name": "Mộc nhân (3.000.000 sinh lực)"
+    },
+    {
+      "monster": 415,
+      "level": 1,
+      "x": 6704,
+      "y": 5484,
+      "hp": 3000000,
+      "element": "hoa",
+      "name": "Bao cát (3.000.000 sinh lực)"
+    },
+    {
+      "monster": 413,
+      "level": 1,
+      "x": 6689,
+      "y": 5015,
+      "hp": 300000,
+      "element": "tho",
+      "name": "Cọc gỗ (300.000 sinh lực)"
+    },
+    {
+      "monster": 414,
+      "level": 1,
+      "x": 6942,
+      "y": 4571,
+      "hp": 300000,
+      "element": "kim",
+      "name": "Mộc nhân (300.000 sinh lực)"
+    },
+    {
+      "monster": 415,
+      "level": 1,
+      "x": 7433,
+      "y": 4206,
+      "hp": 300000,
+      "element": "moc",
+      "name": "Bao cát (300.000 sinh lực)"
+    },
+    {
+      "monster": 413,
+      "level": 1,
+      "x": 8103,
+      "y": 3964,
+      "hp": 1000000,
+      "element": "thuy",
+      "name": "Cọc gỗ (1.000.000 sinh lực)"
+    },
+    {
+      "monster": 414,
+      "level": 1,
+      "x": 8869,
+      "y": 3874,
+      "hp": 1000000,
+      "element": "hoa",
+      "name": "Mộc nhân (1.000.000 sinh lực)"
+    },
+    {
+      "monster": 415,
+      "level": 1,
+      "x": 9641,
+      "y": 3947,
+      "hp": 1000000,
+      "element": "tho",
+      "name": "Bao cát (1.000.000 sinh lực)"
+    },
+    {
+      "monster": 413,
+      "level": 1,
+      "x": 10325,
+      "y": 4174,
+      "hp": 3000000,
+      "element": "kim",
+      "name": "Cọc gỗ (3.000.000 sinh lực)"
+    },
+    {
+      "monster": 414,
+      "level": 1,
+      "x": 10839,
+      "y": 4527,
+      "hp": 3000000,
+      "element": "moc",
+      "name": "Mộc nhân (3.000.000 sinh lực)"
+    },
+    {
+      "monster": 415,
+      "level": 1,
+      "x": 11120,
+      "y": 4964,
+      "hp": 3000000,
+      "element": "thuy",
+      "name": "Bao cát (3.000.000 sinh lực)"
+    },
+    {
+      "monster": 413,
+      "level": 1,
+      "x": 9721,
+      "y": 6484,
+      "hp": 300000,
+      "element": "hoa",
+      "name": "Cọc gỗ (300.000 sinh lực)"
+    },
+    {
+      "monster": 414,
+      "level": 1,
+      "x": 8955,
+      "y": 6574,
+      "hp": 300000,
+      "element": "tho",
+      "name": "Mộc nhân (300.000 sinh lực)"
+    },
+    {
+      "monster": 415,
+      "level": 1,
+      "x": 8183,
+      "y": 6501,
+      "hp": 300000,
+      "element": "kim",
+      "name": "Bao cát (300.000 sinh lực)"
+    },
+    {
+      "monster": 413,
+      "level": 1,
+      "x": 6405,
+      "y": 5564,
+      "hp": 1000000,
+      "element": "moc",
+      "name": "Cọc gỗ (1.000.000 sinh lực)"
+    },
+    {
+      "monster": 414,
+      "level": 1,
+      "x": 6363,
+      "y": 5029,
+      "hp": 1000000,
+      "element": "thuy",
+      "name": "Mộc nhân (1.000.000 sinh lực)"
+    },
+    {
+      "monster": 415,
+      "level": 1,
+      "x": 6627,
+      "y": 4518,
+      "hp": 1000000,
+      "element": "hoa",
+      "name": "Bao cát (1.000.000 sinh lực)"
+    },
+    {
+      "monster": 413,
+      "level": 1,
+      "x": 7167,
+      "y": 4092,
+      "hp": 3000000,
+      "element": "tho",
+      "name": "Cọc gỗ (3.000.000 sinh lực)"
+    },
+    {
+      "monster": 414,
+      "level": 1,
+      "x": 7918,
+      "y": 3802,
+      "hp": 3000000,
+      "element": "kim",
+      "name": "Mộc nhân (3.000.000 sinh lực)"
+    },
+    {
+      "monster": 415,
+      "level": 1,
+      "x": 8789,
+      "y": 3684,
+      "hp": 3000000,
+      "element": "moc",
+      "name": "Bao cát (3.000.000 sinh lực)"
+    },
+    {
+      "monster": 413,
+      "level": 1,
+      "x": 9674,
+      "y": 3751,
+      "hp": 300000,
+      "element": "thuy",
+      "name": "Cọc gỗ (300.000 sinh lực)"
+    },
+    {
+      "monster": 414,
+      "level": 1,
+      "x": 10468,
+      "y": 3997,
+      "hp": 300000,
+      "element": "hoa",
+      "name": "Mộc nhân (300.000 sinh lực)"
+    },
+    {
+      "monster": 415,
+      "level": 1,
+      "x": 11073,
+      "y": 4390,
+      "hp": 300000,
+      "element": "tho",
+      "name": "Bao cát (300.000 sinh lực)"
+    },
+    {
+      "monster": 413,
+      "level": 1,
+      "x": 11419,
+      "y": 4884,
+      "hp": 1000000,
+      "element": "kim",
+      "name": "Cọc gỗ (1.000.000 sinh lực)"
+    },
+    {
+      "monster": 414,
+      "level": 1,
+      "x": 11461,
+      "y": 5419,
+      "hp": 1000000,
+      "element": "moc",
+      "name": "Mộc nhân (1.000.000 sinh lực)"
+    },
+    {
+      "monster": 415,
+      "level": 1,
+      "x": 9035,
+      "y": 6764,
+      "hp": 1000000,
+      "element": "thuy",
+      "name": "Bao cát (1.000.000 sinh lực)"
+    },
+    {
+      "monster": 413,
+      "level": 1,
+      "x": 8150,
+      "y": 6697,
+      "hp": 3000000,
+      "element": "hoa",
+      "name": "Cọc gỗ (3.000.000 sinh lực)"
+    },
+    {
+      "monster": 414,
+      "level": 1,
+      "x": 7356,
+      "y": 6451,
+      "hp": 3000000,
+      "element": "tho",
+      "name": "Mộc nhân (3.000.000 sinh lực)"
+    },
+    {
+      "monster": 415,
+      "level": 1,
+      "x": 6036,
+      "y": 5055,
+      "hp": 3000000,
+      "element": "kim",
+      "name": "Bao cát (3.000.000 sinh lực)"
+    },
+    {
+      "monster": 413,
+      "level": 1,
+      "x": 6305,
+      "y": 4475,
+      "hp": 300000,
+      "element": "moc",
+      "name": "Cọc gỗ (300.000 sinh lực)"
+    },
+    {
+      "monster": 414,
+      "level": 1,
+      "x": 6889,
+      "y": 3985,
+      "hp": 300000,
+      "element": "thuy",
+      "name": "Mộc nhân (300.000 sinh lực)"
+    },
+    {
+      "monster": 415,
+      "level": 1,
+      "x": 7717,
+      "y": 3645,
+      "hp": 300000,
+      "element": "hoa",
+      "name": "Bao cát (300.000 sinh lực)"
+    }
+  ]
+}

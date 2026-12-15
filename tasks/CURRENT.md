@@ -1,3 +1,13 @@
+## 2026-12-15 · Đảo Tẩy Tủy (map 242), Tẩy Tủy Đại Sư, Cọc gỗ / Mộc nhân / Bao cát, Tinh Hồng Bảo Thạch & 3 Thủy Tinh
+
+- **Thay đổi:**
+  - Map `242` sinh bằng `gen:maps -- 242`; sprite `enemy041/179/180` (`gen-assets.ts`) và 4 icon `items/{tinhhong-baothach,lam-thuytinh,tu-thuytinh,luc-thuytinh}.webp`.
+  - `packages/shared/src/items/taytuy.ts`: 4 vật phẩm; bán tại Kỳ Trân Các (`50.000` / `100.000` lượng), rơi từ Boss Hoàng Kim (`GOLDEN_BOSS_SPECIAL_ITEMS`), Boss Xanh (4%, `drops.ts`), Boss Sát Thủ (20%), Dã Tẩu (15% mỗi lượt + mốc 50/70/100 trong `datau.ts` / `activities.ts`).
+  - `packages/shared/src/maps/taytuy.ts`, `town-safe-zones.json` (vùng an toàn trung tâm), `npcs/towns.ts` (Tẩy Tủy Đại Sư, Rương, Dược điếm), `spawns/242.json` (84 dummy, `auto: false`), `monsters.ts` (414 Mộc nhân, 415 Bao cát), `SpawnFixed/SpawnSlot` thêm `hp/element/name`; chặn Thổ Địa Phù trên đảo, chặn teleport vào/ra 242 ngoài luồng, đánh dummy không cộng thục luyện (`combat.ts`).
+  - `apps/server/src/world/taytuy.ts` + `C2S.tayTuy`: `enter` (miễn phí lần đầu / 3 Thủy Tinh / 6 Tinh Hồng / cả hai, cấp ≥ 50 + có phái, chỉ từ 7 thành thị), `wash` (giữ kỹ năng 90/120/150 qua `washPoints(..., { keepTierSkills })`), `addStat`, `leave`. DB lưu `tayTuyFreeUsed/tayTuyMode/tayTuyReturnMap`.
+  - Client: `ui/windows/taytuy.{ts,css}`, Xa phu có thêm "Đi Tẩy Tủy Đảo", Tẩy Tủy Đại Sư mở cửa sổ tẩy / cộng nhanh / rời đảo; map 242 ẩn khỏi danh sách Xa phu.
+- **Kiểm chứng:** `tests/tay-tuy-dao.test.ts` (6/6 pass); các lệnh còn lại xem mục kết quả bên dưới. Chưa commit/push.
+
 ## 2026-12-15 · Bổ sung Auto tự mua & dùng Thiên Sơn Bảo Lộ + Quế Hoa Tửu (`autoLuckElixir`)
 
 - **Thay đổi:**

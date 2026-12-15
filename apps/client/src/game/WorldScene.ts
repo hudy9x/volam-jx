@@ -3,7 +3,7 @@ import Phaser from 'phaser';
 import type { Room } from '@colyseus/sdk';
 import { Callbacks, CloseCode } from '@colyseus/sdk';
 import {
-  combatRulesAt, combatPairRules, AutoPlay, castRange, getSkill, getSmithNpcRawPos, isMelee, isoDistance, skillCategory, skillResourceCost, canPaySkillCost, equipError, SkillStyle, TOWN_MAP_ID, TOWN_PORTAL_ID, isPldBoatMap, isTkBattleMap, isEnmityActive, pvpAllowed, type Camp,
+  combatRulesAt, combatPairRules, AutoPlay, castRange, getSkill, getSmithNpcRawPos, isMelee, isoDistance, skillCategory, skillResourceCost, canPaySkillCost, equipError, SkillStyle, TOWN_MAP_ID, TOWN_PORTAL_ID, isPldBoatMap, isTayTuyCity, isTkBattleMap, isEnmityActive, pvpAllowed, type Camp,
   C2S, FACTIONS, ITEMS, MAPS, NPC_LINES, S2C, TOWN_NPCS, hasNav, registerNav, seriesOf,
   type FxEvent, type MapMarker, type MapMeta, type NavFile, type NoticeMsg, type SaidMsg, SAY, type TownNpc, type TransferMsg,
 } from '@vltk/shared';
@@ -531,6 +531,7 @@ export class WorldScene extends Phaser.Scene {
       tkAction: msg => this.room.send(C2S.tkAction, msg),
       activityAction: msg => this.room.send(C2S.activityAction, msg),
       requestCityTax: () => this.room.send(C2S.cityTax, {}),
+      tayTuy: msg => this.room.send(C2S.tayTuy, msg),
       inspect: targetId => this.room.send(C2S.inspect, { targetId }),
       devEditChar: msg => this.room.send(C2S.devEditChar, msg),
       enmity: targetId => this.room.send(C2S.enmity, { targetId: targetId ?? '' }),
@@ -808,6 +809,23 @@ export class WorldScene extends Phaser.Scene {
         name: npc.name, res: npc.res, text: line.text,
         options: [
           { label: line.option, run: () => { this.actions.requestCityTax(); this.ui.openCityTax?.(); } },
+        ],
+      });
+      return;
+    }
+    if (npc.action === 'taytuy') {
+      this.ui.talk({
+        name: npc.name, res: npc.res, text: line.text,
+        options: [{ label: line.option, run: () => this.ui.openTayTuy?.('island') }],
+      });
+      return;
+    }
+    if (npc.action === 'travel' && isTayTuyCity(this.meta.id)) {
+      this.ui.talk({
+        name: npc.name, res: npc.res, text: line.text,
+        options: [
+          { label: line.option, run: () => this.ui.toggleWindow('travel', true) },
+          { label: 'Đi Tẩy Tủy Đảo', run: () => this.ui.openTayTuy?.('enter') },
         ],
       });
       return;

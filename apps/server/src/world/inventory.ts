@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  BAG_SIZE, BUY_MAX, FACTIONS, FORGEABLE_ITEMS, HORSES, ITEMS, MAGIC_SLOTS, MAPS, MAX_BAG_POTIONS, SERIES_KEYS, SMITH_KINDS, STALL_SIZE, STASH_SIZE, SUITES, TOKEN_ITEM_ID, combatRulesAt, isPldBoatMap, isTkBattleMap, nearestTown, KIND_SLOTS, MAX_MONEY, QUALITY, SHOP_OF,
+  BAG_SIZE, BUY_MAX, FACTIONS, FORGEABLE_ITEMS, HORSES, ITEMS, MAGIC_SLOTS, MAPS, MAX_BAG_POTIONS, SERIES_KEYS, SMITH_KINDS, STALL_SIZE, STASH_SIZE, SUITES, TOKEN_ITEM_ID, combatRulesAt, isPldBoatMap, isTayTuyMap, isTkBattleMap, nearestTown, KIND_SLOTS, MAX_MONEY, QUALITY, SHOP_OF,
   addToBag, bagPotionCount, bagValid, botGreenLines, createGold, createItem, equipError, factionSuites, findPlace, fitsAt, forgeError, forgePrice, forgedMagic, fortuneRequirement,
   getExpElixirMultiplier, goldTierSuites, isStackablePotion, itemDef, itemQty, lookOf, maxStackOf, moveOrSwapInGrid, overlappingAt, packBag, pruneLuckBuffs, restoreItem, roomFor, sellPrice, seriesPlan, sexOf,
   sortGridPage, splitStackInGrid, starterEquipment, usableItem, weaponTypeOf,
@@ -687,6 +687,10 @@ function useTownPortal(w: World, sim: Sim): void {
   }
   if (isTkBattleMap(w.meta.id)) {
     w.hooks.notify(sim, 'Không thể dùng Thổ Địa Phù trong chiến trường Tống Kim.');
+    return;
+  }
+  if (isTayTuyMap(w.meta.id)) {
+    w.hooks.notify(sim, 'Không thể dùng Thổ Địa Phù trên Đảo Tẩy Tủy. Hãy gặp Tẩy Tủy Đại Sư để rời đảo.');
     return;
   }
   const town = nearestTown(w.meta.id, id => fs.existsSync(path.join(MAPS_DIR, String(id), 'nav.json')));

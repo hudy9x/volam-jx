@@ -40,6 +40,7 @@ import { SystemWindow } from '../windows/system';
 import { ConfirmDialog } from '../windows/confirmDialog';
 import { CoordDialog } from '../windows/coordDialog';
 import { CityTaxWindow } from '../windows/cityTax';
+import { TayTuyWindow } from '../windows/taytuy';
 import { MailWindow } from '../windows/mail';
 import { TradeConfirm } from '../windows/tradeConfirm';
 import { TravelWindow } from '../windows/travel';
@@ -111,6 +112,7 @@ export class Hud implements WorldUi {
   private readonly confirmDlg: ConfirmDialog;
   private readonly coordDlg: CoordDialog;
   private readonly cityTaxWin: CityTaxWindow;
+  private readonly tayTuyWin: TayTuyWindow;
   private readonly mailWin: MailWindow;
   private readonly mobileControls: MobileControls;
   private actions: WorldActions | null = null;
@@ -218,6 +220,7 @@ export class Hud implements WorldUi {
     this.rankings = new RankingsWindow(root, ctx);
     this.activitiesWin = new ActivitiesWindow(root, ctx);
     this.cityTaxWin = new CityTaxWindow(root);
+    this.tayTuyWin = new TayTuyWindow(root, ctx);
     this.mailWin = new MailWindow(root, ctx);
     new VuotAiVictoryDialog(root);
     this.bazaar = new BazaarWindow(root, ctx, trade);
@@ -414,6 +417,10 @@ export class Hud implements WorldUi {
 
   openCityTax(): void {
     this.cityTaxWin.open();
+  }
+
+  openTayTuy(view: 'enter' | 'island'): void {
+    this.tayTuyWin.open(view);
   }
 
   /** Lên / xuống ngựa (key M). */

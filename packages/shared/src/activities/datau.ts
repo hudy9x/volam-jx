@@ -161,6 +161,8 @@ export interface DaTauMilestoneSpec {
   horseId?: string;
   /** Suite Hoàng Kim cổ điển thưởng ngẫu nhiên 1 món (41 Thiên Hoàng, 43 Hiệp Cốt, 44 Nhu Tình). */
   classicSuite?: number;
+  /** Đá Tẩy Tủy thưởng kèm ở các mốc tích lũy. */
+  tayTuyStones?: { thuyTinh: number; tinhHong: number };
 }
 
 /** 9 mốc tích lũy lớn nhiệm vụ Dã Tẩu (da-tau.md). */
@@ -185,28 +187,31 @@ export function findDaTauMilestoneSpec(count: number): DaTauMilestoneSpec | unde
   if (rem === 50) {
     return {
       count,
-      label: '1 món Hiệp Cốt ngẫu nhiên + 10 vạn + 10 mảnh SHXT',
+      label: '1 món Hiệp Cốt ngẫu nhiên + 10 vạn + 10 mảnh SHXT + 1 Thủy Tinh + 2 Tinh Hồng',
       money: 100_000,
       shxtPieces: 10,
       classicSuite: CLASSIC_SUITE_HIEPCOT,
+      tayTuyStones: { thuyTinh: 1, tinhHong: 2 },
     };
   }
   if (rem === 70) {
     return {
       count,
-      label: '1 món Nhu Tình ngẫu nhiên + 15 vạn + 15 mảnh SHXT',
+      label: '1 món Nhu Tình ngẫu nhiên + 15 vạn + 15 mảnh SHXT + 2 Thủy Tinh + 3 Tinh Hồng',
       money: 150_000,
       shxtPieces: 15,
       classicSuite: CLASSIC_SUITE_NHUTINH,
+      tayTuyStones: { thuyTinh: 2, tinhHong: 3 },
     };
   }
   if (rem === 0) {
     return {
       count,
-      label: '1 món Thiên Hoàng ngẫu nhiên + 25 vạn + 20 mảnh SHXT',
+      label: '1 món Thiên Hoàng ngẫu nhiên + 25 vạn + 20 mảnh SHXT + 3 Thủy Tinh + 6 Tinh Hồng',
       money: 250_000,
       shxtPieces: 20,
       classicSuite: CLASSIC_SUITE_THIENHOANG,
+      tayTuyStones: { thuyTinh: 3, tinhHong: 6 },
     };
   }
   return undefined;

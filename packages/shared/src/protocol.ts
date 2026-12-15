@@ -294,7 +294,13 @@ export interface TeamOrderMsg { op: 'invite' | 'accept' | 'decline' | 'leave' | 
 export const MAX_TEAM = 8;
 /** Gợi ý cộng điểm (characters/suggest.ts): spend the free skill / potential points like the preview of route `route`. */
 export interface SuggestMsg { kind: 'skills' | 'potential'; route?: string }
-/** Lệnh bài option (items/token.ts): `suite` for 'gold', `faction` for 'faction', `fortune` for 'fortune', `event` for 'serverEvent'. */
+export type TayTuyMode = 'both' | 'skills' | 'potential';
+export type TayTuyMsg =
+  | { op: 'enter'; mode: 'free' | 'skills' | 'potential' | 'both' }
+  | { op: 'wash'; what: 'skills' | 'potential' }
+  | { op: 'addStat'; stat: Potential; amount: number }
+  | { op: 'leave' };
+/** Token option (items/token.ts): `suite` for 'gold', `faction` for 'faction', `fortune` for 'fortune', `event` for 'serverEvent'. */
 export interface TokenMsg { op: TokenOp; suite?: number; faction?: string; fortune?: number | null; event?: Partial<ServerEventConfig> }
 /** Dev (server DEV_TOOLS on): add money until earning it exists (drops, VT7–VT9). */
 export interface DevMoneyMsg { amount: number }
@@ -362,6 +368,7 @@ export const C2S = {
   joinFaction: 'joinFaction',
   raiseSkill: 'raiseSkill',
   toggleSkillLock: 'toggleSkillLock',
+  tayTuy: 'tayTuy',
   devMoney: 'devMoney',
   devLevel: 'devLevel',
   devSpeed: 'devSpeed',
@@ -461,6 +468,10 @@ export interface StatsMsg {
   devTools?: boolean;
   /** Bot/nhân vật đã được Dev chỉnh trang bị tay: không tự mặc đè lại đồ mặc định. */
   manualGear?: boolean;
+  /** Đã dùng lượt lên Đảo Tẩy Tủy miễn phí đầu tiên chưa. */
+  tayTuyFreeUsed?: boolean;
+  /** Quyền tẩy tủy hiện tại khi đang ở Đảo Tẩy Tủy. */
+  tayTuyMode?: TayTuyMode | null;
 }
 
 /** Dev: chỉnh sửa trực tiếp nhân vật khác / bot (chỉ hoạt động khi server bật DEV_TOOLS). */

@@ -11,12 +11,12 @@ import { StateView } from '@colyseus/schema';
 import {
   bestTrainingMap, trainingMaps, trainingMapsForLevel, type TrainingMap, type TrainMsg, type TeamOrderMsg, type SuggestMsg, type TokenMsg,
   SAY, type SayMsg, type SaidMsg,
-  BAG_SIZE, STASH_SIZE, C2S, MAPS, MAX_MONEY, PLD_DOCK_MAP_ID, PROGRESS_VERSION, S2C, TK_SIGNUP_ENTRY, TK_SIGNUP_MAP_ID, TOKEN, TOKEN_ITEM_ID, expToNext, TICK_MS, TOWN_MAP_ID, TOWN_NPCS, combatRulesAt, getExpElixirMultiplier, getGrid, isPldBoatMap, isPldTeamClusterMap, isPldTeamClusterTransition, isTkBattleMap, isTkTier, isVuotAiMap, isoDistance, nearestWalkable, pruneLuckBuffs,
+  BAG_SIZE, STASH_SIZE, C2S, MAPS, MAX_MONEY, PLD_DOCK_MAP_ID, PROGRESS_VERSION, S2C, TK_SIGNUP_ENTRY, TK_SIGNUP_MAP_ID, TOKEN, TOKEN_ITEM_ID, expToNext, TICK_MS, TOWN_MAP_ID, TOWN_NPCS, combatRulesAt, getExpElixirMultiplier, getGrid, isPldBoatMap, isPldTeamClusterMap, isPldTeamClusterTransition, isTayTuyMap, isTkBattleMap, isTkTier, isVuotAiMap, isoDistance, nearestWalkable, pruneLuckBuffs,
   DEFAULT_SPEED, setActiveSpeedConfig,
   type BagMoveMsg, type BagSortMsg, type BagSplitMsg, type BagStashTransferMsg, type StashCurrencyMsg, type StashMoveMsg, type StashMsg,
   type BuyMsg, type CastMsg, type DevMoneyMsg, type DevLevelMsg, type DevSpeedMsg, type DiscardMsg, type EquipMsg, type ForgeMsg, type InventoryMsg, type MountMsg, type AuraMsg, type ChatMsg, type ChatMoreMsg, type ChatReactMsg, type MoveMsg,
   type AddPotentialMsg, type PickupMsg, type JoinFactionMsg, type Potential, type RaiseSkillMsg, type ToggleSkillLockMsg, type StatsMsg, type LogMsg, type NoticeMsg, type OnlineMsg, type PkMsg, type SellMsg, type SkillLevelMsg, type SkillsMsg, type TeleportMsg, type TransferMsg,
-  type UnequipMsg, type UseMsg,
+  type UnequipMsg, type UseMsg, type TayTuyMsg,
   type StallBuyMsg, type StallInspectMsg, type StallOpenMsg, type StallPriceMsg,
   type TkActionMsg, type TkCamp, type TkTier,
   type ActivityActionMsg,
@@ -35,6 +35,7 @@ import {
 } from '../world/inventory.js';
 import { isRankingDisqualifyingTokenOp, markCharacterExcludedFromRankings, useToken } from '../world/token.js';
 import { handleVanLoc } from '../world/vanloc.js';
+import { handleTayTuy } from '../world/taytuy.js';
 import { teamLeaveInPlace, teamOffline, teamOnline, teamOrder } from '../world/teams.js';
 import { chatHistoryFor, chatOffline, chatOlder, chatOnline, onlineCount, chatReact, chatRoomOpen, chatSay } from '../world/chat.js';
 import { addPlayer, revive } from '../world/players.js';
@@ -650,6 +651,11 @@ export class MapRoom extends Room<{ state: MapState }> {
     progressOp<JoinFactionMsg>(C2S.joinFaction, (sim, msg) => joinFaction(this.world, sim, String(msg?.faction)));
     progressOp<RaiseSkillMsg>(C2S.raiseSkill, (sim, msg) => raiseSkill(this.world, sim, Number(msg?.skill)));
     progressOp<ToggleSkillLockMsg>(C2S.toggleSkillLock, (sim, msg) => toggleSkillLock(this.world, sim, Number(msg?.skill)));
+    this.onMessage(C2S.tayTuy, (client, msg: TayTuyMsg) => {
+      const sim = this.simOf(client);
+      if (!sim || !msg) return;
+      if (handleTayTuy(this.world, sim, msg) && this.world.sims.has(sim.id)) this.saveCharacter(sim);
+    });
     progressOp<SuggestMsg>(C2S.suggest, (sim, msg) => (msg?.kind === 'skills' || msg?.kind === 'potential')
       && applySuggestion(this.world, sim, msg.kind, typeof msg.route === 'string' ? msg.route : undefined));
 
@@ -1040,6 +1046,8 @@ export class MapRoom extends Room<{ state: MapState }> {
       if (isPldBoatMap(mapId)) { this.notify(sim, 'Hãy đến bến Phong Lăng Độ (336) gặp Thuyền phu để lên thuyền.'); return; }
       if (isTkBattleMap(this.state.mapId)) { this.notify(sim, 'Hãy dùng nút Rời chiến trường để về Điểm báo danh.'); return; }
       if (isTkBattleMap(mapId)) { this.notify(sim, 'Hãy đến Điểm báo danh Tống Kim (323) và báo danh qua Mộ Binh Quan.'); return; }
+      if (isTayTuyMap(this.state.mapId)) { this.notify(sim, 'Hãy gặp Tẩy Tủy Đại Sư trên đảo để rời khỏi Đảo Tẩy Tủy.'); return; }
+      if (isTayTuyMap(mapId)) { this.notify(sim, 'Hãy gặp Xa phu tại thất đại thành thị và chọn Đi Tẩy Tủy Đảo.'); return; }
       if (!mapAvailable(mapId, true)) { this.notify(sim, 'Map đã tắt hoặc không còn tồn tại.'); return; }
       if (sim.dead) { this.notify(sim, 'Đang trọng thương, không thể đi xa.'); return; }
       // Map art + grid are generated per machine (npm run gen:maps); refuse maps that are not there yet.
@@ -1286,6 +1294,8 @@ export class MapRoom extends Room<{ state: MapState }> {
       luckBuffs: pruneLuckBuffs(sim.luckBuffs, Date.now()),
       devTools: devTools() || undefined,
       manualGear: sim.manualGear || undefined,
+      tayTuyFreeUsed: !!sim.tayTuyFreeUsed,
+      tayTuyMode: sim.tayTuyMode ?? null,
     } satisfies StatsMsg);
   }
 
@@ -1554,6 +1564,9 @@ export class MapRoom extends Room<{ state: MapState }> {
         luckBuffs: pruneLuckBuffs(sim.luckBuffs, Date.now()),
         fortuneOverride: sim.fortuneOverride,
         manualGear: sim.manualGear || undefined,
+        tayTuyFreeUsed: !!sim.tayTuyFreeUsed,
+        tayTuyMode: sim.tayTuyMode ?? null,
+        tayTuyReturnMap: sim.tayTuyReturnMap,
         ...(sim.progress ? {
           faction: sim.a.faction, graduated: !!sim.graduated, series: sim.progress.series, level: sim.progress.prog.level, progress: sim.progress.prog,
           progressVersion: PROGRESS_VERSION, skillExp: Object.fromEntries(sim.progress.skillExp),

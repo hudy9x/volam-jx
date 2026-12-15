@@ -292,6 +292,8 @@ const AUTO_QUIET_RELOCATE_MS = 4500;
 const AUTO_QUIET_COOLDOWN_MS = 25000;
 /** Training dummies (Cọc gỗ) never die: not worth a lock. */
 const DUMMY_SPRITES = new Set(Object.values(MONSTERS).filter(d => d.dummy).map(d => d.sprite));
+/** Trên Đảo Tẩy Tủy, Cọc gỗ / Mộc nhân / Bao cát chính là mục tiêu luyện công: Auto được phép đánh. */
+const TAYTUY_MAP = 242;
 
 /**
  * Tự động đánh, after jx-web-main's auto-play (docs/auto-play.md):
@@ -2146,7 +2148,7 @@ export class AutoPlay {
   }
 
   private candidate(v: AutoActor, opts: Settings, now: number, self = this.host.self()): boolean {
-    if (v.isSelf || v.state.hp <= 0 || DUMMY_SPRITES.has(v.state.sprite)) return false;
+    if (v.isSelf || v.state.hp <= 0 || (DUMMY_SPRITES.has(v.state.sprite) && this.host.mapId?.() !== TAYTUY_MAP)) return false;
     if ((this.bans.get(v.id) ?? 0) > now) return false;
     if (v.state.kind === 'player') {
       return (this.isEnmityOpponent(v, self) || !!opts.autoPk) && this.isHostilePlayer(v, self);

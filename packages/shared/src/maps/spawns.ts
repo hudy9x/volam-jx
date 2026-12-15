@@ -2,6 +2,8 @@
 // client, so these are our own: written by apps/client/tools/gen-spawns.ts (auto, by map kind / region / level)
 // or placed by hand with the dev tool on the big map (Tab → "Quái (dev)"), which the server saves here.
 
+import type { Element } from '../characters/factions.js';
+
 /** One group of monsters. */
 export interface SpawnZone {
   /** Centre (world px). Without x / y the server picks `camps` random walkable spots at start. */
@@ -34,6 +36,9 @@ export interface SpawnFixed {
   level: number;
   x: number;
   y: number;
+  hp?: number;
+  element?: Element;
+  name?: string;
 }
 
 export interface SpawnFile {

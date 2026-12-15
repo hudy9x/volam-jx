@@ -98,6 +98,8 @@ export interface WorldActions {
   activityAction: (msg: import('@vltk/shared').ActivityActionMsg) => void;
   /** Tra cứu ngân khố & thuế thành thị qua NPC Quan Thuế. */
   requestCityTax: () => void;
+  /** Đảo Tẩy Tủy: lên đảo, tẩy điểm, cộng nhanh tiềm năng, rời đảo. */
+  tayTuy: (msg: import('@vltk/shared').TayTuyMsg) => void;
   /** Context menu: Xem thông tin (trang bị), Chỉnh sửa (Dev), Cừu sát, Theo sau. */
   inspect: (targetId: string) => void;
   devEditChar: (msg: import('@vltk/shared').DevEditCharMsg) => void;
@@ -168,6 +170,7 @@ export interface WorldUi {
   toggleWindow(id: WindowId, open?: boolean): void;
   openActivities?(tab?: ActivityTab): void;
   openCityTax?(): void;
+  openTayTuy?(view: 'enter' | 'island'): void;
   /** Lên / xuống ngựa (explains when there is no horse). */
   toggleMount(): void;
   talk(npc: NpcTalk): void;

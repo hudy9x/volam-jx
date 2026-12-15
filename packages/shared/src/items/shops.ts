@@ -9,6 +9,7 @@ import { MANTLE_ITEMS } from './mantles.js';
 import { TK_SHOP_ITEMS } from './tongkim-items.js';
 import { ALL_GOLD_TIER_MATERIALS } from './vanloc.js';
 import { ACTIVITY_ITEMS, PHUQUY_CAMHAP_ID } from './activities.js';
+import { TAYTUY_ITEMS } from './taytuy.js';
 import { usableItem } from './potions.js';
 
 /**
@@ -56,7 +57,7 @@ export const SHOP_ITEMS: Record<ShopId, ItemDef[]> = {
   horse: HORSE_IDS.map(id => ITEMS[id]).filter(Boolean),
   gold: ITEM_LIST.filter(it => it.gold),
   /** Kỳ Trân Các: bí kíp (items/books.ts) + Tiên Thảo Lộ / Quế Hoa Tửu / Thiên Sơn Bảo Lộ + Phi phong (100 KNB) + Phú Quý Cẩm Hạp + the GM lệnh bài for 1 lượng. */
-  kytran: [...MANTLE_ITEMS, ...ELIXIR_ITEMS, ...ITEM_LIST.filter(it => it.book), ...ACTIVITY_ITEMS.filter(it => it.id === PHUQUY_CAMHAP_ID), TOKEN_ITEM],
+  kytran: [...MANTLE_ITEMS, ...ELIXIR_ITEMS, ...TAYTUY_ITEMS, ...ITEM_LIST.filter(it => it.book), ...ACTIVITY_ITEMS.filter(it => it.id === PHUQUY_CAMHAP_ID), TOKEN_ITEM],
   /** Quân Nhu Quan: vật phẩm chiến trường Tống Kim mua bằng điểm tích lũy. */
   tongkim: [...TK_SHOP_ITEMS, ...ALL_GOLD_TIER_MATERIALS],
 };

@@ -1,4 +1,5 @@
 import { configuredPortals } from './portals.js';
+export * from './taytuy.js';
 import customSource from './custom-maps.json';
 import disabledSource from './disabled-maps.json' with { type: 'json' };
 import navOverridesSource from './nav-overrides.json' with { type: 'json' };
@@ -69,6 +70,11 @@ const EXTRA: Record<number, Partial<MapMeta>> = {
   323: {
     safe: true,
     pvp: false,
+  },
+  242: {
+    music: 'assets/music/music130.mp3',
+    safe: false,
+    pvp: true,
   },
   378: {
     safe: false,

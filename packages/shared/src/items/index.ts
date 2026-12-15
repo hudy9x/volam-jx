@@ -28,6 +28,7 @@ export * from './danglong.gen.js';
 export * from './tinhsuong.gen.js';
 export * from './vanloc.js';
 export * from './activities.js';
+export * from './taytuy.js';
 export * from './ground-objs.gen.js';
 export { extraGroundObjSprite } from './extra-items.js';
 export * from './filter/index.js';

@@ -1,0 +1,8 @@
+.taytuy-body { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; min-width: 280px; max-width: min(440px, 92vw); font-size: 13px; }
+.taytuy-body p { margin: 0; }
+.taytuy-have { color: var(--gold, #e8c66a); }
+.taytuy-warn { color: #ff8a80; }
+.taytuy-btn { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 40px; }
+.taytuy-btn small { opacity: 0.75; font-size: 11px; }
+.taytuy-stats, .taytuy-quick { display: flex; flex-wrap: wrap; gap: 6px; }
+.taytuy-quick .taytuy-btn { flex: 1 1 56px; min-height: 36px; }

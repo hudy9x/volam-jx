@@ -169,7 +169,7 @@ export function applyHit(w: World, attacker: Sim, target: Sim, hit: HitResult & 
     dmg -= fromMp;
   }
   recordDamage(target, attacker, Math.min(dmg, Math.max(0, target.hp)));
-  if (!hit.dot) practice(w, attacker, hit.skill);
+  if (!hit.dot && !target.def?.dummy) practice(w, attacker, hit.skill);
   target.hp -= dmg;
   // Khóa sàn sinh lực (Vũ Mục Di Thư 1982 lock_life): không tụt dưới ngưỡng trong thời gian buff.
   if (!target.tkTowerTier) {
