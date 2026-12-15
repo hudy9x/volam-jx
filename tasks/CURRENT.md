@@ -1,3 +1,13 @@
+## 2026-12-15 · Chống bot Nhặt rác dồn cục 1 map & chừa quỹ mua thuốc
+
+- **Nguyên nhân:** `resolveScavengeTarget()` đếm cả bot đang `scavenging` vào dân số map nên tạo hiệu ứng quả cầu tuyết; `AutoPlay.handleScavenge()` chạy theo cả người chơi `scavenging` và `return true` trước khối kiểm tra xoay map; bot mua bí kíp/ngựa tiêu sạch tiền ngay trong thành rồi kích hoạt Nhặt rác dù vẫn còn bình máu.
+- **Thay đổi:**
+  - `apps/server/src/net/MapRoom.ts`: thêm `SCAVENGE_MAX_PER_MAP = 3` và `scavengeCapForActive(activePop)` (`min(3, ceil(activePop / 2))`); `resolveScavengeTarget()` mặc định chỉ đếm người chơi đánh thật (`!p.a.scavenging`), loại map đã đạt trần bot nhặt rác, xếp hạng theo tỷ lệ `otherPop / (otherScavengers + 1)` và fallback `resolveTrainingTarget` khi các bãi đông đã bão hòa.
+  - `packages/shared/src/auto/AutoPlay.ts`: thêm `scavenging?: boolean` vào `AutoActorState`; `handleScavenge()` chỉ kích hoạt khi vừa thiếu tiền vừa hết bình máu (`potionCount('hp') === 0`), đưa kiểm tra xoay map lên trước nhánh bám theo `nearestPlayer` và bỏ qua mục tiêu đang `scavenging`.
+  - `tools/bots/runner/BotProgression.ts`: thêm `BOT_SHOP_RESERVE_MONEY = 10_000` cho `findBookToBuy()` và `findHorseToBuy()` để chừa quỹ mua thuốc.
+  - `tests/auto-scavenge-and-potions.test.ts` & `docs/auto.md`: bổ sung 3 unit test mới và cập nhật tài liệu.
+- **Kiểm chứng:** `node --import tsx --test tests/auto-scavenge-and-potions.test.ts tests/starter-village-and-progression.test.ts` (**26/26 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Chưa commit/push.
+
 ## 2026-12-14 · Lời mời tổ đội: mới nhất trên cùng, xóa khi đổi map & tự ẩn sau 30s
 
 - **Thay đổi:**

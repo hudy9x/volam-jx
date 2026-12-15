@@ -14,7 +14,8 @@ import {
   type AutoHost,
   type Item,
 } from '../packages/shared/src/index.js';
-import { resolveScavengeTarget } from '../apps/server/src/net/MapRoom.js';
+import { resolveScavengeTarget, SCAVENGE_MAX_PER_MAP, scavengeCapForActive } from '../apps/server/src/net/MapRoom.js';
+import { BOT_SHOP_RESERVE_MONEY, BotProgression } from '../tools/bots/runner/BotProgression.js';
 
 const ARMOR_DEF = Object.values(ITEMS).find(d => d.kind === 'armor' && !d.gold)!.id;
 const SMALL_HP_ID = SHOP_ITEMS.drug.find(d => d.id === 'potion-0-1')!.id;
@@ -340,4 +341,110 @@ test('Nhặt rác đa bản đồ: AutoPlay xoay vòng qua các map đông ngư�
 test('ActorView hiển thị hậu tố [Nhặt rác] khi s.scavenging bật', () => {
   const src = fs.readFileSync(path.resolve(import.meta.dirname, '../apps/client/src/game/actors/ActorView.ts'), 'utf8');
   assert.match(src, /s\.scavenging\s*\?\s*' \[Nhặt rác\]'\s*:\s*''/);
+});
+
+test('resolveScavengeTarget: giới hạn trần bot nhặt rác theo số người đánh thật & fallback khi bão hòa', () => {
+  const sim = { charId: 'c1', id: 's1', a: { scavenging: true }, progress: { prog: { level: 50 } } } as any;
+  const list = [
+    { mapId: 10, name: 'Map A', lo: 30, hi: 40 },
+    { mapId: 20, name: 'Map B', lo: 40, hi: 50 },
+  ];
+  assert.equal(scavengeCapForActive(2), 1);
+  assert.equal(scavengeCapForActive(6), SCAVENGE_MAX_PER_MAP);
+
+  // Map B có 6 người đánh thật nhưng đã đủ 3 bot nhặt rác -> bỏ qua Map B, chọn Map A (4 người đánh, 0 nhặt rác)
+  const pop = (id: number) => (id === 20 ? 6 : 4);
+  const scav = (id: number) => (id === 20 ? 3 : 0);
+  const res = resolveScavengeTarget(sim, 1, list, pop, undefined, scav);
+  assert.equal(res.targetMapId, 10);
+
+  // Khi cả 2 map đều đã đạt trần bot nhặt rác -> fallback về resolveTrainingTarget (vẫn trả map hợp lệ chứ không dồn vô hạn)
+  const fullScav = (id: number) => (id === 20 ? 3 : 2);
+  const fallback = resolveScavengeTarget(sim, 1, list, pop, undefined, fullScav);
+  assert.ok(fallback.targetMapId === 10 || fallback.targetMapId === 20);
+});
+
+test('Nhặt rác: ở thành còn bình máu không bật Nhặt rác; bỏ qua người đang scavenging và không bị kẹt xoay map', () => {
+  let safe = true;
+  const moves: { x: number; y: number }[] = [];
+  const trains: { excludeMaps?: number[] }[] = [];
+  const bag: (Item | null)[] = [{ uid: 'hp1', def: SMALL_HP_ID, q: QUALITY.normal, qty: 2 }];
+  const actors: AutoActor[] = [
+    { id: 'scav1', x: 600, y: 100, isSelf: false, state: { kind: 'player', level: 50, hp: 500, maxHp: 500, mp: 100, maxMp: 100, boss: 0, sprite: '', scavenging: true } },
+    { id: 'grind1', x: 1200, y: 100, isSelf: false, state: { kind: 'player', level: 50, hp: 500, maxHp: 500, mp: 100, maxMp: 100, boss: 0, sprite: '', scavenging: false } },
+  ];
+  const auto = new AutoPlay({
+    self: () => ({ id: 'me', x: 100, y: 100, isSelf: true, state: { kind: 'player', level: 50, hp: 500, maxHp: 500, mp: 100, maxMp: 100, boss: 0, sprite: '' } }),
+    actors: () => actors,
+    safe: () => safe,
+    mapId: () => 10,
+    learnedSkills: () => [1],
+    aura: () => {},
+    usable: () => true,
+    ready: () => true,
+    cost: () => 0,
+    range: () => 100,
+    melee: () => true,
+    cast: () => {},
+    move: (x, y) => moves.push({ x, y }),
+    bag: () => bag,
+    money: () => 1000,
+    use: () => {},
+    sell: () => {},
+    buy: () => {},
+    wearable: () => false,
+    drops: () => [],
+    pickup: () => {},
+    train: (_q, _r, scavenge, excludeMaps) => { if (scavenge) trains.push({ excludeMaps }); },
+    goTown: () => {},
+    respawn: () => {},
+    notice: () => {},
+    stop: () => {},
+  });
+
+  const opts = { ...DEFAULT_AUTO, autoScavenge: true, autoScavengeMinMoney: 5000, autoScavengeTargetMoney: 20000 };
+  auto.start();
+  auto.update(1000, opts);
+  assert.equal(auto.isScavenging(), false, 'Đang ở thành nhưng vẫn còn bình máu -> không kích hoạt Nhặt rác');
+
+  // Hết bình máu và ra bãi -> bật Nhặt rác, bỏ qua scav1 (scavenging=true) để chạy tới grind1
+  bag[0] = null;
+  safe = false;
+  auto.update(2000, opts);
+  assert.equal(auto.isScavenging(), true);
+  assert.deepEqual(moves, [{ x: 1200, y: 100 }]);
+
+  // Quá AUTO_SCAVENGE_ROTATE_MS vẫn phải xoay map dù grind1 đang đứng cách > 350px
+  auto.update(2000 + AUTO_SCAVENGE_ROTATE_MS + 100, opts);
+  assert.equal(trains.length, 1);
+  assert.deepEqual(trains[0].excludeMaps, [10]);
+});
+
+test('BotProgression chừa quỹ BOT_SHOP_RESERVE_MONEY trước khi mua bí kíp / ngựa', () => {
+  const sent: { type: string; msg: any }[] = [];
+  const makeBot = (money: number): any => ({
+    name: 'bot_reserve_test',
+    online: true,
+    stopped: false,
+    money,
+    bag: [{ uid: 'tp', def: 'townportal-forever' }, ...Array(59).fill(null)],
+    equip: {},
+    levels: {},
+    stats: { series: 'kim', progress: { level: 80, potentialPoints: 0, skillPoints: 0 } },
+    currentActivityState: null,
+    me: () => ({ hp: 1000, level: 80, faction: 'shaolin', gender: 'male' }),
+    safe: () => true,
+    host: { wearable: () => true },
+    send: (type: string, msg: any) => sent.push({ type, msg }),
+  });
+
+  // Có đúng 100.000 lượng -> chưa mua book-learn-90 để chừa quỹ mua thuốc
+  const progLow = new BotProgression(makeBot(100_000));
+  assert.equal(progLow.update(1000), false);
+  assert.equal(sent.length, 0);
+
+  // Có đủ 100.000 + BOT_SHOP_RESERVE_MONEY -> mua bình thường
+  const progOk = new BotProgression(makeBot(100_000 + BOT_SHOP_RESERVE_MONEY));
+  assert.equal(progOk.update(2000), true);
+  assert.equal(sent[0]?.msg?.item, 'book-learn-90');
 });

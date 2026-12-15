@@ -191,19 +191,42 @@ export function resolveTrainingTarget(
   };
 }
 
+export const SCAVENGE_MAX_PER_MAP = 3;
+
+export function scavengeCapForActive(activePop: number): number {
+  return Math.min(SCAVENGE_MAX_PER_MAP, Math.max(1, Math.ceil(activePop / 2)));
+}
+
 /**
- * Chọn bãi đông người chơi nhất có cấp quái an toàn (`t.lo <= level` và trung bình `<= max(10, level)`)
- * cho chế độ Nhặt rác. Nếu mọi map an toàn đều vắng người, fallback về `resolveTrainingTarget`.
+ * Chọn bãi đông người chơi thật (không tính người đang Nhặt rác) có cấp quái an toàn
+ * (`t.lo <= level` và trung bình `<= max(10, level)`) và chưa vượt trần bot Nhặt rác mỗi map.
+ * Nếu mọi map an toàn đều vắng hoặc đã đủ bot Nhặt rác, fallback về `resolveTrainingTarget`.
  */
 export function resolveScavengeTarget(
   sim: Sim,
   currentMapId: number,
   list: TrainingMap[],
-  populationOf: (mapId: number) => number = (id) => LIVE_WORLDS.get(id)?.players.size ?? 0,
+  populationOf?: (mapId: number) => number,
   excludeMaps?: readonly number[],
+  scavengerCountOf?: (mapId: number) => number,
 ): TrainingTargetResult {
+  const activePopOf = populationOf ?? ((id: number): number => {
+    const w = LIVE_WORLDS.get(id);
+    if (!w) return 0;
+    let n = 0;
+    for (const p of w.players.values()) if (!p.a.scavenging) n++;
+    return n;
+  });
+  const scavCountOf = scavengerCountOf ?? ((id: number): number => {
+    const w = LIVE_WORLDS.get(id);
+    if (!w) return 0;
+    let n = 0;
+    for (const p of w.players.values()) if (p.a.scavenging) n++;
+    return n;
+  });
   const level = sim.progress?.prog.level ?? 1;
   const key = sim.charId || sim.id || String(level);
+  const selfIsScavenging = Boolean(sim.a?.scavenging);
   const safeList = list.filter(t => t.lo <= level && (t.lo + t.hi) / 2 <= Math.max(10, level));
   const pool = safeList.length
     ? safeList
@@ -215,20 +238,26 @@ export function resolveScavengeTarget(
       : [];
   const pickBest = (candidates: TrainingMap[]): { best?: TrainingMap; bestPop: number } => {
     let best: TrainingMap | undefined;
+    let bestScore = -1;
     let bestPop = 0;
     let bestMid = -1;
     let bestTie = Infinity;
     for (const m of candidates) {
-      const otherPop = Math.max(0, populationOf(m.mapId) - (m.mapId === currentMapId ? 1 : 0));
+      const otherPop = Math.max(0, activePopOf(m.mapId) - (m.mapId === currentMapId && !selfIsScavenging ? 1 : 0));
       if (otherPop <= 0) continue;
+      const otherScavengers = Math.max(0, scavCountOf(m.mapId) - (m.mapId === currentMapId && selfIsScavenging ? 1 : 0));
+      if (otherScavengers >= scavengeCapForActive(otherPop)) continue;
+      const score = otherPop / (otherScavengers + 1);
       const mid = (m.lo + m.hi) / 2;
       const tie = hashTrainingKey(`${key}:${m.mapId}`);
       if (
-        otherPop > bestPop
-        || (otherPop === bestPop && mid > bestMid)
-        || (otherPop === bestPop && mid === bestMid && tie < bestTie)
+        score > bestScore
+        || (score === bestScore && otherPop > bestPop)
+        || (score === bestScore && otherPop === bestPop && mid > bestMid)
+        || (score === bestScore && otherPop === bestPop && mid === bestMid && tie < bestTie)
       ) {
         best = m;
+        bestScore = score;
         bestPop = otherPop;
         bestMid = mid;
         bestTie = tie;

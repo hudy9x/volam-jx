@@ -10,6 +10,8 @@ const ACTION_GAP_MS = 1500;
 const GEAR_SCAN_MS = 10_000;
 const GO_TOWN_WEAPON_GAP_MS = 20_000;
 const GO_TOWN_BOOK_GAP_MS = 30_000;
+/** Quỹ dự phòng tối thiểu phải giữ lại khi mua bí kíp / ngựa để bot còn tiền mua thuốc, tránh rơi vào Nhặt rác. */
+export const BOT_SHOP_RESERVE_MONEY = 10_000;
 
 /**
  * Xác định loại vũ khí dựa trên kỹ năng tấn công hiện tại mà bot đang sử dụng:
@@ -354,7 +356,7 @@ export class BotProgression {
       const bookId = `book-learn-${tier}`;
       if (this.bot.bag.some(it => it?.def === bookId)) continue;
       const def = ITEMS[bookId];
-      if (def && this.bot.money >= def.price) return bookId;
+      if (def && this.bot.money >= def.price + BOT_SHOP_RESERVE_MONEY) return bookId;
     }
     return null;
   }
@@ -375,7 +377,7 @@ export class BotProgression {
       .sort((a, b) => (HORSES[b.id]?.speedPct ?? 0) - (HORSES[a.id]?.speedPct ?? 0))[0];
     if (!best) return null;
     const needUpgrade = !this.bot.equip.horse || (HORSES[best.id]?.speedPct ?? 0) >= curHorse + 10;
-    return needUpgrade && this.bot.money >= best.price ? best.id : null;
+    return needUpgrade && this.bot.money >= best.price + BOT_SHOP_RESERVE_MONEY ? best.id : null;
   }
 
   private findBetterEquip(faction = ''): { index: number; slot: EquipSlot } | null {

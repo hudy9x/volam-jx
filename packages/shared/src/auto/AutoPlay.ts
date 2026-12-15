@@ -65,6 +65,7 @@ export interface AutoActorState {
   horse?: string;
   mounted?: boolean;
   stallTitle?: string;
+  scavenging?: boolean;
   tkTower?: number;
   tkInvuln?: boolean;
   tkTarget?: string;
@@ -1334,7 +1335,7 @@ export class AutoPlay {
     const money = this.host.money();
     if (!this.scavenging) {
       if (money >= opts.autoScavengeMinMoney) return false;
-      if (this.potionCount('hp') > 0 && !this.host.safe()) return false;
+      if (this.potionCount('hp') > 0) return false;
       this.setScavenging(true, now);
       this.focus = this.engaged = this.target = null;
       this.roam = null;
@@ -1405,22 +1406,6 @@ export class AutoPlay {
       return true;
     }
 
-    // Ưu tiên chạy lại gần cụm người chơi khác trong tầm nhìn để nhặt đồ rơi bỏ lại.
-    let nearestPlayer: AutoActor | undefined;
-    let nearestDist = Infinity;
-    for (const v of this.host.actors()) {
-      if (v.isSelf || v.state.kind !== 'player' || v.state.hp <= 0) continue;
-      const d = isoDistance(self.x, self.y, v.x, v.y);
-      if (d < nearestDist) { nearestPlayer = v; nearestDist = d; }
-    }
-    if (nearestPlayer && nearestDist > 350) {
-      if (now - this.lastScavengeMove >= AUTO_SCAVENGE_CROWD_MOVE_GAP_MS) {
-        this.lastScavengeMove = now;
-        this.host.move(nearestPlayer.x, nearestPlayer.y);
-      }
-      return true;
-    }
-
     // Đảo sang bãi đông người khác nếu quá lâu không nhặt được gì hoặc ở 1 map quá 2 phút.
     if (
       now >= this.nextTravel
@@ -1433,6 +1418,22 @@ export class AutoPlay {
         ? [...this.scavengeVisitedMaps.filter(id => id !== curMapId), curMapId].slice(-AUTO_SCAVENGE_VISITED_LIMIT)
         : [...this.scavengeVisitedMaps];
       this.host.train(true, false, true, exclude.length ? exclude : undefined);
+      return true;
+    }
+
+    // Ưu tiên chạy lại gần cụm người chơi đang đánh quái (bỏ qua người đang Nhặt rác) để nhặt đồ rơi bỏ lại.
+    let nearestPlayer: AutoActor | undefined;
+    let nearestDist = Infinity;
+    for (const v of this.host.actors()) {
+      if (v.isSelf || v.state.kind !== 'player' || v.state.hp <= 0 || v.state.scavenging) continue;
+      const d = isoDistance(self.x, self.y, v.x, v.y);
+      if (d < nearestDist) { nearestPlayer = v; nearestDist = d; }
+    }
+    if (nearestPlayer && nearestDist > 350) {
+      if (now - this.lastScavengeMove >= AUTO_SCAVENGE_CROWD_MOVE_GAP_MS) {
+        this.lastScavengeMove = now;
+        this.host.move(nearestPlayer.x, nearestPlayer.y);
+      }
       return true;
     }
 
