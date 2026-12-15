@@ -77,6 +77,8 @@ export interface AutoSettings {
   /** Số bình máu bơm liên tục mỗi đợt khi bật chế độ 'burst' (2 hoặc 3). */
   autoHpBurstCount: number;
   autoMp: number;
+  /** Tự động mua tại Kỳ Trân Các trong thành và tự dùng Thiên Sơn Bảo Lộ + Quế Hoa Tửu khi ở ngoài bãi. */
+  autoLuckElixir: boolean;
   /** Độ trễ (ms) nhường thao tác tay sau khi click chuột (mặc định 150 ms). */
   autoManualPauseMs: number;
   /** Tự động nhận, di chuyển tới điểm làm và trả nhiệm vụ Dã Tẩu tại NPC trong thành. */
@@ -106,7 +108,7 @@ export const DEFAULT_AUTO: AutoSettings = {
   autoMoney: true, autoLootPriority: false, autoSellBlue: false, autoSellAllBlue: false, autoKeepValuable: true,
   autoUseItemFilter: false, autoItemFilter: null,
   autoScavenge: false, autoScavengeMinMoney: 5000, autoScavengeTargetMoney: 30000,
-  autoLoot: 'all', autoHp: 50, autoHpMode: 'normal', autoHpBurstCount: 2, autoMp: 20, autoReachPct: 60, autoMeleeClose: true,
+  autoLoot: 'all', autoHp: 50, autoHpMode: 'normal', autoHpBurstCount: 2, autoMp: 20, autoLuckElixir: false, autoReachPct: 60, autoMeleeClose: true,
   autoManualPauseMs: 150,
   autoDaTau: false,
   autoDaTauReward: 'exp',

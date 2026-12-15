@@ -136,6 +136,7 @@ export class BotClient {
       charSeries: () => selfRef.host.charSeries?.() ?? -1,
       wearable: def => selfRef.host.wearable(def),
       grinding: () => selfRef.online && !selfRef.safe() && !selfRef.isStalling() && !selfRef.stallMarket.isShopping(),
+      isBossHunting: () => selfRef.isBossHunting(),
     });
     this.stallMarket = new BotStallMarket({
       get name() { return selfRef.name; },
@@ -215,20 +216,43 @@ export class BotClient {
     return this.progression.update(now);
   }
 
+  isBossHunting(): boolean {
+    return Boolean(this.activityState?.me.satThu?.targetBossId)
+      || Boolean(this.satThuParty?.isInParty(this.name))
+      || (!this.isInQuestGrindBreak() && Boolean(this.sc.auto.autoSatThu));
+  }
+
   get autoSettings(): AutoSettings {
     const level = this.stats?.progress.level ?? this.me()?.level ?? 1;
     const base = { ...(this.hotAutoOverride ? { ...this.sc.auto, ...this.hotAutoOverride } : this.sc.auto), ...this.needs?.autoOverride() };
     const inGrindBreak = this.isInQuestGrindBreak();
+    const me = this.me();
+    const hasLuckInBag = this.bag.some(it => it?.def === 'guihuajiu' || it?.def === 'tianshanyulu');
+    const huntingSatThu = this.isBossHunting();
+    const savingBook90 = Boolean(
+      me?.faction
+      && level >= 80
+      && Object.keys(this.levels).length > 0
+      && !this.hasLearnedTier90(me.faction),
+    );
+    const wantLuckElixir = Boolean(base.autoLuckElixir)
+      || (huntingSatThu && (hasLuckInBag || this.money >= 25_000))
+      || (this.sc.activities.grind && !this.isScavenging() && !savingBook90 && level >= 50 && (hasLuckInBag || this.money >= 50_000));
     return {
       ...base,
       autoRotate: base.autoRotate && this.autoRotateAllowed(),
       autoBuff: base.autoBuff && this.login.autoBuff !== false,
+      autoLuckElixir: wantLuckElixir,
       // Giai đoạn tân thủ (cấp 1–29) tập trung luyện công và ghép tổ đội lên cấp nhanh; từ cấp 30 mới chạy Dã Tẩu.
       autoDaTau: !inGrindBreak && !!base.autoDaTau && level >= 30,
       autoLongNgu: !inGrindBreak && !!base.autoLongNgu && level >= 20,
       autoSatThu: !inGrindBreak && !!base.autoSatThu,
       autoVuotAi: !inGrindBreak && !!base.autoVuotAi,
     };
+  }
+
+  private hasLearnedTier90(faction: string): boolean {
+    return this.progression.hasLearnedTier90(faction);
   }
 
   enterQuestGrindBreak(now = performance.now(), durationMs = SATTHU_PARTY_LIMITS.grindBreakMs): void {
@@ -845,6 +869,8 @@ export class BotClient {
       teamState: () => this.team,
       teamLeave: () => this.send(C2S.team, { op: 'leave' }),
       scavengeState: active => { this.scavenging = active; this.send(C2S.scavengeState, { active }); },
+      luckBuffs: () => this.stats?.luckBuffs,
+      shouldKeepEquip: it => Boolean(this.needs?.keepForSelf(it)),
       teamLeaderPos: () => {
         const me = this.me();
         if (!me || me.teamLeader) return null;

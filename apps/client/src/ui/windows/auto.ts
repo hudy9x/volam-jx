@@ -137,6 +137,10 @@ const HTML = `
       <label class="slider">Uống thuốc khi Nội lực dưới (%) <input type="range" min="0" max="90" step="5" data-set="autoMp" /><span></span></label>
       <label class="check"><input type="checkbox" data-set="autoBuyPotion" /> Hết thuốc Sinh lực thì về thành mua (≤ 20% ngân lượng)</label>
       <p class="muted">Chế độ 1 chờ bình hiện tại bơm xong mới uống tiếp. Chế độ 2 bơm liên tục 2–3 bình cách 150 ms để cộng dồn hồi máu, giảm sốc sát thương. Khi đang ở trong phòng Vượt Ải, Auto sẽ không tự về thành mua thuốc để tránh mất lượt.</p>
+
+      <div class="auto-h">Thuốc tăng May mắn (Kỳ Trân Các)</div>
+      <label class="check"><input type="checkbox" data-set="autoLuckElixir" /> Tự mua &amp; dùng Thiên Sơn Bảo Lộ + Quế Hoa Tửu (+30 May mắn)</label>
+      <p class="muted">Quế Hoa Tửu (5.000 lượng / 30 phút, +20 May mắn cho cả đội) &amp; Thiên Sơn Bảo Lộ (10.000 lượng / 1 giờ, +10 May mắn). Tự mua khi ở thành (luôn chừa lại 10.000 lượng dự phòng) và uống ngoài bãi để tăng chất lượng đồ rơi.</p>
     </div>
   </div>
   <div class="auto-footer">

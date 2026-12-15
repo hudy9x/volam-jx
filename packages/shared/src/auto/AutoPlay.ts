@@ -15,7 +15,7 @@ import type { Point } from '../maps/nav/types.js';
 import {
   ITEMS, KIND_SLOTS, MAX_BAG_POTIONS, PRESET_VALUABLE_DEFAULT, QUALITY, SHOP_ITEMS, SHOP_OF,
   bagPotionCount, evaluateItem, isStackablePotion, itemDef, itemQty, potionMs, potionTotal, roomFor, sortGridPage,
-  type Equipment, type FilterContext, type Item, type ItemDef, type PotionStat,
+  type Equipment, type FilterContext, type Item, type ItemDef, type LuckBuffs, type LuckElixirKind, type PotionStat,
 } from '../items/index.js';
 import { MAX_TEAM, type StallDetailMsg, type TeamMsg, type TradeCurrency } from '../protocol.js';
 import { MONSTERS } from '../monsters/index.js';
@@ -160,6 +160,12 @@ export interface AutoHost {
   teamInvite?(name: string): void;
   teamLeave?(): void;
   scavengeState?(active: boolean): void;
+  /** Trạng thái buff May mắn hiện tại từ server (Quế Hoa Tửu, Thiên Sơn Bảo Lộ). */
+  luckBuffs?(): LuckBuffs | undefined;
+  /** Đồng hồ epoch thực (ms) dùng để đối chiếu `until` của luckBuffs (mặc định `Date.now()`). */
+  wallNow?(): number;
+  /** Giữ lại món đồ trong túi khi `sellJunk` chạy (vd. bot đang muốn mặc để nâng cấp). */
+  shouldKeepEquip?(item: Item): boolean;
   notice(text: string): void;
   stop(why: string): void;
 }
@@ -272,6 +278,13 @@ export const AUTO_DATAU_STALL_TIMEOUT_MS = {
 /** Potions bought in town: this many of each, the best tier that costs at most POTION_BUDGET of the money (jx-web-main J9). */
 const POTION_BUY = { hp: 15, mp: 10 };
 const POTION_BUDGET = 0.2;
+/** Thuốc tăng May mắn (Kỳ Trân Các): Quế Hoa Tửu (30 phút, +20) & Thiên Sơn Bảo Lộ (1 giờ, +10). */
+export const LUCK_ELIXIR_ORDER: readonly LuckElixirKind[] = ['guihuajiu', 'tianshanyulu'];
+export const LUCK_ELIXIR_TARGET: Record<LuckElixirKind, number> = { guihuajiu: 2, tianshanyulu: 1 };
+export const LUCK_ELIXIR_MIN_RESERVE = 10_000;
+export const LUCK_ELIXIR_RETRY_MS = 5_000;
+export const LUCK_ELIXIR_USE_GAP_MS = 500;
+export const LUCK_ELIXIR_TOWN_TRIP_GAP_MS = 60_000;
 /** Tìm bãi vắng: kiểm tra đám đông người lạ và lượng quái quanh bãi để né khi quá chật. */
 const AUTO_QUIET_CHECK_RADIUS = 750;
 const AUTO_QUIET_MIN_OUTSIDERS = 3;
@@ -383,6 +396,9 @@ export class AutoPlay {
     hp: { until: 0, at: -Infinity, warned: false, burst: 0 },
     mp: { until: 0, at: -Infinity, warned: false, burst: 0 },
   };
+  private luckElixirTried: Record<LuckElixirKind, number> = { guihuajiu: -Infinity, tianshanyulu: -Infinity };
+  private lastLuckElixirUse = -Infinity;
+  private lastLuckElixirTownTrip = -Infinity;
 
   constructor(private host: AutoHost) {}
 
@@ -436,6 +452,9 @@ export class AutoPlay {
     this.inVuotAiCombat = false;
     this.potion.hp.burst = 0;
     this.potion.mp.burst = 0;
+    this.luckElixirTried = { guihuajiu: -Infinity, tianshanyulu: -Infinity };
+    this.lastLuckElixirUse = -Infinity;
+    this.lastLuckElixirTownTrip = -Infinity;
     if (this.scavenging) this.host.scavengeState?.(true);
   }
 
@@ -591,6 +610,14 @@ export class AutoPlay {
     }
     if (this.host.safe()) { this.town(now, opts); return; }
     this.townStep = 0;
+    const canGoTownForLuck = !this.inVuotAiCombat
+      && !leaderPos
+      && this.activeSatThuBossId === null
+      && this.activeLongNguStageId === null
+      && !daTau.activeQuest
+      && !(curMapId && (isPldBoatMap(curMapId) || isTkBattleMap(curMapId)))
+      && (opts.autoMap || opts.autoReturnTraining);
+    if (this.maintainLuckElixirs(now, self, opts, canGoTownForLuck)) return;
     if (opts.autoInviteTeam && !self.state.battleCamp) this.maybeInviteTeam(now, self);
 
     // Level up: the bãi luyện công of the new level (jx-web-main Xe on level up).
@@ -915,6 +942,7 @@ export class AutoPlay {
       case 0: if (canSell) this.sellJunk(opts); return;
       case 1: if (opts.autoBuyPotion) this.buyPotions('hp'); return;
       case 2: if (opts.autoBuyPotion) this.buyPotions('mp'); return;
+      case 3: if (opts.autoLuckElixir && this.buyLuckElixirs()) return;
       default:
         if (now >= this.nextTravel) { this.nextTravel = now + TRAVEL_GAP_MS; this.host.train(false, !!opts.autoReturnTraining); }
     }
@@ -922,7 +950,7 @@ export class AutoPlay {
 
   /** Chạy một bước tiếp tế trong thành (bán đồ trước rồi mua thuốc), trả true nếu còn đang tiếp tế. */
   private townResupplyStep(now: number, opts: Settings): boolean {
-    if (this.townStep >= 3) return false;
+    if (this.townStep >= 4 || (this.townStep >= 3 && !(opts.autoLuckElixir && this.needBuyLuckElixir()))) return false;
     if (now < this.townNext) return true;
     this.townNext = now + TOWN_STEP_MS;
     const canSell = opts.autoJunk || opts.autoSellBlue || opts.autoSellAllBlue;
@@ -930,6 +958,7 @@ export class AutoPlay {
       case 0: if (canSell) this.sellJunk(opts); return true;
       case 1: if (opts.autoBuyPotion) this.buyPotions('hp'); return true;
       case 2: if (opts.autoBuyPotion) this.buyPotions('mp'); return true;
+      case 3: if (opts.autoLuckElixir) this.buyLuckElixirs(); return true;
       default: return false;
     }
   }
@@ -1607,6 +1636,92 @@ export class AutoPlay {
     this.host.notice(`Không đủ ngân lượng mua thuốc ${STAT_NAMES[stat]}.`);
   }
 
+  private itemCount(defId: string): number {
+    return this.host.bag().reduce((n, it) => n + (it?.def === defId ? itemQty(it) : 0), 0);
+  }
+
+  private hasFreeBagCell(): boolean {
+    return this.host.bag().some(it => !it);
+  }
+
+  private isLuckBuffActive(kind: LuckElixirKind, wallNow: number): boolean {
+    const entry = this.host.luckBuffs?.()?.[kind];
+    return Boolean(entry && entry.until > wallNow && entry.luck > 0);
+  }
+
+  private needBuyLuckElixir(): boolean {
+    const money = this.host.money();
+    const hasFree = this.hasFreeBagCell();
+    for (const kind of LUCK_ELIXIR_ORDER) {
+      const def = ITEMS[kind];
+      if (!def || def.price <= 0) continue;
+      const have = this.itemCount(kind);
+      if (have >= LUCK_ELIXIR_TARGET[kind]) continue;
+      if (have === 0 && !hasFree) continue;
+      if (money >= def.price + LUCK_ELIXIR_MIN_RESERVE) return true;
+    }
+    return false;
+  }
+
+  private buyLuckElixirs(): boolean {
+    let remainingMoney = this.host.money();
+    let freeCells = this.host.bag().reduce((n, it) => n + (it ? 0 : 1), 0);
+    let boughtAny = false;
+    for (const kind of LUCK_ELIXIR_ORDER) {
+      const def = ITEMS[kind];
+      if (!def || def.price <= 0) continue;
+      const have = this.itemCount(kind);
+      const need = LUCK_ELIXIR_TARGET[kind] - have;
+      if (need <= 0) continue;
+      if (have === 0 && freeCells <= 0) continue;
+      const affordable = Math.floor((remainingMoney - LUCK_ELIXIR_MIN_RESERVE) / def.price);
+      const qty = Math.min(need, affordable);
+      if (qty <= 0) continue;
+      this.host.buy(def.id, qty);
+      remainingMoney -= qty * def.price;
+      if (have === 0) freeCells--;
+      boughtAny = true;
+    }
+    return boughtAny;
+  }
+
+  private maintainLuckElixirs(now: number, self: AutoActor, opts: Settings, canGoTown: boolean): boolean {
+    if (!opts.autoLuckElixir || self.state.hp <= 0 || self.state.stallTitle || this.host.safe()) return false;
+    const curMapId = this.host.mapId?.() ?? 0;
+    if (curMapId && isTkBattleMap(curMapId)) return false;
+
+    const wallNow = this.host.wallNow?.() ?? Date.now();
+    let missingInBag = false;
+    for (const kind of LUCK_ELIXIR_ORDER) {
+      if (this.isLuckBuffActive(kind, wallNow)) continue;
+      const idx = this.host.bag().findIndex(it => it?.def === kind);
+      if (idx >= 0) {
+        if (now - this.lastLuckElixirUse >= LUCK_ELIXIR_USE_GAP_MS && now - this.luckElixirTried[kind] >= LUCK_ELIXIR_RETRY_MS) {
+          this.lastLuckElixirUse = now;
+          this.luckElixirTried[kind] = now;
+          this.host.use(idx);
+        }
+        return false;
+      }
+      missingInBag = true;
+    }
+
+    if (
+      missingInBag
+      && canGoTown
+      && now >= this.nextTravel
+      && now - this.lastLuckElixirTownTrip >= LUCK_ELIXIR_TOWN_TRIP_GAP_MS
+      && this.needBuyLuckElixir()
+    ) {
+      this.nextTravel = now + TRAVEL_GAP_MS;
+      this.lastLuckElixirTownTrip = now;
+      this.host.notice('Về thành mua thuốc tăng May mắn (Thiên Sơn Bảo Lộ / Quế Hoa Tửu).');
+      this.host.goTown();
+      return true;
+    }
+    return false;
+  }
+
   // ======================= potions =======================
 
   /**
@@ -2216,6 +2331,7 @@ export class AutoPlay {
         protectLeft -= Math.max(1, Math.floor(it.qty ?? 1));
         return;
       }
+      if (this.host.shouldKeepEquip?.(it)) return;
       if ((it.q ?? QUALITY.normal) === QUALITY.magic) {
         if (opts.autoSellAllBlue || (opts.autoSellBlue && !shouldKeepBlueItem(it, opts, filterCtx))) indices.push(i);
       } else if (opts.autoJunk && (it.q ?? QUALITY.normal) === QUALITY.normal && (this.scavenging || !this.host.wearable(def))) {

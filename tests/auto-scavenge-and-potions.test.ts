@@ -7,12 +7,18 @@ import {
   AutoPlay,
   DEFAULT_AUTO,
   ITEMS,
+  LUCK_ELIXIR_MIN_RESERVE,
+  LUCK_ELIXIR_RETRY_MS,
+  LUCK_ELIXIR_TOWN_TRIP_GAP_MS,
+  LUCK_ELIXIR_USE_GAP_MS,
   QUALITY,
   SHOP_ITEMS,
+  normalizeAuto,
   type AutoActor,
   type AutoDrop,
   type AutoHost,
   type Item,
+  type LuckBuffs,
 } from '../packages/shared/src/index.js';
 import { resolveScavengeTarget, SCAVENGE_MAX_PER_MAP, scavengeCapForActive } from '../apps/server/src/net/MapRoom.js';
 import { BOT_SHOP_RESERVE_MONEY, BotProgression } from '../tools/bots/runner/BotProgression.js';
@@ -447,4 +453,290 @@ test('BotProgression chừa quỹ BOT_SHOP_RESERVE_MONEY trước khi mua bí k�
   const progOk = new BotProgression(makeBot(100_000 + BOT_SHOP_RESERVE_MONEY));
   assert.equal(progOk.update(2000), true);
   assert.equal(sent[0]?.msg?.item, 'book-learn-90');
+});
+
+test('normalizeAuto chuẩn hóa autoLuckElixir (mặc định false)', () => {
+  assert.equal(DEFAULT_AUTO.autoLuckElixir, false);
+  assert.equal(normalizeAuto(undefined).autoLuckElixir, false);
+  assert.equal(normalizeAuto({ autoLuckElixir: true }).autoLuckElixir, true);
+  assert.equal(normalizeAuto({ autoLuckElixir: 'yes' }).autoLuckElixir, false);
+});
+
+test('autoLuckElixir trong thành: mua đúng 2 Quế Hoa Tửu + 1 Thiên Sơn Bảo Lộ, chừa quỹ 10.000 và tôn trọng ô trống', () => {
+  const makeTownHost = (initMoney: number, freeCells: number) => {
+    const bag: (Item | null)[] = Array.from({ length: Math.max(1, freeCells) }, (_, i) => (
+      i < freeCells ? null : { uid: `x${i}`, def: ARMOR_DEF, q: QUALITY.normal }
+    ));
+    let money = initMoney;
+    const buys: { id: string; count: number }[] = [];
+    const trains: number[] = [];
+    const host: AutoHost = {
+      learnedSkills: () => [1],
+      aura: () => {},
+      self: () => ({ id: 's', x: 100, y: 100, isSelf: true, state: { kind: 'player', level: 80, hp: 1000, maxHp: 1000, mp: 500, maxMp: 500, boss: 0, sprite: '' } }),
+      actors: () => [],
+      safe: () => true,
+      skillAt: () => null,
+      usable: () => true,
+      ready: () => true,
+      cost: () => 0,
+      range: () => 60,
+      melee: () => true,
+      cast: () => {},
+      move: () => {},
+      bag: () => bag,
+      money: () => money,
+      use: () => {},
+      sell: () => {},
+      buy: (id, count) => {
+        buys.push({ id, count });
+        money -= ITEMS[id]!.price * count;
+      },
+      wearable: () => false,
+      drops: () => [],
+      pickup: () => {},
+      train: () => { trains.push(1); },
+      goTown: () => {},
+      respawn: () => {},
+      notice: () => {},
+      stop: () => {},
+    };
+    return { host, buys, trains };
+  };
+
+  // Đủ tiền (50.000): bước 0..2 bỏ qua (tắt sell/potion), bước 3 mua đủ 2 guihuajiu + 1 tianshanyulu, bước 4 mới train.
+  const full = makeTownHost(50_000, 5);
+  const autoFull = new AutoPlay(full.host);
+  autoFull.start();
+  const opts = { ...DEFAULT_AUTO, autoJunk: false, autoBuyPotion: false, autoMap: true, autoLuckElixir: true };
+  autoFull.update(1000, opts);
+  autoFull.update(1500, opts);
+  autoFull.update(2000, opts);
+  assert.equal(full.buys.length, 0);
+  autoFull.update(2500, opts);
+  assert.deepEqual(full.buys, [
+    { id: 'guihuajiu', count: 2 },
+    { id: 'tianshanyulu', count: 1 },
+  ]);
+  assert.equal(full.trains.length, 0);
+  autoFull.update(3000, opts);
+  assert.equal(full.trains.length, 1);
+
+  // Có 16.000 lượng (trừ quỹ dự phòng 10.000 còn 6.000 -> chỉ mua 1 guihuajiu giá 5.000).
+  const tight = makeTownHost(LUCK_ELIXIR_MIN_RESERVE + 6_000, 5);
+  const autoTight = new AutoPlay(tight.host);
+  autoTight.start();
+  for (const t of [1000, 1500, 2000, 2500]) autoTight.update(t, opts);
+  assert.deepEqual(tight.buys, [{ id: 'guihuajiu', count: 1 }]);
+
+  // Tắt autoLuckElixir hoặc túi 0 ô trống -> không mua.
+  const off = makeTownHost(50_000, 5);
+  const autoOff = new AutoPlay(off.host);
+  autoOff.start();
+  for (const t of [1000, 1500, 2000, 2500]) autoOff.update(t, { ...opts, autoLuckElixir: false });
+  assert.equal(off.buys.length, 0);
+
+  const noSpace = makeTownHost(50_000, 0);
+  const autoNoSpace = new AutoPlay(noSpace.host);
+  autoNoSpace.start();
+  for (const t of [1000, 1500, 2000, 2500]) autoNoSpace.update(t, opts);
+  assert.equal(noSpace.buys.length, 0);
+});
+
+test('autoLuckElixir ngoài bãi: tự uống từng loại, không uống đúp trong 5s và uống lại khi hết hạn', () => {
+  const bag: (Item | null)[] = [
+    { uid: 'g1', def: 'guihuajiu', q: QUALITY.normal, qty: 2 },
+    { uid: 't1', def: 'tianshanyulu', q: QUALITY.normal, qty: 2 },
+  ];
+  let luckBuffs: LuckBuffs | undefined;
+  let wallNow = 1_700_000_000_000;
+  const uses: number[] = [];
+
+  const host: AutoHost = {
+    learnedSkills: () => [1],
+    aura: () => {},
+    self: () => ({ id: 's', x: 100, y: 100, isSelf: true, state: { kind: 'player', level: 80, hp: 1000, maxHp: 1000, mp: 500, maxMp: 500, boss: 0, sprite: '' } }),
+    actors: () => [],
+    safe: () => false,
+    skillAt: () => null,
+    usable: () => true,
+    ready: () => true,
+    cost: () => 0,
+    range: () => 60,
+    melee: () => true,
+    cast: () => {},
+    move: () => {},
+    bag: () => bag,
+    money: () => 50_000,
+    use: idx => {
+      uses.push(idx);
+      const it = bag[idx];
+      if (!it) return;
+      if ((it.qty ?? 1) > 1) it.qty = (it.qty ?? 1) - 1;
+      else bag[idx] = null;
+      if (it.def === 'guihuajiu') luckBuffs = { ...(luckBuffs ?? {}), guihuajiu: { until: wallNow + 30 * 60_000, luck: 20 } };
+      if (it.def === 'tianshanyulu') luckBuffs = { ...(luckBuffs ?? {}), tianshanyulu: { until: wallNow + 60 * 60_000, luck: 10 } };
+    },
+    sell: () => {},
+    buy: () => {},
+    wearable: () => false,
+    drops: () => [],
+    pickup: () => {},
+    train: () => {},
+    goTown: () => {},
+    respawn: () => {},
+    luckBuffs: () => luckBuffs,
+    wallNow: () => wallNow,
+    notice: () => {},
+    stop: () => {},
+  };
+
+  const opts = { ...DEFAULT_AUTO, autoLuckElixir: true, autoRoam: false };
+  const auto = new AutoPlay(host);
+  auto.start();
+
+  // Uống Quế Hoa Tửu trước (index 0)
+  auto.update(1000, opts);
+  assert.deepEqual(uses, [0]);
+
+  // Ngay sau 100 ms (< LUCK_ELIXIR_USE_GAP_MS) -> chưa uống tiếp
+  auto.update(1100, opts);
+  assert.deepEqual(uses, [0]);
+
+  // Sau LUCK_ELIXIR_USE_GAP_MS -> uống Thiên Sơn Bảo Lộ (index 1)
+  auto.update(1000 + LUCK_ELIXIR_USE_GAP_MS, opts);
+  assert.deepEqual(uses, [0, 1]);
+
+  // Khi cả 2 buff đều còn hạn -> không uống thêm
+  auto.update(10_000, opts);
+  assert.deepEqual(uses, [0, 1]);
+
+  // Mô phỏng lag sync stats: xóa luckBuffs trước khi hết LUCK_ELIXIR_RETRY_MS -> không uống đúp trong 5s
+  luckBuffs = undefined;
+  auto.update(1000 + LUCK_ELIXIR_USE_GAP_MS + 1000, opts);
+  assert.deepEqual(uses, [0, 1]);
+
+  // Khi buff hết hạn thực sự (wallNow >= until) và quá retry (now > 10_000) -> uống lại
+  wallNow += 61 * 60_000;
+  auto.update(10_000 + LUCK_ELIXIR_RETRY_MS + 1000, opts);
+  assert.deepEqual(uses, [0, 1, 0]);
+});
+
+test('autoLuckElixir hết bình ngoài bãi tự về thành mua (trừ Vượt Ải / Tống Kim / bám đội trưởng / thiếu tiền)', () => {
+  const makeFieldHost = (mapId: number, money: number, leaderInAoi = false) => {
+    const goTownCalls: number[] = [];
+    const actors: AutoActor[] = leaderInAoi
+      ? [{ id: 'leader', x: 150, y: 100, isSelf: false, state: { kind: 'player', level: 80, hp: 1000, maxHp: 1000, mp: 500, maxMp: 500, boss: 0, sprite: '', team: 't1', teamLeader: true } }]
+      : [];
+    const host: AutoHost = {
+      learnedSkills: () => [1],
+      aura: () => {},
+      self: () => ({ id: 's', x: 100, y: 100, isSelf: true, state: { kind: 'player', level: 80, hp: 1000, maxHp: 1000, mp: 500, maxMp: 500, boss: 0, sprite: '', team: leaderInAoi ? 't1' : undefined } }),
+      actors: () => actors,
+      safe: () => false,
+      skillAt: () => null,
+      usable: () => true,
+      ready: () => true,
+      cost: () => 0,
+      range: () => 60,
+      melee: () => true,
+      cast: () => {},
+      move: () => {},
+      bag: () => [null, null],
+      money: () => money,
+      use: () => {},
+      sell: () => {},
+      buy: () => {},
+      wearable: () => false,
+      drops: () => [],
+      pickup: () => {},
+      train: () => {},
+      goTown: () => { goTownCalls.push(1); },
+      respawn: () => {},
+      mapId: () => mapId,
+      luckBuffs: () => undefined,
+      wallNow: () => 1_700_000_000_000,
+      notice: () => {},
+      stop: () => {},
+    };
+    return { host, goTownCalls };
+  };
+
+  const opts = { ...DEFAULT_AUTO, autoLuckElixir: true, autoMap: true, autoRoam: false };
+
+  // Bãi thường, đủ tiền -> gọi goTown 1 lần, không spam trong 60s
+  const normal = makeFieldHost(7, 50_000);
+  const autoNormal = new AutoPlay(normal.host);
+  autoNormal.start();
+  autoNormal.update(1000, opts);
+  autoNormal.update(5000, opts);
+  assert.equal(normal.goTownCalls.length, 1);
+  autoNormal.update(1000 + LUCK_ELIXIR_TOWN_TRIP_GAP_MS + 100, opts);
+  assert.equal(normal.goTownCalls.length, 2);
+
+  // Vượt Ải (map 464), Tống Kim (map 378), bám đội trưởng, hoặc thiếu tiền -> không goTown
+  for (const [m, money, follow] of [
+    [464, 50_000, false],
+    [378, 50_000, false],
+    [7, 50_000, true],
+    [7, 12_000, false],
+  ] as const) {
+    const blocked = makeFieldHost(m, money, follow);
+    const a = new AutoPlay(blocked.host);
+    a.start();
+    a.update(1000, { ...opts, autoFollowLeader: follow });
+    assert.equal(blocked.goTownCalls.length, 0, `map=${m} money=${money} follow=${follow} không được về thành`);
+  }
+});
+
+test('autoLuckElixir không gửi quá 30 msg/s khi tick liên tục 2 giây', () => {
+  const bag: (Item | null)[] = [
+    { uid: 'g1', def: 'guihuajiu', q: QUALITY.normal, qty: 1 },
+    { uid: 't1', def: 'tianshanyulu', q: QUALITY.normal, qty: 1 },
+  ];
+  let sent = 0;
+  let luckBuffs: LuckBuffs | undefined;
+  const wallNow = 1_700_000_000_000;
+  const host: AutoHost = {
+    learnedSkills: () => [1],
+    aura: () => {},
+    self: () => ({ id: 's', x: 100, y: 100, isSelf: true, state: { kind: 'player', level: 80, hp: 1000, maxHp: 1000, mp: 500, maxMp: 500, boss: 0, sprite: '' } }),
+    actors: () => [],
+    safe: () => false,
+    skillAt: () => null,
+    usable: () => true,
+    ready: () => true,
+    cost: () => 0,
+    range: () => 60,
+    melee: () => true,
+    cast: () => { sent++; },
+    move: () => { sent++; },
+    bag: () => bag,
+    money: () => 50_000,
+    use: idx => {
+      sent++;
+      const it = bag[idx];
+      if (!it) return;
+      bag[idx] = null;
+      luckBuffs = { ...(luckBuffs ?? {}), [it.def]: { until: wallNow + 1_800_000, luck: 10 } };
+    },
+    sell: () => { sent++; },
+    buy: () => { sent++; },
+    wearable: () => false,
+    drops: () => [],
+    pickup: () => { sent++; },
+    train: () => { sent++; },
+    goTown: () => { sent++; },
+    respawn: () => { sent++; },
+    luckBuffs: () => luckBuffs,
+    wallNow: () => wallNow,
+    notice: () => {},
+    stop: () => {},
+  };
+
+  const auto = new AutoPlay(host);
+  auto.start();
+  const opts = { ...DEFAULT_AUTO, autoLuckElixir: true, autoRoam: false };
+  for (let t = 1000; t <= 3000; t += 50) auto.update(t, opts);
+  assert.ok(sent <= 5, `Tổng số gói gửi trong 2s phải rất thấp (thực tế ${sent})`);
 });

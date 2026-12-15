@@ -1,3 +1,21 @@
+## 2026-12-15 · Bổ sung Auto tự mua & dùng Thiên Sơn Bảo Lộ + Quế Hoa Tửu (`autoLuckElixir`)
+
+- **Thay đổi:**
+  - `packages/shared/src/auto/settings.ts`: thêm `autoLuckElixir` (mặc định `false`) vào `AutoSettings` / `DEFAULT_AUTO` (tự chuẩn hóa qua `normalizeAuto`).
+  - `packages/shared/src/auto/AutoPlay.ts`: thêm `luckBuffs?` và `wallNow?` vào `AutoHost`; bổ sung `LUCK_ELIXIR_ORDER` (`['guihuajiu', 'tianshanyulu']`), `LUCK_ELIXIR_TARGET` (`2` Quế Hoa Tửu, `1` Thiên Sơn Bảo Lộ), `LUCK_ELIXIR_MIN_RESERVE = 10_000`, `buyLuckElixirs()` trong bước 3 tiếp tế (`town()` / `townResupplyStep()`) và `maintainLuckElixirs()` ngoài bãi (uống cách `500 ms`, chống uống đúp `5s`, về thành mua lại khi hết bình với giãn nhịp `60s`, không rời instance/đội trưởng/nhiệm vụ).
+  - `apps/client/src/game/WorldScene.ts` & `apps/client/src/ui/windows/auto.ts`: nối `progress.get()?.luckBuffs` vào `AutoHost` và thêm checkbox trong tab **Thuốc** (`AutoWindow`).
+  - `tools/bots/runner/BotClient.ts` & `tools/bots/ui/BotPanel.ts`: nối `this.stats?.luckBuffs` cho bot và thêm nhãn `autoLuckElixir` vào `AUTO_LABELS`.
+  - `tests/auto-scavenge-and-potions.test.ts` & `docs/auto.md`: bổ sung 5 unit test mới và cập nhật tài liệu.
+- **Kiểm chứng:** `node --import tsx --test tests/auto-scavenge-and-potions.test.ts tests/luck-elixirs.test.ts` (**17/17 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Chưa commit/push.
+
+## 2026-12-15 · Bot tự nhận biết đồ yếu theo cấp, ưu tiên Hoàng Kim cổ điển & dùng thuốc May mắn
+
+- **Thay đổi:**
+  - `packages/shared/src/bots/needs/{build-profiles.json,index.ts}`: đồng bộ trọng số chất lượng đồ xanh theo `docs/research/blue-item-rare-attributes.md` (lọc sát thương nội công theo phái, phạt giày không tốc chạy), thêm `expectedEquipTier(level)`, `isClassicGoldItem(def)`, chấm điểm chỉ số gốc (`base`) theo bậc kỳ vọng cho vũ khí & 5 ô giáp/mũ/giày/đai/bao tay, ưu tiên bộ Hoàng Kim cổ điển (chỉ thay bằng đồ xanh khi dòng ẩn kích sáng vượt trội), và chỉ ưu tiên trang sức May mắn (`lucky_v`) khi `purpose === 'boss_hunt'`.
+  - `tools/bots/runner/{BotNeeds,BotProgression,BotStallMarket,BotClient}.ts` & `packages/shared/src/auto/AutoPlay.ts`: truyền `level`/`faction`/`purpose` vào `BotNeeds`, nối `shouldKeepEquip` vào `AutoPlay.sellJunk()`, tự mở Lễ bao cổ điển khi đủ chỗ trống, chủ động nâng cấp vũ khí/giáp ở Thợ Rèn khi yếu hơn bậc kỳ vọng `>= 2` cấp (chừa `BOT_SHOP_RESERVE_MONEY`), không bán Hoàng Kim cổ điển lên sạp, và tự bật `autoLuckElixir` (Thiên Sơn Bảo Lộ + Quế Hoa Tửu) khi săn Boss Sát Thủ (`>= 25k`) hoặc luyện công cấp `>= 50` (`>= 50k`, không đang gom tiền bí kíp 90).
+  - `tests/bot-gear-awareness.test.ts` & `docs/research/bot-needs-spec.md`: bổ sung 7 unit test mới và cập nhật tài liệu.
+- **Kiểm chứng:** `tests/bot-needs.test.ts` + `bot-gear-awareness.test.ts` + `classic-gold-longngu.test.ts` + `starter-village-and-progression.test.ts` + `auto-scavenge-and-potions.test.ts` (**50/50 pass**), `npm run test:market`, `npm run typecheck`, `npm run build`, `git diff --check`. Chưa commit/push.
+
 ## 2026-12-15 · Trang bị Hoàng Kim cổ điển (Thiên Hoàng, Kim Phong, Hiệp Cốt, Nhu Tình), Lễ bao, Dã Tẩu 50/70/100+, Nhiệm vụ Long Ngũ, Auto & Bot
 
 - **Thay đổi:**

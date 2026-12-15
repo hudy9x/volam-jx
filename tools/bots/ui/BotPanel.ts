@@ -39,6 +39,7 @@ const AUTO_LABELS: Record<keyof AutoSettings, string> = {
   autoReachPct: 'Tầm xa: đứng ở % tầm chiêu', autoMeleeClose: 'Cận chiến áp sát', autoHp: 'Uống thuốc khi Sinh lực < %',
   autoHpMode: 'Chế độ bơm máu', autoHpBurstCount: 'Số bình máu bơm liên tục (chế độ 2)',
   autoMp: 'Uống thuốc khi Nội lực < %',
+  autoLuckElixir: 'Tự mua & dùng Thiên Sơn Bảo Lộ + Quế Hoa Tửu (+May mắn)',
   autoDaTau: 'Tự động làm Nhiệm vụ Dã Tẩu', autoDaTauReward: 'Phần thưởng Dã Tẩu ưu tiên',
   autoDaTauBuySmith: 'Dã Tẩu: Tự mua vật phẩm ở Thợ Rèn', autoDaTauBuyStall: 'Dã Tẩu: Tự tìm mua ở sạp hàng',
   autoLongNgu: 'Tự động làm Nhiệm vụ Long Ngũ (2x–6x)',

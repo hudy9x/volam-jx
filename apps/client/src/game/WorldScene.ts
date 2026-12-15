@@ -1,4 +1,4 @@
-import { itemViewer } from '../state/progress';
+import { itemViewer, progress } from '../state/progress';
 import Phaser from 'phaser';
 import type { Room } from '@colyseus/sdk';
 import { Callbacks, CloseCode } from '@colyseus/sdk';
@@ -645,6 +645,7 @@ export class WorldScene extends Phaser.Scene {
       teamInvite: name => this.actions.team({ op: 'invite', name }),
       teamLeave: () => this.actions.team({ op: 'leave' }),
       scavengeState: active => this.room.send(C2S.scavengeState, { active }),
+      luckBuffs: () => progress.get()?.luckBuffs,
       notice: text => this.ui.notice(text),
       stop: why => this.ui.setAuto(false, why),
     });
