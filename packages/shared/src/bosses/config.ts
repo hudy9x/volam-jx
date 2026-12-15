@@ -10,7 +10,9 @@ export const GOLDEN_BOSS_CONFIG: GoldenBossConfig = {
       "08:30",
       "12:00",
       "19:30",
-      "20:00"
+      "20:00",
+      "22:00",
+      "23:59"
     ],
     "hourlyMinutes": [
       5,
@@ -19,9 +21,9 @@ export const GOLDEN_BOSS_CONFIG: GoldenBossConfig = {
       45
     ],
     "dropRolls": 30,
-    "blueRatePct": 73.6,
-    "specialRatePct": 19.9,
-    "goldRatePct": 3.4
+    "blueRatePct": 80,
+    "specialRatePct": 18,
+    "goldRatePct": 2
   },
   "bosses": [
     {

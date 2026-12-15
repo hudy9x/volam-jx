@@ -30,12 +30,12 @@
       "default": {
         "rolls": 30,
         "minItems": 10,
-        "equipRatePct": 73.6,
+        "equipRatePct": 80,
         "luckBonus": 3,
         "moneyRatePct": 100,
         "moneyMul": 4,
-        "specialRatePct": 19.9,
-        "goldRatePct": 3.4
+        "specialRatePct": 18,
+        "goldRatePct": 2
       },
       "byTier": {
         "minor": {
