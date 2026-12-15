@@ -250,6 +250,65 @@
   background: rgba(38, 32, 24, 0.92);
 }
 
+.tk-tier-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.tk-tier-pill {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px 7px;
+  border-radius: 4px;
+  border: 1px solid rgba(212, 168, 86, 0.25);
+  background: rgba(14, 14, 16, 0.78);
+  font-size: 11px;
+  color: #ccc2ab;
+}
+
+.tk-tier-pill b {
+  color: #f4dfaa;
+  font-size: 11px;
+}
+
+.tk-tier-pill.is-mine {
+  border-color: rgba(243, 200, 107, 0.78);
+  background: rgba(54, 42, 20, 0.85);
+}
+
+.tk-tier-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.tk-tier-btn {
+  padding: 4px 8px;
+  border-radius: 4px;
+  border: 1px solid rgba(212, 168, 86, 0.35);
+  background: rgba(20, 18, 15, 0.86);
+  color: #ddd2b7;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.tk-tier-btn.selected {
+  border-color: #f3c86b;
+  background: rgba(88, 66, 26, 0.92);
+  color: #fff2cc;
+  font-weight: 700;
+}
+
+@media (max-width: 520px) {
+  .tk-tier-list {
+    grid-template-columns: 1fr;
+  }
+}
+
 .tk-map-card.selected {
   border-color: #f3c86b;
   background: rgba(74, 54, 24, 0.92);

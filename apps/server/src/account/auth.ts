@@ -1,10 +1,11 @@
 import { resolveCharacterMap } from '../mapRegistry.js';
+import { tongKim } from '../world/tongkim.js';
 import { createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Application, Request, Response, NextFunction } from 'express';
 import express from 'express';
 import { MAX_CHARACTERS, lookOfOutfit, starterEquipment, type EquipSlot, type Outfit,
-  FACTIONS, MAPS, PROGRESS_VERSION, SERIES, TOWN_MAP_ID, defaultStarterVillage, isStarterVillage, newProgress, snapToMap,
+  FACTIONS, MAPS, PROGRESS_VERSION, SERIES, TOWN_MAP_ID, defaultStarterVillage, isStarterVillage, isTkBattleMap, newProgress, snapToMap,
   type AuthResponse, type CharacterSummary, type Element,
 } from '@vltk/shared';
 import { db, type CharacterRecord } from './db.js';
@@ -122,7 +123,9 @@ export function registerAuthRoutes(app: Application, hooks?: AuthRouteHooks): vo
   app.post('/api/enter-map', requireAuth, (req: AuthedRequest, res) => {
     const char = db.getCharacter(String(req.body?.charId));
     if (!char || char.owner !== req.username) { res.status(403).json({ error: 'Không tìm thấy nhân vật.' }); return; }
-    res.json({ mapId: resolveCharacterMap(char) });
+    const mapId = resolveCharacterMap(char);
+    const tier = isTkBattleMap(mapId) ? tongKim.tierOfChar(char.id) : null;
+    res.json({ mapId, ...(tier ? { tkTier: tier } : {}) });
   });
   app.get('/api/characters', requireAuth, (req: AuthedRequest, res) => {
     res.json(db.listCharacters(req.username!).map(summary));

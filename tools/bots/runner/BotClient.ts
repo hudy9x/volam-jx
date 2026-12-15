@@ -3,7 +3,7 @@ import {
   applyMapRegistry, attr1, canAttack, combatPairRules, combatRulesAt, BOT_TRADE_RULES, C2S, FACTIONS, JX_TICK_MS, MAPS, MAP_ROOM, S2C, TOWN_MAP_ID, TOWN_PORTAL_ID, castRange, equipError, getDaTauNpcRawPos, getSatThuNpcRawPos, getSmithNpcRawPos, getSkill, isBotSingleSkillGrind, isBotSupportAttack, isCastable, isMelee, isPldBoatMap, isTkBattleMap, isVuotAiMap, itemDef, normalizeAuto, resolveBotFactionProfile, seriesOf, skillCategory, skillResourceCost, canPaySkillCost,
   tuningOf, weaponOk, weaponTypeOf, autoAuraSkill, autoBuffSkills, isoDistance,
   type ActivityStateMsg, type AutoSettings, type AutoActor, type AutoDrop, type AutoHost, type BotBehavior, type BotLogin, type BotProfileDecision, type BotScenario, type Camp, type CharacterAuto, type InventoryMsg, type Item,
-  type SkillDef, type SkillsMsg, type StallClosedMsg, type StallDetailMsg, type StatsMsg, type TkStateMsg, type TransferMsg, type TeamMsg, type MapMarker,
+  type SkillDef, type SkillsMsg, type StallClosedMsg, type StallDetailMsg, type StatsMsg, type TkStateMsg, type TkTier, type TkTierSummary, type TransferMsg, type TeamMsg, type MapMarker,
 } from '@vltk/shared';
 import { TeamInviter, type TeamCandidate } from './TeamInviter.js';
 import { LootAnnouncer } from './LootAnnouncer.js';
@@ -100,6 +100,8 @@ export class BotClient {
   stallDetailVersion = 0;
   satThuParty?: SatThuPartyCoordinator;
   private satThuPeerCache?: SatThuBotPeer;
+  tkTier: TkTier | '' = '';
+  sharedTkTiers?: () => readonly TkTierSummary[];
   /** Mốc thời gian bot tạm nghỉ mọi nhiệm vụ để luyện công (1 tiếng sau khi hủy nhiệm vụ quá khó / tìm đội quá 3 phút). */
   private questGrindUntil = 0;
 
@@ -314,8 +316,10 @@ export class BotClient {
       applyMapRegistry(await registry.json());
       const enter = await fetch(`${endpoint}/api/enter-map`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.login.token}` }, body: JSON.stringify({ charId: this.login.charId }) });
       if (!enter.ok) throw Error('Không xác định được map vào game.');
-      this.mapId = (await enter.json() as { mapId: number }).mapId;
-      const room = await this.client.joinOrCreate(MAP_ROOM, { mapId: this.mapId, token: this.login.token, charId: this.login.charId });
+      const entered = await enter.json() as { mapId: number; tkTier?: TkTier };
+      this.mapId = entered.mapId;
+      this.tkTier = entered.tkTier ?? '';
+      const room = await this.client.joinOrCreate(MAP_ROOM, { mapId: this.mapId, tkTier: this.tkTier, token: this.login.token, charId: this.login.charId });
       if (this.stopped) { this.transferring = false; await room.leave(true); return; }
       this.wire(room);
     } catch (e) {
@@ -411,7 +415,7 @@ export class BotClient {
     room.onMessage(S2C.fx, (events: { t: string; id?: string }[]) => {
       for (const e of events) if (e.t === 'die' && e.id === room.sessionId) this.run.deaths++;
     });
-    room.onMessage(S2C.transfer, (msg: TransferMsg) => void this.transfer(msg.mapId));
+    room.onMessage(S2C.transfer, (msg: TransferMsg) => void this.transfer(msg.mapId, msg.tkTier));
     room.onMessage(S2C.teamInvite, (msg: { from: string }) => {
       const partyAccept = typeof msg?.from === 'string' && !!this.satThuParty?.shouldAcceptTeamInvite(this.name, msg.from);
       const canAccept = partyAccept || this.sc.activities.autoTeamUp || this.sc.activities.autoAcceptTeam;
@@ -451,7 +455,7 @@ export class BotClient {
     this.behavior.onMap(now);
   }
 
-  private async transfer(mapId: number): Promise<void> {
+  private async transfer(mapId: number, tkTier?: TkTier): Promise<void> {
     this.run.transfers++;
     this.leaving = true;
     this.transferring = true;
@@ -460,6 +464,7 @@ export class BotClient {
     this.room = null;
     this.mapMarkers = [];
     this.mapId = mapId;
+    this.tkTier = tkTier ?? '';
     await this.connect();
   }
 

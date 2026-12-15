@@ -25,6 +25,7 @@ import {
   TACTICAL_GAP_MS,
   TACTICAL_SKILL_IDS,
   tkMapLayout,
+  tkTierForLevel,
   type BotScenario,
   type BotTongKimTactic,
   type Element,
@@ -230,6 +231,7 @@ export class TongKimBehavior implements Behavior {
       const upgrading = this.upgradeTkGoldGear(now);
       const st = this.bot.tkState;
       if (!st || (st.phase !== 'signup' && st.phase !== 'fighting')) return;
+      if (me.level > 0 && !tkTierForLevel(me.level)) return;
       if (upgrading && now - this.enteredMapAt < 15_000) return;
       if (now >= this.nextRegisterAt) {
         this.nextRegisterAt = now + 2500 + this.bot.rand() * 1000;

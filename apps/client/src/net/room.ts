@@ -28,8 +28,9 @@ const colyseus = new Client(SERVER_URL);
 
 export async function joinMap(mapId: number, charId: string): Promise<Room> {
   await syncMapRegistry();
-  mapId = (await Api.enterMap(charId)).mapId;
-  const room = await colyseus.joinOrCreate(MAP_ROOM, { mapId, charId, token: currentToken() });
+  const entered = await Api.enterMap(charId);
+  mapId = entered.mapId;
+  const room = await colyseus.joinOrCreate(MAP_ROOM, { mapId, tkTier: entered.tkTier ?? '', charId, token: currentToken() });
   clearTeamInvites();
   room.onError((code, message) => logDiag('room:error', { mapId, charId, code, message }));
   room.onLeave(code => logDiag('room:leave', { mapId, charId, code }));

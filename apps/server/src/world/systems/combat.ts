@@ -116,7 +116,7 @@ export function applyHit(w: World, attacker: Sim, target: Sim, hit: HitResult & 
   if (dmg > 0 && !attacker.tkTowerTier && !hit.reflected) {
     const atkCamp = attacker.tkCamp ?? (attacker.a.battleCamp === 'tong' || attacker.a.battleCamp === 'kim' ? attacker.a.battleCamp : undefined);
     if (atkCamp) {
-      const destroyed = tongKim.siegeDestroyedEnemyTowers(atkCamp);
+      const destroyed = tongKim.siegeDestroyedEnemyTowers(w, atkCamp);
       if (destroyed > 0) {
         dmg = Math.max(1, Math.floor(dmg * tkTowerKillDamageMul(destroyed)));
       }

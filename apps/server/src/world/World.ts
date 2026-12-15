@@ -1,5 +1,5 @@
 import type { MapSchema } from '@colyseus/schema';
-import { MAPS, SkillEngine, attrOf, getGrid, type EnginePort, type FxEvent, type LogKind, type MapMeta, type MapRules, type NavigationGrid, type NoticeTone } from '@vltk/shared';
+import { MAPS, SkillEngine, attrOf, getGrid, type EnginePort, type FxEvent, type LogKind, type MapMeta, type MapRules, type NavigationGrid, type NoticeTone, type TkTier } from '@vltk/shared';
 import type { Actor, Ground } from '../net/schema.js';
 import { updateMonster } from './ai/monster.js';
 import type { Sim, SpawnSlot } from './entity.js';
@@ -26,8 +26,8 @@ import { clearEnmity, clearFollow } from './commands.js';
 //   systems/       movement, combat (hits, death), jump (Khinh công), status (bùa), spawner, portals, anim, sync
 
 export interface WorldHooks {
-  /** Player stepped into a portal or transferred to another map. */
-  transfer(sim: Sim, mapId: number, x: number, y: number, opts?: { keepTeam?: boolean }): void;
+  /** Transfer hook options support keepTeam + optional tkTier. */
+  transfer(sim: Sim, mapId: number, x: number, y: number, opts?: { keepTeam?: boolean; tkTier?: TkTier }): void;
   /** Private message to one player. */
   notify(sim: Sim, text: string, tone?: NoticeTone, banner?: boolean): void;
   /** Owner-only line of the Hệ thống channel (kills, exp, pick-ups, buying / selling). */
@@ -66,7 +66,10 @@ export class World {
   readonly ground = new Map<string, GroundDrop>();
   groundSync: MapSchema<Ground> | null = null;
 
-  constructor(mapId: number, readonly actors: MapSchema<Actor>, readonly hooks: WorldHooks) {
+  readonly tkTier?: TkTier;
+
+  constructor(mapId: number, readonly actors: MapSchema<Actor>, readonly hooks: WorldHooks, tkTier?: TkTier) {
+    this.tkTier = tkTier;
     this.meta = MAPS[mapId];
     if (!this.meta) throw new Error(`Unknown map ${mapId}`);
     this.grid = getGrid(mapId);
@@ -131,7 +134,7 @@ export class World {
     this.astarBudget = MAX_ASTAR_PER_TICK;
 
     updateSlots(this);
-    if (this.meta.id === tongKim.battleMapId) tongKim.tickBattleWorld(this, this.now);
+    if (this.tkTier && this.meta.id === tongKim.battleMapIdOf(this.tkTier)) tongKim.tickBattleWorld(this, this.now);
     activities.tickWorld(this, this.now);
     updateDrops(this);
     for (const sim of this.sims.values()) {

@@ -117,6 +117,7 @@ export interface TkActionMsg {
   op: 'register' | 'exitGate' | 'scout' | 'leave' | 'exchangeExp' | 'devStart' | 'devStop' | 'devStealth' | 'devConfig';
   camp?: 'tong' | 'kim';
   mode?: 1 | 2 | 3;
+  tier?: import('./battle/tongkim.js').TkTier | 'all';
   /** Map chiến trường muốn mở (chỉ dùng với devStart; mặc định 378). */
   battleMapId?: number;
   /** Số điểm tích lũy muốn đổi lấy EXP (0 = đổi tất cả). */
@@ -154,8 +155,24 @@ export interface TkLeaderEntry {
   maxStreak: number;
   rank: number;
 }
+export interface TkTierSummary {
+  tier: import('./battle/tongkim.js').TkTier;
+  name: string;
+  minLevel: number;
+  maxLevel: number;
+  matchId: number;
+  battleMapId: number;
+  mode: 1 | 2 | 3;
+  phase: 'closed' | 'signup' | 'fighting' | 'ended';
+  remainSec: number;
+  tongCount: number;
+  kimCount: number;
+}
 /** Chiến trường Tống Kim live state snapshot (server -> client). */
 export interface TkStateMsg {
+  tier: import('./battle/tongkim.js').TkTier;
+  tierName: string;
+  tiers?: TkTierSummary[];
   matchId: number;
   battleMapId: number;
   availableMaps?: { id: number; name: string }[];
@@ -404,7 +421,7 @@ export type FxEvent =
   /** `id` reached `level` (level-up glow + sound). */
   | { t: 'lvup'; id: string; level: number };
 
-export interface TransferMsg { mapId: number }
+export interface TransferMsg { mapId: number; tkTier?: import('./battle/tongkim.js').TkTier }
 /** The own team (owner-only, on changes and every 2 s); members in order, `leader` = name. */
 export interface TeamMsg {
   id: string;

@@ -11,7 +11,7 @@ import {
 import { issueToken, newPassword } from '../account/auth.js';
 import { db, type CharacterRecord } from '../account/db.js';
 import { BOTS_DIR, MAPS_DIR, devTools } from '../env.js';
-import { LIVE_WORLDS, isOnline, pushAutoConfigToOnline, trainingList } from '../net/MapRoom.js';
+import { ALL_LIVE_WORLDS, LIVE_WORLDS, isOnline, pushAutoConfigToOnline, trainingList } from '../net/MapRoom.js';
 import { invalidateRankingsCache } from '../account/rankingRoutes.js';
 import { regearCharRecordGold, regearSimGold } from '../world/botSetup.js';
 import { activities } from '../world/activities.js';
@@ -174,7 +174,7 @@ export function registerBotRoutes(app: Application): void {
     const amount = Number.isFinite(raw) ? Math.floor(raw) : 0;
     if (amount <= 0) { res.status(400).json({ error: 'Số lượng bạc phải > 0.' }); return; }
     const onlineSims = new Map<string, { w: NonNullable<ReturnType<typeof LIVE_WORLDS.get>>; sim: any }>();
-    for (const w of LIVE_WORLDS.values()) {
+    for (const w of ALL_LIVE_WORLDS) {
       for (const sim of w.sims.values()) {
         if (sim.kind === 'player' && sim.charId) onlineSims.set(sim.charId, { w, sim });
       }
@@ -216,7 +216,7 @@ export function registerBotRoutes(app: Application): void {
     }
     if (!grants.length) { res.status(400).json({ error: 'Danh sách vật phẩm không hợp lệ.' }); return; }
     const onlineSims = new Map<string, { w: NonNullable<ReturnType<typeof LIVE_WORLDS.get>>; sim: any }>();
-    for (const w of LIVE_WORLDS.values()) {
+    for (const w of ALL_LIVE_WORLDS) {
       for (const sim of w.sims.values()) {
         if (sim.kind === 'player' && sim.charId) onlineSims.set(sim.charId, { w, sim });
       }
@@ -262,7 +262,7 @@ export function registerBotRoutes(app: Application): void {
         if (!char || char.bot?.setup?.gear !== 'gold') continue;
         if (char.bot.pending) { pendingCount++; continue; }
         let liveFound = false;
-        for (const w of LIVE_WORLDS.values()) {
+        for (const w of ALL_LIVE_WORLDS) {
           const sim = [...w.sims.values()].find(s => s.kind === 'player' && s.charId === charId);
           if (sim && regearSimGold(w, sim, !!char.bot.setup.ring)) {
             db.updateCharacter(charId, {

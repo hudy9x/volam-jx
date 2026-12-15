@@ -5,14 +5,14 @@ import { WebSocketTransport } from '@colyseus/ws-transport';
 import { Encoder } from '@colyseus/schema';
 import fs from 'node:fs';
 import path from 'node:path';
-import { MAP_ROOM, getExpElixirConfig, mapAssetSuffix, setExpElixirConfig, setNavLoader, setSpawnLoader, type NavFile, type SpawnFile } from '@vltk/shared';
+import { isTkTier, MAP_ROOM, getExpElixirConfig, mapAssetSuffix, setExpElixirConfig, setNavLoader, setSpawnLoader, type NavFile, type SpawnFile, type TkTier } from '@vltk/shared';
 import { registerAuthRoutes } from './account/auth.js';
 import { db } from './account/db.js';
 import { registerDevRoutes } from './dev/devtools.js';
 import { registerBotRoutes } from './dev/botAdmin.js';
 import { MAPS_DIR, PERF, PORT, SPAWNS_DIR, devTools } from './env.js';
 import { registerRankingRoutes } from './account/rankingRoutes.js';
-import { LIVE_WORLDS, MapRoom, broadcastServerEvent, evictAccountSessions } from './net/MapRoom.js';
+import { ALL_LIVE_WORLDS, MapRoom, broadcastServerEvent, evictAccountSessions, hasLiveTkBattleWorld } from './net/MapRoom.js';
 import { tongKim } from './world/tongkim.js';
 import { setExpGainHook } from './world/progress.js';
 import { activities } from './world/activities.js';
@@ -45,7 +45,7 @@ const server = new Server({
   express: app => {
     registerAuthRoutes(app, { onLogin: username => { evictAccountSessions(username); } });
     registerRankingRoutes(app, function* () {
-      for (const world of LIVE_WORLDS.values()) for (const sim of world.sims.values()) {
+      for (const world of ALL_LIVE_WORLDS) for (const sim of world.sims.values()) {
         if (!sim.charId) continue;
         yield { id: sim.charId, name: sim.a.name, faction: sim.a.faction,
           level: sim.progress?.prog.level ?? sim.a.level, exp: sim.progress?.prog.exp ?? 0,
@@ -61,7 +61,7 @@ const server = new Server({
       const body = req.body as { normal?: number; special?: number };
       const next = setExpElixirConfig({ normal: body?.normal, special: body?.special });
       db.setExpElixir(next);
-      for (const world of LIVE_WORLDS.values()) {
+      for (const world of ALL_LIVE_WORLDS) {
         for (const sim of world.sims.values()) {
           if (sim.kind === 'player' && sim.expBuff && sim.expBuff.until > Date.now()) world.hooks.progress(sim);
         }
@@ -75,8 +75,11 @@ const server = new Server({
     });
     app.post('/api/dev/tongkim/start', (req, res) => {
       if (!devTools()) { res.status(403).json({ error: 'DEV_TOOLS tắt.' }); return; }
-      const b = (req.body ?? {}) as { mode?: 1 | 2 | 3; signupSec?: number; durationSec?: number; marshalDelaySec?: number; endSec?: number; allowSolo?: boolean; respawnStepsSec?: number[] };
+      const b = (req.body ?? {}) as { tier?: TkTier | 'all'; battleMapId?: number; mode?: 1 | 2 | 3; signupSec?: number; durationSec?: number; marshalDelaySec?: number; endSec?: number; allowSolo?: boolean; respawnStepsSec?: number[] };
+      const tier = b.tier === 'all' ? 'all' : isTkTier(b.tier) ? b.tier : 'cao';
       const r = tongKim.startMatch({
+        tier,
+        battleMapId: b.battleMapId,
         mode: b.mode === 3 ? 3 : b.mode === 2 ? 2 : 1,
         signupSec: b.signupSec,
         durationSec: b.durationSec,
@@ -87,9 +90,11 @@ const server = new Server({
       });
       res.status(r.ok ? 200 : 409).json(r);
     });
-    app.post('/api/dev/tongkim/stop', (_req, res) => {
+    app.post('/api/dev/tongkim/stop', (req, res) => {
       if (!devTools()) { res.status(403).json({ error: 'DEV_TOOLS tắt.' }); return; }
-      res.json(tongKim.stopMatch(LIVE_WORLDS.get(tongKim.battleMapId)));
+      const b = (req.body ?? {}) as { tier?: TkTier | 'all' };
+      const tier = isTkTier(b.tier) ? b.tier : 'all';
+      res.json(tongKim.stopMatch(tier));
     });
     app.put('/api/dev/tongkim/config', (req, res) => {
       if (!devTools()) { res.status(403).json({ error: 'DEV_TOOLS tắt.' }); return; }
@@ -112,12 +117,12 @@ const server = new Server({
   },
 });
 
-tongKim.setWorldProvider(() => LIVE_WORLDS.values());
-activities.setWorldProvider(() => LIVE_WORLDS.values());
-serverEvent.setWorldProvider(() => LIVE_WORLDS.values());
+tongKim.setWorldProvider(() => ALL_LIVE_WORLDS);
+activities.setWorldProvider(() => ALL_LIVE_WORLDS);
+serverEvent.setWorldProvider(() => ALL_LIVE_WORLDS);
 serverEvent.setStateBroadcaster(broadcastServerEvent);
 activities.setStatePusher(sim => {
-  const w = [...LIVE_WORLDS.values()].find(world => world.sims.has(sim.id));
+  const w = [...ALL_LIVE_WORLDS].find(world => world.sims.has(sim.id));
   if (w) w.hooks.progress(sim);
 });
 setExpGainHook((w, sim, gain) => activities.onExpGain(w, sim, gain));
@@ -125,14 +130,13 @@ setExpGainHook((w, sim, gain) => activities.onExpGain(w, sim, gain));
 // Đồng hồ Tống Kim & Hoạt động chạy nền.
 setInterval(() => {
   const now = Date.now();
-  if (!LIVE_WORLDS.has(tongKim.battleMapId)) tongKim.tickBattleWorld(undefined, now);
-  tongKim.tickTopAuras(now);
+  tongKim.tickAllBackground(hasLiveTkBattleWorld, now);
   activities.tick(now);
   serverEvent.tick(now);
 }, 1000).unref();
 
-// One room per map: clients join with { mapId } and Colyseus routes them to that map's instance.
-server.define(MAP_ROOM, MapRoom).filterBy(['mapId']);
+// One room per (mapId, tkTier): clients join with { mapId, tkTier } and Colyseus routes them to that instance.
+server.define(MAP_ROOM, MapRoom).filterBy(['mapId', 'tkTier']);
 
 server.onShutdown(() => db.close());
 

@@ -41,7 +41,7 @@ export async function syncMapRegistry() { applyMapRegistry(await api<MapRegistry
 export const Api = {
   rankings: (kind: import('@vltk/shared').RankingKind, faction = '') =>
     api<import('@vltk/shared').RankingResponse>(`/api/rankings?kind=${kind}&faction=${encodeURIComponent(faction)}`),
-  enterMap: (charId: string) => api<{ mapId: number }>('/api/enter-map', { charId }),
+  enterMap: (charId: string) => api<{ mapId: number; tkTier?: import('@vltk/shared').TkTier }>('/api/enter-map', { charId }),
   login: (username: string, password: string) => api<AuthResponse>('/api/login', { username, password }),
   register: (username: string, password: string) => api<AuthResponse>('/api/register', { username, password }),
   characters: () => api<CharacterSummary[]>('/api/characters'),

@@ -12,7 +12,7 @@ import { makeSim, type Sim } from '../apps/server/src/world/entity.js';
 import { tongKim } from '../apps/server/src/world/tongkim.js';
 import type { World } from '../apps/server/src/world/World.js';
 
-function makeMockPlayer(charId: string, name: string, level = 80): Sim {
+function makeMockPlayer(charId: string, name: string, level = 120): Sim {
   const a = new Actor();
   a.kind = 'player';
   a.name = name;

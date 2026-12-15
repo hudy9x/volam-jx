@@ -33,7 +33,7 @@ import {
 } from '@vltk/shared';
 import { requireAuth, type AuthedRequest } from '../account/auth.js';
 import { db } from '../account/db.js';
-import { LIVE_WORLDS } from '../net/MapRoom.js';
+import { ALL_LIVE_WORLDS, LIVE_WORLDS } from '../net/MapRoom.js';
 import { devTools } from '../env.js';
 import { reloadSpawns } from '../world/systems/spawner.js';
 import { refreshMonsterCombat, refreshMoveScale } from '../world/systems/effects.js';
@@ -87,7 +87,7 @@ export function registerDevRoutes(app: Application, spawnsDir: string): void {
     setGoldenBossConfig(cfg);
     setDropConfig(syncGoldenSettingsToDropConfig(getDropConfig(), cfg.settings));
     syncGoldenBossMonsters(cfg);
-    for (const world of LIVE_WORLDS.values()) reloadSpawns(world);
+    for (const world of ALL_LIVE_WORLDS) reloadSpawns(world);
     console.log(`[dev] reloaded Golden Boss config (${cfg.bosses.filter(b => b.enabled).length} enabled bosses)`);
     res.json({
       ok: true,
@@ -133,7 +133,7 @@ export function registerDevRoutes(app: Application, spawnsDir: string): void {
         }
       }
 
-      for (const world of LIVE_WORLDS.values()) {
+      for (const world of ALL_LIVE_WORLDS) {
         for (const sim of world.sims.values()) {
           if (sim.kind === 'player') {
             refreshMoveScale(world, sim);

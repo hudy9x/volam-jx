@@ -7,12 +7,129 @@ import type { MapMeta } from '../maps/types.js';
 import tkMapsSource from './tk-maps.json' with { type: 'json' };
 
 export type TkCamp = 'tong' | 'kim';
+export type TkTier = 'so' | 'trung' | 'cao';
+export const TK_TIERS = ['so', 'trung', 'cao'] as const;
+export const TK_TIER_NAMES: Record<TkTier, string> = {
+  so: 'Sơ cấp',
+  trung: 'Trung cấp',
+  cao: 'Cao cấp',
+};
 export type TkMode = 1 | 2 | 3; // 1: Bảo vệ Nguyên soái, 2: Cừu sát, 3: Phá Trụ
 export type TkLaneId = 'top' | 'mid' | 'bot';
 export type TkTowerTier = 'outer' | 'guard' | 'nexus';
 export type TkMinionType = 'melee' | 'ranged' | 'siege' | 'super';
 export type TkPhase = 'closed' | 'signup' | 'fighting' | 'ended';
 export type TkRank = 1 | 2 | 3 | 4 | 5;
+export type TkNpcRole = 'soldier' | 'captain' | 'commander' | 'deputy' | 'general' | 'marshal';
+/** Đặt giữ chỗ; định nghĩa chính đã chuyển lên đầu file. */
+
+export interface TkTierSpec {
+  readonly tier: TkTier;
+  readonly name: string;
+  readonly minLevel: number;
+  readonly maxLevel: number;
+  readonly signupFee: number;
+  readonly npcHpMul: number;
+  readonly npcDmgMul: number;
+  readonly npcLevels: Record<TkNpcRole, number>;
+  readonly minionLevel: number;
+  readonly towerLevel: number;
+  readonly generalResist: number;
+  readonly marshalResist: number;
+  readonly top1Exp: number;
+  readonly top2to10Exp: number;
+  readonly top1ElixirCount: number;
+  readonly top2to10ElixirCount: number;
+  readonly expPerAccum: number;
+  readonly botBaseExp: number;
+  readonly botBaseMoney: number;
+}
+
+export const TK_TIER_SPECS: Record<TkTier, TkTierSpec> = {
+  so: {
+    tier: 'so',
+    name: TK_TIER_NAMES.so,
+    minLevel: 60,
+    maxLevel: 89,
+    signupFee: 2000,
+    npcHpMul: 0.35,
+    npcDmgMul: 0.45,
+    npcLevels: { soldier: 65, captain: 70, commander: 75, deputy: 78, general: 80, marshal: 85 },
+    minionLevel: 70,
+    towerLevel: 85,
+    generalResist: 0.25,
+    marshalResist: 0.45,
+    top1Exp: 12_000_000,
+    top2to10Exp: 8_000_000,
+    top1ElixirCount: 2,
+    top2to10ElixirCount: 1,
+    expPerAccum: 35,
+    botBaseExp: 5_000_000,
+    botBaseMoney: 500_000,
+  },
+  trung: {
+    tier: 'trung',
+    name: TK_TIER_NAMES.trung,
+    minLevel: 90,
+    maxLevel: 119,
+    signupFee: 3000,
+    npcHpMul: 0.65,
+    npcDmgMul: 0.75,
+    npcLevels: { soldier: 80, captain: 85, commander: 90, deputy: 93, general: 95, marshal: 100 },
+    minionLevel: 85,
+    towerLevel: 110,
+    generalResist: 0.30,
+    marshalResist: 0.60,
+    top1Exp: 40_000_000,
+    top2to10Exp: 30_000_000,
+    top1ElixirCount: 2,
+    top2to10ElixirCount: 1,
+    expPerAccum: 65,
+    botBaseExp: 20_000_000,
+    botBaseMoney: 1_000_000,
+  },
+  cao: {
+    tier: 'cao',
+    name: TK_TIER_NAMES.cao,
+    minLevel: 120,
+    maxLevel: 200,
+    signupFee: 3000,
+    npcHpMul: 1.0,
+    npcDmgMul: 1.0,
+    npcLevels: { soldier: 80, captain: 90, commander: 95, deputy: 98, general: 100, marshal: 100 },
+    minionLevel: 90,
+    towerLevel: 150,
+    generalResist: 0.40,
+    marshalResist: 0.75,
+    top1Exp: 100_000_000,
+    top2to10Exp: 100_000_000,
+    top1ElixirCount: 3,
+    top2to10ElixirCount: 1,
+    expPerAccum: 100,
+    botBaseExp: 50_000_000,
+    botBaseMoney: 2_000_000,
+  },
+};
+
+export function isTkTier(v: unknown): v is TkTier {
+  return v === 'so' || v === 'trung' || v === 'cao';
+}
+
+export function tkTierSpec(tier: TkTier): TkTierSpec {
+  return TK_TIER_SPECS[tier];
+}
+
+export function tkTierForLevel(level: number): TkTier | null {
+  if (!Number.isFinite(level) || level < 60) return null;
+  if (level <= 89) return 'so';
+  if (level <= 119) return 'trung';
+  return 'cao';
+}
+
+export function tkTierLevelLabel(tier: TkTier): string {
+  const s = TK_TIER_SPECS[tier];
+  return s.maxLevel >= 200 ? `${s.minLevel}+` : `${s.minLevel}–${s.maxLevel}`;
+}
 
 export const TK_SIGNUP_MAP_ID = 323;
 export const TK_BATTLE_MAP_ID = 378;
@@ -300,7 +417,7 @@ export function tkBotRewardMultiplier(rankPos: number, points: number): number {
   return 2;
 }
 
-export type TkNpcRole = 'soldier' | 'captain' | 'commander' | 'deputy' | 'general' | 'marshal';
+/** Đặt giữ chỗ; định nghĩa chính đã chuyển lên đầu file. */
 
 /**
  * Tỉ lệ triệu hồi ngẫu nhiên của Binh Sĩ Hiệu Phù:

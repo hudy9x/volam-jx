@@ -6,13 +6,18 @@ import {
   TK_MODE_NAMES,
   TK_SETTINGS_LIMITS,
   TK_SIGNUP_MAP_ID,
+  TK_TIERS,
+  TK_TIER_NAMES,
   isTkBattleMap,
+  isTkTier,
   normalizeTkSettings,
   tkBattleMapOptions,
+  tkTierLevelLabel,
   tkTitleOf,
   type TkActionMsg,
   type TkCamp,
   type TkStateMsg,
+  type TkTier,
 } from '@vltk/shared';
 import { assetUrl } from '../../art/assets';
 import { tkState } from '../../state/tongkim';
@@ -68,6 +73,7 @@ export class TongKimHud {
   private readonly endModal: HTMLElement;
   private mapId = 0;
   private selectedBattleMapId = TK_BATTLE_MAP_ID;
+  private selectedDevTier: TkTier | 'all' = 'all';
   private send: ((msg: TkActionMsg) => void) | null = null;
   private panelOpen = false;
   private lastTitleText = '';
@@ -291,6 +297,15 @@ export class TongKimHud {
   }
 
   private onClick(e: Event): void {
+    const tierBtn = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-tk-tier]');
+    if (tierBtn) {
+      const t = tierBtn.dataset.tkTier;
+      if (t === 'all' || isTkTier(t)) {
+        this.selectedDevTier = t;
+        this.render();
+      }
+      return;
+    }
     const mapBtn = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-tk-map]');
     if (mapBtn) {
       const id = Number(mapBtn.dataset.tkMap);
@@ -307,10 +322,10 @@ export class TongKimHud {
     else if (act === 'exitGate') this.send({ op: 'exitGate' });
     else if (act === 'leave') this.send({ op: 'leave' });
     else if (act === 'openConfig') this.openConfigDialog();
-    else if (act === 'devStart1') this.send({ op: 'devStart', mode: 1, battleMapId: this.selectedBattleMapId, signupSec: 20 });
-    else if (act === 'devStart2') this.send({ op: 'devStart', mode: 2, battleMapId: this.selectedBattleMapId, signupSec: 20 });
-    else if (act === 'devStart3') this.send({ op: 'devStart', mode: 3, battleMapId: this.selectedBattleMapId, signupSec: 20 });
-    else if (act === 'devStop') this.send({ op: 'devStop' });
+    else if (act === 'devStart1') this.send({ op: 'devStart', tier: this.selectedDevTier, mode: 1, battleMapId: this.selectedBattleMapId, signupSec: 20 });
+    else if (act === 'devStart2') this.send({ op: 'devStart', tier: this.selectedDevTier, mode: 2, battleMapId: this.selectedBattleMapId, signupSec: 20 });
+    else if (act === 'devStart3') this.send({ op: 'devStart', tier: this.selectedDevTier, mode: 3, battleMapId: this.selectedBattleMapId, signupSec: 20 });
+    else if (act === 'devStop') this.send({ op: 'devStop', tier: this.selectedDevTier });
     else if (act === 'devStealth') this.send({ op: 'devStealth' });
     else if (act === 'regTong') this.send({ op: 'register', camp: 'tong' });
     else if (act === 'regKim') this.send({ op: 'register', camp: 'kim' });
@@ -331,11 +346,15 @@ export class TongKimHud {
     const me = st.me;
     const rankTitle = me?.camp && me.rank ? tkTitleOf(me.camp as TkCamp, me.rank) : '';
 
+    const curTier = st.tier ?? 'cao';
+    const curTierName = st.tierName || TK_TIER_NAMES[curTier];
+    const curTierRange = tkTierLevelLabel(curTier);
+
     // Nút pill nhỏ luôn hiện ở giữa + 2 thanh tổng HP trụ 2 bên ở Mode 3
     this.topBar.classList.remove('hidden');
     this.toggleBtn.textContent = st.phase !== 'closed'
-      ? `Tống Kim (\`) · ${fmtTime(st.remainSec)}`
-      : 'Tống Kim (`)';
+      ? `TK ${curTierName} (\`) · ${fmtTime(st.remainSec)}`
+      : `TK ${curTierName} (\`)`;
 
     if (st.mode === 3 && st.phase === 'fighting' && st.towers?.length) {
       let tongHp = 0, tongMax = 0, kimHp = 0, kimMax = 0;
@@ -375,9 +394,36 @@ export class TongKimHud {
         actions.push(`<button type="button" class="btn sm" data-tk-act="regTong">Vào Tống</button>`);
         actions.push(`<button type="button" class="btn sm" data-tk-act="regKim">Vào Kim</button>`);
       }
+      let tierListHtml = '';
+      if ((!isBattle || st.devTools) && st.tiers?.length) {
+        const items = st.tiers.map(t => {
+          const active = t.tier === curTier ? ' is-mine' : '';
+          const lvLabel = t.maxLevel >= 200 ? `${t.minLevel}+` : `${t.minLevel}–${t.maxLevel}`;
+          const stText = t.phase === 'closed'
+            ? 'Chưa mở'
+            : `${phaseLabel(t.phase)} · ${fmtTime(t.remainSec)} · ${t.tongCount}v${t.kimCount}`;
+          return `<div class="tk-tier-pill${active}"><b>${t.name} (${lvLabel})</b><span>${stText}</span></div>`;
+        }).join('');
+        tierListHtml = `<div class="tk-tier-list">${items}</div>`;
+      }
+
+      let devTierHtml = '';
       let mapPickerHtml = '';
       if (st.devTools) {
-        if (st.phase === 'closed') {
+        const selectedSummary = this.selectedDevTier === 'all'
+          ? (st.tiers ?? []).some(t => t.phase !== 'closed')
+          : st.tiers?.find(t => t.tier === this.selectedDevTier)?.phase !== 'closed';
+        const allClosedForTarget = this.selectedDevTier === 'all'
+          ? (st.tiers ?? []).every(t => t.phase === 'closed')
+          : st.tiers?.find(t => t.tier === this.selectedDevTier)?.phase === 'closed';
+        const tierOpts: { id: TkTier | 'all'; label: string }[] = [
+          { id: 'all', label: 'Cả 3 tầng' },
+          ...TK_TIERS.map(t => ({ id: t, label: `${TK_TIER_NAMES[t]} (${tkTierLevelLabel(t)})` })),
+        ];
+        devTierHtml = `<div class="tk-tier-picker" role="group" aria-label="Chọn tầng Tống Kim">${tierOpts.map(o =>
+          `<button type="button" class="tk-tier-btn${this.selectedDevTier === o.id ? ' selected' : ''}" data-tk-tier="${o.id}">${o.label}</button>`
+        ).join('')}</div>`;
+        if (allClosedForTarget || st.phase === 'closed') {
           const mapChoices = st.availableMaps?.length ? st.availableMaps : tkBattleMapOptions();
           if (mapChoices.length && !mapChoices.some(m => m.id === this.selectedBattleMapId)) {
             this.selectedBattleMapId = mapChoices.some(m => m.id === st.battleMapId) ? st.battleMapId : mapChoices[0].id;
@@ -398,8 +444,9 @@ export class TongKimHud {
           actions.push(`<button type="button" class="btn sm" data-tk-act="devStart1">Mở Nguyên Soái (Test)</button>`);
           actions.push(`<button type="button" class="btn sm" data-tk-act="devStart2">Mở Cừu Sát (Test)</button>`);
           actions.push(`<button type="button" class="btn sm" data-tk-act="devStart3">Mở Phá Trụ (Test)</button>`);
-        } else {
-          actions.push(`<button type="button" class="btn2 tk-btn-danger" data-tk-act="devStop">Đóng trận</button>`);
+        }
+        if (selectedSummary || st.phase !== 'closed') {
+          actions.push(`<button type="button" class="btn2 tk-btn-danger" data-tk-act="devStop">${this.selectedDevTier === 'all' ? 'Đóng tất cả' : `Đóng ${TK_TIER_NAMES[this.selectedDevTier]}`}</button>`);
         }
         const stealthOn = !!me?.stealth;
         actions.push(`<button type="button" class="${stealthOn ? 'btn sm' : 'btn2'}" data-tk-act="devStealth" aria-pressed="${stealthOn}">${stealthOn ? 'Tàng hình: Đang bật' : 'Tàng hình: Tắt'}</button>`);
@@ -455,10 +502,11 @@ export class TongKimHud {
         : '';
 
       const titleText = st.phase === 'closed'
-        ? `Tống Kim · ${phaseLabel(st.phase)}`
-        : `Tống Kim · ${TK_MODE_NAMES[st.mode]} · ${phaseLabel(st.phase)} (${fmtTime(st.remainSec)})`;
+        ? `Tống Kim · ${curTierName} (${curTierRange}) · ${phaseLabel(st.phase)}`
+        : `Tống Kim · ${curTierName} (${curTierRange}) · ${TK_MODE_NAMES[st.mode]} · ${phaseLabel(st.phase)} (${fmtTime(st.remainSec)})`;
 
       const summaryHtml = `
+        ${tierListHtml}
         ${st.phase !== 'closed' ? `
         <div class="tk-scores">
           <span class="tk-camp-tong">Tống (${st.tongCount}): <b>${st.tongScore.toLocaleString('vi-VN')}</b></span>
@@ -467,6 +515,7 @@ export class TongKimHud {
         </div>` : ''}
         ${marshalRow}
         ${meRow}
+        ${devTierHtml}
         ${mapPickerHtml}
       `;
       const actionsHtml = actions.length ? `<div class="tk-actions">${actions.join('')}</div>` : '';

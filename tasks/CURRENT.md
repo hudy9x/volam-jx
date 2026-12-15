@@ -1,3 +1,14 @@
+## 2026-12-15 · Mở Chiến trường Tống Kim 3 tầng độc lập (Sơ 60–89 / Trung 90–119 / Cao 120+)
+
+- **Thay đổi:**
+  - `packages/shared/src/{battle/tongkim,protocol}.ts`: thêm `TkTier` (`'so' | 'trung' | 'cao'`), `TK_TIERS`, `TK_TIER_NAMES`, `TK_TIER_SPECS` (phí báo danh, cấp/HP/sát thương/kháng NPC·Nguyên Soái·Trụ·Lính và thưởng EXP/Tiên Thảo Lộ/tích lũy theo tầng), `tkTierForLevel()`, `tkTierSpec()`, `tkTierLevelLabel()`, cùng `tkTier` trên `TransferMsg`, `tier` trên `TkActionMsg`, `TkTierSummary` và `tier/tierName/tiers` trên `TkStateMsg`.
+  - `apps/server/src/world/tongkim.ts`: tách `TongKimMatch` theo từng tầng (scale chỉ số & thưởng theo `TkTierSpec`) và `TongKimCoordinator` quản lý 3 trận song song (lịch `TK_SCHEDULE` mở cả 3 tầng, `startMatch`/`stopMatch` hỗ trợ từng tầng hoặc `'all'`, tự định tuyến người chơi theo cấp ở map `323`).
+  - `apps/server/src/{world/World,world/systems/combat,world/systems/portals,net/MapRoom,index,mapRegistry,account/auth,dev/botAdmin,dev/devtools}.ts` & `apps/client/src/net/{api,room}.ts`: tách phòng `MapRoom` theo `filterBy(['mapId', 'tkTier'])`, dùng `ALL_LIVE_WORLDS` và `hasLiveTkBattleWorld`, `/api/enter-map` trả thêm `tkTier`.
+  - `apps/client/src/ui/hud/tongkim.{ts,css}`: hiển thị tầng & khoảng cấp, tóm tắt 3 tầng tại điểm báo danh/Dev, và bộ chọn tầng Dev (`Cả 3 tầng` / `Sơ cấp` / `Trung cấp` / `Cao cấp`).
+  - `tools/bots/{run.ts,runner/BotClient.ts,runner/TongKimBehavior.ts,runner/behaviors.ts}`: truyền `tkTier` khi vào/chuyển phòng, thêm poller 10s dùng chung trạng thái 3 tầng và `HybridGrindTongKim` cho kịch bản bật cả `grind` + `tongkim`.
+  - `tests/{tong-kim,tongkim-top3-aura}.test.ts` & `docs/tong-kim-battlefield.md`: cập nhật test theo 3 tầng, bổ sung test `Tống Kim 3 tầng` và `HybridGrindTongKim`.
+- **Kiểm chứng:** `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**), `node --import tsx --test tests/tong-kim.test.ts tests/tongkim-top3-aura.test.ts tests/bot-tk-gold-gear.test.ts` (**46/49 pass**; `tongkim-top3-aura` & `bot-tk-gold-gear` pass 100%, toàn bộ test mới 3 tầng & `HybridGrindTongKim` pass; còn 3 fail sẵn có ngoài phạm vi tại `tong-kim.test.ts:209` shop 45≠29, `:607` PvP 600≠400, `:2444` `makeFakeBotClient` thiếu `rand`). Chưa commit/push.
+
 ## 2026-12-15 · Chuyển DB sang SQLite (`node:sqlite` WAL) + Dirty Tracking & Cache `mapRegistry`
 
 - **Nguyên nhân:** `apps/server/src/account/db.ts` lưu toàn bộ `db.json` (18,13 MB) đồng bộ trên main thread mỗi 300 ms (`JSON.stringify` mất 61,5 ms + ghi đè 18 MB), cộng thêm `mapAvailable()` gọi `fs.existsSync` liên tục trong `MapRoom.tick()` và `trainingList()`, làm event loop server bị nghẽn và gây giật cục di chuyển khi bật 130 bot (kể cả khi đi 1 mình 1 map).

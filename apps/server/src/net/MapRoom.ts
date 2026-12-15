@@ -11,14 +11,14 @@ import { StateView } from '@colyseus/schema';
 import {
   bestTrainingMap, trainingMaps, trainingMapsForLevel, type TrainingMap, type TrainMsg, type TeamOrderMsg, type SuggestMsg, type TokenMsg,
   SAY, type SayMsg, type SaidMsg,
-  BAG_SIZE, STASH_SIZE, C2S, MAPS, MAX_MONEY, PLD_DOCK_MAP_ID, PROGRESS_VERSION, S2C, TK_SIGNUP_ENTRY, TK_SIGNUP_MAP_ID, TOKEN, TOKEN_ITEM_ID, expToNext, TICK_MS, TOWN_MAP_ID, TOWN_NPCS, combatRulesAt, getExpElixirMultiplier, getGrid, isPldBoatMap, isTkBattleMap, isVuotAiMap, isoDistance, nearestWalkable, pruneLuckBuffs,
+  BAG_SIZE, STASH_SIZE, C2S, MAPS, MAX_MONEY, PLD_DOCK_MAP_ID, PROGRESS_VERSION, S2C, TK_SIGNUP_ENTRY, TK_SIGNUP_MAP_ID, TOKEN, TOKEN_ITEM_ID, expToNext, TICK_MS, TOWN_MAP_ID, TOWN_NPCS, combatRulesAt, getExpElixirMultiplier, getGrid, isPldBoatMap, isTkBattleMap, isTkTier, isVuotAiMap, isoDistance, nearestWalkable, pruneLuckBuffs,
   DEFAULT_SPEED, setActiveSpeedConfig,
   type BagMoveMsg, type BagSortMsg, type BagSplitMsg, type BagStashTransferMsg, type StashCurrencyMsg, type StashMoveMsg, type StashMsg,
   type BuyMsg, type CastMsg, type DevMoneyMsg, type DevLevelMsg, type DevSpeedMsg, type DiscardMsg, type EquipMsg, type ForgeMsg, type InventoryMsg, type MountMsg, type AuraMsg, type ChatMsg, type ChatMoreMsg, type ChatReactMsg, type MoveMsg,
   type AddPotentialMsg, type PickupMsg, type JoinFactionMsg, type Potential, type RaiseSkillMsg, type ToggleSkillLockMsg, type StatsMsg, type LogMsg, type NoticeMsg, type OnlineMsg, type PkMsg, type SellMsg, type SkillLevelMsg, type SkillsMsg, type TeleportMsg, type TransferMsg,
   type UnequipMsg, type UseMsg,
   type StallBuyMsg, type StallInspectMsg, type StallOpenMsg, type StallPriceMsg,
-  type TkActionMsg, type TkCamp,
+  type TkActionMsg, type TkCamp, type TkTier,
   type ActivityActionMsg,
   type InspectMsg, type InspectResultMsg, type DevEditCharMsg, type DevEditCharStateMsg, type EnmityMsg, type FollowMsg, type VanLocMsg,
   CITY_TAX_RATE, VILLAGE_TAX_RATE, resolveTaxJurisdiction, villagesOfCity, type CityTreasuryMsg,
@@ -51,7 +51,7 @@ import { AoiManager, AOI_SYNC_INTERVAL_MS, buildMapMarkersForClient, filterFxFor
 import { MapState } from './schema.js';
 import { PERF, devTools } from '../env.js';
 
-interface JoinOptions { mapId: number; token: string; charId: string }
+interface JoinOptions { mapId: number; tkTier?: TkTier | ''; token: string; charId: string }
 interface AuthData { username: string; charId: string }
 
 
@@ -345,13 +345,21 @@ export function evictAccountSessions(username: string, reason = 'Tài khoản đ
   return count;
 }
 
-/** Live maps (dev tool: reload spawns after saving them). */
+/** Live maps (dev tool: reload spawns after saving them). Map thường dùng LIVE_WORLDS; tất cả phòng gồm cả nhiều tầng Tống Kim dùng ALL_LIVE_WORLDS. */
 export const LIVE_WORLDS = new Map<number, World>();
+export const ALL_LIVE_WORLDS = new Set<World>();
 /** Live rooms (cross-map inspect & DevEditChar). */
-const LIVE_ROOMS = new Map<number, MapRoom>();
+const LIVE_ROOMS = new Set<MapRoom>();
+
+export function hasLiveTkBattleWorld(mapId: number, tier: TkTier): boolean {
+  for (const w of ALL_LIVE_WORLDS) {
+    if (w.meta.id === mapId && w.tkTier === tier) return true;
+  }
+  return false;
+}
 
 export function broadcastServerEvent(state: ServerEventStateMsg): void {
-  for (const room of LIVE_ROOMS.values()) {
+  for (const room of LIVE_ROOMS) {
     room.broadcast(S2C.serverEvent, state);
   }
 }
@@ -370,6 +378,7 @@ export class MapRoom extends Room<{ state: MapState }> {
   maxClients = 200;
   maxMessagesPerSecond = 60;
   private world!: World;
+  private tkTier?: TkTier;
   private saveTimer = 0;
   private dirtySaveTimer = 0;
   private readonly dirtySims = new Set<string>();
@@ -386,6 +395,7 @@ export class MapRoom extends Room<{ state: MapState }> {
     const mapId = Number(options.mapId);
     refreshMapRegistry(true);
     if (!mapAvailable(mapId, true)) throw new ServerError(400, `Unknown map ${options.mapId}`);
+    this.tkTier = isTkBattleMap(mapId) && isTkTier(options.tkTier) ? options.tkTier : undefined;
     this.state = new MapState();
     this.state.mapId = mapId;
     this.world = new World(mapId, this.state.actors, {
@@ -401,10 +411,11 @@ export class MapRoom extends Room<{ state: MapState }> {
       progress: sim => { const c = this.clientOf(sim); if (c) this.sendStats(c, sim); },
       skills: sim => { const c = this.clientOf(sim); if (c) this.sendSkills(c, sim); },
       inventory: sim => { const c = this.clientOf(sim); if (c) { this.sendInventory(c, sim); this.dirtySims.add(sim.id); } },
-    });
+    }, this.tkTier);
     this.world.groundSync = this.state.ground;
-    LIVE_WORLDS.set(mapId, this.world);
-    LIVE_ROOMS.set(mapId, this);
+    if (!this.tkTier) LIVE_WORLDS.set(mapId, this.world);
+    ALL_LIVE_WORLDS.add(this.world);
+    LIVE_ROOMS.add(this);
 
     this.onMessage(C2S.move, (client, msg: MoveMsg) => {
       const sim = this.simOf(client);
@@ -660,14 +671,16 @@ export class MapRoom extends Room<{ state: MapState }> {
       const res = tongKim.handleAction(this.world, sim, msg);
       if (res.sendInventory) this.sendInventory(client, sim);
       if (res.transfer) {
-        if (res.transfer.mapId === tongKim.battleMapId) {
+        if (res.transfer.tkTier) {
           teamOrder(sim.charId, 'leave', '');
           stallClose(sim.charId);
         }
-        this.transfer(sim, res.transfer.mapId, res.transfer.x, res.transfer.y);
+        this.transfer(sim, res.transfer.mapId, res.transfer.x, res.transfer.y, { tkTier: res.transfer.tkTier });
         return;
       }
-      if (this.state.mapId === TK_SIGNUP_MAP_ID || isTkBattleMap(this.state.mapId)) {
+      if (msg.op === 'devStart' || msg.op === 'devStop' || msg.op === 'devConfig') {
+        for (const r of LIVE_ROOMS) r.broadcastTkState();
+      } else if (this.state.mapId === TK_SIGNUP_MAP_ID || isTkBattleMap(this.state.mapId)) {
         this.broadcastTkState();
       }
     });
@@ -1226,7 +1239,7 @@ export class MapRoom extends Room<{ state: MapState }> {
       if (!tongKim.onEnterBattleMap(this.world, sim)) return;
     }
     if (this.state.mapId === TK_SIGNUP_MAP_ID || isTkBattleMap(this.state.mapId)) {
-      client.send(S2C.tkState, tongKim.snapshotFor(char.id));
+      client.send(S2C.tkState, tongKim.snapshotFor(char.id, Date.now(), this.tkTier));
     }
     activities.registerClient(char.id, msg => client.send(S2C.activityState, msg));
     client.send(S2C.activityState, activities.snapshotFor(sim, this.world.now));
@@ -1325,7 +1338,7 @@ export class MapRoom extends Room<{ state: MapState }> {
       this.lastMarkerNonEmpty.delete(sessionId);
       if (!sim) return;
       const mapId = this.state.mapId;
-      if (isTkBattleMap(mapId)) tongKim.onLeaveBattleMap(sim);
+      if (isTkBattleMap(mapId)) tongKim.onLeaveBattleMap(sim, this.tkTier);
       marketOffline(sim);
       this.lastMailSendAt.delete(sessionId);
       if (sim.charId) {
@@ -1398,7 +1411,8 @@ export class MapRoom extends Room<{ state: MapState }> {
     }
     this.closeChat?.();
     if (LIVE_WORLDS.get(this.state.mapId) === this.world) LIVE_WORLDS.delete(this.state.mapId);
-    if (LIVE_ROOMS.get(this.state.mapId) === this) LIVE_ROOMS.delete(this.state.mapId);
+    ALL_LIVE_WORLDS.delete(this.world);
+    LIVE_ROOMS.delete(this);
   }
 
   private tkBroadcastTimer = 0;
@@ -1408,7 +1422,7 @@ export class MapRoom extends Room<{ state: MapState }> {
     for (const client of this.clients) {
       const sim = this.world.sims.get(client.sessionId);
       if (sim?.kind === 'player' && sim.charId) {
-        client.send(S2C.tkState, tongKim.snapshotFor(sim.charId, now));
+        client.send(S2C.tkState, tongKim.snapshotFor(sim.charId, now, this.tkTier));
       }
     }
   }
@@ -1540,12 +1554,12 @@ export class MapRoom extends Room<{ state: MapState }> {
   }
 
   /** Move a player to another map: persist the destination, drop them here, tell the client to rejoin. */
-  private transfer(sim: Sim, mapId: number, x: number, y: number, opts?: { keepTeam?: boolean }): void {
+  private transfer(sim: Sim, mapId: number, x: number, y: number, opts?: { keepTeam?: boolean; tkTier?: TkTier }): void {
     if (!this.world.sims.has(sim.id)) return;
     if (!mapAvailable(mapId, true)) { this.notify(sim, 'Map đích đã tắt hoặc không còn tồn tại.'); return; }
     rememberTrainingReturn(sim, this.state.mapId, mapId);
     const client = this.clients.find(c => c.sessionId === sim.sessionId);
-    if (isTkBattleMap(this.state.mapId) && mapId !== this.state.mapId) tongKim.onLeaveBattleMap(sim);
+    if (isTkBattleMap(this.state.mapId) && (mapId !== this.state.mapId || opts?.tkTier !== this.tkTier)) tongKim.onLeaveBattleMap(sim, this.tkTier);
     this.dirtySims.delete(sim.id);
     this.saveCharacter(sim, { mapId, x, y });
     marketOffline(sim);
@@ -1564,7 +1578,7 @@ export class MapRoom extends Room<{ state: MapState }> {
     const owner = db.getCharacter(sim.charId!)?.owner;
     if (owner) chatOffline(owner);
     clearOnlineSession(sim.charId, this.roomId, sim.sessionId);
-    client?.send(S2C.transfer, { mapId } satisfies TransferMsg);
+    client?.send(S2C.transfer, { mapId, ...(opts?.tkTier ? { tkTier: opts.tkTier } : {}) } satisfies TransferMsg);
   }
 
   private excludeForDevBuff(sim: Sim): void {

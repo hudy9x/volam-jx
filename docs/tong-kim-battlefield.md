@@ -1,5 +1,7 @@
 # Chiến trường Tống Kim — đối chiếu VLTK-SHXT
 
+> Cập nhật **2026-12-15**: Đã triển khai phân tầng 3 cấp chiến trường Tống Kim độc lập (**Sơ cấp `60–89`**, **Trung cấp `90–119`**, **Cao cấp `120+`**), mở đồng thời theo lịch `TK_SCHEDULE` và hỗ trợ Dev/Admin mở/đóng từng tầng hoặc cả 3 tầng. Dùng chung điểm báo danh `323`, tách phòng chiến trường theo `(mapId, tkTier)`, scale chỉ số NPC/Nguyên Soái/Trụ & thưởng theo tầng (`TK_TIER_SPECS`), và hỗ trợ bot tự tham gia đúng tầng khi bật `activities.tongkim`.
+>
 > Cập nhật **2026-11-14**. Trạng thái: **đã có phương án gameplay cụ thể để USER duyệt; chưa triển khai gameplay**.
 > **USER:** cơ chế phải giống VLTK-SHXT; ngoại lệ về lịch là có thể cấu hình mở bất kỳ lúc nào. Mỗi thời điểm chỉ có **1 chiến trường sơ, 1 trung, 1 cao** trên toàn server. **Chỉ tập trung cao cấp trước**; sơ/trung dùng cùng cơ chế, bộ lọc cấp triển khai sau. **Bắt buộc có điểm báo danh và sảnh chờ**.
 >

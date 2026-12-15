@@ -12,8 +12,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BOT_FILE_RE, normalizeBotTemplate, normalizeBotScenario, setActiveBotFactionProfiles, type BotLogin, type BotScenario, type BotTongKimTactic, type TkCamp } from '@vltk/shared';
-import { makeBehavior } from './runner/behaviors.js';
+import { BOT_FILE_RE, normalizeBotTemplate, normalizeBotScenario, setActiveBotFactionProfiles, type BotLogin, type BotScenario, type BotTongKimTactic, type TkCamp, type TkTierSummary } from '@vltk/shared';
+import { HybridGrindTongKim, makeBehavior } from './runner/behaviors.js';
 import { SatThuPartyCoordinator } from './runner/SatThuParty.js';
 import { NEEDS_STATS } from './runner/BotNeeds.js';
 import { BotClient, type RunStats } from './runner/BotClient.js';
@@ -122,16 +122,34 @@ async function runScenario(name: string, server?: string): Promise<void> {
 
   const run: RunStats = { orders: 0, dropped: 0, deaths: 0, rejoins: 0, transfers: 0, errors: 0, lastError: '' };
   const satThuParty = new SatThuPartyCoordinator();
+  let sharedTkTiers: TkTierSummary[] = [];
+  const wantTkPoll = Boolean(sc.activities.tongkim || (sc.behaviors.tongkim ?? 0) > 0);
+  const tkHttpBase = sc.server.replace(/^ws/, 'http').replace(/\/$/, '');
+  const pollTkTiers = async () => {
+    try {
+      const r = await fetch(`${tkHttpBase}/api/dev/tongkim/status`);
+      if (!r.ok) return;
+      const snap = await r.json() as { tiers?: TkTierSummary[] };
+      if (Array.isArray(snap?.tiers)) sharedTkTiers = snap.tiers;
+    } catch { /* ignore transient poll errors */ }
+  };
+  const tkPollTimer = wantTkPoll ? setInterval(() => void pollTkTiers(), 10_000) : null;
+  tkPollTimer?.unref();
+  if (wantTkPoll) void pollTkTiers();
+
   const bots = logins.map((login, i) => {
     const bot = new BotClient(login, sc, rng(sc.seed * 7919 + i + 1), run);
     bot.satThuParty = satThuParty;
+    if (wantTkPoll) bot.sharedTkTiers = () => sharedTkTiers;
     satThuParty.register(bot.asSatThuPeer());
     bot.behavior = makeBehavior(bot, sc, i);
     return bot;
   });
   for (const item of pendingTkTactics) {
     for (const bot of bots) {
-      if (bot.behavior instanceof TongKimBehavior) bot.behavior.setLiveTactic(item.tactic, item.camp);
+      if (bot.behavior instanceof TongKimBehavior || bot.behavior instanceof HybridGrindTongKim) {
+        bot.behavior.setLiveTactic(item.tactic, item.camp);
+      }
     }
   }
   pendingTkTactics.length = 0;
@@ -183,7 +201,9 @@ async function runScenario(name: string, server?: string): Promise<void> {
   process.on('message', async (message: { type?:string; usernames?:string[]; tactic?:BotTongKimTactic|null; camp?:TkCamp }) => {
     if (message?.type === 'tk-tactic') {
       for (const bot of bots) {
-        if (bot.behavior instanceof TongKimBehavior) bot.behavior.setLiveTactic(message.tactic ?? null, message.camp);
+        if (bot.behavior instanceof TongKimBehavior || bot.behavior instanceof HybridGrindTongKim) {
+          bot.behavior.setLiveTactic(message.tactic ?? null, message.camp);
+        }
       }
       console.log(`[bots] đổi chiến thuật Tống Kim (${message.camp ?? 'tất cả'}): ${message.tactic ?? 'mặc định kịch bản'}`);
       return;
@@ -197,7 +217,7 @@ async function runScenario(name: string, server?: string): Promise<void> {
     if (ending) return;
     ending = true;
     console.log(`[bots] ${why}: cho ${bots.length} bot thoát…`);
-    clearInterval(joinTimer); clearInterval(loop); clearInterval(status); if (ipcTimer) clearInterval(ipcTimer);
+    clearInterval(joinTimer); clearInterval(loop); clearInterval(status); if (ipcTimer) clearInterval(ipcTimer); if (tkPollTimer) clearInterval(tkPollTimer);
     await Promise.race([Promise.allSettled(bots.map(b => b.stop())), new Promise(r => setTimeout(r, 5000))]);
     process.exit(0);
   };

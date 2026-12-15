@@ -116,11 +116,11 @@ test('Tống Kim: đăng ký kiểm cấp >= 60, phí 3.000 lượng, cân bằn
   assert.equal(tongKim.registerPlayer(low, 'tong').ok, false);
 
   // Thiếu tiền (< 3000) bị từ chối
-  const poor = mkPlayer('tk_test_poor', 80, 2999);
+  const poor = mkPlayer('tk_test_poor', 120, 2999);
   assert.equal(tongKim.registerPlayer(poor, 'tong').ok, false);
 
   // Hợp lệ: trừ 3000 lượng
-  const p1 = mkPlayer('tk_test_p1', 80, 10000);
+  const p1 = mkPlayer('tk_test_p1', 120, 10000);
   const r1 = tongKim.registerPlayer(p1, 'tong');
   assert.equal(r1.ok, true);
   assert.equal(p1.money, 7000);
@@ -134,12 +134,12 @@ test('Tống Kim: đăng ký kiểm cấp >= 60, phí 3.000 lượng, cân bằn
   assert.equal(tongKim.registerPlayer(p1, 'kim').ok, false);
 
   // Cân bằng phe (BALANCE_MEM = 2): thêm p2, p3 vào Tống (3 vs 0 -> ok vì trước khi vào 2 <= 0 + 2)
-  assert.equal(tongKim.registerPlayer(mkPlayer('tk_test_p2', 80, 10000), 'tong').ok, true);
-  assert.equal(tongKim.registerPlayer(mkPlayer('tk_test_p3', 80, 10000), 'tong').ok, true);
+  assert.equal(tongKim.registerPlayer(mkPlayer('tk_test_p2', 120, 10000), 'tong').ok, true);
+  assert.equal(tongKim.registerPlayer(mkPlayer('tk_test_p3', 120, 10000), 'tong').ok, true);
   // Người thứ 4 vào Tống (3 > 0 + 2) phải bị chặn!
-  assert.equal(tongKim.registerPlayer(mkPlayer('tk_test_p4', 80, 10000), 'tong').ok, false);
+  assert.equal(tongKim.registerPlayer(mkPlayer('tk_test_p4', 120, 10000), 'tong').ok, false);
   // Nhưng vào Kim thì được
-  assert.equal(tongKim.registerPlayer(mkPlayer('tk_test_p4', 80, 10000), 'kim').ok, true);
+  assert.equal(tongKim.registerPlayer(mkPlayer('tk_test_p4', 120, 10000), 'kim').ok, true);
 
   tongKim.stopMatch();
 });
@@ -503,7 +503,7 @@ test('Tống Kim: hạ 1 Nguyên Soái trận vẫn tiếp tục tới hết gi�
   p.id = 'p-win';
   p.name = 'AnhHung';
   p.kind = 'player';
-  p.level = 90;
+  p.level = 120;
   p.pk = 1;
   p.battleCamp = 'tong';
   const pSim = makeSim(p.id, 'player', p, 'metal', 120);
@@ -550,10 +550,11 @@ test('Tống Kim: hạ 1 Nguyên Soái trận vẫn tiếp tục tới hết gi�
   // Đẩy sang fighting rồi giết Nguyên Soái Kim -> trận tiếp tục đánh (không dừng ngay)
   tongKim.tickBattleWorld(undefined, now + 15_000);
   assert.equal(tongKim.snapshotFor('char-win', now + 15_000).phase, 'fighting');
-  (tongKim as any).npcsSpawned = true;
-  (tongKim as any).marshalSpawned = true;
-  (tongKim as any).tongMarshalId = 'tong-marshal';
-  (tongKim as any).kimMarshalId = mSim.id;
+  const caoMatch = tongKim.of('cao') as any;
+  caoMatch.npcsSpawned = true;
+  caoMatch.marshalSpawned = true;
+  caoMatch.tongMarshalId = 'tong-marshal';
+  caoMatch.kimMarshalId = mSim.id;
 
   w.now = now + 20_000;
   tongKim.onTkKill(w as never, mSim, pSim);
@@ -757,8 +758,8 @@ test('Đa map Tống Kim: cấu hình nhiều map, startMatch/register chuyển 
 
     const fakeSim: any = {
       charId: 'tk-multi-1',
-      a: { name: 'Tester', faction: 'shaolin', level: 100 },
-      progress: { prog: { level: 100 } },
+      a: { name: 'Tester', faction: 'shaolin', level: 120 },
+      progress: { prog: { level: 120 } },
       money: 50000,
     };
     const fakeWorld: any = {
@@ -766,7 +767,7 @@ test('Đa map Tống Kim: cấu hình nhiều map, startMatch/register chuyển 
       hooks: { notify: () => {} },
     };
     const reg = mgr.handleAction(fakeWorld, fakeSim, { op: 'register', camp: 'tong' });
-    assert.deepEqual(reg.transfer, { mapId: 381, x: 2000, y: 10000 });
+    assert.deepEqual(reg.transfer, { mapId: 381, tkTier: 'cao', x: 2000, y: 10000 });
     mgr.stopMatch();
     assert.equal(TK_BATTLE_MAP_ID, 378);
   } finally {
@@ -1396,7 +1397,7 @@ test('Binh Sĩ Hiệu Phù triệu hồi không tái sinh khi chết (vẫn cộ
       a.id = id;
       a.kind = 'player';
       a.name = id;
-      a.level = 100;
+      a.level = 120;
       a.x = 7000;
       a.y = 6000;
       a.battleCamp = camp;
@@ -1431,21 +1432,22 @@ test('Binh Sĩ Hiệu Phù triệu hồi không tái sinh khi chết (vẫn cộ
     }
 
     // Kim hạ 2 lính triệu hồi -> vẫn được cộng điểm, nhưng không đưa vào hàng chờ respawn
-    const respawnsBefore = ((tongKim as any).npcRespawns as any[]).length;
+    const caoM = tongKim.of('cao') as any;
+    const respawnsBefore = (caoM.npcRespawns as any[]).length;
     for (const s of summoned) {
       const handled = tongKim.onTkKill(fakeWorld, s, kimP);
       assert.equal(handled, true);
     }
-    const respawnsAfterSummonKill = ((tongKim as any).npcRespawns as any[]).length;
+    const respawnsAfterSummonKill = (caoM.npcRespawns as any[]).length;
     assert.equal(respawnsAfterSummonKill, respawnsBefore, 'Lính triệu hồi từ Hiệu Phù chết không được đưa vào npcRespawns');
-    const kimEntry = (tongKim as any).entries.get(kimP.charId);
+    const kimEntry = caoM.entries.get(kimP.charId);
     assert.ok(kimEntry.points > 0, 'Hạ lính triệu hồi vẫn phải cộng điểm tích lũy bình thường');
 
     // Kiểm chứng NPC chiến trường bình thường chết vẫn được xếp hàng tái sinh
     const normalNpc = added.find(s => s.kind === 'monster' && s.tkCamp === 'tong' && !s.tkSummoned && s.tkRole === 'soldier');
     assert.ok(normalNpc, 'Phải có lính thường trực phe Tống');
     tongKim.onTkKill(fakeWorld, normalNpc, kimP);
-    assert.equal(((tongKim as any).npcRespawns as any[]).length, respawnsBefore + 1, 'NPC thường trực chết vẫn phải tái sinh bình thường');
+    assert.equal((caoM.npcRespawns as any[]).length, respawnsBefore + 1, 'NPC thường trực chết vẫn phải tái sinh bình thường');
   } finally {
     tongKim.stopMatch(fakeWorld);
   }
@@ -1488,7 +1490,7 @@ test('Đứng quá 60s trong điểm tập trung Hậu doanh tự động đẩy
     a.id = 'p-camp-idle';
     a.kind = 'player';
     a.name = 'CampIdle';
-    a.level = 100;
+    a.level = 120;
     a.x = TK_MAP_LAYOUT.tong.spawn.x;
     a.y = TK_MAP_LAYOUT.tong.spawn.y;
     a.battleCamp = 'tong';
@@ -1514,7 +1516,7 @@ test('Đứng quá 60s trong điểm tập trung Hậu doanh tự động đẩy
     assert.equal(transfers.length, 0, 'Không được chuyển về điểm báo danh 323');
     assert.equal(isInTkSafeCamp(TK_BATTLE_MAP_ID, sim.a.x, sim.a.y), false, 'Phải được đẩy ra khỏi vùng an toàn Hậu doanh');
     assert.equal(sim.a.pk, 1);
-    assert.equal((tongKim as any).entries.get(sim.charId).inCamp, false);
+    assert.equal((tongKim.of('cao') as any).entries.get(sim.charId).inCamp, false);
     assert.ok(notifies.some(m => m.includes('60 giây') && m.includes('ngoài cổng')));
   } finally {
     tongKim.stopMatch(fakeWorld);
@@ -2064,13 +2066,14 @@ test('Chế độ Phá Trụ (Mode 3): Sát thương trụ bằng 2x Boss Đại
     sims: new Map(),
     add: (s: any) => { addedTowers.push(s); fakeWorld.sims.set(s.id, s); },
   };
-  const prevMode = (tongKim as any).mode;
-  const prevBattleMapId = (tongKim as any).battleMapId;
-  const prevTowers = new Map((tongKim as any).siegeTowers);
+  const caoM = tongKim.of('cao') as any;
+  const prevMode = caoM.mode;
+  const prevBattleMapId = caoM.currentBattleMapId;
+  const prevTowers = new Map(caoM.siegeTowers);
   try {
-    (tongKim as any).mode = 3;
-    (tongKim as any).battleMapId = TK_BATTLE_MAP_ID;
-    (tongKim as any).spawnSiegeTowers(fakeWorld);
+    caoM.mode = 3;
+    caoM.currentBattleMapId = TK_BATTLE_MAP_ID;
+    caoM.spawnSiegeTowers(fakeWorld);
     assert.equal(addedTowers.length, 12);
     for (const tw of addedTowers) {
       assert.equal(tw.a.maxHp, 5_000_000, `${tw.a.name} phải có 5.000.000 HP`);
@@ -2080,9 +2083,9 @@ test('Chế độ Phá Trụ (Mode 3): Sát thương trụ bằng 2x Boss Đại
       assert.equal(tw.combat.outgoingDamageMultiplier, 2);
     }
   } finally {
-    (tongKim as any).mode = prevMode;
-    (tongKim as any).battleMapId = prevBattleMapId;
-    (tongKim as any).siegeTowers = prevTowers;
+    caoM.mode = prevMode;
+    caoM.currentBattleMapId = prevBattleMapId;
+    caoM.siegeTowers = prevTowers;
   }
 
   // Kiểm chứng sát thương trụ qua SkillEngine bằng đúng 2x Boss Đại Hoàng Kim (damagePercent 200 vs 100)
@@ -2177,7 +2180,8 @@ test('Chế độ Phá Trụ (Mode 3): Sát thương trụ bằng 2x Boss Đại
 test('Chế độ Phá Trụ (Mode 3): Hết giờ phân định thắng thua theo tổng HP 6 trụ, bỏ qua điểm tích lũy', async () => {
   const { tongKim } = await import('../apps/server/src/world/tongkim.js');
 
-  const bf: any = new (tongKim.constructor as any)();
+  const caoRef: any = tongKim.of('cao');
+  const bf: any = new (caoRef.constructor as any)('cao', () => ({ durationSec: 900, marshalDelaySec: 300, bossDamagePercent: 100 }), () => [], () => false, () => '');
   bf.mode = 3;
   bf.phase = 'fighting';
   bf.phaseEndsAt = 1000;
@@ -2207,18 +2211,19 @@ test('Chế độ Phá Trụ (Mode 3): Long Trụ 5M HP (trần 10%/s), buff +10
   assert.equal(tkTowerKillDamageMul(3), 1.3);
   assert.equal(tkTowerKillDamageMul(5), 1.3);
 
-  const prevMode = (tongKim as any).mode;
-  const prevPhase = (tongKim as any).phase;
-  const prevTowers = new Map((tongKim as any).siegeTowers);
+  const caoM = tongKim.of('cao') as any;
+  const prevMode = caoM.mode;
+  const prevPhase = caoM.phase;
+  const prevTowers = new Map(caoM.siegeTowers);
 
   try {
-    (tongKim as any).mode = 3;
-    (tongKim as any).phase = 'fighting';
-    (tongKim as any).siegeTowers.clear();
-    (tongKim as any).siegeTowers.set('k1', { spec: { id: 'k1', tier: 'outer' }, camp: 'kim', simId: 'k1', hp: 0, maxHp: 1_500_000, alive: false, invuln: false });
-    (tongKim as any).siegeTowers.set('k2', { spec: { id: 'k2', tier: 'outer' }, camp: 'kim', simId: 'k2', hp: 0, maxHp: 1_500_000, alive: false, invuln: false });
-    (tongKim as any).siegeTowers.set('k3', { spec: { id: 'k3', tier: 'outer' }, camp: 'kim', simId: 'k3', hp: 0, maxHp: 1_500_000, alive: false, invuln: false });
-    (tongKim as any).siegeTowers.set('k4', { spec: { id: 'k4', tier: 'guard' }, camp: 'kim', simId: 'k4', hp: 0, maxHp: 2_250_000, alive: false, invuln: false });
+    caoM.mode = 3;
+    caoM.phase = 'fighting';
+    caoM.siegeTowers.clear();
+    caoM.siegeTowers.set('k1', { spec: { id: 'k1', tier: 'outer' }, camp: 'kim', simId: 'k1', hp: 0, maxHp: 1_500_000, alive: false, invuln: false });
+    caoM.siegeTowers.set('k2', { spec: { id: 'k2', tier: 'outer' }, camp: 'kim', simId: 'k2', hp: 0, maxHp: 1_500_000, alive: false, invuln: false });
+    caoM.siegeTowers.set('k3', { spec: { id: 'k3', tier: 'outer' }, camp: 'kim', simId: 'k3', hp: 0, maxHp: 1_500_000, alive: false, invuln: false });
+    caoM.siegeTowers.set('k4', { spec: { id: 'k4', tier: 'guard' }, camp: 'kim', simId: 'k4', hp: 0, maxHp: 2_250_000, alive: false, invuln: false });
 
     const sims = new Map<string, any>();
     const w: any = {
@@ -2247,9 +2252,9 @@ test('Chế độ Phá Trụ (Mode 3): Long Trụ 5M HP (trần 10%/s), buff +10
     applyHit(w, pTong, nexus, { dmg: 2_000_000, crit: false, skill: 1 });
     assert.equal(5_000_000 - nexus.hp, 500_000, 'Long Trụ 5M HP có trần mất máu 10%/s khi có lính (500.000/s)');
   } finally {
-    (tongKim as any).mode = prevMode;
-    (tongKim as any).phase = prevPhase;
-    (tongKim as any).siegeTowers = prevTowers;
+    caoM.mode = prevMode;
+    caoM.phase = prevPhase;
+    caoM.siegeTowers = prevTowers;
   }
 
   // Bot không được tụm lại đứng giữ Trụ Bảo Vệ bị tụt máu (<85%) khi xung quanh trụ không có địch
@@ -2331,15 +2336,16 @@ test('Tống Kim: cài đặt thời gian trận đấu & sát thương Boss 2 p
     assert.deepEqual(tongKim.reloadSettings(), { durationSec: 1200, marshalDelaySec: 180, bossDamagePercent: 250 });
 
     // Mở trận qua devStart không truyền durationSec / marshalDelaySec -> phải dùng cấu hình đã lưu trong DB
-    tongKim.handleAction(fakeWorld, gmSim, { op: 'devStart', mode: 1, signupSec: 10 });
-    assert.equal((tongKim as any).timing.durationSec, 1200);
-    assert.equal((tongKim as any).timing.marshalDelaySec, 180);
+    tongKim.handleAction(fakeWorld, gmSim, { op: 'devStart', tier: 'cao', mode: 1, signupSec: 10 });
+    const caoM = tongKim.of('cao') as any;
+    assert.equal(caoM.timing.durationSec, 1200);
+    assert.equal(caoM.timing.marshalDelaySec, 180);
 
     // Chuyển sang fighting và spawn Nguyên Soái + Đại Tướng 2 phe -> damagePercent === 250 & outgoingDamageMultiplier === 2.5
-    (tongKim as any).phaseEndsAt = 0;
+    caoM.phaseEndsAt = 0;
     tongKim.tickBattleWorld(fakeWorld, 20_000);
     assert.equal(tongKim.currentPhase, 'fighting');
-    (tongKim as any).spawnMarshals(fakeWorld);
+    caoM.spawnMarshals(fakeWorld);
 
     const bosses = [...sims.values()].filter(
       s => s.kind === 'monster' && s.tkCamp && (s.tkRole === 'marshal' || s.tkRole === 'general'),
@@ -2360,8 +2366,9 @@ test('Tống Kim: cài đặt thời gian trận đấu & sát thương Boss 2 p
     // Kiểm tra Mode 3 Phá Trụ nhân tỉ lệ bossDamagePercent lên towerDamagePercent
     tongKim.stopMatch(fakeWorld);
     tongKim.startMatch({ mode: 3, signupSec: 10, allowSolo: true });
-    assert.equal((tongKim as any).timing.durationSec, 1500);
-    (tongKim as any).spawnSiegeTowers(fakeWorld);
+    const caoM2 = tongKim.of('cao') as any;
+    assert.equal(caoM2.timing.durationSec, 1500);
+    caoM2.spawnSiegeTowers(fakeWorld);
     const towers = [...sims.values()].filter(s => s.kind === 'monster' && s.tkTowerId);
     assert.ok(towers.length > 0);
     const expectedTowerPct = Math.round(TK_SIEGE.towerDamagePercent * 1.8);
@@ -2503,4 +2510,119 @@ test('Bot Thiếu Lâm Đao & Thiên Nhẫn Kích ưu tiên đánh trên ngựa,
   const behavior = new TongKimBehavior(tlDao.client, { ...DEFAULT_BOT_SCENARIO, scenario: 'tongkim' } as any, 0);
   (behavior as any).ensureBattleMount(tlDao.actor, 20_000);
   assert.equal(tlDao.sent.filter(s => s.type === C2S.mount && s.msg?.on === true).length, 1);
+});
+
+test('Tống Kim 3 tầng: phân tầng theo cấp (60–89 Sơ, 90–119 Trung, 120+ Cao), chạy song song & scale NPC/thưởng', async () => {
+  const { tkTierForLevel, TK_TIER_SPECS, TK_SCHEDULE } = await import('@vltk/shared');
+  assert.equal(tkTierForLevel(59), null);
+  assert.equal(tkTierForLevel(60), 'so');
+  assert.equal(tkTierForLevel(89), 'so');
+  assert.equal(tkTierForLevel(90), 'trung');
+  assert.equal(tkTierForLevel(119), 'trung');
+  assert.equal(tkTierForLevel(120), 'cao');
+  assert.equal(tkTierForLevel(200), 'cao');
+
+  tongKim.stopMatch('all');
+  const startAll = tongKim.startMatch({ tier: 'all', mode: 1, signupSec: 60, durationSec: 300, allowSolo: true });
+  assert.equal(startAll.ok, true);
+  assert.equal(tongKim.of('so').currentPhase, 'signup');
+  assert.equal(tongKim.of('trung').currentPhase, 'signup');
+  assert.equal(tongKim.of('cao').currentPhase, 'signup');
+
+  const mkChar = (charId: string, level: number, money: number) => {
+    const a = new Actor();
+    a.kind = 'player';
+    a.name = charId;
+    a.level = level;
+    const sim = makeSim(charId, 'player', a, 'kim', 200);
+    sim.charId = charId;
+    sim.money = money;
+    return sim;
+  };
+
+  // Cấp 59 bị từ chối
+  assert.equal(tongKim.registerPlayer(mkChar('t3_59', 59, 10000), 'tong').ok, false);
+
+  // Cấp 75 tự vào Sơ cấp (trừ 2.000 lượng)
+  const pSo = mkChar('t3_75', 75, 10000);
+  const rSo = tongKim.registerPlayer(pSo, 'tong');
+  assert.equal(rSo.ok, true);
+  assert.equal(rSo.tier, 'so');
+  assert.equal(pSo.money, 8000);
+
+  // Cấp 100 tự vào Trung cấp (trừ 3.000 lượng)
+  const pTrung = mkChar('t3_100', 100, 10000);
+  const rTrung = tongKim.registerPlayer(pTrung, 'tong');
+  assert.equal(rTrung.ok, true);
+  assert.equal(rTrung.tier, 'trung');
+  assert.equal(pTrung.money, 7000);
+
+  // Cấp 150 tự vào Cao cấp (trừ 3.000 lượng)
+  const pCao = mkChar('t3_150', 150, 10000);
+  const rCao = tongKim.registerPlayer(pCao, 'tong');
+  assert.equal(rCao.ok, true);
+  assert.equal(rCao.tier, 'cao');
+  assert.equal(pCao.money, 7000);
+
+  // Đóng riêng Sơ cấp không ảnh hưởng Trung & Cao
+  tongKim.stopMatch('so');
+  assert.equal(tongKim.of('so').currentPhase, 'closed');
+  assert.equal(tongKim.of('trung').currentPhase, 'signup');
+  assert.equal(tongKim.of('cao').currentPhase, 'signup');
+
+  // Kiểm tra hệ số scale giữa 3 tầng
+  assert.ok(TK_TIER_SPECS.so.npcHpMul < TK_TIER_SPECS.trung.npcHpMul && TK_TIER_SPECS.trung.npcHpMul < TK_TIER_SPECS.cao.npcHpMul);
+  assert.ok(TK_TIER_SPECS.so.top1Exp < TK_TIER_SPECS.trung.top1Exp && TK_TIER_SPECS.trung.top1Exp < TK_TIER_SPECS.cao.top1Exp);
+
+  // Lịch tự động mở đồng thời cả 3 tầng
+  tongKim.stopMatch('all');
+  const slot = TK_SCHEDULE[0];
+  const d = new Date();
+  d.setHours(slot.hour, slot.minute, 0, 0);
+  tongKim.tickSchedule(d.getTime());
+  assert.equal(tongKim.of('so').currentPhase, 'signup');
+  assert.equal(tongKim.of('trung').currentPhase, 'signup');
+  assert.equal(tongKim.of('cao').currentPhase, 'signup');
+  tongKim.stopMatch('all');
+});
+
+test('HybridGrindTongKim: chỉ chuyển sang Tống Kim khi đúng tầng cấp độ của bot mở', async () => {
+  const { HybridGrindTongKim } = await import('../tools/bots/runner/behaviors.js');
+  const sc = normalizeBotScenario({
+    ...DEFAULT_BOT_SCENARIO,
+    activities: { ...DEFAULT_BOT_SCENARIO.activities, grind: true, tongkim: true },
+  });
+  let tiers: any[] = [
+    { tier: 'so', name: 'Sơ cấp', minLevel: 60, maxLevel: 89, matchId: 1, battleMapId: 378, mode: 1, phase: 'closed', remainSec: 0, tongCount: 0, kimCount: 0 },
+    { tier: 'trung', name: 'Trung cấp', minLevel: 90, maxLevel: 119, matchId: 1, battleMapId: 378, mode: 1, phase: 'signup', remainSec: 120, tongCount: 0, kimCount: 0 },
+    { tier: 'cao', name: 'Cao cấp', minLevel: 120, maxLevel: 200, matchId: 0, battleMapId: 378, mode: 1, phase: 'closed', remainSec: 0, tongCount: 0, kimCount: 0 },
+  ];
+  const sent: { type: string; msg: unknown }[] = [];
+  const fakeBot: any = {
+    name: 'bot-hybrid-1',
+    mapId: 78,
+    rand: () => 0.5,
+    autoStopped: 0,
+    autoSettings: sc.auto,
+    host: { aura: () => {}, drops: () => [], me: () => ({ id: 'b1', x: 1000, y: 1000, hp: 1000, maxHp: 1000, mp: 500, maxMp: 500, level: 75, states: [] }), actors: () => [], mapId: () => 78, send: () => {}, log: () => {} },
+    me: () => ({ id: 'b1', x: 1000, y: 1000, hp: 1000, maxHp: 1000, mp: 500, maxMp: 500, level: 75, states: [] }),
+    isStalling: () => false,
+    sharedTkTiers: () => tiers,
+    updateNeeds: () => {},
+    updateStallMarket: () => false,
+    updateSatThuParty: () => false,
+    updateProgression: () => {},
+    reviveIfDead: () => false,
+    send: (type: string, msg: unknown) => sent.push({ type, msg }),
+  };
+
+  const hybrid = new HybridGrindTongKim(fakeBot, sc, 0);
+  // Bot lv 75 (Sơ cấp) khi chỉ Trung cấp mở -> vẫn giữ grind, chưa teleport sang 323
+  hybrid.update(1000);
+  assert.equal(sent.some(s => s.type === C2S.teleport && (s.msg as any)?.mapId === TK_SIGNUP_MAP_ID), false);
+
+  // Mở Sơ cấp -> bot tự chuyển sang TongKimBehavior và teleport tới 323
+  tiers = tiers.map(t => (t.tier === 'so' ? { ...t, phase: 'signup', remainSec: 120 } : t));
+  hybrid.update(2000);
+  assert.equal(sent.some(s => s.type === C2S.teleport && (s.msg as any)?.mapId === TK_SIGNUP_MAP_ID), true);
 });

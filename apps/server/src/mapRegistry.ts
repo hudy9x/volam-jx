@@ -84,16 +84,20 @@ export function resolveCharacterMap(char: CharacterRecord): number {
   if (char.trainingReturn && !mapAvailable(char.trainingReturn.mapId, true)) {
     db.updateCharacter(char.id, { trainingReturn: undefined });
   }
-  if (isTkBattleMap(char.mapId) && (tongKim.currentPhase === 'closed' || char.mapId !== tongKim.battleMapId || !tongKim.getEntry(char.id))) {
-    if (char.tkCampLast && mapAvailable(TK_SIGNUP_MAP_ID, true)) {
-      const pos = TK_SIGNUP_ENTRY[char.tkCampLast];
-      db.updateCharacter(char.id, { mapId: TK_SIGNUP_MAP_ID, x: pos.x, y: pos.y });
-      return TK_SIGNUP_MAP_ID;
+  if (isTkBattleMap(char.mapId)) {
+    const tier = tongKim.tierOfChar(char.id);
+    const match = tier ? tongKim.of(tier) : undefined;
+    if (!match || match.currentPhase === 'closed' || char.mapId !== match.battleMapId) {
+      if (char.tkCampLast && mapAvailable(TK_SIGNUP_MAP_ID, true)) {
+        const pos = TK_SIGNUP_ENTRY[char.tkCampLast];
+        db.updateCharacter(char.id, { mapId: TK_SIGNUP_MAP_ID, x: pos.x, y: pos.y });
+        return TK_SIGNUP_MAP_ID;
+      }
+      const fallbackId = mapAvailable(XIANGYANG_MAP_ID, true) ? XIANGYANG_MAP_ID : TOWN_MAP_ID;
+      const entry = MAPS[fallbackId].raw.entry;
+      db.updateCharacter(char.id, { mapId: fallbackId, x: entry.x, y: entry.y });
+      return fallbackId;
     }
-    const fallbackId = mapAvailable(XIANGYANG_MAP_ID, true) ? XIANGYANG_MAP_ID : TOWN_MAP_ID;
-    const entry = MAPS[fallbackId].raw.entry;
-    db.updateCharacter(char.id, { mapId: fallbackId, x: entry.x, y: entry.y });
-    return fallbackId;
   }
   if (isPldBoatMap(char.mapId) && !activities.isOnActivePldBoat(char.id)) {
     const dockId = mapAvailable(PLD_DOCK_MAP_ID, true) ? PLD_DOCK_MAP_ID : TOWN_MAP_ID;

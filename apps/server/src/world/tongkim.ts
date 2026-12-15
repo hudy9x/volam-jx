@@ -11,19 +11,25 @@ import {
   TK_DEFAULT_TIMING,
   TK_DROP_COMMON_IDS,
   TK_DROP_OFFICER_IDS,
-  TK_EXP_PER_ACCUM,
   TK_GATE_WAIT_SEC,
   TK_MAX_PER_CAMP,
-  TK_MIN_LEVEL,
   TK_MODE_NAMES,
   TK_POINTS,
   TK_SCHEDULE,
   TK_SIEGE,
   TK_SIGNUP_ENTRY,
-  TK_SIGNUP_FEE,
   TK_SIGNUP_MAP_ID,
-  TK_TOWER_SKILLS,
+  TK_TIERS,
+  TK_TIER_SPECS,
   TK_TOP_AURA_POST_MATCH_MS,
+  TK_TOWER_SKILLS,
+  isTkTier,
+  tkTierForLevel,
+  tkTierLevelLabel,
+  tkTierSpec,
+  type TkTier,
+  type TkTierSpec,
+  type TkTierSummary,
   addToBag,
   createItem,
   getSkill,
@@ -158,27 +164,40 @@ const TK_NPC_ID_OFFSET: Record<TkNpcRole, number> = {
 
 const TK_ELEMENTS: readonly Element[] = ['kim', 'moc', 'thuy', 'hoa', 'tho'];
 
-function makeTkMonsterDef(camp: TkCamp, role: TkNpcRole, element: Element, bossDamagePercent = 100): MonsterDef {
+function makeTkMonsterDef(
+  camp: TkCamp,
+  role: TkNpcRole,
+  element: Element,
+  bossDamagePercent = 100,
+  spec: TkTierSpec = TK_TIER_SPECS.cao,
+): MonsterDef {
   const s = TK_NPC_STATS[role];
   const sprite = TK_NPC_SPRITES[camp][role];
   const isMarshal = role === 'marshal';
   const isGeneral = role === 'general';
+  const scaledHp = Math.max(100, Math.round(s.hp * spec.npcHpMul));
+  const scaledDamage: [number, number] = [
+    Math.max(1, Math.round(s.damage[0] * spec.npcDmgMul)),
+    Math.max(1, Math.round(s.damage[1] * spec.npcDmgMul)),
+  ];
+  const marshalResPct = Math.round(spec.marshalResist * 100);
+  const generalResPct = Math.round(spec.generalResist * 100);
   return {
     id: (camp === 'tong' ? 9000 : 9010) + TK_NPC_ID_OFFSET[role],
     name: TK_NPC_TITLES[camp][role],
     sprite,
-    level: s.level,
+    level: spec.npcLevels[role],
     element,
-    hp: s.hp,
-    damage: s.damage,
+    hp: scaledHp,
+    damage: scaledDamage,
     ...(isMarshal || isGeneral ? { damagePercent: bossDamagePercent } : {}),
     // Chỉ Nguyên Soái và Đại tướng mới có kháng và giảm hiệu ứng (tăng dần theo cấp bậc).
-    resist: isMarshal ? 0.75 : isGeneral ? 0.40 : 0,
+    resist: isMarshal ? spec.marshalResist : isGeneral ? spec.generalResist : 0,
     ...(isMarshal ? {
       resistance: {
         mode: 'custom' as const,
-        values: { phys: 75, cold: 75, fire: 75, light: 75, poison: 75 },
-        caps: { phys: 75, cold: 75, fire: 75, light: 75, poison: 75 },
+        values: { phys: marshalResPct, cold: marshalResPct, fire: marshalResPct, light: marshalResPct, poison: marshalResPct },
+        caps: { phys: marshalResPct, cold: marshalResPct, fire: marshalResPct, light: marshalResPct, poison: marshalResPct },
       },
       controlReduction: { hurt: 95, cold: 77, stun: 95, poison: 90 },
       attackCycleMs: 420,
@@ -186,8 +205,8 @@ function makeTkMonsterDef(camp: TkCamp, role: TkNpcRole, element: Element, bossD
     } : isGeneral ? {
       resistance: {
         mode: 'custom' as const,
-        values: { phys: 40, cold: 40, fire: 40, light: 40, poison: 40 },
-        caps: { phys: 40, cold: 40, fire: 40, light: 40, poison: 40 },
+        values: { phys: generalResPct, cold: generalResPct, fire: generalResPct, light: generalResPct, poison: generalResPct },
+        caps: { phys: generalResPct, cold: generalResPct, fire: generalResPct, light: generalResPct, poison: generalResPct },
       },
       controlReduction: { hurt: 60, cold: 45, stun: 60, poison: 50 },
     } : {}),
@@ -218,7 +237,9 @@ export function scatterTkPoint(
   };
 }
 
-class TongKimManager {
+class TongKimMatch {
+  readonly tier: TkTier;
+  readonly spec: TkTierSpec;
   private matchId = 0;
   private currentBattleMapId = TK_BATTLE_MAP_ID;
   private mode: TkMode = 1;
@@ -238,10 +259,8 @@ class TongKimManager {
   private entries = new Map<string, TkPlayerEntry>();
   private npcRespawns: TkNpcRespawn[] = [];
   private npcsSpawned = false;
-  private lastScheduleMinuteKey = '';
   private rewardsGranted = false;
   private clarionUses: Record<TkCamp, number> = { tong: 0, kim: 0 };
-  private devStealthChars = new Set<string>();
   private siegeNextWaveAt = 0;
   private siegeWaveNo = 0;
   private siegeTowers = new Map<string, { spec: TkTowerSpec; camp: TkCamp; simId: string; hp: number; maxHp: number; alive: boolean; invuln: boolean }>();
@@ -250,43 +269,24 @@ class TongKimManager {
   private activeTopAuras = new Map<string, 1 | 2 | 3>();
   private postMatchTopAuras = new Map<string, 1 | 2 | 3>();
   private postMatchAuraEndsAt = 0;
-  private settings: TkSettingsConfig = normalizeTkSettings(db.getTongKimConfig());
-  private worldProvider: () => Iterable<World> = () => [];
 
-  setWorldProvider(fn: () => Iterable<World>): void {
-    this.worldProvider = fn;
+  constructor(
+    tier: TkTier,
+    private readonly getSettings: () => TkSettingsConfig,
+    private readonly getWorlds: () => Iterable<World>,
+    private readonly isDevStealthFn: (charId?: string) => boolean,
+    private readonly nextScheduleLabelFn: (now?: number) => string,
+  ) {
+    this.tier = tier;
+    this.spec = tkTierSpec(tier);
   }
 
-  getSettings(): TkSettingsConfig {
-    return { ...this.settings };
+  private isMatchWorld(w: World): boolean {
+    return w.meta.id === this.currentBattleMapId && (!w.tkTier || w.tkTier === this.tier);
   }
 
-  reloadSettings(): TkSettingsConfig {
-    this.settings = normalizeTkSettings(db.getTongKimConfig());
-    return { ...this.settings };
-  }
-
-  updateSettings(patch: Partial<TkSettingsConfig>): TkSettingsConfig {
-    const next = normalizeTkSettings({
-      durationSec: patch.durationSec ?? this.settings.durationSec,
-      marshalDelaySec: patch.marshalDelaySec ?? this.settings.marshalDelaySec,
-      bossDamagePercent: patch.bossDamagePercent ?? this.settings.bossDamagePercent,
-    });
-    this.settings = next;
-    db.setTongKimConfig(next);
-    for (const world of this.worldProvider()) {
-      for (const sim of world.sims.values()) {
-        if (sim.kind !== 'monster' || !sim.tkCamp || !sim.def) continue;
-        if ((sim.tkRole === 'marshal' || sim.tkRole === 'general') && !sim.tkMinionType) {
-          sim.def.damagePercent = next.bossDamagePercent;
-          refreshMonsterCombat(sim);
-        } else if (sim.tkTowerId) {
-          sim.def.damagePercent = Math.max(1, Math.round(TK_SIEGE.towerDamagePercent * (next.bossDamagePercent / 100)));
-          refreshMonsterCombat(sim);
-        }
-      }
-    }
-    return { ...this.settings };
+  private tierTag(): string {
+    return `[${this.spec.name}]`;
   }
 
   getTopAura(charId?: string, now = Date.now()): TkTopAuraRank {
@@ -299,7 +299,7 @@ class TongKimManager {
   }
 
   private syncLiveTopAuras(now = Date.now(), extraWorld?: World): void {
-    const worlds = new Set<World>(this.worldProvider());
+    const worlds = new Set<World>(this.getWorlds());
     if (extraWorld) worlds.add(extraWorld);
     for (const world of worlds) {
       for (const sim of world.sims.values()) {
@@ -321,7 +321,7 @@ class TongKimManager {
     }
     if (!this.halfwayAnnounced) {
       this.halfwayAnnounced = true;
-      w?.hooks.announce('Trận Tống Kim đã qua nửa thời gian! Top 3 bảng xếp hạng nhận Hào Quang Chiến Trường!');
+      w?.hooks.announce(`${this.tierTag()} Trận Tống Kim đã qua nửa thời gian! Top 3 bảng xếp hạng nhận Hào Quang Chiến Trường!`);
     }
     this.activeTopAuras = tkTop3Ranks([...this.entries.values()]);
     this.syncLiveTopAuras(now, w);
@@ -335,23 +335,28 @@ class TongKimManager {
     }
   }
 
-  isDevStealth(charId?: string): boolean {
-    return !!charId && this.devStealthChars.has(charId);
-  }
-
-  toggleDevStealth(sim: Sim): boolean {
-    if (!sim.charId) return false;
-    const next = !this.devStealthChars.has(sim.charId);
-    if (next) this.devStealthChars.add(sim.charId);
-    else this.devStealthChars.delete(sim.charId);
-    sim.a.stealth = next;
-    return next;
-  }
-
   get currentPhase(): TkPhase { return this.phase; }
   get currentMatchId(): number { return this.matchId; }
   get battleMapId(): number { return this.currentBattleMapId; }
+  get hasActiveBattle(): boolean { return this.phase !== 'closed'; }
   private layout(): TkBattleMapConfig { return tkMapLayout(this.currentBattleMapId) ?? tkMapLayout(TK_BATTLE_MAP_ID)!; }
+
+  summary(now = Date.now()): TkTierSummary {
+    const { tong, kim } = this.counts();
+    return {
+      tier: this.tier,
+      name: this.spec.name,
+      minLevel: this.spec.minLevel,
+      maxLevel: this.spec.maxLevel,
+      matchId: this.matchId,
+      battleMapId: this.currentBattleMapId,
+      mode: this.mode,
+      phase: this.phase,
+      remainSec: this.phase === 'closed' ? 0 : Math.max(0, Math.ceil((this.phaseEndsAt - now) / 1000)),
+      tongCount: tong,
+      kimCount: kim,
+    };
+  }
 
   /** Chọn tọa độ ngẫu nhiên walkable trong vùng an toàn Hậu doanh của phe để tránh đứng chồng nhau. */
   private safeCampSpawn(w: World, camp: TkCamp, center = this.layout()[camp].spawn): [number, number] {
@@ -368,34 +373,10 @@ class TongKimManager {
     return scatterTkPoint(TK_SIGNUP_ENTRY[camp], 60, 240);
   }
 
-  /** Kiểm tra lịch tự động (gọi mỗi giây từ server). */
-  tickSchedule(now = Date.now()): void {
-    if (this.phase !== 'closed') return;
-    const d = new Date(now);
-    const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}-${d.getHours()}:${d.getMinutes()}`;
-    if (key === this.lastScheduleMinuteKey) return;
-    const slot = TK_SCHEDULE.find(s => s.hour === d.getHours() && s.minute === d.getMinutes());
-    if (!slot) return;
-    this.lastScheduleMinuteKey = key;
-    this.startMatch({ mode: slot.mode, allowSolo: false });
-  }
-
-  nextScheduleLabel(now = Date.now()): string {
-    const d = new Date(now);
-    const mins = d.getHours() * 60 + d.getMinutes();
-    for (const s of TK_SCHEDULE) {
-      if (s.hour * 60 + s.minute > mins) {
-        return `${String(s.hour).padStart(2, '0')}:${String(s.minute).padStart(2, '0')} (${TK_MODE_NAMES[s.mode]})`;
-      }
-    }
-    const first = TK_SCHEDULE[0];
-    return `Ngày mai ${String(first.hour).padStart(2, '0')}:${String(first.minute).padStart(2, '0')}`;
-  }
-
   /** Mở trận mới (tự động hoặc qua dev/admin). */
   startMatch(opts: TkStartOptions & { battleMapId?: number } = {}): { ok: boolean; message: string; matchId: number } {
     if (this.phase !== 'closed') {
-      return { ok: false, message: `Chiến trường Tống Kim trận #${this.matchId} đang ở giai đoạn ${this.phase}.`, matchId: this.matchId };
+      return { ok: false, message: `${this.tierTag()} Chiến trường Tống Kim trận #${this.matchId} đang ở giai đoạn ${this.phase}.`, matchId: this.matchId };
     }
     const requestedMapId = Number.isInteger(opts.battleMapId) ? Number(opts.battleMapId) : TK_BATTLE_MAP_ID;
     const cfg = tkMapLayout(requestedMapId);
@@ -403,14 +384,15 @@ class TongKimManager {
       return { ok: false, message: `Map #${requestedMapId} chưa được cấu hình cho chiến trường Tống Kim.`, matchId: this.matchId };
     }
     const now = Date.now();
+    const settings = this.getSettings();
     this.matchId++;
     this.currentBattleMapId = cfg.id;
     this.mode = opts.mode === 3 ? 3 : opts.mode === 2 ? 2 : 1;
     const customSteps = Array.isArray(opts.respawnStepsSec)
       ? opts.respawnStepsSec.map(v => Math.round(Number(v))).filter(v => Number.isFinite(v) && v >= 1 && v <= 600)
       : [];
-    const durationSec = Math.max(30, Math.min(7200, Math.floor(opts.durationSec ?? this.settings.durationSec)));
-    const defaultMarshalDelay = Math.min(this.settings.marshalDelaySec, Math.max(5, durationSec - 5));
+    const durationSec = Math.max(30, Math.min(7200, Math.floor(opts.durationSec ?? settings.durationSec)));
+    const defaultMarshalDelay = Math.min(settings.marshalDelaySec, Math.max(5, durationSec - 5));
     this.timing = {
       signupSec: Math.max(5, Math.min(1800, Math.floor(opts.signupSec ?? TK_DEFAULT_TIMING.signupSec))),
       marshalDelaySec: Math.max(5, Math.min(3600, Math.floor(opts.marshalDelaySec ?? defaultMarshalDelay))),
@@ -444,13 +426,13 @@ class TongKimManager {
     return {
       ok: true,
       matchId: this.matchId,
-      message: `Chiến trường Tống Kim #${this.matchId} (${TK_MODE_NAMES[this.mode]}) đã mở báo danh (${this.timing.signupSec}s)!`,
+      message: `${this.tierTag()} Chiến trường Tống Kim #${this.matchId} (${TK_MODE_NAMES[this.mode]}) đã mở báo danh (${this.timing.signupSec}s)!`,
     };
   }
 
   /** Dừng trận ngay (dev/admin). */
   stopMatch(w?: World): { ok: boolean; message: string } {
-    if (this.phase === 'closed') return { ok: false, message: 'Hiện không có trận Tống Kim nào đang mở.' };
+    if (this.phase === 'closed') return { ok: false, message: `${this.tierTag()} Hiện không có trận Tống Kim nào đang mở.` };
     if (w) {
       this.clearBattleNpcs(w);
       this.evacuateAll(w);
@@ -465,7 +447,7 @@ class TongKimManager {
     this.halfwayAnnounced = false;
     this.activeTopAuras.clear();
     this.syncLiveTopAuras(Date.now(), w);
-    return { ok: true, message: `Đã đóng chiến trường Tống Kim #${this.matchId}.` };
+    return { ok: true, message: `${this.tierTag()} Đã đóng chiến trường Tống Kim #${this.matchId}.` };
   }
 
   counts(): { tong: number; kim: number; tongScore: number; kimScore: number } {
@@ -482,36 +464,36 @@ class TongKimManager {
   }
 
   /** Người chơi đăng ký tại Mộ Binh Quan (map 323). */
-  registerPlayer(sim: Sim, camp: TkCamp): { ok: boolean; message: string; spawn?: { x: number; y: number } } {
+  registerPlayer(sim: Sim, camp: TkCamp): { ok: boolean; message: string; spawn?: { x: number; y: number }; tier?: TkTier; battleMapId?: number } {
     if (!sim.charId) return { ok: false, message: 'Không xác định được nhân vật.' };
     if (this.phase !== 'signup' && this.phase !== 'fighting') {
-      return { ok: false, message: `Chiến trường Tống Kim hiện chưa mở báo danh (lịch kế tiếp: ${this.nextScheduleLabel()}).` };
+      return { ok: false, message: `${this.tierTag()} Chiến trường Tống Kim hiện chưa mở báo danh (lịch kế tiếp: ${this.nextScheduleLabelFn()}).` };
     }
     const level = sim.progress?.prog.level ?? sim.a.level;
-    if (level < TK_MIN_LEVEL) {
-      return { ok: false, message: `Cần đạt cấp ${TK_MIN_LEVEL} trở lên mới có thể tham gia chiến trường Tống Kim.` };
+    if (level < this.spec.minLevel || level > this.spec.maxLevel) {
+      return { ok: false, message: `${this.tierTag()} Yêu cầu cấp ${tkTierLevelLabel(this.tier)} mới có thể tham gia.` };
     }
     const existing = this.entries.get(sim.charId);
     if (existing) {
       if (existing.camp !== camp) {
         return { ok: false, message: `Bạn đã báo danh phe ${TK_CAMP_NAMES[existing.camp]} trong trận này, không thể đổi phe.` };
       }
-      return { ok: true, message: `Quay lại doanh trại phe ${TK_CAMP_NAMES[camp]}!`, spawn: this.layout()[camp].spawn };
+      return { ok: true, message: `${this.tierTag()} Quay lại doanh trại phe ${TK_CAMP_NAMES[camp]}!`, spawn: this.layout()[camp].spawn, tier: this.tier, battleMapId: this.currentBattleMapId };
     }
     const { tong, kim } = this.counts();
     const myCount = camp === 'tong' ? tong : kim;
     const otherCount = camp === 'tong' ? kim : tong;
     if (myCount >= TK_MAX_PER_CAMP) {
-      return { ok: false, message: `Quân số phe ${TK_CAMP_NAMES[camp]} đã đạt tối đa (${TK_MAX_PER_CAMP} người).` };
+      return { ok: false, message: `${this.tierTag()} Quân số phe ${TK_CAMP_NAMES[camp]} đã đạt tối đa (${TK_MAX_PER_CAMP} người).` };
     }
     if (myCount > otherCount + TK_BALANCE_DIFF) {
-      return { ok: false, message: `Phe ${TK_CAMP_NAMES[camp]} đang đông hơn đối phương (${tong} Tống vs ${kim} Kim, tối đa chênh ${TK_BALANCE_DIFF}). Hãy chọn phe còn lại hoặc chờ cân bằng.` };
+      return { ok: false, message: `${this.tierTag()} Phe ${TK_CAMP_NAMES[camp]} đang đông hơn đối phương (${tong} Tống vs ${kim} Kim, tối đa chênh ${TK_BALANCE_DIFF}). Hãy chọn phe còn lại hoặc chờ cân bằng.` };
     }
     const money = sim.money ?? 0;
-    if (money < TK_SIGNUP_FEE) {
-      return { ok: false, message: `Cần ${TK_SIGNUP_FEE.toLocaleString('vi-VN')} lượng phí báo danh.` };
+    if (money < this.spec.signupFee) {
+      return { ok: false, message: `${this.tierTag()} Cần ${this.spec.signupFee.toLocaleString('vi-VN')} lượng phí báo danh.` };
     }
-    sim.money = money - TK_SIGNUP_FEE;
+    sim.money = money - this.spec.signupFee;
     const char = db.getCharacter(sim.charId);
     let campSwitchedNote = '';
     if (char) {
@@ -539,8 +521,10 @@ class TongKimManager {
     });
     return {
       ok: true,
-      message: `Báo danh phe ${TK_CAMP_NAMES[camp]} thành công (-${TK_SIGNUP_FEE.toLocaleString('vi-VN')} lượng)${campSwitchedNote}!`,
+      message: `${this.tierTag()} Báo danh phe ${TK_CAMP_NAMES[camp]} thành công (-${this.spec.signupFee.toLocaleString('vi-VN')} lượng)${campSwitchedNote}!`,
       spawn: this.layout()[camp].spawn,
+      tier: this.tier,
+      battleMapId: this.currentBattleMapId,
     };
   }
 
@@ -596,7 +580,7 @@ class TongKimManager {
 
   /** Bước qua cổng hoặc portal trên map chiến trường (xuất trận ngẫu nhiên quanh điểm đích, hoặc về Hậu doanh). */
   useBattlePortal(w: World, sim: Sim, portal: Portal): boolean {
-    if (!sim.charId || w.meta.id !== this.currentBattleMapId) return false;
+    if (!sim.charId || !this.isMatchWorld(w)) return false;
     const entry = this.entries.get(sim.charId);
     if (!entry) return false;
     const portalCamp: TkCamp | null = portal.id.includes('-tong-') ? 'tong' : portal.id.includes('-kim-') ? 'kim' : null;
@@ -672,7 +656,7 @@ class TongKimManager {
   exitGate(w: World, sim: Sim): { ok: boolean; message: string } {
     if (!sim.charId) return { ok: false, message: 'Không xác định được nhân vật.' };
     const entry = this.entries.get(sim.charId);
-    if (!entry || w.meta.id !== this.currentBattleMapId) return { ok: false, message: 'Bạn không ở trong chiến trường Tống Kim.' };
+    if (!entry || !this.isMatchWorld(w)) return { ok: false, message: 'Bạn không ở trong chiến trường Tống Kim.' };
     if (this.phase !== 'fighting') return { ok: false, message: 'Trận đấu chưa khai chiến, hãy chờ trong doanh trại.' };
     if (sim.dead) return { ok: false, message: 'Đang chờ hồi sinh.' };
     const waitMs = TK_GATE_WAIT_SEC * 1000 - (w.now - entry.enteredCampAt);
@@ -700,7 +684,7 @@ class TongKimManager {
   scoutToFrontline(w: World, sim: Sim): { ok: boolean; message: string } {
     if (!sim.charId) return { ok: false, message: 'Không xác định được nhân vật.' };
     const entry = this.entries.get(sim.charId);
-    if (!entry || w.meta.id !== this.currentBattleMapId) return { ok: false, message: 'Bạn không ở trong chiến trường Tống Kim.' };
+    if (!entry || !this.isMatchWorld(w)) return { ok: false, message: 'Bạn không ở trong chiến trường Tống Kim.' };
     if (this.phase !== 'fighting') return { ok: false, message: 'Trận đấu chưa khai chiến.' };
     if (sim.dead) return { ok: false, message: 'Đang chờ hồi sinh.' };
     const layoutCamp = this.layout()[entry.camp];
@@ -729,15 +713,14 @@ class TongKimManager {
     if (spend <= 0) return { ok: false, message: 'Số điểm đổi không hợp lệ.' };
     const remainAccum = have - spend;
     db.updateCharacter(sim.charId, { tkAccum: remainAccum });
-    const expGain = spend * TK_EXP_PER_ACCUM;
+    const expGain = spend * this.spec.expPerAccum;
     gainExp(w, sim, expGain);
-    w.hooks.log(sim, 'exp', `Đổi ${spend.toLocaleString('vi-VN')} điểm tích lũy Tống Kim nhận +${expGain.toLocaleString('vi-VN')} kinh nghiệm.`);
+    w.hooks.log(sim, 'exp', `Đổi ${spend.toLocaleString('vi-VN')} điểm tích lũy Tống Kim (${this.spec.name}) nhận +${expGain.toLocaleString('vi-VN')} kinh nghiệm.`);
     return { ok: true, message: `Đổi thành công ${spend.toLocaleString('vi-VN')} điểm tích lũy → +${expGain.toLocaleString('vi-VN')} EXP (còn ${remainAccum.toLocaleString('vi-VN')} điểm).` };
   }
 
-  /** Tick chính cho map 378 (gọi mỗi tick của World map 378, hoặc timer nền khi phòng rỗng). */
+  /** Tick chính cho map chiến trường (gọi mỗi tick của World chiến trường, hoặc timer nền khi phòng rỗng). */
   tickBattleWorld(w?: World, now = Date.now()): void {
-    this.tickSchedule(now);
     if (this.phase === 'closed') return;
 
     // 1. Chuyển pha theo đồng hồ server
@@ -899,7 +882,7 @@ class TongKimManager {
 
   /** Xử lý khi 1 thực thể bị hạ gục trên map chiến trường. Trả về true nếu đã xử lý kiểu Tống Kim. */
   onTkKill(w: World, target: Sim, killer?: Sim): boolean {
-    if (w.meta.id !== this.currentBattleMapId || this.phase !== 'fighting') return false;
+    if (!this.isMatchWorld(w) || this.phase !== 'fighting') return false;
 
     if (target.kind === 'player' && target.charId) {
       const victim = this.entries.get(target.charId);
@@ -1075,7 +1058,7 @@ class TongKimManager {
       w.hooks.log(sim, 'item', `Mở ${def.name}: +${bonus} điểm tích lũy Tống Kim.`);
       return true;
     }
-    if (w.meta.id !== this.currentBattleMapId) {
+    if (!this.isMatchWorld(w)) {
       w.hooks.notify(sim, `${def.name} chỉ có thể sử dụng trong Chiến trường Tống Kim.`);
       return false;
     }
@@ -1212,27 +1195,27 @@ class TongKimManager {
       }
     }
 
-    // 2. Thưởng Top 10 (100.000.000 EXP + 3 / 1 Tiên Thảo Lộ đặc biệt)
+    // 2. Thưởng Top 10 theo tầng
     const elixirDef = ITEMS['xiancaolu-sp'];
     for (let i = 0; i < Math.min(10, sorted.length); i++) {
       const top = sorted[i];
       if (top.points <= 0) continue;
-      const expReward = i === 0 ? TK_POINTS.top1Exp : TK_POINTS.top2to10Exp;
-      const elixirCount = i === 0 ? TK_POINTS.top1ElixirCount : TK_POINTS.top2to10ElixirCount;
+      const expReward = i === 0 ? this.spec.top1Exp : this.spec.top2to10Exp;
+      const elixirCount = i === 0 ? this.spec.top1ElixirCount : this.spec.top2to10ElixirCount;
       const sim = onlineByChar.get(top.charId);
       if (sim && w) {
         gainExp(w, sim, expReward);
         if (elixirDef && sim.bag) {
-          const item: Item = { uid: `tk-${this.matchId}-${i}-${Date.now()}`, def: elixirDef.id, q: 0, qty: elixirCount };
+          const item: Item = { uid: `tk-${this.tier}-${this.matchId}-${i}-${Date.now()}`, def: elixirDef.id, q: 0, qty: elixirCount };
           if (!addToBag(sim.bag, item)) (sim.bagSpill ??= []).push(item);
           w.hooks.inventory(sim);
         }
         const auraNote = i < 3 ? ` và Hào Quang Top ${i + 1} (duy trì 1 giờ hoặc đến trận mới)` : '';
-        w.hooks.notify(sim, `Hạng ${i + 1} Tống Kim! Nhận +${expReward.toLocaleString('vi-VN')} EXP, ${elixirCount} Tiên Thảo Lộ đặc biệt${auraNote}!`);
+        w.hooks.notify(sim, `${this.tierTag()} Hạng ${i + 1} Tống Kim! Nhận +${expReward.toLocaleString('vi-VN')} EXP, ${elixirCount} Tiên Thảo Lộ đặc biệt${auraNote}!`);
       }
     }
 
-    // 3. Thưởng kết thúc trận cho Bot (200 vạn + 50 triệu EXP, nhân hệ số Top 10/5/3/1)
+    // 3. Thưởng kết thúc trận cho Bot theo tầng
     const rankByChar = new Map<string, number>();
     for (let i = 0; i < sorted.length; i++) {
       if (sorted[i].points > 0) rankByChar.set(sorted[i].charId, i + 1);
@@ -1242,8 +1225,8 @@ class TongKimManager {
       const user = char ? db.getUser(char.owner) : undefined;
       if (!char || (!user?.bot && !char.bot)) continue;
       const mult = tkBotRewardMultiplier(rankByChar.get(entry.charId) ?? 0, entry.points);
-      const moneyReward = Math.round(TK_POINTS.botBaseMoney * mult);
-      const expReward = Math.round(TK_POINTS.botBaseExp * mult);
+      const moneyReward = Math.round(this.spec.botBaseMoney * mult);
+      const expReward = Math.round(this.spec.botBaseExp * mult);
       const randomItemId = TK_BOT_REWARD_POOL[Math.floor(Math.random() * TK_BOT_REWARD_POOL.length)];
       const rewardDefs = [TK_BOT_REWARD_DEFAULT_ITEM, randomItemId];
       const grantItemsToBag = (bag: (Item | null)[], spill?: Item[]) => {
@@ -1301,7 +1284,7 @@ class TongKimManager {
   private spawnOneNpc(w: World, camp: TkCamp, role: TkNpcRole, x: number, y: number, summoned = false): Sim {
     const idx = w.nextMonsterId++;
     const element = TK_ELEMENTS[idx % TK_ELEMENTS.length];
-    const def = makeTkMonsterDef(camp, role, element, this.settings.bossDamagePercent);
+    const def = makeTkMonsterDef(camp, role, element, this.getSettings().bossDamagePercent, this.spec);
     const s = TK_NPC_STATS[role];
     const id = `tk_${camp}_${role}_${idx}`;
     const a = new Actor();
@@ -1309,14 +1292,14 @@ class TongKimManager {
     a.name = def.name;
     a.sprite = def.sprite;
     a.series = def.element;
-    a.level = s.level;
+    a.level = def.level;
     a.x = Math.round(x);
     a.y = Math.round(y);
     a.dir = camp === 'tong' ? 1 : 5;
     a.anim = 'idle';
     a.moveScale = 1;
-    a.hp = s.hp;
-    a.maxHp = s.hp;
+    a.hp = def.hp;
+    a.maxHp = def.hp;
     a.mp = 9999;
     a.maxMp = 9999;
     a.boss = s.boss;
@@ -1326,7 +1309,7 @@ class TongKimManager {
     const sim = makeSim(id, 'monster', a, def.element, def.speed);
     sim.def = def;
     sim.home = { x, y };
-    sim.baseDamage = s.damage;
+    sim.baseDamage = def.damage;
     sim.tkCamp = camp;
     sim.tkRole = role;
     if (summoned) sim.tkSummoned = true;
@@ -1366,18 +1349,19 @@ class TongKimManager {
       if (!siege) continue;
       for (const spec of siege.towers) {
         const [x, y] = nearestWalkable(w.grid, spec.x, spec.y);
-        const maxHp = TK_SIEGE.towerBaseHp[spec.tier];
+        const maxHp = Math.max(1000, Math.round(TK_SIEGE.towerBaseHp[spec.tier] * this.spec.npcHpMul));
         const sprite = tkTowerSpriteFor(camp, spec.tier, spec.element);
         const skillId = tkTowerSkillForElement(spec.element);
+        const towerLvl = this.spec.towerLevel;
         const def: MonsterDef = {
           id: (camp === 'tong' ? 9100 : 9200) + (spec.tier === 'nexus' ? 9 : spec.tier === 'guard' ? 5 : 1),
           name: this.towerTitle(camp, spec),
           sprite,
-          level: TK_SIEGE.towerLevel,
+          level: towerLvl,
           element: spec.element,
           hp: maxHp,
-          damage: monsterDamage(TK_SIEGE.towerLevel),
-          damagePercent: Math.max(1, Math.round(TK_SIEGE.towerDamagePercent * (this.settings.bossDamagePercent / 100))),
+          damage: monsterDamage(towerLvl),
+          damagePercent: Math.max(1, Math.round(TK_SIEGE.towerDamagePercent * this.spec.npcDmgMul * (this.getSettings().bossDamagePercent / 100))),
           resist: 0,
           boss: spec.tier === 'nexus' ? 2 : 1,
           scale: spec.tier === 'nexus' ? 1.1 : 1.0,
@@ -1396,7 +1380,7 @@ class TongKimManager {
         a.name = def.name;
         a.sprite = sprite;
         a.series = spec.element;
-        a.level = TK_SIEGE.towerLevel;
+        a.level = towerLvl;
         a.x = Math.round(x);
         a.y = Math.round(y);
         a.dir = camp === 'tong' ? 1 : 5;
@@ -1545,8 +1529,13 @@ class TongKimManager {
         : type === 'ranged'
           ? (camp === 'tong' ? 'enemy026' : 'enemy036')
           : (camp === 'tong' ? 'enemy029' : 'enemy031');
-    const hp = type === 'super' ? 720_000 : type === 'siege' ? 480_000 : type === 'melee' ? 180_000 : 120_000;
-    const dmg: [number, number] = type === 'super' ? [550, 750] : type === 'siege' ? [450, 620] : type === 'ranged' ? [260, 360] : [200, 280];
+    const baseHp = type === 'super' ? 720_000 : type === 'siege' ? 480_000 : type === 'melee' ? 180_000 : 120_000;
+    const baseDmg: [number, number] = type === 'super' ? [550, 750] : type === 'siege' ? [450, 620] : type === 'ranged' ? [260, 360] : [200, 280];
+    const hp = Math.max(500, Math.round(baseHp * this.spec.npcHpMul));
+    const dmg: [number, number] = [
+      Math.max(1, Math.round(baseDmg[0] * this.spec.npcDmgMul)),
+      Math.max(1, Math.round(baseDmg[1] * this.spec.npcDmgMul)),
+    ];
     const scale = type === 'super' ? 1.28 : type === 'siege' ? 1.15 : 0.95;
     const label = type === 'super' ? 'Siêu Binh' : type === 'siege' ? 'Phó Tướng' : type === 'ranged' ? 'Cung Thủ' : 'Bộ Binh';
     const skills: [number, number][] = type === 'siege' ? [[148, 12]] : type === 'ranged' ? [[47, 10]] : [[1, 1]];
@@ -1554,7 +1543,7 @@ class TongKimManager {
       id: (camp === 'tong' ? 9300 : 9400) + (type === 'super' ? 4 : type === 'siege' ? 3 : type === 'ranged' ? 2 : 1),
       name: `${camp === 'tong' ? 'Tống' : 'Kim'} ${label}`,
       sprite,
-      level: 90,
+      level: this.spec.minionLevel,
       element,
       hp,
       damage: dmg,
@@ -1573,7 +1562,7 @@ class TongKimManager {
     a.name = def.name;
     a.sprite = sprite;
     a.series = element;
-    a.level = 90;
+    a.level = this.spec.minionLevel;
     a.x = Math.round(x);
     a.y = Math.round(y);
     a.dir = camp === 'tong' ? 1 : 5;
@@ -1690,7 +1679,7 @@ class TongKimManager {
     }));
   }
 
-  snapshotFor(charId?: string, now = Date.now()): TkStateMsg {
+  snapshotFor(charId?: string, now = Date.now(), tiers?: TkTierSummary[]): TkStateMsg {
     const { tong, kim, tongScore, kimScore } = this.counts();
     const remainSec = this.phase === 'closed' ? 0 : Math.max(0, Math.ceil((this.phaseEndsAt - now) / 1000));
     const entry = charId ? this.entries.get(charId) : undefined;
@@ -1702,6 +1691,9 @@ class TongKimManager {
       ? Math.max(0, Math.ceil(TK_GATE_WAIT_SEC - (now - entry.enteredCampAt) / 1000))
       : 0;
     return {
+      tier: this.tier,
+      tierName: this.spec.name,
+      ...(tiers ? { tiers } : {}),
       matchId: this.matchId,
       battleMapId: this.currentBattleMapId,
       ...(devTools() ? { availableMaps: tkBattleMapOptions() } : {}),
@@ -1717,7 +1709,7 @@ class TongKimManager {
       kimMarshalAlive: !!this.kimMarshalId,
       winner: this.winner,
       winReason: this.winReason,
-      nextSchedule: this.nextScheduleLabel(now),
+      nextSchedule: this.nextScheduleLabelFn(now),
       devTools: devTools(),
       config: this.getSettings(),
       me: charId ? {
@@ -1733,15 +1725,278 @@ class TongKimManager {
         inCamp: entry?.inCamp ?? false,
         campRemainSec,
         gateWaitSec,
-        stealth: this.isDevStealth(charId),
+        stealth: this.isDevStealthFn(charId),
       } : undefined,
       towers: this.siegeTowerSnapshots(),
       top10: this.leaderboard().slice(0, 10),
     };
   }
+}
+
+class TongKimCoordinator {
+  private readonly matches: Record<TkTier, TongKimMatch>;
+  private lastScheduleMinuteKey = '';
+  private devStealthChars = new Set<string>();
+  private settings: TkSettingsConfig = normalizeTkSettings(db.getTongKimConfig());
+  private worldProvider: () => Iterable<World> = () => [];
+
+  constructor() {
+    const getSettings = () => this.getSettings();
+    const getWorlds = () => this.worldProvider();
+    const isStealth = (id?: string) => this.isDevStealth(id);
+    const nextSched = (now?: number) => this.nextScheduleLabel(now);
+    this.matches = {
+      so: new TongKimMatch('so', getSettings, getWorlds, isStealth, nextSched),
+      trung: new TongKimMatch('trung', getSettings, getWorlds, isStealth, nextSched),
+      cao: new TongKimMatch('cao', getSettings, getWorlds, isStealth, nextSched),
+    };
+  }
+
+  of(tier: TkTier): TongKimMatch {
+    return this.matches[tier];
+  }
+
+  setWorldProvider(fn: () => Iterable<World>): void {
+    this.worldProvider = fn;
+  }
+
+  getSettings(): TkSettingsConfig {
+    return { ...this.settings };
+  }
+
+  reloadSettings(): TkSettingsConfig {
+    this.settings = normalizeTkSettings(db.getTongKimConfig());
+    return { ...this.settings };
+  }
+
+  updateSettings(patch: Partial<TkSettingsConfig>): TkSettingsConfig {
+    const next = normalizeTkSettings({
+      durationSec: patch.durationSec ?? this.settings.durationSec,
+      marshalDelaySec: patch.marshalDelaySec ?? this.settings.marshalDelaySec,
+      bossDamagePercent: patch.bossDamagePercent ?? this.settings.bossDamagePercent,
+    });
+    this.settings = next;
+    db.setTongKimConfig(next);
+    for (const world of this.worldProvider()) {
+      const spec = world.tkTier ? tkTierSpec(world.tkTier) : TK_TIER_SPECS.cao;
+      for (const sim of world.sims.values()) {
+        if (sim.kind !== 'monster' || !sim.tkCamp || !sim.def) continue;
+        if ((sim.tkRole === 'marshal' || sim.tkRole === 'general') && !sim.tkMinionType) {
+          sim.def.damagePercent = next.bossDamagePercent;
+          refreshMonsterCombat(sim);
+        } else if (sim.tkTowerId) {
+          sim.def.damagePercent = Math.max(1, Math.round(TK_SIEGE.towerDamagePercent * spec.npcDmgMul * (next.bossDamagePercent / 100)));
+          refreshMonsterCombat(sim);
+        }
+      }
+    }
+    return { ...this.settings };
+  }
+
+  isDevStealth(charId?: string): boolean {
+    return !!charId && this.devStealthChars.has(charId);
+  }
+
+  toggleDevStealth(sim: Sim): boolean {
+    if (!sim.charId) return false;
+    const next = !this.devStealthChars.has(sim.charId);
+    if (next) this.devStealthChars.add(sim.charId);
+    else this.devStealthChars.delete(sim.charId);
+    sim.a.stealth = next;
+    return next;
+  }
+
+  nextScheduleLabel(now = Date.now()): string {
+    const d = new Date(now);
+    const mins = d.getHours() * 60 + d.getMinutes();
+    for (const s of TK_SCHEDULE) {
+      if (s.hour * 60 + s.minute > mins) {
+        return `${String(s.hour).padStart(2, '0')}:${String(s.minute).padStart(2, '0')} (${TK_MODE_NAMES[s.mode]})`;
+      }
+    }
+    const first = TK_SCHEDULE[0];
+    return `Ngày mai ${String(first.hour).padStart(2, '0')}:${String(first.minute).padStart(2, '0')}`;
+  }
+
+  /** Kiểm tra lịch tự động (mở đồng thời cả 3 tầng đang đóng). */
+  tickSchedule(now = Date.now()): void {
+    const d = new Date(now);
+    const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}-${d.getHours()}:${d.getMinutes()}`;
+    if (key === this.lastScheduleMinuteKey) return;
+    const slot = TK_SCHEDULE.find(s => s.hour === d.getHours() && s.minute === d.getMinutes());
+    if (!slot) return;
+    this.lastScheduleMinuteKey = key;
+    for (const t of TK_TIERS) {
+      if (this.matches[t].currentPhase === 'closed') {
+        this.matches[t].startMatch({ mode: slot.mode, allowSolo: false });
+      }
+    }
+  }
+
+  tickAllBackground(hasLiveWorld: (mapId: number, tier: TkTier) => boolean, now = Date.now()): void {
+    this.tickSchedule(now);
+    for (const t of TK_TIERS) {
+      const m = this.matches[t];
+      if (!hasLiveWorld(m.battleMapId, t)) m.tickBattleWorld(undefined, now);
+    }
+    this.tickTopAuras(now);
+  }
+
+  tickTopAuras(now = Date.now()): void {
+    for (const t of TK_TIERS) this.matches[t].tickTopAuras(now);
+  }
+
+  getTopAura(charId?: string, now = Date.now()): TkTopAuraRank {
+    if (!charId) return 0;
+    const activeTier = this.tierOfChar(charId);
+    if (activeTier) return this.matches[activeTier].getTopAura(charId, now);
+    let best: TkTopAuraRank = 0;
+    for (const t of TK_TIERS) {
+      const r = this.matches[t].getTopAura(charId, now);
+      if (r > 0 && (best === 0 || r < best)) best = r;
+    }
+    return best;
+  }
+
+  tierOfChar(charId: string): TkTier | null {
+    for (const t of TK_TIERS) {
+      if (this.matches[t].getEntry(charId)) return t;
+    }
+    return null;
+  }
+
+  battleMapIdOf(tier: TkTier): number {
+    return this.matches[tier].battleMapId;
+  }
+
+  get currentPhase(): TkPhase { return this.matches.cao.currentPhase; }
+  get currentMatchId(): number { return this.matches.cao.currentMatchId; }
+  get battleMapId(): number { return this.matches.cao.battleMapId; }
+  getEntry(charId: string): TkPlayerEntry | undefined {
+    const t = this.tierOfChar(charId);
+    return t ? this.matches[t].getEntry(charId) : undefined;
+  }
+
+  private findLiveWorldForTier(tier: TkTier): World | undefined {
+    const mapId = this.matches[tier].battleMapId;
+    for (const w of this.worldProvider()) {
+      if (w.meta.id === mapId && w.tkTier === tier) return w;
+    }
+    return undefined;
+  }
+
+  startMatch(opts: TkStartOptions & { tier?: TkTier | 'all'; battleMapId?: number } = {}): { ok: boolean; message: string; matchId: number } {
+    if (opts.tier === 'all') {
+      const msgs: string[] = [];
+      let anyOk = false;
+      let lastId = 0;
+      for (const t of TK_TIERS) {
+        const r = this.matches[t].startMatch(opts);
+        if (r.ok) { anyOk = true; lastId = r.matchId; }
+        msgs.push(r.message);
+      }
+      return { ok: anyOk, matchId: lastId, message: msgs.join(' | ') };
+    }
+    const target: TkTier = isTkTier(opts.tier) ? opts.tier : 'cao';
+    return this.matches[target].startMatch(opts);
+  }
+
+  stopMatch(target?: World | TkTier | 'all'): { ok: boolean; message: string } {
+    if (target && typeof target === 'object') {
+      const tier = target.tkTier ?? 'cao';
+      return this.matches[tier].stopMatch(target);
+    }
+    if (isTkTier(target)) {
+      return this.matches[target].stopMatch(this.findLiveWorldForTier(target));
+    }
+    const msgs: string[] = [];
+    let anyOk = false;
+    for (const t of TK_TIERS) {
+      if (this.matches[t].currentPhase === 'closed') continue;
+      const r = this.matches[t].stopMatch(this.findLiveWorldForTier(t));
+      if (r.ok) anyOk = true;
+      msgs.push(r.message);
+    }
+    return { ok: anyOk, message: msgs.length ? msgs.join(' | ') : 'Hiện không có trận Tống Kim nào đang mở.' };
+  }
+
+  registerPlayer(sim: Sim, camp: TkCamp, explicitTier?: TkTier): { ok: boolean; message: string; spawn?: { x: number; y: number }; tier?: TkTier; battleMapId?: number } {
+    const level = sim.progress?.prog.level ?? sim.a.level;
+    const tier = explicitTier ?? tkTierForLevel(level);
+    if (!tier) {
+      return { ok: false, message: 'Cần đạt cấp 60 trở lên mới có thể tham gia chiến trường Tống Kim.' };
+    }
+    return this.matches[tier].registerPlayer(sim, camp);
+  }
+
+  private resolveTierForWorld(w: World, charId?: string, level?: number): TkTier {
+    if (w.tkTier) return w.tkTier;
+    if (charId) {
+      const active = this.tierOfChar(charId);
+      if (active) return active;
+    }
+    if (typeof level === 'number') {
+      const byLv = tkTierForLevel(level);
+      if (byLv) return byLv;
+    }
+    return 'cao';
+  }
+
+  onEnterBattleMap(w: World, sim: Sim): boolean {
+    const tier = this.resolveTierForWorld(w, sim.charId, sim.progress?.prog.level ?? sim.a.level);
+    return this.matches[tier].onEnterBattleMap(w, sim);
+  }
+
+  onLeaveBattleMap(sim: Sim, tier?: TkTier): void {
+    const t = tier ?? (sim.charId ? this.tierOfChar(sim.charId) : null);
+    if (t) this.matches[t].onLeaveBattleMap(sim);
+  }
+
+  tickBattleWorld(w?: World, now = Date.now()): void {
+    if (w) {
+      const tier = w.tkTier ?? 'cao';
+      this.matches[tier].tickBattleWorld(w, now);
+    } else {
+      for (const t of TK_TIERS) this.matches[t].tickBattleWorld(undefined, now);
+    }
+  }
+
+  useBattlePortal(w: World, sim: Sim, portal: Portal): boolean {
+    const tier = this.resolveTierForWorld(w, sim.charId);
+    return this.matches[tier].useBattlePortal(w, sim, portal);
+  }
+
+  useBattleItem(w: World, sim: Sim, def: ItemDef): boolean {
+    const tier = this.resolveTierForWorld(w, sim.charId);
+    return this.matches[tier].useBattleItem(w, sim, def);
+  }
+
+  onTkKill(w: World, target: Sim, killer?: Sim): boolean {
+    const tier = this.resolveTierForWorld(w, target.charId ?? killer?.charId);
+    return this.matches[tier].onTkKill(w, target, killer);
+  }
+
+  siegeDestroyedEnemyTowers(w: World, camp: TkCamp): number {
+    const tier = w.tkTier ?? 'cao';
+    return this.matches[tier].siegeDestroyedEnemyTowers(camp);
+  }
+
+  tierSummaries(now = Date.now()): TkTierSummary[] {
+    return TK_TIERS.map(t => this.matches[t].summary(now));
+  }
+
+  snapshotFor(charId?: string, now = Date.now(), tierOverride?: TkTier): TkStateMsg {
+    const char = charId ? db.getCharacter(charId) : undefined;
+    const tier: TkTier = tierOverride
+      ?? (charId ? this.tierOfChar(charId) : null)
+      ?? (char ? tkTierForLevel(char.level) : null)
+      ?? 'cao';
+    return this.matches[tier].snapshotFor(charId, now, this.tierSummaries(now));
+  }
 
   /** Xử lý C2S.tkAction từ MapRoom. */
-  handleAction(w: World, sim: Sim, msg: TkActionMsg): { sendInventory?: boolean; transfer?: { mapId: number; x: number; y: number } } {
+  handleAction(w: World, sim: Sim, msg: TkActionMsg): { sendInventory?: boolean; transfer?: { mapId: number; tkTier?: TkTier; x: number; y: number } } {
+    const level = sim.progress?.prog.level ?? sim.a.level;
     switch (msg.op) {
       case 'register': {
         if (w.meta.id !== TK_SIGNUP_MAP_ID) {
@@ -1751,28 +2006,33 @@ class TongKimManager {
         const camp: TkCamp = msg.camp === 'kim' ? 'kim' : 'tong';
         const res = this.registerPlayer(sim, camp);
         w.hooks.notify(sim, res.message);
-        if (!res.ok || !res.spawn) return {};
-        return { sendInventory: true, transfer: { mapId: this.currentBattleMapId, x: res.spawn.x, y: res.spawn.y } };
+        if (!res.ok || !res.spawn || !res.tier || !res.battleMapId) return {};
+        return { sendInventory: true, transfer: { mapId: res.battleMapId, tkTier: res.tier, x: res.spawn.x, y: res.spawn.y } };
       }
       case 'exitGate': {
-        const res = this.exitGate(w, sim);
+        const tier = this.resolveTierForWorld(w, sim.charId, level);
+        const res = this.matches[tier].exitGate(w, sim);
         w.hooks.notify(sim, res.message);
         return {};
       }
       case 'scout': {
-        const res = this.scoutToFrontline(w, sim);
+        const tier = this.resolveTierForWorld(w, sim.charId, level);
+        const res = this.matches[tier].scoutToFrontline(w, sim);
         w.hooks.notify(sim, res.message);
         return {};
       }
       case 'leave': {
-        if (w.meta.id !== this.currentBattleMapId) return {};
+        const tier = this.resolveTierForWorld(w, sim.charId, level);
+        const match = this.matches[tier];
+        if (w.meta.id !== match.battleMapId || (w.tkTier && w.tkTier !== tier)) return {};
         const camp = (sim.a.battleCamp || 'tong') as TkCamp;
-        const back = this.signupPoint(camp);
+        const back = scatterTkPoint(TK_SIGNUP_ENTRY[camp], 60, 240);
         w.hooks.notify(sim, 'Đã rời chiến trường quay về Điểm báo danh.');
         return { transfer: { mapId: TK_SIGNUP_MAP_ID, x: back.x, y: back.y } };
       }
       case 'exchangeExp': {
-        const res = this.exchangeAccumForExp(w, sim, Number(msg.amount ?? 0));
+        const tier = this.resolveTierForWorld(w, sim.charId, level);
+        const res = this.matches[tier].exchangeAccumForExp(w, sim, Number(msg.amount ?? 0));
         w.hooks.notify(sim, res.message);
         return {};
       }
@@ -1781,7 +2041,9 @@ class TongKimManager {
           w.hooks.notify(sim, 'Chỉ cho phép mở trận thủ công khi bật DEV_TOOLS.');
           return {};
         }
+        const tierArg = msg.tier === 'all' ? 'all' : isTkTier(msg.tier) ? msg.tier : (w.tkTier ?? tkTierForLevel(level) ?? 'cao');
         const res = this.startMatch({
+          tier: tierArg,
           mode: msg.mode === 3 ? 3 : msg.mode === 2 ? 2 : 1,
           battleMapId: msg.battleMapId,
           signupSec: msg.signupSec ?? 30,
@@ -1812,7 +2074,8 @@ class TongKimManager {
       }
       case 'devStop': {
         if (!devTools()) return {};
-        const res = this.stopMatch(w.meta.id === this.currentBattleMapId ? w : undefined);
+        const tierArg = msg.tier === 'all' ? 'all' : isTkTier(msg.tier) ? msg.tier : (w.tkTier ?? 'all');
+        const res = this.stopMatch(tierArg);
         w.hooks.notify(sim, res.message);
         return {};
       }
@@ -1833,4 +2096,4 @@ class TongKimManager {
   }
 }
 
-export const tongKim = new TongKimManager();
+export const tongKim = new TongKimCoordinator();
