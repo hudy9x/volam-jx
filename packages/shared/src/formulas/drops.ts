@@ -21,11 +21,17 @@ export function dropTableFor(level: number, customTable?: string): DropTable | u
 }
 
 /** Item level range for a monster of `level` (INFERRED from the column names; jx-web-main reads them the same way). */
-export function itemLevelRange(t: DropTable, level: number): [number, number] {
-  let hi = Math.min(t.maxLevel || 10, Math.floor(level / Math.max(1, t.maxScale)));
-  let lo = Math.max(t.minLevel || 1, Math.floor(level / Math.max(1, t.minScale)));
-  if (lo > hi) [lo, hi] = [hi, lo];
-  return [Math.max(1, lo), Math.max(1, hi)];
+export function itemLevelRange(t: DropTable, level: number, minItemLevel = 0): [number, number] {
+  const maxCap = t.maxLevel || 10;
+  let hi = Math.min(maxCap, Math.floor(level / Math.max(1, t.maxScale)));
+  if (level >= 90) hi = Math.max(hi, Math.min(maxCap, 10));
+  hi = Math.max(1, hi);
+  // Thu hẹp dải rơi chuẩn cho mọi bản đồ: tối đa 3 cấp bám sát cấp quái (hi - 2 .. hi),
+  // vẫn tôn trọng minLevel của bảng (vd. boss minLevel = 10) và sàn minItemLevel của map đặc biệt.
+  let lo = Math.max(t.minLevel || 1, hi - 2);
+  if (minItemLevel > 0) lo = Math.max(lo, minItemLevel);
+  if (lo > hi) lo = hi;
+  return [Math.max(1, lo), hi];
 }
 
 /** Chia đều tỉ lệ rơi Triền Thủ (particular = 6) trên các bảng rơi đủ 6 loại vũ khí cận chiến gốc (0–5). */
@@ -37,7 +43,7 @@ function resolveMeleeParticular(t: DropTable, particular: number, rng: () => num
 }
 
 /** Pick one equipment row (genre 0, non-gold) from `t`: uniform across present equipment slots (10% each when all 10 exist), then weighted by `rate` within the slot. */
-export function rollEquipmentFromTable(t: DropTable, level: number, rng: () => number): ItemDef | null {
+export function rollEquipmentFromTable(t: DropTable, level: number, rng: () => number, minItemLevel = 0): ItemDef | null {
   const byDetail = new Map<number, DropTable['items']>();
   for (const row of t.items) {
     const [genre, detail, , rate, quality] = row;
@@ -60,7 +66,7 @@ export function rollEquipmentFromTable(t: DropTable, level: number, rng: () => n
     if (x < rate) {
       const kind = DETAIL_KINDS[detail];
       const part = detail === 0 ? resolveMeleeParticular(t, particular, rng) : particular;
-      const [lo, hi] = itemLevelRange(t, level);
+      const [lo, hi] = itemLevelRange(t, level, minItemLevel);
       const lv = lo + Math.floor(rng() * (hi - lo + 1));
       return (kind && ITEMS[`${kind}-${part}-${lv}`]) || null;
     }

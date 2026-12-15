@@ -113,6 +113,7 @@ export function rollGoldenBossItemWithRates(
   level: number,
   rates: GoldenBossRollRates,
   rng: () => number,
+  minItemLevel = 0,
 ): ItemDef | null {
   const boss = byIdMap.get(bossId);
   const goldRate = Math.max(0, Number(rates.goldRatePct) || 0);
@@ -148,7 +149,7 @@ export function rollGoldenBossItemWithRates(
   if (roll < goldRate + specialRate + blueRate) {
     const levelTable = dropTableFor(Math.max(90, level));
     if (levelTable) {
-      return rollEquipmentFromTable(levelTable, Math.max(90, level), rng);
+      return rollEquipmentFromTable(levelTable, Math.max(90, level), rng, minItemLevel);
     }
   }
 

@@ -54,6 +54,8 @@ export interface SpecialMapBonus {
   extraRolls: Record<0 | 1 | 2, number>;
   specialRatePct: Record<0 | 1 | 2, number>;
   specialItems: readonly string[];
+  /** Sàn cấp trang bị xanh rơi (thu hẹp dải `npcdroprate`); 0 = không đổi. */
+  minItemLevel: Record<0 | 1 | 2, number>;
 }
 
 const MACBAC_BONUS: SpecialMapBonus = {
@@ -76,6 +78,7 @@ const MACBAC_BONUS: SpecialMapBonus = {
     'trangbi-lenh',
     'xichlan-lenh',
   ],
+  minItemLevel: { 0: 9, 1: 9, 2: 10 },
 };
 
 const PLD_BONUS: SpecialMapBonus = {
@@ -93,6 +96,8 @@ const PLD_BONUS: SpecialMapBonus = {
     'huyenvien-lenh',
     'trangbi-lenh',
   ],
+  // Chuẩn bị theo dải 3 cấp (map thường 8–10): Boss trên thuyền rơi 9–10, quái thường 8–10.
+  minItemLevel: { 0: 8, 1: 9, 2: 9 },
 };
 
 export function availablePldBoatMapIds(): number[] {

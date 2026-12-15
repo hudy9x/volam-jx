@@ -63,9 +63,10 @@ function rollProfileItem(
   table: DropTable,
   profile: DropProfile,
   rng: () => number,
+  minItemLevel = 0,
 ): ItemDef | null {
   if (tier >= 2 && monsterId !== undefined) {
-    return rollGoldenBossItemWithRates(monsterId, level, profile, rng);
+    return rollGoldenBossItemWithRates(monsterId, level, profile, rng, minItemLevel);
   }
   const roll = rng() * 100;
   if (roll < profile.specialRatePct) {
@@ -74,7 +75,7 @@ function rollProfileItem(
     if (pool.length > 0) return pool[Math.floor(rng() * pool.length)] ?? null;
   }
   if (roll < profile.specialRatePct + profile.equipRatePct) {
-    return rollEquipmentFromTable(table, level, rng);
+    return rollEquipmentFromTable(table, level, rng, minItemLevel);
   }
   return null;
 }
@@ -131,12 +132,13 @@ export function dropLoot(w: World, monster: Sim, killer: Sim | undefined): void 
         luckBonus: baseMapProfile.luckBonus + ev.luckBonus,
       }
     : baseMapProfile;
+  const minItemLevel = mapBonus?.minItemLevel[tier] ?? 0;
   const magicEnabled = Boolean(t.magic || levelTable?.magic || tier >= 2);
   const effectiveLuck = luck + profile.luckBonus;
   const out: { item: Item | null; money: number }[] = [];
 
   for (let i = 0; i < profile.rolls; i++) {
-    const def = rollProfileItem(tier, monster.def?.id, level, t, profile, Math.random);
+    const def = rollProfileItem(tier, monster.def?.id, level, t, profile, Math.random, minItemLevel);
     if (!def) continue;
     out.push({ item: buildDroppedItem(def, magicEnabled, effectiveLuck, Math.random), money: 0 });
   }

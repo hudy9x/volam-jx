@@ -7,7 +7,9 @@ import {
   decodeGrid,
   dropTableFor,
   getDropConfig,
+  getSpecialMapBonus,
   groundObjSprite,
+  itemLevelRange,
   resetDropConfig,
   resolveDropProfile,
   rollEquipmentFromTable,
@@ -280,4 +282,38 @@ test('rollMagicLines keeps line parity, unique attrs, and monotonic rare-attribu
     assert.ok(s60[key] > s45[key], `expected ${key} at luck=60 (${s60[key]}) > luck=45 (${s45[key]})`);
     assert.ok(s45[key] >= s25[key], `expected ${key} at luck=45 (${s45[key]}) >= luck=25 (${s25[key]})`);
   }
+});
+
+test('Thu hẹp dải cấp trang bị rơi theo dải 3 cấp (hi - 2 .. hi) trên toàn bộ bản đồ và sàn map đặc biệt', () => {
+  assert.deepEqual(itemLevelRange(dropTableFor(25)!, 25), [1, 2]);
+  assert.deepEqual(itemLevelRange(dropTableFor(60)!, 60), [4, 6]);
+  assert.deepEqual(itemLevelRange(dropTableFor(75)!, 75), [5, 7]);
+  assert.deepEqual(itemLevelRange(dropTableFor(80)!, 80), [6, 8]);
+
+  const t90 = dropTableFor(92)!;
+  const t100 = dropTableFor(100)!;
+  assert.deepEqual(itemLevelRange(t90, 92), [8, 10]);
+  assert.deepEqual(itemLevelRange(t100, 100), [8, 10]);
+  assert.deepEqual(itemLevelRange(t100, 100, 9), [9, 10]);
+
+  const rng92 = mulberry32(20261215);
+  let sawLv10 = false;
+  for (let i = 0; i < 500; i++) {
+    const def = rollEquipmentFromTable(t90, 92, rng92);
+    assert.ok(def);
+    assert.ok(def.level >= 8 && def.level <= 10, `lv 92 got ${def.level}`);
+    if (def.level === 10) sawLv10 = true;
+  }
+  assert.equal(sawLv10, true, 'Quái 9x phải rơi được đồ cấp 10');
+
+  const rng100 = mulberry32(20261216);
+  for (let i = 0; i < 500; i++) {
+    const def = rollEquipmentFromTable(t100, 100, rng100, 9);
+    assert.ok(def);
+    assert.ok(def.level >= 9 && def.level <= 10, `lv 100 minItemLevel=9 got ${def.level}`);
+  }
+
+  assert.deepEqual(getSpecialMapBonus(336)?.minItemLevel, { 0: 8, 1: 9, 2: 9 });
+  assert.deepEqual(getSpecialMapBonus(337)?.minItemLevel, { 0: 8, 1: 9, 2: 9 });
+  assert.deepEqual(getSpecialMapBonus(341)?.minItemLevel, { 0: 9, 1: 9, 2: 10 });
 });
