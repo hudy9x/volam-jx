@@ -118,6 +118,15 @@
         "x": 12848,
         "y": 8392,
         "dir": 0
+      },
+      {
+        "id": "npc-longngu",
+        "name": "Long Ngũ",
+        "res": "enemy199",
+        "action": "longngu",
+        "x": 12848,
+        "y": 8282,
+        "dir": 0
       }
     ],
     "11": [
@@ -255,6 +264,15 @@
         "x": 13730,
         "y": 8064,
         "dir": 0
+      },
+      {
+        "id": "npc-longngu",
+        "name": "Long Ngũ",
+        "res": "enemy199",
+        "action": "longngu",
+        "x": 13730,
+        "y": 7954,
+        "dir": 0
       }
     ],
     "37": [
@@ -337,6 +355,15 @@
         "action": "luckyNumber",
         "x": 20496,
         "y": 13048,
+        "dir": 0
+      },
+      {
+        "id": "npc-longngu",
+        "name": "Long Ngũ",
+        "res": "enemy199",
+        "action": "longngu",
+        "x": 20598,
+        "y": 13098,
         "dir": 0
       }
     ],
@@ -448,6 +475,15 @@
         "x": 10466,
         "y": 6704,
         "dir": 0
+      },
+      {
+        "id": "npc-longngu",
+        "name": "Long Ngũ",
+        "res": "enemy199",
+        "action": "longngu",
+        "x": 10466,
+        "y": 6594,
+        "dir": 0
       }
     ],
     "80": [
@@ -557,6 +593,15 @@
         "action": "datau",
         "x": 12002,
         "y": 6208,
+        "dir": 0
+      },
+      {
+        "id": "npc-longngu",
+        "name": "Long Ngũ",
+        "res": "enemy199",
+        "action": "longngu",
+        "x": 12002,
+        "y": 6098,
         "dir": 0
       }
     ],
@@ -677,6 +722,15 @@
         "x": 11280,
         "y": 6280,
         "dir": 0
+      },
+      {
+        "id": "npc-longngu",
+        "name": "Long Ngũ",
+        "res": "enemy199",
+        "action": "longngu",
+        "x": 11280,
+        "y": 6170,
+        "dir": 0
       }
     ],
     "176": [
@@ -786,6 +840,15 @@
         "action": "datau",
         "x": 17890,
         "y": 12080,
+        "dir": 0
+      },
+      {
+        "id": "npc-longngu",
+        "name": "Long Ngũ",
+        "res": "enemy199",
+        "action": "longngu",
+        "x": 17890,
+        "y": 11970,
         "dir": 0
       }
     ],

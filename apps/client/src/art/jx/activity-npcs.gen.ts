@@ -10,6 +10,10 @@ export const ACTIVITY_NPC_SHEETS: Record<string, Partial<Record<NpcAction, strin
     "stand": "npc/enemy081_stand",
     "idle": "npc/enemy081_idle"
   },
+  "enemy199": {
+    "stand": "npc/enemy199_stand",
+    "idle": "npc/enemy199_idle"
+  },
   "passerby253": {
     "stand": "npc/passerby253_stand",
     "idle": "npc/passerby253_idle"
@@ -23,6 +27,104 @@ export const ACTIVITY_NPC_SHEETS: Record<string, Partial<Record<NpcAction, strin
     "run": "npc/enemy205_run",
     "wound": "npc/enemy205_wound",
     "die": "npc/enemy205_die"
+  },
+  "enemy173": {
+    "stand": "npc/enemy173_stand",
+    "run": "npc/enemy173_run",
+    "attack1": "npc/enemy173_attack1",
+    "wound": "npc/enemy173_wound",
+    "die": "npc/enemy173_die"
+  },
+  "enemy050": {
+    "stand": "npc/enemy050_stand",
+    "run": "npc/enemy050_run",
+    "attack1": "npc/enemy050_attack1",
+    "wound": "npc/enemy050_wound",
+    "die": "npc/enemy050_die"
+  },
+  "enemy024": {
+    "stand": "npc/enemy024_stand",
+    "run": "npc/enemy024_run",
+    "attack1": "npc/enemy024_attack1",
+    "wound": "npc/enemy024_wound",
+    "die": "npc/enemy024_die"
+  },
+  "enemy070": {
+    "stand": "npc/enemy070_stand",
+    "run": "npc/enemy070_run",
+    "attack1": "npc/enemy070_attack1",
+    "wound": "npc/enemy070_wound",
+    "die": "npc/enemy070_die"
+  },
+  "enemy201": {
+    "stand": "npc/enemy201_stand",
+    "run": "npc/enemy201_run",
+    "attack1": "npc/enemy201_attack1",
+    "wound": "npc/enemy201_wound",
+    "die": "npc/enemy201_die"
+  },
+  "enemy017": {
+    "stand": "npc/enemy017_stand",
+    "run": "npc/enemy017_run",
+    "attack1": "npc/enemy017_attack1",
+    "wound": "npc/enemy017_wound",
+    "die": "npc/enemy017_die"
+  },
+  "enemy127": {
+    "stand": "npc/enemy127_stand",
+    "run": "npc/enemy127_run",
+    "attack1": "npc/enemy127_attack1",
+    "wound": "npc/enemy127_wound",
+    "die": "npc/enemy127_die"
+  },
+  "enemy004": {
+    "stand": "npc/enemy004_stand",
+    "run": "npc/enemy004_run",
+    "attack1": "npc/enemy004_attack1",
+    "wound": "npc/enemy004_wound",
+    "die": "npc/enemy004_die"
+  },
+  "enemy110": {
+    "stand": "npc/enemy110_stand",
+    "run": "npc/enemy110_run",
+    "attack1": "npc/enemy110_attack1",
+    "wound": "npc/enemy110_wound",
+    "die": "npc/enemy110_die"
+  },
+  "enemy200": {
+    "stand": "npc/enemy200_stand",
+    "run": "npc/enemy200_run",
+    "attack1": "npc/enemy200_attack1",
+    "wound": "npc/enemy200_wound",
+    "die": "npc/enemy200_die"
+  },
+  "enemy143": {
+    "stand": "npc/enemy143_stand",
+    "run": "npc/enemy143_run",
+    "attack1": "npc/enemy143_attack1",
+    "wound": "npc/enemy143_wound",
+    "die": "npc/enemy143_die"
+  },
+  "enemy051": {
+    "stand": "npc/enemy051_stand",
+    "run": "npc/enemy051_run",
+    "attack1": "npc/enemy051_attack1",
+    "wound": "npc/enemy051_wound",
+    "die": "npc/enemy051_die"
+  },
+  "enemy089": {
+    "stand": "npc/enemy089_stand",
+    "run": "npc/enemy089_run",
+    "attack1": "npc/enemy089_attack1",
+    "wound": "npc/enemy089_wound",
+    "die": "npc/enemy089_die"
+  },
+  "enemy206": {
+    "stand": "npc/enemy206_stand",
+    "run": "npc/enemy206_run",
+    "attack1": "npc/enemy206_attack1",
+    "wound": "npc/enemy206_wound",
+    "die": "npc/enemy206_die"
   }
 };
 
@@ -62,6 +164,24 @@ export const ACTIVITY_SHEETS: Record<string, readonly number[]> = {
     10,
     8,
     10
+  ],
+  "npc/enemy199_stand": [
+    131,
+    112,
+    106,
+    108,
+    16,
+    8,
+    16
+  ],
+  "npc/enemy199_idle": [
+    131,
+    112,
+    106,
+    108,
+    16,
+    8,
+    16
   ],
   "npc/passerby253_stand": [
     68,
@@ -134,5 +254,635 @@ export const ACTIVITY_SHEETS: Record<string, readonly number[]> = {
     12,
     8,
     12
+  ],
+  "npc/enemy173_stand": [
+    50,
+    76,
+    135,
+    124,
+    12,
+    8,
+    12
+  ],
+  "npc/enemy173_run": [
+    40,
+    76,
+    140,
+    126,
+    14,
+    8,
+    14
+  ],
+  "npc/enemy173_attack1": [
+    84,
+    86,
+    118,
+    115,
+    18,
+    8,
+    18
+  ],
+  "npc/enemy173_wound": [
+    72,
+    79,
+    124,
+    121,
+    6,
+    8,
+    6
+  ],
+  "npc/enemy173_die": [
+    168,
+    118,
+    76,
+    112,
+    14,
+    8,
+    14
+  ],
+  "npc/enemy050_stand": [
+    87,
+    80,
+    117,
+    127,
+    15,
+    8,
+    15
+  ],
+  "npc/enemy050_run": [
+    111,
+    79,
+    104,
+    126,
+    14,
+    8,
+    14
+  ],
+  "npc/enemy050_attack1": [
+    144,
+    90,
+    88,
+    118,
+    15,
+    8,
+    15
+  ],
+  "npc/enemy050_wound": [
+    100,
+    86,
+    110,
+    126,
+    6,
+    8,
+    6
+  ],
+  "npc/enemy050_die": [
+    138,
+    140,
+    91,
+    88,
+    12,
+    8,
+    12
+  ],
+  "npc/enemy024_stand": [
+    106,
+    85,
+    107,
+    118,
+    10,
+    8,
+    10
+  ],
+  "npc/enemy024_run": [
+    62,
+    89,
+    129,
+    116,
+    14,
+    8,
+    14
+  ],
+  "npc/enemy024_attack1": [
+    176,
+    124,
+    72,
+    82,
+    14,
+    8,
+    14
+  ],
+  "npc/enemy024_wound": [
+    110,
+    100,
+    105,
+    117,
+    6,
+    8,
+    6
+  ],
+  "npc/enemy024_die": [
+    242,
+    157,
+    39,
+    92,
+    17,
+    8,
+    16
+  ],
+  "npc/enemy070_stand": [
+    86,
+    78,
+    117,
+    129,
+    12,
+    8,
+    12
+  ],
+  "npc/enemy070_run": [
+    76,
+    80,
+    122,
+    125,
+    14,
+    8,
+    14
+  ],
+  "npc/enemy070_attack1": [
+    162,
+    118,
+    79,
+    95,
+    15,
+    8,
+    15
+  ],
+  "npc/enemy070_wound": [
+    88,
+    78,
+    116,
+    129,
+    6,
+    8,
+    6
+  ],
+  "npc/enemy070_die": [
+    166,
+    112,
+    77,
+    125,
+    15,
+    8,
+    15
+  ],
+  "npc/enemy201_stand": [
+    98,
+    97,
+    126,
+    114,
+    16,
+    8,
+    16
+  ],
+  "npc/enemy201_run": [
+    74,
+    97,
+    123,
+    108,
+    16,
+    8,
+    16
+  ],
+  "npc/enemy201_attack1": [
+    178,
+    118,
+    84,
+    109,
+    17,
+    8,
+    17
+  ],
+  "npc/enemy201_wound": [
+    114,
+    103,
+    116,
+    111,
+    8,
+    8,
+    8
+  ],
+  "npc/enemy201_die": [
+    192,
+    132,
+    75,
+    104,
+    9,
+    8,
+    9
+  ],
+  "npc/enemy017_stand": [
+    98,
+    79,
+    111,
+    123,
+    12,
+    8,
+    12
+  ],
+  "npc/enemy017_run": [
+    110,
+    89,
+    105,
+    113,
+    14,
+    8,
+    14
+  ],
+  "npc/enemy017_attack1": [
+    146,
+    136,
+    87,
+    78,
+    14,
+    8,
+    14
+  ],
+  "npc/enemy017_wound": [
+    93,
+    91,
+    114,
+    118,
+    6,
+    8,
+    6
+  ],
+  "npc/enemy017_die": [
+    153,
+    159,
+    84,
+    71,
+    13,
+    8,
+    13
+  ],
+  "npc/enemy127_stand": [
+    66,
+    80,
+    127,
+    120,
+    12,
+    8,
+    12
+  ],
+  "npc/enemy127_run": [
+    64,
+    97,
+    128,
+    110,
+    15,
+    8,
+    15
+  ],
+  "npc/enemy127_attack1": [
+    166,
+    156,
+    77,
+    75,
+    14,
+    8,
+    14
+  ],
+  "npc/enemy127_wound": [
+    72,
+    85,
+    124,
+    116,
+    8,
+    8,
+    8
+  ],
+  "npc/enemy127_die": [
+    269,
+    153,
+    25,
+    107,
+    22,
+    8,
+    15
+  ],
+  "npc/enemy004_stand": [
+    62,
+    81,
+    129,
+    120,
+    15,
+    8,
+    15
+  ],
+  "npc/enemy004_run": [
+    62,
+    82,
+    129,
+    121,
+    14,
+    8,
+    14
+  ],
+  "npc/enemy004_attack1": [
+    94,
+    99,
+    113,
+    115,
+    19,
+    8,
+    19
+  ],
+  "npc/enemy004_wound": [
+    72,
+    82,
+    124,
+    119,
+    6,
+    8,
+    6
+  ],
+  "npc/enemy004_die": [
+    156,
+    115,
+    82,
+    116,
+    13,
+    8,
+    13
+  ],
+  "npc/enemy110_stand": [
+    76,
+    84,
+    122,
+    119,
+    10,
+    8,
+    10
+  ],
+  "npc/enemy110_run": [
+    103,
+    87,
+    108,
+    120,
+    30,
+    8,
+    30
+  ],
+  "npc/enemy110_attack1": [
+    204,
+    136,
+    76,
+    94,
+    11,
+    8,
+    11
+  ],
+  "npc/enemy110_wound": [
+    88,
+    90,
+    116,
+    118,
+    8,
+    8,
+    8
+  ],
+  "npc/enemy110_die": [
+    154,
+    114,
+    83,
+    115,
+    13,
+    8,
+    13
+  ],
+  "npc/enemy200_stand": [
+    70,
+    84,
+    140,
+    117,
+    12,
+    8,
+    12
+  ],
+  "npc/enemy200_run": [
+    46,
+    87,
+    137,
+    116,
+    16,
+    8,
+    16
+  ],
+  "npc/enemy200_attack1": [
+    144,
+    102,
+    103,
+    113,
+    16,
+    8,
+    16
+  ],
+  "npc/enemy200_wound": [
+    84,
+    87,
+    130,
+    116,
+    8,
+    8,
+    8
+  ],
+  "npc/enemy200_die": [
+    224,
+    140,
+    50,
+    107,
+    16,
+    8,
+    16
+  ],
+  "npc/enemy143_stand": [
+    96,
+    79,
+    112,
+    121,
+    8,
+    8,
+    8
+  ],
+  "npc/enemy143_run": [
+    102,
+    89,
+    109,
+    114,
+    16,
+    8,
+    16
+  ],
+  "npc/enemy143_attack1": [
+    178,
+    115,
+    71,
+    93,
+    20,
+    8,
+    20
+  ],
+  "npc/enemy143_wound": [
+    94,
+    81,
+    113,
+    119,
+    6,
+    8,
+    6
+  ],
+  "npc/enemy143_die": [
+    157,
+    123,
+    81,
+    106,
+    14,
+    8,
+    14
+  ],
+  "npc/enemy051_stand": [
+    48,
+    86,
+    136,
+    122,
+    10,
+    8,
+    10
+  ],
+  "npc/enemy051_run": [
+    90,
+    75,
+    115,
+    128,
+    15,
+    8,
+    15
+  ],
+  "npc/enemy051_attack1": [
+    128,
+    99,
+    96,
+    112,
+    14,
+    8,
+    14
+  ],
+  "npc/enemy051_wound": [
+    65,
+    86,
+    128,
+    122,
+    8,
+    8,
+    8
+  ],
+  "npc/enemy051_die": [
+    114,
+    104,
+    103,
+    123,
+    16,
+    8,
+    16
+  ],
+  "npc/enemy089_stand": [
+    86,
+    83,
+    119,
+    120,
+    10,
+    8,
+    10
+  ],
+  "npc/enemy089_run": [
+    56,
+    97,
+    134,
+    106,
+    14,
+    8,
+    14
+  ],
+  "npc/enemy089_attack1": [
+    142,
+    133,
+    89,
+    91,
+    16,
+    8,
+    16
+  ],
+  "npc/enemy089_wound": [
+    82,
+    91,
+    121,
+    119,
+    8,
+    8,
+    8
+  ],
+  "npc/enemy089_die": [
+    126,
+    115,
+    99,
+    109,
+    16,
+    8,
+    16
+  ],
+  "npc/enemy206_stand": [
+    140,
+    151,
+    122,
+    61,
+    16,
+    8,
+    16
+  ],
+  "npc/enemy206_run": [
+    144,
+    117,
+    88,
+    98,
+    16,
+    8,
+    16
+  ],
+  "npc/enemy206_attack1": [
+    267,
+    196,
+    53,
+    44,
+    16,
+    8,
+    15
+  ],
+  "npc/enemy206_wound": [
+    249,
+    177,
+    71,
+    50,
+    8,
+    8,
+    8
+  ],
+  "npc/enemy206_die": [
+    284,
+    205,
+    32,
+    52,
+    9,
+    8,
+    9
   ]
 };

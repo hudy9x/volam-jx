@@ -1,12 +1,21 @@
 import {
   DATAU_MAX_PER_DAY,
-  DATAU_MILESTONES,
   DATAU_MIN_LEVEL,
   DATAU_MONEY_MAX,
   DATAU_NPC_RANGE,
   DATAU_SHXT_CANCEL_COST,
+  LONGNGU_MIN_LEVEL,
+  LONGNGU_NPC_RANGE,
+  LONGNGU_RESPAWN_MS,
+  LONGNGU_STAGE_BY_ID,
+  LONGNGU_STAGES,
+  SUITES,
   combatRulesAt,
   countDaTauItemInBag,
+  findDaTauMilestoneSpec,
+  getLongNguNpcRawPos,
+  longNguBossStats,
+  nextLongNguStage,
   HUYENVIEN_THACH_ID,
   ITEMS,
   KIMO_THACH_ID,
@@ -85,6 +94,7 @@ import {
   countLuckyMatches,
   createGold,
   drawLuckyNumbers,
+  findPlace,
   formatDayKey,
   getLuckyReward,
   getSkill,
@@ -103,6 +113,7 @@ import {
   type Bag,
   type CharacterActivities,
   type Element,
+  type LongNguBranch,
   type MonsterDef,
   type NoticeTone,
   type PldPhase,
@@ -215,6 +226,8 @@ export class ActivityManager {
 
   // Sát Thủ boss respawn timers: bossId -> respawnAt (ms)
   private satThuRespawns = new Map<number, number>();
+  // Long Ngũ boss respawn timers: stageId -> respawnAt (ms)
+  private longNguRespawns = new Map<string, number>();
   /** bossId → charId → lần cuối đứng gần boss với cùng mục tiêu (cửa sổ thưởng khi có người chết/rời đội). */
   private satThuNear = new Map<number, Map<string, number>>();
   private satThuNearAt = 0;
@@ -451,6 +464,30 @@ export class ActivityManager {
       this.markSatThuNear(w, satThuList.map(b => b.id), now);
     }
 
+    // 1b. Boss Nhiệm vụ Long Ngũ (spawn theo yêu cầu khi có người đang làm chặng trên map)
+    if (LONGNGU_STAGES.some(s => s.mapId === w.meta.id)) {
+      const neededStageIds = new Set<string>();
+      for (const p of w.sims.values()) {
+        if (p.kind !== 'player' || !p.charId) continue;
+        const active = this.getCharActivities(p, now).longNgu.active;
+        if (!active || active.killed) continue;
+        const stg = LONGNGU_STAGE_BY_ID[active.stageId];
+        if (stg && stg.mapId === w.meta.id) neededStageIds.add(stg.id);
+      }
+      for (const stageId of neededStageIds) {
+        const respawnAt = this.longNguRespawns.get(stageId) ?? 0;
+        if (now < respawnAt) continue;
+        let alive = false;
+        for (const sim of w.sims.values()) {
+          if (sim.activityTag?.kind === 'longngu' && sim.activityTag.stageId === stageId && !sim.dead) {
+            alive = true;
+            break;
+          }
+        }
+        if (!alive) this.spawnLongNguBoss(w, stageId);
+      }
+    }
+
     // 2. Phong Lăng Độ trên các map thuyền
     if (availablePldBoatMapIds().includes(w.meta.id)) {
       if (this.pldPhase === 'sailing') {
@@ -514,6 +551,9 @@ export class ActivityManager {
       if (tag.kind === 'satthu' && tag.bossId) {
         this.satThuRespawns.set(tag.bossId, w.now + SATTHU_RESPAWN_MS);
         this.handleSatThuKill(w, tag.bossId, killer);
+      } else if (tag.kind === 'longngu' && tag.stageId) {
+        this.longNguRespawns.set(tag.stageId, w.now + LONGNGU_RESPAWN_MS);
+        this.handleLongNguKill(w, tag.stageId, killer);
       } else if (tag.kind === 'pld') {
         if (tag.isBoss) {
           let aliveBosses = 0;
@@ -636,6 +676,18 @@ export class ActivityManager {
         return this.datauCancelShxt(w, sim, now);
       case 'datauClaimMilestone':
         return this.datauClaimMilestone(w, sim, Number(msg.milestone), now);
+      case 'longnguAccept':
+        return this.longnguAccept(w, sim, msg.branch ?? 'chinh', now);
+      case 'longnguTeleport':
+        if (isPldBoatMap(w.meta.id)) {
+          w.hooks.notify(sim, this.pldBoatBlockedReason(), 'danger');
+          return { ok: false };
+        }
+        return this.longnguTeleport(w, sim, now);
+      case 'longnguComplete':
+        return this.longnguComplete(w, sim, now);
+      case 'longnguCancel':
+        return this.longnguCancel(w, sim, now);
       case 'luckySpin':
         return this.luckySpin(w, sim, msg.numbers ?? [], now);
       case 'pldEnterDock': {
@@ -918,6 +970,228 @@ export class ActivityManager {
     return { ok: true };
   }
 
+  // ==================== 1b. NHIỆM VỤ LONG NGŨ (2x–6x) ====================
+
+  private requireNearLongNguNpc(w: World, sim: Sim): boolean {
+    const pos = getLongNguNpcRawPos(w.meta.id);
+    if (!pos) {
+      w.hooks.notify(sim, 'Chỉ có thể nhận hoặc trả Nhiệm vụ Long Ngũ tại thành thị hoặc thôn trấn.', 'danger');
+      return false;
+    }
+    const [nx, ny] = nearestWalkable(w.grid, pos.x, pos.y);
+    if (isoDistance(sim.a.x, sim.a.y, nx, ny) > LONGNGU_NPC_RANGE) {
+      w.hooks.notify(sim, `Hãy lại gần ${pos.name} để nhận hoặc trả nhiệm vụ.`, 'danger');
+      return false;
+    }
+    return true;
+  }
+
+  private spawnLongNguBoss(w: World, stageId: string): void {
+    const spec = LONGNGU_STAGE_BY_ID[stageId];
+    if (!spec || spec.mapId !== w.meta.id) return;
+    const [x, y] = nearestWalkable(w.grid, spec.x, spec.y);
+    const id = `ln_${spec.id}_${w.nextMonsterId++}`;
+    const stats = longNguBossStats(spec.reqLevel);
+    const def = makeActivityMonsterDef(
+      9100 + LONGNGU_STAGES.indexOf(spec),
+      `${spec.bossName} (Long Ngũ)`,
+      spec.sprite,
+      spec.element,
+      stats.level,
+      stats.hp,
+      Math.round(spec.rewardExp * 0.1),
+      stats.damage,
+      1,
+      stats.resist,
+    );
+    const a = new Actor();
+    Object.assign(a, {
+      kind: 'monster',
+      name: def.name,
+      sprite: def.sprite,
+      faction: '',
+      series: def.element,
+      level: def.level,
+      x: Math.round(x),
+      y: Math.round(y),
+      dir: 1,
+      anim: 'idle',
+      animSeq: 0,
+      jumpMs: 0,
+      moveScale: 1,
+      hp: def.hp,
+      maxHp: def.hp,
+      mp: 0,
+      maxMp: 0,
+      pk: 0,
+      camp: '',
+      team: '',
+      boss: 1,
+      scale: 1.06,
+      protectedUntil: 0,
+      mantle: -1,
+    });
+    const sim = makeSim(id, 'monster', a, def.element, def.speed);
+    sim.hp = def.hp;
+    sim.def = def;
+    sim.skills = new Map([[BASIC_ATTACK, 1]]);
+    sim.baseDamage = def.damage;
+    sim.home = { x, y };
+    sim.target = null;
+    sim.nextAttack = 0;
+    sim.wanderAt = w.now + 3000;
+    sim.activityTag = { kind: 'longngu', stageId: spec.id };
+    refreshMonsterCombat(sim);
+    w.add(sim);
+  }
+
+  private handleLongNguKill(w: World, stageId: string, killer?: Sim): void {
+    if (!killer || killer.kind !== 'player') return;
+    const candidates: Sim[] = [killer];
+    if (killer.a.team) {
+      for (const s of w.sims.values()) {
+        if (s.kind === 'player' && s.id !== killer.id && s.a.team === killer.a.team) candidates.push(s);
+      }
+    }
+    const spec = LONGNGU_STAGE_BY_ID[stageId];
+    for (const p of candidates) {
+      const act = this.getCharActivities(p, w.now);
+      if (!act.longNgu.active || act.longNgu.active.stageId !== stageId || act.longNgu.active.killed) continue;
+      act.longNgu.active.killed = true;
+      this.saveCharActivities(p, act);
+      w.hooks.notify(
+        p,
+        `Đã hạ ${spec?.bossName ?? 'mục tiêu'}! Hãy quay về gặp Long Ngũ để trả nhiệm vụ.`,
+        'victory',
+      );
+      this.pushToSim(p, w.now);
+    }
+  }
+
+  private longnguAccept(w: World, sim: Sim, branch: LongNguBranch, now: number): { ok: boolean } {
+    if (!this.requireNearLongNguNpc(w, sim)) return { ok: false };
+    const lv = sim.progress?.prog.level ?? 1;
+    if (lv < LONGNGU_MIN_LEVEL) {
+      w.hooks.notify(sim, `Cần đạt cấp ${LONGNGU_MIN_LEVEL} trở lên mới có thể nhận Nhiệm vụ Long Ngũ.`, 'danger');
+      return { ok: false };
+    }
+    if (!sim.a.faction) {
+      w.hooks.notify(sim, 'Hãy gia nhập môn phái trước khi nhận Nhiệm vụ Long Ngũ.', 'danger');
+      return { ok: false };
+    }
+    const act = this.getCharActivities(sim, now);
+    if (act.longNgu.active) {
+      w.hooks.notify(sim, 'Bạn đang có Nhiệm vụ Long Ngũ chưa hoàn thành.', 'danger');
+      return { ok: false };
+    }
+    const validBranch: LongNguBranch = branch === 'trung' || branch === 'ta' ? branch : 'chinh';
+    const next = nextLongNguStage(act.longNgu.branches, validBranch);
+    if (!next) {
+      w.hooks.notify(sim, 'Bạn đã hoàn thành toàn bộ nhánh nhiệm vụ này!', 'default');
+      return { ok: false };
+    }
+    if (lv < next.reqLevel) {
+      w.hooks.notify(sim, `Cần đạt cấp ${next.reqLevel} để nhận chặng "${next.title}".`, 'danger');
+      return { ok: false };
+    }
+    act.longNgu.active = { stageId: next.id, branch: validBranch, killed: false };
+    this.saveCharActivities(sim, act);
+    const mapName = MAPS[next.mapId]?.name ?? `Map ${next.mapId}`;
+    w.hooks.notify(sim, `Long Ngũ giao nhiệm vụ: ${next.title} — đánh bại ${next.bossName} tại ${mapName}!`, 'default');
+    return { ok: true };
+  }
+
+  private longnguTeleport(w: World, sim: Sim, now: number): { ok: boolean } {
+    const act = this.getCharActivities(sim, now);
+    const active = act.longNgu.active;
+    if (!active) {
+      w.hooks.notify(sim, 'Bạn chưa nhận Nhiệm vụ Long Ngũ nào.', 'danger');
+      return { ok: false };
+    }
+    if (active.killed) {
+      w.hooks.notify(sim, 'Đã hạ mục tiêu! Hãy về gặp Long Ngũ để trả nhiệm vụ.', 'default');
+      return { ok: false };
+    }
+    const spec = LONGNGU_STAGE_BY_ID[active.stageId];
+    if (!spec) return { ok: false };
+    const meta = MAPS[spec.mapId];
+    if (!meta) return { ok: false };
+    if (w.meta.id === spec.mapId) {
+      const [nx, ny] = nearestWalkable(w.grid, spec.x, spec.y);
+      sim.a.x = nx;
+      sim.a.y = ny;
+      sim.path = [];
+      sim.pending = null;
+      sim.lockedAttack = undefined;
+      sim.a.attackTarget = '';
+      if (sim.charId) db.updateCharacter(sim.charId, { mapId: w.meta.id, x: nx, y: ny });
+      let alive = false;
+      for (const m of w.sims.values()) {
+        if (m.activityTag?.kind === 'longngu' && m.activityTag.stageId === spec.id && !m.dead) {
+          alive = true;
+          break;
+        }
+      }
+      if (!alive) this.spawnLongNguBoss(w, spec.id);
+      return { ok: true };
+    }
+    w.hooks.transfer(sim, spec.mapId, spec.x, spec.y);
+    return { ok: true };
+  }
+
+  private longnguComplete(w: World, sim: Sim, now: number): { ok: boolean; invChanged?: boolean } {
+    if (!this.requireNearLongNguNpc(w, sim)) return { ok: false };
+    const act = this.getCharActivities(sim, now);
+    const active = act.longNgu.active;
+    if (!active) {
+      w.hooks.notify(sim, 'Bạn chưa có Nhiệm vụ Long Ngũ nào.', 'danger');
+      return { ok: false };
+    }
+    if (!active.killed) {
+      w.hooks.notify(sim, 'Bạn chưa đánh bại mục tiêu nhiệm vụ!', 'danger');
+      return { ok: false };
+    }
+    const spec = LONGNGU_STAGE_BY_ID[active.stageId];
+    if (!spec) return { ok: false };
+
+    let rewardDef = spec.rewardItemId ? ITEMS[spec.rewardItemId] : undefined;
+    if (!rewardDef && spec.rewardRandomSuite) {
+      const pool = SUITES[spec.rewardRandomSuite] ?? [];
+      if (pool.length) rewardDef = pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    let invChanged = false;
+    if (rewardDef && sim.bag) {
+      if (findPlace(sim.bag, rewardDef) < 0) {
+        w.hooks.notify(sim, `Hành trang không đủ chỗ trống để nhận ${rewardDef.name}.`, 'danger');
+        return { ok: false };
+      }
+      const piece = createGold(rewardDef, newItemUid(), sim.stats?.luck ?? 5);
+      addToBag(sim.bag, piece);
+      invChanged = true;
+    }
+
+    gainExp(w, sim, spec.rewardExp);
+    act.longNgu.branches[active.branch] = Math.min(5, (act.longNgu.branches[active.branch] ?? 0) + 1);
+    act.longNgu.active = null;
+    this.saveCharActivities(sim, act);
+    w.hooks.notify(
+      sim,
+      `Hoàn thành "${spec.title}"! +${spec.rewardExp.toLocaleString('vi-VN')} EXP${rewardDef ? ` & ${rewardDef.name}` : ''}.`,
+      'victory',
+    );
+    return { ok: true, invChanged };
+  }
+
+  private longnguCancel(w: World, sim: Sim, now: number): { ok: boolean } {
+    const act = this.getCharActivities(sim, now);
+    if (!act.longNgu.active) return { ok: false };
+    act.longNgu.active = null;
+    this.saveCharActivities(sim, act);
+    w.hooks.notify(sim, 'Đã hủy Nhiệm vụ Long Ngũ hiện tại.', 'default');
+    return { ok: true };
+  }
+
   // ==================== 2. NHIỆM VỤ DÃ TẨU ====================
 
   private requireNearDaTauNpc(w: World, sim: Sim): boolean {
@@ -1116,7 +1390,7 @@ export class ActivityManager {
   }
 
   private datauClaimMilestone(w: World, sim: Sim, milestone: number, now: number): { ok: boolean; invChanged?: boolean } {
-    const spec = DATAU_MILESTONES.find(m => m.count === milestone);
+    const spec = findDaTauMilestoneSpec(milestone);
     if (!spec) return { ok: false };
     const act = this.getCharActivities(sim, now);
     if (act.daTau.totalCompleted < spec.count) {
@@ -1127,12 +1401,28 @@ export class ActivityManager {
       w.hooks.notify(sim, 'Bạn đã nhận mốc thưởng này rồi.', 'danger');
       return { ok: false };
     }
+    let bonusGoldName = '';
+    if (spec.classicSuite && sim.bag) {
+      const pool = SUITES[spec.classicSuite] ?? [];
+      if (pool.length) {
+        const picked = pool[Math.floor(Math.random() * pool.length)];
+        const piece = createGold(picked, newItemUid(), sim.stats?.luck ?? 5);
+        if (!addToBag(sim.bag, piece)) {
+          w.hooks.notify(sim, `Hành trang không đủ chỗ trống để nhận ${picked.name}.`, 'danger');
+          return { ok: false };
+        }
+        bonusGoldName = picked.name;
+      }
+    }
     addMoney(sim, spec.money);
     giveBagItem(sim, SHXT_PIECE_ID, spec.shxtPieces);
     if (spec.elixirId) giveBagItem(sim, spec.elixirId, 1);
     if (spec.horseId) giveBagItem(sim, spec.horseId, 1);
     act.daTau.claimedMilestones.push(spec.count);
     this.saveCharActivities(sim, act);
+    if (bonusGoldName) {
+      w.hooks.notify(sim, `Nhận thưởng mốc ${spec.count}: ${bonusGoldName}!`, 'victory');
+    }
     this.announceAll(`${sim.a.name} đã đạt mốc ${spec.count} nhiệm vụ Dã Tẩu và nhận phần thưởng quý!`, 'victory');
     return { ok: true, invChanged: true };
   }

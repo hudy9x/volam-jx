@@ -1,3 +1,13 @@
+## 2026-12-15 · Trang bị Hoàng Kim cổ điển (Thiên Hoàng, Kim Phong, Hiệp Cốt, Nhu Tình), Lễ bao, Dã Tẩu 50/70/100+, Nhiệm vụ Long Ngũ, Auto & Bot
+
+- **Thay đổi:**
+  - `apps/client/tools/gen-classic-gold.ts` & `packages/shared/src/items/gold-classic.gen.ts`: trích xuất 26 món Hoàng Kim cổ điển (`suite 41..44`: Thiên Hoàng cấp 20+, Kim Phong, Hiệp Cốt, Nhu Tình), icon túi đồ và `zhuanyunbao_big.webp`; kiểm chứng đủ sprite mặc nhân vật (`look 10, 11, 13, 14` Nam/Nữ).
+  - `packages/shared/src/items/{classic-gold,items,potions,describe,token,index}.ts`, `apps/server/src/world/{inventory,token}.ts`, `apps/client/src/ui/windows/token.ts`: thêm 4 Lễ bao trang bị (`lebao-thienhoang`, `lebao-kimphong`, `lebao-hiepcot`, `lebao-nhutinh`), kiểm tra đủ chỗ trống khi mở, và thêm nút nhận Lễ bao cổ điển vào Lệnh bài tân thủ để test.
+  - `packages/shared/src/activities/datau.ts`, `apps/server/src/world/activities.ts`, `apps/client/src/ui/windows/activities.ts`: mở rộng mốc thưởng Dã Tẩu theo chu kỳ `50 / 70 / 100 / 150 / 170 / 200 ...` (Hiệp Cốt, Nhu Tình, Thiên Hoàng) và giữ nguyên thưởng các mốc lớn (`500..10000`).
+  - `packages/shared/src/{activities/longngu,activities/types,npcs/towns,npcs/placements,npcs/town-placements.json}`, `apps/server/src/world/{activities,entity}.ts`, `apps/client/src/{game/ports,game/WorldScene,ui/windows/activities,ui/hud/questTrackerItems}.ts`: thêm NPC **Long Ngũ** tại 7 thành thị & thôn trấn, chuỗi 3 nhánh (`chinh`, `trung`, `ta`) × 5 mốc (`20/30/40/50/60`) = 15 chặng với Boss `ln_<stageId>_`, thưởng 9 món Kim Phong, EXP và 3 món Thiên Hoàng ngẫu nhiên.
+  - `packages/shared/src/auto/{settings,AutoPlay}.ts`, `apps/client/src/ui/windows/auto.ts`, `tools/bots/{ui/BotPanel,runner/BotClient}.ts`, `tools/bots/data/nhiem-vu-long-ngu.json`, `docs/auto.md`: tích hợp `autoLongNgu` (ưu tiên `Vượt Ải → Long Ngũ → Sát Thủ → Dã Tẩu → Luyện công`) và kịch bản bot mẫu.
+- **Kiểm chứng:** `npx tsx --test tests/classic-gold-longngu.test.ts` (**6/6 pass**), `npm run test:market` (**19/19 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). `npm run test:auto` đạt **104/106 pass** (2 fail sẵn có ngoài phạm vi: `auto-behavior.test.ts:139` Vũ Hồn buff và `training-return.test.mts:68`). Chưa commit/push.
+
 ## 2026-12-15 · Mở Chiến trường Tống Kim 3 tầng độc lập (Sơ 60–89 / Trung 90–119 / Cao 120+)
 
 - **Thay đổi:**

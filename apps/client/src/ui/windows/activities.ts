@@ -1,8 +1,12 @@
 import {
   DATAU_MAX_PER_DAY,
-  DATAU_MILESTONES,
   DATAU_MIN_LEVEL,
   DATAU_SHXT_CANCEL_COST,
+  getDaTauMilestonesFor,
+  ITEMS,
+  LONGNGU_BRANCHES,
+  LONGNGU_MIN_LEVEL,
+  LONGNGU_STAGE_BY_ID,
   LUCKY_BET_MONEY,
   LUCKY_MAX_NUMBER,
   LUCKY_MIN_NUMBER,
@@ -21,6 +25,7 @@ import {
   getDaTauQuestKindLabel,
   getDaTauViewState,
   isPldBoatMap,
+  nextLongNguStage,
   type ActivityStateMsg,
   type DaTauRewardChoice,
   type LuckySpinResult,
@@ -38,6 +43,7 @@ const ID = 'activities-dlg';
 const TABS: { id: ActivityTab; label: string }[] = [
   { id: 'satthu', label: 'Sát Thủ (9x)' },
   { id: 'datau', label: 'Dã Tẩu' },
+  { id: 'longngu', label: 'Long Ngũ (2x–6x)' },
   { id: 'lucky', label: 'Số May Mắn' },
   { id: 'pld', label: 'Phong Lăng Độ' },
   { id: 'vuotai', label: 'Vượt Ải' },
@@ -124,9 +130,61 @@ export class ActivitiesWindow {
     switch (this.tab) {
       case 'satthu': this.renderSatThu(body, st); break;
       case 'datau': this.renderDaTau(body, st); break;
+      case 'longngu': this.renderLongNgu(body, st); break;
       case 'lucky': this.renderLucky(body, st); break;
       case 'pld': this.renderPld(body, st); break;
       case 'vuotai': this.renderVuotAi(body, st); break;
+    }
+  }
+
+  private renderLongNgu(body: HTMLElement, st: ActivityStateMsg): void {
+    const ln = st.me.longNgu;
+    const active = ln.active;
+    const activeStage = active ? LONGNGU_STAGE_BY_ID[active.stageId] : undefined;
+    const totalDone = ln.branches.chinh + ln.branches.trung + ln.branches.ta;
+    const activeMap = activeStage ? (MAPS[activeStage.mapId]?.name ?? `Map ${activeStage.mapId}`) : '';
+
+    body.innerHTML = `
+      <div class="act-card">
+        <div class="act-title">
+          <span>Nhiệm Vụ Long Ngũ (Cấp ${LONGNGU_MIN_LEVEL}+)</span>
+          <span class="act-badge">${totalDone}/15 chặng</span>
+        </div>
+        ${activeStage ? `
+          <div class="act-muted">Đang làm: <b>${activeStage.title}</b> (${activeStage.branch.toUpperCase()})</div>
+          <div class="act-muted">Mục tiêu: <b>${activeStage.bossName}</b> tại <b>${activeMap}</b> · Trạng thái: <b>${active?.killed ? 'Đã hạ — về gặp Long Ngũ để trả' : 'Chưa hạ (0/1)'}</b></div>
+          <div class="act-row" id="act-ln-active-actions"></div>
+        ` : totalDone >= 15
+          ? `<div class="act-muted"><b>Bạn đã hoàn thành toàn bộ nhiệm vụ Long Ngũ (15/15 chặng)!</b></div>`
+          : `<div class="act-muted">Chưa nhận chặng nào. Chọn một trong 3 nhánh bên dưới để nhận tại NPC Long Ngũ.</div>`}
+      </div>
+      <div class="act-card">
+        <div class="act-title"><span>Tiến độ 3 nhánh Hoàng Kim</span></div>
+        <div class="act-list" id="act-ln-branches"></div>
+      </div>`;
+
+    if (activeStage && active) {
+      const row = $('act-ln-active-actions');
+      if (active.killed) {
+        row.append(this.btn('Trả nhiệm vụ', () => this.send({ op: 'longnguComplete' }), false, 'primary'));
+      } else {
+        row.append(this.btn('Dịch chuyển tới Boss', () => this.send({ op: 'longnguTeleport' }), false, 'primary'));
+      }
+      row.append(this.btn('Hủy nhiệm vụ', () => this.send({ op: 'longnguCancel' }), false, 'danger'));
+    }
+
+    const list = $('act-ln-branches');
+    for (const b of LONGNGU_BRANCHES) {
+      const done = ln.branches[b.id] ?? 0;
+      const next = nextLongNguStage(ln.branches, b.id);
+      const rewardLabel = next
+        ? (next.rewardItemId ? (ITEMS[next.rewardItemId]?.name ?? next.rewardItemId) : next.rewardRandomSuite ? '1 món Thiên Hoàng ngẫu nhiên' : `${next.rewardExp.toLocaleString('vi-VN')} EXP`)
+        : 'Đã hoàn thành';
+      const item = document.createElement('div');
+      item.className = 'act-mile';
+      item.innerHTML = `<span class="act-muted"><b>${b.name} (${done}/5${next ? '' : ' · Đã hoàn thành'})</b> · ${next ? `Kế tiếp (cấp ${next.reqLevel}+): ${next.title} — Thưởng: ${rewardLabel}` : `Đã hoàn thành toàn bộ tuyến này. (${b.desc})`}</span>`;
+      item.appendChild(this.btn(next ? 'Nhận' : 'Đã hoàn thành', () => this.send({ op: 'longnguAccept', branch: b.id }), Boolean(active) || !next, 'primary'));
+      list.appendChild(item);
     }
   }
 
@@ -256,7 +314,7 @@ export class ActivitiesWindow {
         ${questBodyHtml}
       </div>
       <div class="act-card">
-        <div class="act-title"><span>9 Mốc Thưởng Tích Lũy</span></div>
+        <div class="act-title"><span>Mốc Thưởng Tích Lũy (50 / 70 / 100...)</span></div>
         <div class="act-list" id="act-dt-miles"></div>
       </div>`;
 
@@ -359,7 +417,7 @@ export class ActivitiesWindow {
     }
 
     const miles = $('act-dt-miles');
-    for (const m of DATAU_MILESTONES) {
+    for (const m of getDaTauMilestonesFor(dt.totalCompleted, dt.claimedMilestones)) {
       const claimed = dt.claimedMilestones.includes(m.count);
       const canClaim = !claimed && dt.totalCompleted >= m.count;
       const line = document.createElement('div');

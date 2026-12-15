@@ -1,10 +1,11 @@
 import {
+  LONGNGU_STAGE_BY_ID,
   MAPS, SATTHU_BY_ID, SATTHU_MAX_PER_DAY, countDaTauItemInBag, getDaTauProgress, isVuotAiMap,
   type ActivityStateMsg, type Item,
 } from '@vltk/shared';
 
 export interface QuestTrackerItem {
-  kind: 'vuotai' | 'satthu' | 'datau';
+  kind: 'vuotai' | 'longngu' | 'satthu' | 'datau';
   category: string;
   title: string;
   progress: string;
@@ -34,6 +35,24 @@ export function buildActiveQuestItems(
     });
   }
 
+  const ln = st.me.longNgu?.active;
+  let longNguActive = false;
+  if (ln) {
+    const stg = LONGNGU_STAGE_BY_ID[ln.stageId];
+    if (stg) {
+      const mapName = MAPS[stg.mapId]?.name ?? `Map ${stg.mapId}`;
+      longNguActive = !inVuotAi && (ln.killed ? Boolean(mapId && MAPS[mapId]?.safe) : mapId === stg.mapId);
+      items.push({
+        kind: 'longngu',
+        category: 'Long Ngũ',
+        title: `${stg.bossName} (${mapName})`,
+        progress: ln.killed ? 'Đã hạ (về trả)' : `0/1 · Cấp ${stg.reqLevel}+`,
+        completed: ln.killed,
+        active: longNguActive,
+      });
+    }
+  }
+
   const bossId = st.me.satThu.targetBossId;
   let satThuActive = false;
   if (bossId !== null) {
@@ -56,7 +75,7 @@ export function buildActiveQuestItems(
     const bagItemQty = dq.kind === 'item' ? countDaTauItemInBag(bag, dq.itemId) : undefined;
     const prog = getDaTauProgress(dq, money, bagItemQty);
     const isSafeMap = Boolean(mapId && MAPS[mapId]?.safe);
-    const daTauActive = !inVuotAi && !satThuActive && (prog.completed
+    const daTauActive = !inVuotAi && !longNguActive && !satThuActive && (prog.completed
       ? isSafeMap
       : (dq.mapId ? mapId === dq.mapId : (mapId > 0 && !isSafeMap)));
     items.push({

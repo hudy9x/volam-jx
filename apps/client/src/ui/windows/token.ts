@@ -1,4 +1,5 @@
 import {
+  CLASSIC_GIFT_BOXES,
   DEFAULT_SERVER_EVENT_CONFIG,
   FACTIONS,
   GOLD_TIER_CONFIG,
@@ -53,6 +54,7 @@ const HTML = `
     <div class="token-group-title">Trang bị &amp; Vật phẩm</div>
     <div class="token-grid">
       ${itemBtn('gold', 'Nhận bộ Hoàng Kim môn phái', 'Chọn bộ HKMP 5 món hoặc Hoàng Kim 10 món (Vân Lộc → Tinh Sương)', true)}
+      ${itemBtn('classicGold', 'Nhận Lễ bao Cổ điển', 'Thiên Hoàng (cấp 20+), Kim Phong, Hiệp Cốt, Nhu Tình', true)}
       ${itemBtn('trangbiThach', 'Nhận Trang Bị Lệnh &amp; Thạch', `${TOKEN.trangbiLenhQty} Trang Bị Lệnh &amp; ${TOKEN.trangbiThachQty} Trang Bị Thạch — dùng cho mọi bậc Hoàng Kim`)}
       ${itemBtn('forge', 'Nhận đồ xanh', 'Mở Chế tạo miễn phí ở mọi nơi', true)}
       ${itemBtn('vanloc', 'Mở tiệm rèn Hoàng Kim', 'Đổi / ghép / trùng luyện trang bị Hoàng Kim', true)}
@@ -106,6 +108,7 @@ export class TokenWindow {
       if (op === 'forge') { dialogs.close(ID); this.onForge?.(); }
       else if (op === 'vanloc') { dialogs.close(ID); this.onVanLoc?.(); }
       else if (op === 'gold') this.suites();
+      else if (op === 'classicGold') this.classicBoxes();
       else if (op === 'faction') this.factions();
       else if (op === 'fortune') this.fortuneEditor();
       else if (op === 'gender') {
@@ -223,6 +226,16 @@ export class TokenWindow {
         pick: () => this.send({ op: 'gold', suite: s.suite }),
       };
     }));
+  }
+
+  private classicBoxes(): void {
+    this.sub('Chọn Lễ bao trang bị cổ điển (vào hành trang):', CLASSIC_GIFT_BOXES.map(box => ({
+      tag: 'Lễ bao',
+      tagClass: 'hkmp',
+      title: box.name,
+      desc: box.desc,
+      pick: () => this.send({ op: 'classicGold', suite: box.giftBox!.suite }),
+    })));
   }
 
   private confirmSub(title: string, actionTitle: string, desc: string, onYes: () => void): void {

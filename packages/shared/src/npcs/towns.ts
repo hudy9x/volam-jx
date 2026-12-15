@@ -4,7 +4,7 @@ import { MAPS } from '../maps/index.js';
 import placements from './town-placements.json';
 import { applyTownPlacements, type TownPlacementConfig } from './placements.js';
 
-export type NpcAction = 'shop' | 'drug' | 'grocer' | 'kytran' | 'travel' | 'horse' | 'stash' | 'tkRecruit' | 'tkQuartermaster' | 'tkScout' | 'tkGate' | 'satthu' | 'datau' | 'luckyNumber' | 'phonglangdo' | 'cityTax';
+export type NpcAction = 'shop' | 'drug' | 'grocer' | 'kytran' | 'travel' | 'horse' | 'stash' | 'tkRecruit' | 'tkQuartermaster' | 'tkScout' | 'tkGate' | 'satthu' | 'datau' | 'longngu' | 'luckyNumber' | 'phonglangdo' | 'cityTax';
 
 export interface TownNpcTalk {
   text: string;
@@ -42,6 +42,7 @@ export const NPC_LINES: Record<NpcAction, { text: string; option: string }> = {
   tkGate: { text: 'Cổng doanh trại thông ra chiến trường Xung phong. Sau khi vào doanh trại 5 giây có thể xuất trận.', option: 'Xuất trận qua cổng' },
   satthu: { text: 'Ta là Nhiếp Thí Trần. Hiệp sĩ cấp 80+ có thể nhận Nhiệm vụ Sát Thủ (tối đa 20 lần/ngày) hoặc báo danh Vượt Ải (Thách Thức Thời Gian).', option: 'Mở bảng Sát Thủ / Vượt Ải' },
   datau: { text: 'Lão phu là Bạch Bào Tẩu. Hoàn thành chuỗi nhiệm vụ Dã Tẩu mỗi ngày để tích lũy kinh nghiệm, ngân lượng và các mốc thưởng quý hiếm.', option: 'Mở bảng Dã Tẩu' },
+  longngu: { text: 'Ta là Long Ngũ. Hiệp sĩ cấp 20+ đã gia nhập môn phái có thể nhận chuỗi Nhiệm vụ Hoàng Kim (Chính phái, Trung lập, Tà phái) để nhận bộ Kim Phong và Thiên Hoàng.', option: 'Mở bảng Nhiệm vụ Long Ngũ' },
   luckyNumber: { text: 'Chọn 3 con số may mắn (0–9) rồi quay ngay! Đúng 1 số có quà, đúng 2 số quà lớn, đúng 3 số trúng Độc Đắc!', option: 'Quay Số Thần Tài' },
   phonglangdo: { text: 'Thuyền vượt sông Phong Lăng Độ khởi hành theo khung giờ cố định. Lên thuyền đánh Thủy Tặc và Thủy Tặc Đầu Lĩnh để nhận thưởng lớn!', option: 'Xem lịch & lên thuyền' },
   cityTax: { text: 'Ta là Quan Thuế (Thái Thú phủ), phụ trách thu và giữ thuế giao thương của thành thị cùng các thôn trấn trực thuộc. Khách quan muốn xem ngân khố thành chăng?', option: 'Xem ngân khố & Thuế thành' },
@@ -59,6 +60,7 @@ const CITY: TownNpc[] = [
   { id: 'npc-ruong', name: 'Rương chứa đồ', res: 'passerby198', action: 'stash', dx: -70, dy: -130, dir: 0 },
   { id: 'npc-nhiepthitran', name: 'Nhiếp Thí Trần', res: 'enemy154', action: 'satthu', dx: -210, dy: 40, dir: 0 },
   { id: 'npc-datau', name: 'Bạch Bào Tẩu (Dã Tẩu)', res: 'enemy081', action: 'datau', dx: 210, dy: 40, dir: 0 },
+  { id: 'npc-longngu', name: 'Long Ngũ', res: 'enemy199', action: 'longngu', dx: 210, dy: -110, dir: 0 },
   { id: 'npc-quanthue', name: 'Quan Thuế', res: 'passerby037_4', action: 'cityTax', dx: -170, dy: -110, dir: 0 },
 ];
 
@@ -70,6 +72,7 @@ const VILLAGE: TownNpc[] = [
   { id: 'npc-xaphu', name: 'Xa phu', res: 'passerby040_4', action: 'travel', dx: 150, dy: -40, dir: 0 },
   { id: 'npc-ruong', name: 'Rương chứa đồ', res: 'passerby198', action: 'stash', dx: -60, dy: -120, dir: 0 },
   { id: 'npc-datau', name: 'Bạch Bào Tẩu (Dã Tẩu)', res: 'enemy081', action: 'datau', dx: 60, dy: -110, dir: 0 },
+  { id: 'npc-longngu', name: 'Long Ngũ', res: 'enemy199', action: 'longngu', dx: 210, dy: -110, dir: 0 },
   { id: 'npc-quanthue', name: 'Quan Thuế', res: 'passerby037_4', action: 'cityTax', dx: -170, dy: -110, dir: 0 },
 ];
 

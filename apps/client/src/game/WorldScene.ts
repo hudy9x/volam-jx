@@ -604,6 +604,10 @@ export class WorldScene extends Phaser.Scene {
         const n = this.npcs.find(it => it.npc.action === 'datau');
         return n ? { x: n.view.x, y: n.view.y } : null;
       },
+      longNguNpc: () => {
+        const n = this.npcs.find(it => it.npc.action === 'longngu');
+        return n ? { x: n.view.x, y: n.view.y } : null;
+      },
       smithNpc: () => {
         const n = this.npcs.find(it => it.npc.action === 'shop');
         return n ? { x: n.view.x, y: n.view.y } : getSmithNpcRawPos(this.meta.id);
@@ -745,6 +749,48 @@ export class WorldScene extends Phaser.Scene {
           { label: 'Mở bảng Dã Tẩu & Mốc thưởng', run: () => this.ui.openActivities?.('datau') },
         ],
       });
+      return;
+    }
+    if (npc.action === 'longngu') {
+      const ln = activityState.get()?.me.longNgu;
+      const branches = ln?.branches ?? { chinh: 0, trung: 0, ta: 0 };
+      const active = ln?.active ?? null;
+      const allDone = !active && branches.chinh >= 5 && branches.trung >= 5 && branches.ta >= 5;
+      if (allDone) {
+        this.ui.talk({
+          name: npc.name, res: npc.res,
+          text: 'Bạn đã hoàn thành toàn bộ nhiệm vụ Long Ngũ (Chính phái, Trung lập, Tà phái)!',
+          options: [],
+        });
+        return;
+      }
+      const branchDefs: { key: 'chinh' | 'trung' | 'ta'; name: string; label: string }[] = [
+        { key: 'chinh', name: 'Chính phái', label: 'Nhận nhiệm vụ Chính phái (Mạc Sầu)' },
+        { key: 'trung', name: 'Trung lập', label: 'Nhận nhiệm vụ Trung lập (Phó Nam Băng)' },
+        { key: 'ta', name: 'Tà phái', label: 'Nhận nhiệm vụ Tà phái (Vân Nhi)' },
+      ];
+      const doneNames = branchDefs.filter(b => branches[b.key] >= 5).map(b => `${b.name} (5/5)`);
+      const text = doneNames.length
+        ? `${line.text}\nĐã hoàn thành: ${doneNames.join(', ')}.`
+        : line.text;
+      const options: { label: string; run: () => void }[] = [];
+      if (!active) {
+        for (const b of branchDefs) {
+          if (branches[b.key] < 5) {
+            options.push({
+              label: b.label,
+              run: () => { this.actions.activityAction({ op: 'longnguAccept', branch: b.key }); this.ui.openActivities?.('longngu'); },
+            });
+          }
+        }
+      } else if (active.killed) {
+        options.push({
+          label: 'Trả nhiệm vụ Long Ngũ hiện tại',
+          run: () => { this.actions.activityAction({ op: 'longnguComplete' }); this.ui.openActivities?.('longngu'); },
+        });
+      }
+      options.push({ label: 'Mở bảng Nhiệm vụ Long Ngũ (2x–6x)', run: () => this.ui.openActivities?.('longngu') });
+      this.ui.talk({ name: npc.name, res: npc.res, text, options });
       return;
     }
     if (npc.action === 'luckyNumber') {

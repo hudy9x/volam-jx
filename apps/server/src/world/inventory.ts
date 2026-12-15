@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  BAG_SIZE, BUY_MAX, FACTIONS, FORGEABLE_ITEMS, HORSES, ITEMS, MAGIC_SLOTS, MAPS, MAX_BAG_POTIONS, SERIES_KEYS, SMITH_KINDS, STALL_SIZE, STASH_SIZE, TOKEN_ITEM_ID, combatRulesAt, isPldBoatMap, isTkBattleMap, nearestTown, KIND_SLOTS, MAX_MONEY, QUALITY, SHOP_OF,
+  BAG_SIZE, BUY_MAX, FACTIONS, FORGEABLE_ITEMS, HORSES, ITEMS, MAGIC_SLOTS, MAPS, MAX_BAG_POTIONS, SERIES_KEYS, SMITH_KINDS, STALL_SIZE, STASH_SIZE, SUITES, TOKEN_ITEM_ID, combatRulesAt, isPldBoatMap, isTkBattleMap, nearestTown, KIND_SLOTS, MAX_MONEY, QUALITY, SHOP_OF,
   addToBag, bagPotionCount, bagValid, botGreenLines, createGold, createItem, equipError, factionSuites, findPlace, fitsAt, forgeError, forgePrice, forgedMagic, fortuneRequirement,
   getExpElixirMultiplier, goldTierSuites, isStackablePotion, itemDef, itemQty, lookOf, maxStackOf, moveOrSwapInGrid, overlappingAt, packBag, pruneLuckBuffs, restoreItem, roomFor, sellPrice, seriesPlan, sexOf,
   sortGridPage, splitStackInGrid, starterEquipment, usableItem, weaponTypeOf,
@@ -647,6 +647,30 @@ export function useItem(w: World, sim: Sim, index: number): boolean {
     }
     const partyNote = partyCount > 0 ? ` (áp dụng cho cả ${partyCount} đồng đội)` : '';
     w.hooks.notify(sim, `Đã dùng ${def.name}: tăng +${eff.luck} điểm May mắn trong ${durLabel}${partyNote}.`);
+    return true;
+  }
+  if (def.giftBox) {
+    const pieces = SUITES[def.giftBox.suite] ?? [];
+    if (!pieces.length || !sim.bag) return false;
+    const copy = [...sim.bag];
+    // Giả lập tiêu thụ 1 lễ bao nếu chỉ còn 1 cái ở ô hiện tại để tính chính xác ô trống.
+    const curQty = itemQty(item);
+    if (curQty <= 1) copy[index] = null;
+    const luck = sim.stats?.luck ?? 5;
+    const created: Item[] = [];
+    for (const pDef of pieces) {
+      const made = createGold(pDef, newItemUid(), luck);
+      const at = findPlace(copy, pDef);
+      if (at < 0) {
+        w.hooks.notify(sim, `Hành trang không đủ chỗ trống để mở ${def.name} (cần ${pieces.length} món).`);
+        return false;
+      }
+      copy[at] = made;
+      created.push(made);
+    }
+    if (curQty > 1) item.qty = curQty - 1; else sim.bag[index] = null;
+    for (const made of created) addToBag(sim.bag, made);
+    w.hooks.notify(sim, `Đã mở ${def.name}: nhận trọn bộ ${def.giftBox.label} (${created.length} món).`);
     return true;
   }
   const qty = itemQty(item);

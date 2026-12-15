@@ -225,6 +225,7 @@ export class BotClient {
       autoBuff: base.autoBuff && this.login.autoBuff !== false,
       // Giai đoạn tân thủ (cấp 1–29) tập trung luyện công và ghép tổ đội lên cấp nhanh; từ cấp 30 mới chạy Dã Tẩu.
       autoDaTau: !inGrindBreak && !!base.autoDaTau && level >= 30,
+      autoLongNgu: !inGrindBreak && !!base.autoLongNgu && level >= 20,
       autoSatThu: !inGrindBreak && !!base.autoSatThu,
       autoVuotAi: !inGrindBreak && !!base.autoVuotAi,
     };

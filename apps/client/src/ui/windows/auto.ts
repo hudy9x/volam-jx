@@ -74,6 +74,12 @@ const HTML = `
       </div>
 
       <div class="quest-box">
+        <div class="auto-h">Nhiệm vụ Long Ngũ (2x–6x)</div>
+        <label class="check"><input type="checkbox" data-set="autoLongNgu" /> Tự động làm Nhiệm vụ Long Ngũ (Chính phái → Trung lập → Tà phái)</label>
+        <p class="muted">Yêu cầu cấp 20+ và đã gia nhập môn phái. Tự gặp Long Ngũ nhận từng chặng (20/30/40/50/60), dịch chuyển tới Boss, đánh bại rồi quay về trả để nhận trọn bộ Kim Phong &amp; Thiên Hoàng.</p>
+      </div>
+
+      <div class="quest-box">
         <div class="auto-h">Săn Boss Sát Thủ</div>
         <label class="check"><input type="checkbox" data-set="autoSatThu" /> Tự động nhận &amp; săn Boss Sát Thủ tại Nhiếp Thí Trần</label>
         <label class="slider" id="auto-row-satthu-limit">Số lượt Sát Thủ tối đa mỗi ngày <input type="range" min="1" max="${SATTHU_MAX_PER_DAY}" step="1" data-set="autoSatThuLimit" /><span></span></label>

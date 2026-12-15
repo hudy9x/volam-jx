@@ -6,6 +6,8 @@ import { DEFAULT_LOOK, GEN_ITEMS, type GenItem } from './items.gen.js';
 import { GEN_HORSES } from './horses.gen.js';
 import { GEN_GOLD } from './gold.gen.js';
 import type { GoldDataExt } from './gold.js';
+import { CLASSIC_GOLD_ITEMS } from './gold-classic.gen.js';
+import { CLASSIC_GIFT_BOXES } from './classic-gold.js';
 import { EXTRA_GOLD, EXCLUDED_GOLD_IDS } from './gold-extra.js';
 import { VANLOC_GOLD } from './vanloc.gen.js';
 import { HUYENVIEN_GOLD } from './huyenvien.gen.js';
@@ -75,6 +77,8 @@ export type ItemDef = GenItem & {
   tkAccumPrice?: number;
   /** Optional Tống Kim battlefield item effect. */
   tkItem?: TkItemEffect;
+  /** Optional Lễ bao trang bị: mở ra nhận trọn bộ trang bị Hoàng Kim theo `suite`. */
+  giftBox?: { suite: number; label: string };
 };
 
 /** Horses are items too (same id as in HORSES); `look` = horse part row. */
@@ -84,7 +88,7 @@ const HORSE_ITEMS: ItemDef[] = GEN_HORSES.map(h => ({
 }));
 
 export const ITEMS: Record<string, ItemDef> = Object.fromEntries(
-  [...GEN_ITEMS, ...EXTRA_ITEMS, ...VUHON_ITEMS, ...XIAOYAO_ITEMS, ...HORSE_ITEMS, ...GEN_GOLD.filter(it => !EXCLUDED_GOLD_IDS.has(it.id)), ...EXTRA_GOLD, ...VANLOC_GOLD, ...HUYENVIEN_GOLD, ...KIMO_GOLD, ...XICHLAN_GOLD, ...MINHPHUONG_GOLD, ...DANGLONG_GOLD, ...TINHSUONG_GOLD, ...ALL_GOLD_TIER_MATERIALS, ...ACTIVITY_ITEMS, ...MANTLE_ITEMS, ...ELIXIR_ITEMS, ...BOOK_ITEMS, ...TK_ALL_ITEMS, TOKEN_ITEM, CANKHON_RING, TOWN_PORTAL_ITEM].map(it => [it.id, it]),
+  [...GEN_ITEMS, ...EXTRA_ITEMS, ...VUHON_ITEMS, ...XIAOYAO_ITEMS, ...HORSE_ITEMS, ...GEN_GOLD.filter(it => !EXCLUDED_GOLD_IDS.has(it.id)), ...EXTRA_GOLD, ...CLASSIC_GOLD_ITEMS, ...CLASSIC_GIFT_BOXES, ...VANLOC_GOLD, ...HUYENVIEN_GOLD, ...KIMO_GOLD, ...XICHLAN_GOLD, ...MINHPHUONG_GOLD, ...DANGLONG_GOLD, ...TINHSUONG_GOLD, ...ALL_GOLD_TIER_MATERIALS, ...ACTIVITY_ITEMS, ...MANTLE_ITEMS, ...ELIXIR_ITEMS, ...BOOK_ITEMS, ...TK_ALL_ITEMS, TOKEN_ITEM, CANKHON_RING, TOWN_PORTAL_ITEM].map(it => [it.id, it]),
 );
 export const ITEM_LIST: ItemDef[] = Object.values(ITEMS);
 

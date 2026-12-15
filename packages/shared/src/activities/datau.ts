@@ -1,4 +1,5 @@
 import { ITEMS, type Item } from '../items/items.js';
+import { CLASSIC_SUITE_HIEPCOT, CLASSIC_SUITE_NHUTINH, CLASSIC_SUITE_THIENHOANG } from '../items/classic-gold.js';
 import { MAPS } from '../maps/index.js';
 import { SPAWN_LEVEL_BANDS } from '../maps/spawn-levels.gen.js';
 import { trainingLevelGap } from '../maps/training.js';
@@ -158,20 +159,79 @@ export interface DaTauMilestoneSpec {
   shxtPieces: number;
   elixirId?: string;
   horseId?: string;
+  /** Suite Hoàng Kim cổ điển thưởng ngẫu nhiên 1 món (41 Thiên Hoàng, 43 Hiệp Cốt, 44 Nhu Tình). */
+  classicSuite?: number;
 }
 
-/** 9 mốc tích lũy nhiệm vụ Dã Tẩu (da-tau.md). */
+/** 9 mốc tích lũy lớn nhiệm vụ Dã Tẩu (da-tau.md). */
 export const DATAU_MILESTONES: readonly DaTauMilestoneSpec[] = [
-  { count: 500, label: 'Ngựa hiếm Chiếu Dạ + 50 vạn + 20 mảnh SHXT', money: 500_000, shxtPieces: 20, horseId: 'horse012' },
-  { count: 1000, label: '200 vạn lượng + Tiên Thảo Lộ Đặc Biệt + 40 mảnh SHXT', money: 2_000_000, shxtPieces: 40, elixirId: 'elixir-special' },
-  { count: 2000, label: '300 vạn lượng + 60 mảnh SHXT', money: 3_000_000, shxtPieces: 60 },
-  { count: 3000, label: '400 vạn lượng + 80 mảnh SHXT', money: 4_000_000, shxtPieces: 80 },
-  { count: 4000, label: '500 vạn lượng + 100 mảnh SHXT', money: 5_000_000, shxtPieces: 100 },
-  { count: 5000, label: '700 vạn lượng + 120 mảnh SHXT', money: 7_000_000, shxtPieces: 120 },
-  { count: 7000, label: '1.000 vạn lượng + 150 mảnh SHXT', money: 10_000_000, shxtPieces: 150 },
-  { count: 9000, label: '1.500 vạn lượng + 200 mảnh SHXT', money: 15_000_000, shxtPieces: 200 },
-  { count: 10000, label: '2.500 vạn lượng + 300 mảnh SHXT', money: 25_000_000, shxtPieces: 300 },
+  { count: 500, label: 'Ngựa hiếm Chiếu Dạ + 1 món Thiên Hoàng + 50 vạn + 20 mảnh SHXT', money: 500_000, shxtPieces: 20, horseId: 'horse012', classicSuite: CLASSIC_SUITE_THIENHOANG },
+  { count: 1000, label: '200 vạn lượng + Tiên Thảo Lộ Đặc Biệt + 1 món Thiên Hoàng + 40 mảnh SHXT', money: 2_000_000, shxtPieces: 40, elixirId: 'elixir-special', classicSuite: CLASSIC_SUITE_THIENHOANG },
+  { count: 2000, label: '300 vạn lượng + 1 món Thiên Hoàng + 60 mảnh SHXT', money: 3_000_000, shxtPieces: 60, classicSuite: CLASSIC_SUITE_THIENHOANG },
+  { count: 3000, label: '400 vạn lượng + 1 món Thiên Hoàng + 80 mảnh SHXT', money: 4_000_000, shxtPieces: 80, classicSuite: CLASSIC_SUITE_THIENHOANG },
+  { count: 4000, label: '500 vạn lượng + 1 món Thiên Hoàng + 100 mảnh SHXT', money: 5_000_000, shxtPieces: 100, classicSuite: CLASSIC_SUITE_THIENHOANG },
+  { count: 5000, label: '700 vạn lượng + 1 món Thiên Hoàng + 120 mảnh SHXT', money: 7_000_000, shxtPieces: 120, classicSuite: CLASSIC_SUITE_THIENHOANG },
+  { count: 7000, label: '1.000 vạn lượng + 1 món Thiên Hoàng + 150 mảnh SHXT', money: 10_000_000, shxtPieces: 150, classicSuite: CLASSIC_SUITE_THIENHOANG },
+  { count: 9000, label: '1.500 vạn lượng + 1 món Thiên Hoàng + 200 mảnh SHXT', money: 15_000_000, shxtPieces: 200, classicSuite: CLASSIC_SUITE_THIENHOANG },
+  { count: 10000, label: '2.500 vạn lượng + 1 món Thiên Hoàng + 300 mảnh SHXT', money: 25_000_000, shxtPieces: 300, classicSuite: CLASSIC_SUITE_THIENHOANG },
 ];
+
+/** Tra cứu mốc thưởng Dã Tẩu theo chu kỳ 50 / 70 / 100 / 150 / 170 / 200... hoặc các mốc lớn. */
+export function findDaTauMilestoneSpec(count: number): DaTauMilestoneSpec | undefined {
+  if (!Number.isInteger(count) || count <= 0) return undefined;
+  const fixed = DATAU_MILESTONES.find(m => m.count === count);
+  if (fixed) return fixed;
+  const rem = count % 100;
+  if (rem === 50) {
+    return {
+      count,
+      label: '1 món Hiệp Cốt ngẫu nhiên + 10 vạn + 10 mảnh SHXT',
+      money: 100_000,
+      shxtPieces: 10,
+      classicSuite: CLASSIC_SUITE_HIEPCOT,
+    };
+  }
+  if (rem === 70) {
+    return {
+      count,
+      label: '1 món Nhu Tình ngẫu nhiên + 15 vạn + 15 mảnh SHXT',
+      money: 150_000,
+      shxtPieces: 15,
+      classicSuite: CLASSIC_SUITE_NHUTINH,
+    };
+  }
+  if (rem === 0) {
+    return {
+      count,
+      label: '1 món Thiên Hoàng ngẫu nhiên + 25 vạn + 20 mảnh SHXT',
+      money: 250_000,
+      shxtPieces: 20,
+      classicSuite: CLASSIC_SUITE_THIENHOANG,
+    };
+  }
+  return undefined;
+}
+
+/** Danh sách mốc thưởng hiển thị trên UI Dã Tẩu (các mốc định kỳ quanh tiến độ hiện tại + các mốc lớn). */
+export function getDaTauMilestonesFor(totalCompleted: number, claimed: readonly number[] = []): DaTauMilestoneSpec[] {
+  const maxPeriodic = Math.max(200, Math.ceil((totalCompleted + 1) / 100) * 100);
+  const byCount = new Map<number, DaTauMilestoneSpec>();
+  for (let base = 0; base < maxPeriodic; base += 100) {
+    for (const off of [50, 70, 100]) {
+      const c = base + off;
+      const spec = findDaTauMilestoneSpec(c);
+      if (spec) byCount.set(c, spec);
+    }
+  }
+  for (const c of claimed) {
+    if (!byCount.has(c)) {
+      const spec = findDaTauMilestoneSpec(c);
+      if (spec) byCount.set(c, spec);
+    }
+  }
+  for (const m of DATAU_MILESTONES) byCount.set(m.count, m);
+  return [...byCount.values()].sort((a, b) => a.count - b.count);
+}
 
 function pickTrainMap(level: number, rng: () => number, avoidMapId?: number): number {
   const lv = Math.max(10, Math.floor(level));

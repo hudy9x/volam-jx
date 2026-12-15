@@ -11,6 +11,7 @@ import sharp from 'sharp';
 import { PakReader } from './jx/pak.js';
 import { decodeSpr, unionBox, type Spr } from './jx/spr.js';
 import { updateManifest } from './jx/manifest.js';
+import { resolveAny } from './jx/hashindex.js';
 import type { NpcAction } from '../src/art/jx/data.gen.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -60,6 +61,14 @@ const SPECS: NpcSpec[] = [
     },
   },
   {
+    res: 'enemy199',
+    label: 'Long Ngũ',
+    actions: {
+      stand: ['\\spr\\npcres\\enemy\\enemy199\\enemy199_st.spr'],
+      idle: ['\\spr\\npcres\\enemy\\enemy199\\enemy199_st.spr'],
+    },
+  },
+  {
     res: 'passerby253',
     label: 'Thần Tài',
     actions: {
@@ -85,6 +94,32 @@ const SPECS: NpcSpec[] = [
       die: ['\\spr\\npcres\\enemy\\enemy205\\enemy205_die.spr'],
     },
   },
+  ...[
+    ['enemy173', 'Boss Mạc Sầu'],
+    ['enemy050', 'Boss Giới Lưu Phong / Hạ Hầu Phục'],
+    ['enemy024', 'Boss Tử Đao Hiệp'],
+    ['enemy070', 'Boss Oán Độc'],
+    ['enemy201', 'Boss Thần bí Nam trung niên'],
+    ['enemy017', 'Boss Ninh tướng quân'],
+    ['enemy127', 'Boss Lư Thiện Tượng'],
+    ['enemy004', 'Boss Từ Tự Lực'],
+    ['enemy110', 'Boss Hàn Ngư Ông'],
+    ['enemy200', 'Boss Không Tịch'],
+    ['enemy143', 'Tiểu Kỳ Nhi'],
+    ['enemy051', 'Tiếu Vô Thường'],
+    ['enemy089', 'Lục Phi'],
+    ['enemy206', 'Boss Liêu Định'],
+  ].map(([res, label]): NpcSpec => ({
+    res,
+    label,
+    actions: {
+      stand: [`\\spr\\npcres\\enemy\\${res}\\${res}_st.spr`],
+      run: [`\\spr\\npcres\\enemy\\${res}\\${res}_wlk.spr`],
+      attack1: [res === 'enemy206' ? `\\spr\\npcres\\enemy\\${res}\\${res}_at01.spr` : `\\spr\\npcres\\enemy\\${res}\\${res}_at.spr`],
+      wound: [`\\spr\\npcres\\enemy\\${res}\\${res}_bat.spr`],
+      die: [`\\spr\\npcres\\enemy\\${res}\\${res}_die.spr`],
+    },
+  })),
 ];
 
 async function encodeSheet(spr: Spr, out: string): Promise<Meta> {
@@ -139,6 +174,18 @@ async function main() {
           } catch {
             // thử PAK tiếp theo
           }
+        }
+      }
+      // Fallback sang data_extract của JX_CLIENT (volam-shxt) nếu PAK volam-3005 thiếu file.
+      const diskPath = resolveAny(sprPath);
+      if (diskPath && fs.existsSync(diskPath)) {
+        try {
+          const spr = decodeSpr(fs.readFileSync(diskPath));
+          const per = Math.max(1, Math.floor(spr.frames.length / Math.max(1, spr.directions)));
+          const box = unionBox(spr.frames.slice(0, per * Math.max(1, spr.directions)));
+          if (box.w > 0 && box.h > 0 && box.w <= 1024 && box.h <= 1024) return spr;
+        } catch {
+          // ignore
         }
       }
     }

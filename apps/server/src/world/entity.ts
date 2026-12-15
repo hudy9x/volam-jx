@@ -155,7 +155,7 @@ export interface Sim {
   tkWaypoints?: Point[];
   tkWaypointIdx?: number;
   /** Thẻ gắn cho quái/boss sinh bởi ActivityManager (Sát Thủ, Phong Lăng Độ, Vượt Ải). */
-  activityTag?: { kind: 'satthu' | 'pld' | 'vuotai'; bossId?: number; isBoss?: boolean; wave?: number; boatMapId?: number };
+  activityTag?: { kind: 'satthu' | 'pld' | 'vuotai' | 'longngu'; bossId?: number; stageId?: string; isBoss?: boolean; wave?: number; boatMapId?: number };
 }
 
 export function makeSim(id: string, kind: Sim['kind'], a: Actor, element: Element, speed: number): Sim {

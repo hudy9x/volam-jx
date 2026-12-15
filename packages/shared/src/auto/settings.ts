@@ -87,6 +87,8 @@ export interface AutoSettings {
   autoDaTauBuySmith: boolean;
   /** Tự động tìm mua vật phẩm nhiệm vụ Dã Tẩu tại sạp hàng người chơi / bot khác. */
   autoDaTauBuyStall: boolean;
+  /** Tự động nhận, dịch chuyển và hoàn thành chuỗi nhiệm vụ Long Ngũ (cấp 20–60, 3 nhánh). */
+  autoLongNgu: boolean;
   /** Tự động nhận, dịch chuyển và săn Boss Sát Thủ tại Nhiếp Thí Trần. */
   autoSatThu: boolean;
   /** Số lượt Sát Thủ tối đa mỗi ngày khi chạy Auto (1..20). */
@@ -110,6 +112,7 @@ export const DEFAULT_AUTO: AutoSettings = {
   autoDaTauReward: 'exp',
   autoDaTauBuySmith: true,
   autoDaTauBuyStall: true,
+  autoLongNgu: false,
   autoSatThu: false,
   autoSatThuLimit: SATTHU_MAX_PER_DAY,
   autoVuotAi: false,

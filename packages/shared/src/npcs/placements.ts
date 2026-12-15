@@ -6,7 +6,7 @@ export interface TownPlacementConfig { version: 1; maps: Record<string, NpcPlace
 export const NPC_ACTION_LABELS: Record<NpcAction, string> = {
   shop: 'Thợ rèn', drug: 'Hiệu thuốc', grocer: 'Chủ tiệm tạp hóa', kytran: 'Kỳ Trân Các', travel: 'Xa phu', horse: 'Bán ngựa', stash: 'Rương chứa đồ',
   tkRecruit: 'Mộ Binh Quan', tkQuartermaster: 'Quân Nhu Quan', tkScout: 'Đặc thám tiền tuyến', tkGate: 'Cổng xuất trận',
-  satthu: 'Nhiếp Thí Trần (Sát Thủ / Vượt Ải)', datau: 'Bạch Bào Tẩu (Dã Tẩu)', luckyNumber: 'Thần Tài (Con Số May Mắn)', phonglangdo: 'Thuyền phu (Phong Lăng Độ)', cityTax: 'Quan Thuế (Thuế thành)',
+  satthu: 'Nhiếp Thí Trần (Sát Thủ / Vượt Ải)', datau: 'Bạch Bào Tẩu (Dã Tẩu)', longngu: 'Long Ngũ (Nhiệm vụ Hoàng Kim)', luckyNumber: 'Thần Tài (Con Số May Mắn)', phonglangdo: 'Thuyền phu (Phong Lăng Độ)', cityTax: 'Quan Thuế (Thuế thành)',
 };
 export const NPC_EDITABLE_MAP_IDS = new Set([336, 337]);
 export function isNpcEditableMap(meta: { id?: number; type: string } | undefined): boolean {

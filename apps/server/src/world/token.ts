@@ -1,5 +1,5 @@
 import {
-  CAMP_NAMES, CANKHON_RING_ID, FACTIONS, GOLD_TIER_CONFIG, ITEMS, KIND_SLOTS, LEVEL, MAX_BAG_POTIONS, MAX_MONEY, TOKEN, TOKEN_ITEM, TOKEN_ITEM_ID, TRANGBI_LENH_ID, TRANGBI_THACH_ID, addToBag, bagPotionCount, campOf, canStandAt, createGold, createItem, expToNext, factionAllowsGender, factionSuites, findPlace, getSkill,
+  CAMP_NAMES, CANKHON_RING_ID, FACTIONS, GOLD_TIER_CONFIG, ITEMS, KIND_SLOTS, LEVEL, MAX_BAG_POTIONS, MAX_MONEY, TOKEN, TOKEN_ITEM, TOKEN_ITEM_ID, TRANGBI_LENH_ID, TRANGBI_THACH_ID, addToBag, bagPotionCount, campOf, canStandAt, classicGiftBoxForSuite, createGold, createItem, expToNext, factionAllowsGender, factionSuites, findPlace, getSkill,
   isoDistance, itemDef, learnTiers, levelCap, pointsAtLevel, roomFor, type Element, type GoldTier, type Item, type TokenOp,
 } from '@vltk/shared';
 import { db } from '../account/db.js';
@@ -20,6 +20,7 @@ export const RANKING_DISQUALIFYING_TOKEN_OPS: ReadonlySet<TokenOp> = new Set<Tok
   'skills',
   'money',
   'gold',
+  'classicGold',
   'trangbiThach',
   'vanlocMaterials',
   'huyenvienMaterials',
@@ -116,6 +117,8 @@ export function useToken(
     }
     case 'gold':
       return giveSuite(w, sim, Number(suite));
+    case 'classicGold':
+      return giveClassicGiftBox(w, sim, Number(suite));
     case 'trangbiThach':
       return giveTrangBiMaterials(w, sim, TOKEN.trangbiLenhQty, TOKEN.trangbiThachQty);
     case 'vanlocMaterials':
@@ -350,6 +353,19 @@ function giveSuite(w: World, sim: Sim, suite: number): boolean {
   }
   for (const it of pieces) addToBag(bag, it);
   w.hooks.notify(sim, `Nhận được bộ ${set.name} (${pieces.length} món).`);
+  return true;
+}
+
+/** Cấp Lễ bao trang bị cổ điển (Thiên Hoàng / Kim Phong / Hiệp Cốt / Nhu Tình) vào hành trang để test. */
+function giveClassicGiftBox(w: World, sim: Sim, suite: number): boolean {
+  const def = classicGiftBoxForSuite(suite);
+  if (!def) { w.hooks.notify(sim, 'Lễ bao trang bị không hợp lệ.'); return false; }
+  const made = makeItem(def.id);
+  if (!made || !addToBag(sim.bag!, made)) {
+    w.hooks.notify(sim, 'Hành trang không đủ chỗ.');
+    return false;
+  }
+  w.hooks.notify(sim, `Nhận được ${def.name} (nhấn chuột phải trong hành trang để mở).`);
   return true;
 }
 

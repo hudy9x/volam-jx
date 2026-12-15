@@ -127,6 +127,12 @@ export function describeItem(def: ItemDef, item?: Item, viewer?: ItemViewer, ctx
       color: TIP_COLORS.green,
     }]);
   }
+  if (def.giftBox) {
+    base.push([{
+      text: `Nhấn chuột phải để mở: nhận trọn bộ ${def.giftBox.label}`,
+      color: TIP_COLORS.green,
+    }]);
+  }
   if (item && maxStackOf(def) > 1) {
     base.push([{ text: `Số lượng: ${itemQty(item)} / ${maxStackOf(def)}`, color: TIP_COLORS.text }]);
   }

@@ -19,6 +19,7 @@
     "gen:player": "tsx tools/gen-player.ts",
     "gen:drops": "tsx tools/gen-drops.ts",
     "gen:gold": "tsx tools/gen-gold.ts",
+    "gen:classic-gold": "tsx tools/gen-classic-gold.ts",
     "gen:vanloc": "tsx tools/gen-vanloc.ts",
     "gen:huyenvien-kimo": "tsx tools/gen-huyenvien-kimo.ts",
     "gen:kimo-sprites": "tsx tools/gen-kimo-sprites.ts",

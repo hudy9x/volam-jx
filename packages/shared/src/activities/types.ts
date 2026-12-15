@@ -1,5 +1,12 @@
 export type DaTauQuestKind = 'kill' | 'exp' | 'money' | 'item' | 'map_find';
 export type DaTauRewardChoice = 'exp' | 'money' | 'item' | 'random';
+export type LongNguBranch = 'chinh' | 'trung' | 'ta';
+
+export interface LongNguActiveQuest {
+  stageId: string;
+  branch: LongNguBranch;
+  killed: boolean;
+}
 
 export interface DaTauQuest {
   id: string;
@@ -65,6 +72,10 @@ export interface CharacterActivities {
     bestSec?: number;
     lastClear?: VuotAiClearResult;
   };
+  longNgu: {
+    active: LongNguActiveQuest | null;
+    branches: Record<LongNguBranch, number>;
+  };
 }
 
 export interface LuckyNumberDbState {
@@ -96,7 +107,11 @@ export type ActivityOp =
   | 'pldDevSail'
   | 'vuotAiEnter'
   | 'vuotAiLeave'
-  | 'vuotAiDevStart';
+  | 'vuotAiDevStart'
+  | 'longnguAccept'
+  | 'longnguTeleport'
+  | 'longnguComplete'
+  | 'longnguCancel';
 
 export interface ActivityActionMsg {
   op: ActivityOp;
@@ -107,6 +122,7 @@ export interface ActivityActionMsg {
   milestone?: number;
   numbers?: number[];
   boatIndex?: number;
+  branch?: LongNguBranch;
 }
 
 export type PldPhase = 'closed' | 'boarding' | 'sailing' | 'arriving';
@@ -156,6 +172,7 @@ export function createDefaultCharacterActivities(dayKey = formatDayKey()): Chara
     luckyNumber: { spinsToday: 0, totalSpins: 0, totalWins: 0 },
     phongLangDo: { runsToday: 0, bossKills: 0 },
     vuotAi: { completedToday: 0, totalCleared: 0 },
+    longNgu: { active: null, branches: { chinh: 0, trung: 0, ta: 0 } },
   };
 }
 
@@ -204,6 +221,20 @@ export function normalizeCharacterActivities(raw: Partial<CharacterActivities> |
       totalCleared: Math.max(0, Math.floor(raw.vuotAi?.totalCleared ?? 0)),
       bestSec: typeof raw.vuotAi?.bestSec === 'number' ? raw.vuotAi.bestSec : undefined,
       lastClear: raw.vuotAi?.lastClear,
+    },
+    longNgu: {
+      active: raw.longNgu?.active && typeof raw.longNgu.active.stageId === 'string'
+        ? {
+            stageId: raw.longNgu.active.stageId,
+            branch: raw.longNgu.active.branch === 'trung' || raw.longNgu.active.branch === 'ta' ? raw.longNgu.active.branch : 'chinh',
+            killed: Boolean(raw.longNgu.active.killed),
+          }
+        : null,
+      branches: {
+        chinh: Math.min(5, Math.max(0, Math.floor(raw.longNgu?.branches?.chinh ?? 0))),
+        trung: Math.min(5, Math.max(0, Math.floor(raw.longNgu?.branches?.trung ?? 0))),
+        ta: Math.min(5, Math.max(0, Math.floor(raw.longNgu?.branches?.ta ?? 0))),
+      },
     },
   };
 }

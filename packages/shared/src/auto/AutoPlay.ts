@@ -1,8 +1,9 @@
 import {
   DATAU_MAX_PER_DAY, DATAU_MIN_LEVEL, DATAU_NPC_RANGE, DATAU_SHXT_CANCEL_COST,
+  LONGNGU_MIN_LEVEL, LONGNGU_NPC_RANGE, LONGNGU_STAGE_BY_ID,
   SATTHU_BY_ID, SATTHU_MAX_PER_DAY, SATTHU_MIN_LEVEL, SATTHU_NPC_RANGE,
   VUOTAI_ENTRY_FEE, VUOTAI_MAX_PER_DAY, VUOTAI_MIN_LEVEL,
-  countDaTauItemInBag, getDaTauProgress, getSatThuNpcRawPos, isPldBoatMap, isVuotAiMap,
+  countDaTauItemInBag, getDaTauProgress, getLongNguNpcRawPos, getSatThuNpcRawPos, isPldBoatMap, isVuotAiMap, pickNextAutoLongNguBranch,
   type ActivityActionMsg, type ActivityStateMsg, type DaTauQuest,
 } from '../activities/index.js';
 import { isTkBattleMap } from '../battle/tongkim.js';
@@ -143,6 +144,7 @@ export interface AutoHost {
   activityState?(): ActivityStateMsg | null;
   daTauState?(): { active: DaTauQuest | null; completedToday: number; shxtPieces: number } | null;
   daTauNpc?(): Point | null;
+  longNguNpc?(): Point | null;
   smithNpc?(): Point | null;
   stallInspect?(charId: string): void;
   stallBuy?(sellerCharId: string, uid: string, price: number, currency: TradeCurrency): void;
@@ -365,7 +367,10 @@ export class AutoPlay {
   private satThuCapNotified = false;
   private vuotAiNoticeKey = '';
   private activeSatThuBossId: number | null = null;
+  private activeLongNguStageId: string | null = null;
   private inVuotAiCombat = false;
+  private longNguDeaths = { stageId: '', count: 0 };
+  private longNguPausedStages = new Set<string>();
   private daTauDeaths = { questId: '', count: 0 };
   private daTauProgress = { questId: '', progress: -1, lastAt: 0 };
   private daTauStallQuestId = '';
@@ -427,6 +432,7 @@ export class AutoPlay {
     this.satThuCapNotified = false;
     this.vuotAiNoticeKey = '';
     this.activeSatThuBossId = null;
+    this.activeLongNguStageId = null;
     this.inVuotAiCombat = false;
     this.potion.hp.burst = 0;
     this.potion.mp.burst = 0;
@@ -531,6 +537,18 @@ export class AutoPlay {
             }
           }
         }
+        if (opts.autoLongNgu) {
+          const activeLn = this.host.activityState?.()?.me.longNgu?.active;
+          const stg = activeLn ? LONGNGU_STAGE_BY_ID[activeLn.stageId] : undefined;
+          const deathMapId = this.host.mapId?.() ?? 0;
+          if (activeLn && !activeLn.killed && stg && stg.mapId === deathMapId) {
+            if (this.longNguDeaths.stageId !== activeLn.stageId) {
+              this.longNguDeaths = { stageId: activeLn.stageId, count: 1 };
+            } else {
+              this.longNguDeaths.count++;
+            }
+          }
+        }
       }
       if (now - this.diedAt > REVIVE_AFTER_MS && now >= this.nextTravel) { this.nextTravel = now + TRAVEL_GAP_MS; this.host.respawn(); }
       return;
@@ -551,6 +569,7 @@ export class AutoPlay {
     }
     this.inVuotAiCombat = Boolean(curMapId && isVuotAiMap(curMapId));
     this.activeSatThuBossId = null;
+    this.activeLongNguStageId = null;
     const leaderPos = opts.autoFollowLeader ? this.resolveTeamLeaderPos(self) : null;
     const partyBossId = this.host.partySatThuBossId?.() ?? null;
     let daTau = { handled: false, activeQuest: false };
@@ -561,10 +580,13 @@ export class AutoPlay {
       }
     } else if (!leaderPos && !this.inVuotAiCombat && !(curMapId && (isPldBoatMap(curMapId) || isTkBattleMap(curMapId)))) {
       if (this.handleVuotAi(now, self, opts).handled) return;
-      if (this.handleSatThu(now, self, opts).handled) return;
-      if (this.activeSatThuBossId === null) {
-        daTau = this.handleDaTau(now, self, opts);
-        if (daTau.handled) return;
+      if (this.handleLongNgu(now, self, opts).handled) return;
+      if (this.activeLongNguStageId === null) {
+        if (this.handleSatThu(now, self, opts).handled) return;
+        if (this.activeSatThuBossId === null) {
+          daTau = this.handleDaTau(now, self, opts);
+          if (daTau.handled) return;
+        }
       }
     }
     if (this.host.safe()) { this.town(now, opts); return; }
@@ -575,7 +597,7 @@ export class AutoPlay {
     if (self.state.level !== this.level) {
       const leveledUp = this.level > 0 && self.state.level > this.level;
       this.level = self.state.level;
-      const keepQuestMap = this.inVuotAiCombat || this.activeSatThuBossId !== null || (daTau.activeQuest && Boolean(this.getDaTauState()?.active?.mapId));
+      const keepQuestMap = this.inVuotAiCombat || this.activeLongNguStageId !== null || this.activeSatThuBossId !== null || (daTau.activeQuest && Boolean(this.getDaTauState()?.active?.mapId));
       if (leveledUp && opts.autoMap && !keepQuestMap && !leaderPos && now >= this.nextTravel) { this.nextTravel = now + TRAVEL_GAP_MS; this.host.train(true); return; }
     }
     // Parallel non-blocking pickup: immediately take any eligible drop already in pickupRange, regardless of combat/cast/pause.
@@ -631,7 +653,7 @@ export class AutoPlay {
     }
     if (
       opts.autoFindQuietSpot && !opts.autoFollowLeader && !this.inVuotAiCombat
-      && this.activeSatThuBossId === null && !(curMapId && (isPldBoatMap(curMapId) || isTkBattleMap(curMapId)))
+      && this.activeLongNguStageId === null && this.activeSatThuBossId === null && !(curMapId && (isPldBoatMap(curMapId) || isTkBattleMap(curMapId)))
     ) {
       const crowd = this.countNearbyCrowd(self);
       const isCrowded = crowd.outsiders >= AUTO_QUIET_MIN_OUTSIDERS
@@ -714,6 +736,7 @@ export class AutoPlay {
     const canRoam = opts.autoRoam !== false
       && !leaderPos
       && (opts.autoSeek || daTau.activeQuest || this.inVuotAiCombat)
+      && this.activeLongNguStageId === null
       && this.activeSatThuBossId === null
       && (opts.autoMonster !== false || !!opts.autoPk);
     if (canRoam) {
@@ -1002,6 +1025,101 @@ export class AutoPlay {
    * - Chưa nhận lệnh → về thành đứng cạnh Nhiếp Thí Trần nhận nhiệm vụ (`satthuAccept`).
    * - Đã có lệnh → tiếp tế, đứng cạnh Nhiếp Thí Trần dịch chuyển tới map (`satthuTeleport`), chạy tới tọa độ boss và tiêu diệt.
    */
+  private handleLongNgu(now: number, self: AutoActor, opts: Settings): { handled: boolean } {
+    if (!opts.autoLongNgu || !this.host.activityAction) return { handled: false };
+    if (self.state.level < LONGNGU_MIN_LEVEL || !self.state.faction) return { handled: false };
+
+    const st = this.host.activityState?.() ?? null;
+    if (!st) {
+      this.syncActivities(now);
+      return { handled: true };
+    }
+    const ln = st.me.longNgu;
+    if (!ln) {
+      this.syncActivities(now);
+      return { handled: true };
+    }
+    const active = ln.active ?? null;
+    const curMapId = this.host.mapId?.() ?? 0;
+
+    if (!active) {
+      this.longNguDeaths = { stageId: '', count: 0 };
+      const branch = pickNextAutoLongNguBranch(ln.branches, self.state.level, this.longNguPausedStages);
+      if (!branch) return { handled: false };
+      const npc = this.host.longNguNpc?.() ?? (curMapId ? getLongNguNpcRawPos(curMapId) : null);
+      if (this.walkToTownNpc(now, self, npc, LONGNGU_NPC_RANGE)) return { handled: true };
+      if (now - this.lastQuestAction >= 1200) {
+        this.lastQuestAction = now;
+        this.host.activityAction({ op: 'longnguAccept', branch });
+      }
+      return { handled: true };
+    }
+
+    if (this.longNguDeaths.stageId === active.stageId && this.longNguDeaths.count >= 3) {
+      if (now - this.lastQuestAction >= 1200) {
+        this.lastQuestAction = now;
+        this.longNguPausedStages.add(active.stageId);
+        this.longNguDeaths = { stageId: '', count: 0 };
+        this.host.activityAction({ op: 'longnguCancel' });
+        this.host.notice('Trọng thương 3 lần ở chặng Long Ngũ: tạm hủy để tiếp tục luyện công.');
+      }
+      return { handled: true };
+    }
+
+    if (active.killed) {
+      const npc = this.host.longNguNpc?.() ?? (curMapId ? getLongNguNpcRawPos(curMapId) : null);
+      if (this.walkToTownNpc(now, self, npc, LONGNGU_NPC_RANGE)) return { handled: true };
+      if (opts.autoJunk || opts.autoSellBlue || opts.autoSellAllBlue) {
+        const bag = this.host.bag();
+        const used = bag.reduce((n, it) => n + (it ? 1 : 0), 0);
+        if (bag.length > 0 && used / bag.length >= JUNK_CROWDED_RATIO) {
+          this.sellJunk(opts);
+        }
+      }
+      if (now - this.lastQuestAction >= 1200) {
+        this.lastQuestAction = now;
+        this.host.activityAction({ op: 'longnguComplete' });
+      }
+      return { handled: true };
+    }
+
+    const stage = LONGNGU_STAGE_BY_ID[active.stageId];
+    if (!stage) return { handled: false };
+
+    if (curMapId !== stage.mapId || this.host.safe()) {
+      if (this.host.safe() && this.townResupplyStep(now, opts)) return { handled: true };
+      if (now - this.lastQuestAction >= 2000 && now >= this.nextTravel) {
+        this.lastQuestAction = now;
+        this.nextTravel = now + TRAVEL_GAP_MS;
+        this.host.activityAction({ op: 'longnguTeleport' });
+      }
+      return { handled: true };
+    }
+
+    this.activeLongNguStageId = stage.id;
+    if (this.walkToLongNguBossIfHidden(now, self, stage.id)) return { handled: true };
+    return { handled: false };
+  }
+
+  private walkToLongNguBossIfHidden(now: number, self: AutoActor, stageId: string): boolean {
+    const stage = LONGNGU_STAGE_BY_ID[stageId];
+    if (!stage) return false;
+    const prefix = `ln_${stageId}_`;
+    for (const v of this.host.actors()) {
+      if (v.state.kind === 'monster' && v.state.hp > 0 && v.id.startsWith(prefix)) return false;
+    }
+    const sx = stage.x;
+    const sy = stage.y;
+    const dist = isoDistance(self.x, self.y, sx, sy);
+    if (dist <= 350) return false;
+    if (dist > AUTO_MOUNT_TRAVEL_DIST) this.ensureMount(now, self, true);
+    if (now - this.lastQuestMove >= 1000) {
+      this.lastQuestMove = now;
+      this.host.move(sx, sy);
+    }
+    return true;
+  }
+
   private handleSatThu(now: number, self: AutoActor, opts: Settings): { handled: boolean } {
     if (!opts.autoSatThu || !this.host.activityAction) return { handled: false };
     if (self.state.level < SATTHU_MIN_LEVEL) return { handled: false };
@@ -1908,6 +2026,10 @@ export class AutoPlay {
     return this.activeSatThuBossId !== null && v.state.kind === 'monster' && v.id.startsWith(`st_${this.activeSatThuBossId}_`);
   }
 
+  private isTargetLongNguBoss(v: AutoActor): boolean {
+    return this.activeLongNguStageId !== null && v.state.kind === 'monster' && v.id.startsWith(`ln_${this.activeLongNguStageId}_`);
+  }
+
   private candidate(v: AutoActor, opts: Settings, now: number, self = this.host.self()): boolean {
     if (v.isSelf || v.state.hp <= 0 || DUMMY_SPRITES.has(v.state.sprite)) return false;
     if ((this.bans.get(v.id) ?? 0) > now) return false;
@@ -1916,7 +2038,7 @@ export class AutoPlay {
     }
     if (v.state.kind !== 'monster' || opts.autoMonster === false) return false;
     if (self?.state.battleCamp && v.state.battleCamp && self.state.battleCamp === v.state.battleCamp) return false;
-    const mustKill = this.inVuotAiCombat || this.isTargetSatThuBoss(v);
+    const mustKill = this.inVuotAiCombat || this.isTargetSatThuBoss(v) || this.isTargetLongNguBoss(v);
     if (!mustKill && opts.autoSkipBoss && v.state.boss) return false;
     if (!mustKill && opts.autoPriority === 'blue' && Number(v.state.boss) >= 2) return false;
     return true;
@@ -1949,7 +2071,7 @@ export class AutoPlay {
       if (radius !== Infinity && isoDistance(anchor.x, anchor.y, v.x, v.y) > radius) continue;
       const d = isoDistance(self.x, self.y, v.x, v.y);
       // Đánh người có độ ưu tiên (10) cao hơn Boss Sát Thủ mục tiêu (5) và quái & boss thường (0..2).
-      const rank = v.state.kind === 'player' ? 10 : this.isTargetSatThuBoss(v) ? 5 : opts.autoPriority === 'near' ? 0 : Number(v.state.boss);
+      const rank = v.state.kind === 'player' ? 10 : (this.isTargetSatThuBoss(v) || this.isTargetLongNguBoss(v)) ? 5 : opts.autoPriority === 'near' ? 0 : Number(v.state.boss);
       if (d <= AUTO_NEAR_RADIUS) {
         if (rank > localRank || rank === localRank && d < localD) { local = v; localD = d; localRank = rank; }
       } else if (rank > farRank || rank === farRank && d < farD) { far = v; farD = d; farRank = rank; }
