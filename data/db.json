@@ -1,5 +1,22 @@
 {
- "users": {},
+ "users": {
+  "test_mail_u1": {
+   "username": "test_mail_u1",
+   "salt": "s",
+   "hash": "h",
+   "characters": [
+    "test_mail_sender_char"
+   ]
+  },
+  "test_mail_u2": {
+   "username": "test_mail_u2",
+   "salt": "s",
+   "hash": "h",
+   "characters": [
+    "test_mail_recv_char"
+   ]
+  }
+ },
  "characters": {
   "test_bot_char_confinement": {
    "id": "test_bot_char_confinement",
@@ -47,6 +64,30 @@
      }
     }
    }
+  },
+  "test_mail_sender_char": {
+   "id": "test_mail_sender_char",
+   "owner": "test_mail_u1",
+   "name": "NguoiGuiThu",
+   "faction": "tianren",
+   "gender": "male",
+   "level": 70,
+   "mapId": 167,
+   "x": 1000,
+   "y": 1000,
+   "series": "hoa"
+  },
+  "test_mail_recv_char": {
+   "id": "test_mail_recv_char",
+   "owner": "test_mail_u2",
+   "name": "ThuongNhanThu",
+   "faction": "emei",
+   "gender": "female",
+   "level": 20,
+   "mapId": 78,
+   "x": 1000,
+   "y": 1000,
+   "series": "thuy"
   }
  },
  "chat": {
@@ -59,17 +100,39 @@
    "governorCharId": null,
    "governorName": null,
    "governorGuild": null,
-   "taxMoney": 1600,
+   "taxMoney": 3400,
    "taxKnb": 0,
-   "txCount": 8,
-   "updatedAt": 1797088087751,
+   "txCount": 17,
+   "updatedAt": 1797240026059,
    "byMap": {
     "78": {
-     "money": 1600,
+     "money": 3400,
      "knb": 0,
-     "txCount": 8
+     "txCount": 17
     }
    }
   }
+ },
+ "mails": {
+  "test_mail_recv_char": [
+   {
+    "id": "3ed235a1-ee23-4ea1-a737-95a0afd9774a",
+    "fromCharId": "test_mail_sender_char",
+    "fromName": "NguoiGuiThu",
+    "toCharId": "test_mail_recv_char",
+    "toName": "ThuongNhanThu",
+    "subject": "Gửi 2 vật phẩm",
+    "body": "",
+    "items": [
+     {
+      "uid": "Tox95YNLvnSG",
+      "def": "ring-0-3"
+     }
+    ],
+    "money": 0,
+    "sentAt": 1797127839336,
+    "read": true
+   }
+  ]
  }
 }
