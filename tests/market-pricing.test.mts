@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ITEMS, createGold, valueMarketItem, MARKET_PRICING, BAG_SIZE, type Item, type ChatLine } from '../packages/shared/src/index.js';
@@ -50,7 +51,10 @@ test('bot server chooses authoritative price, buyer can purchase once, successfu
     assert.ok(buyer.bag!.some(i=>i?.uid===green.uid));assert.equal(line.offer?.sold,true);
     assert.equal(db.marketSales().length,1);assert.equal(db.marketSales()[0].eligible,true);
     assert.ok(marketBuy(buyer,line.id));assert.equal(db.marketSales().length,1);
-    const saved=JSON.parse(readFileSync(path,'utf8'));assert.equal(saved.marketSales[0].uid,green.uid);
+    const ro = new DatabaseSync(db.stats().path, { readOnly: true });
+    const rows = ro.prepare('SELECT data FROM market_sales ORDER BY at ASC').all() as { data: string }[];
+    ro.close();
+    assert.equal(JSON.parse(rows[0].data).uid, green.uid);
   } finally {marketOffline(seller);marketOffline(buyer);}
 });
 test('failed purchase never becomes market data',()=>{

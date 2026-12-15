@@ -58,7 +58,7 @@ export function marketBuy(buyer: Sim, id: number): string | null {
           && !db.getUser(buyerChar.owner)?.bot });
       if (sales.length > MARKET_PRICING.history.maxSales) sales.splice(0, sales.length - MARKET_PRICING.history.maxSales);
     }
-    chatRefresh(line); seller.changed(); online.get(buyer.charId!)?.changed(); db.touch(); db.flush();
+    chatRefresh(line); seller.changed(); online.get(buyer.charId!)?.changed(); db.markChatDirty(line.id); db.markMarketSalesDirty(); db.flush();
   }
   return err;
 }

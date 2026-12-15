@@ -371,6 +371,8 @@ export class MapRoom extends Room<{ state: MapState }> {
   maxMessagesPerSecond = 60;
   private world!: World;
   private saveTimer = 0;
+  private dirtySaveTimer = 0;
+  private readonly dirtySims = new Set<string>();
   private aoi = new AoiManager();
   private aoiTimer = 0;
   private markerTimer = 0;
@@ -398,7 +400,7 @@ export class MapRoom extends Room<{ state: MapState }> {
       },
       progress: sim => { const c = this.clientOf(sim); if (c) this.sendStats(c, sim); },
       skills: sim => { const c = this.clientOf(sim); if (c) this.sendSkills(c, sim); },
-      inventory: sim => { const c = this.clientOf(sim); if (c) { this.sendInventory(c, sim); this.saveCharacter(sim); } },
+      inventory: sim => { const c = this.clientOf(sim); if (c) { this.sendInventory(c, sim); this.dirtySims.add(sim.id); } },
     });
     this.world.groundSync = this.state.ground;
     LIVE_WORLDS.set(mapId, this.world);
@@ -563,7 +565,7 @@ export class MapRoom extends Room<{ state: MapState }> {
       const page = Number(msg?.page);
       if (msg?.target === 'stash') {
         const stash = accountStash(sim);
-        if (stash && sortGrid(stash, page, STASH_SIZE)) { db.touch(); sendStash(client, sim); }
+        if (stash && sortGrid(stash, page, STASH_SIZE)) { if (sim.owner) db.markUserDirty(sim.owner); sendStash(client, sim); }
         return;
       }
       if (sim.a.stallTitle) return;
@@ -578,7 +580,7 @@ export class MapRoom extends Room<{ state: MapState }> {
       if (msg?.target === 'stash') {
         if (!combatRulesAt(this.world.meta, sim.a, this.world.rules).safe) return;
         const stash = accountStash(sim);
-        if (stash && splitGridItem(stash, from, qty, STASH_SIZE, to)) { db.touch(); sendStash(client, sim); }
+        if (stash && splitGridItem(stash, from, qty, STASH_SIZE, to)) { if (sim.owner) db.markUserDirty(sim.owner); sendStash(client, sim); }
         return;
       }
       if (sim.a.stallTitle) return;
@@ -589,7 +591,7 @@ export class MapRoom extends Room<{ state: MapState }> {
       const stash = sim ? accountStash(sim) : null;
       if (!sim || !stash) return;
       if (!moveStashItem(stash, Number(msg?.from), Number(msg?.to))) return;
-      db.touch();
+      if (sim.owner) db.markUserDirty(sim.owner);
       sendStash(client, sim);
     });
     this.onMessage(C2S.stashCurrency, (client, msg: StashCurrencyMsg) => {
@@ -600,7 +602,7 @@ export class MapRoom extends Room<{ state: MapState }> {
       const currency = msg?.currency === 'money' ? 'money' : msg?.currency === 'knb' ? 'knb' : null;
       if (!op || !currency) return;
       if (!transferStashCurrency(this.world, sim, user, op, currency, Number(msg?.amount))) return;
-      db.touch();
+      if (sim.owner) db.markUserDirty(sim.owner);
       this.sendInventory(client, sim);
       sendStash(client, sim);
       this.saveCharacter(sim);
@@ -614,7 +616,7 @@ export class MapRoom extends Room<{ state: MapState }> {
       if (!transferBetweenGrids(this.world, sim, sim.bag, BAG_SIZE, stash, STASH_SIZE,
         fromIdx, typeof msg?.to === 'number' ? msg.to : undefined, typeof msg?.page === 'number' ? msg.page : undefined, 'rương chứa đồ')) return;
       if (moving?.stallPrice) delete moving.stallPrice;
-      db.touch();
+      if (sim.owner) db.markUserDirty(sim.owner);
       this.sendInventory(client, sim);
       sendStash(client, sim);
       this.saveCharacter(sim);
@@ -625,7 +627,7 @@ export class MapRoom extends Room<{ state: MapState }> {
       if (!sim || !sim.bag || !stash) return;
       if (!transferBetweenGrids(this.world, sim, stash, STASH_SIZE, sim.bag, BAG_SIZE,
         Number(msg?.from), typeof msg?.to === 'number' ? msg.to : undefined, typeof msg?.page === 'number' ? msg.page : undefined, 'hành trang')) return;
-      db.touch();
+      if (sim.owner) db.markUserDirty(sim.owner);
       this.sendInventory(client, sim);
       sendStash(client, sim);
       this.saveCharacter(sim);
@@ -1331,6 +1333,7 @@ export class MapRoom extends Room<{ state: MapState }> {
         stallOffline(sim.charId, sim, false);
         activities.unregisterClient(sim.charId);
       }
+      this.dirtySims.delete(sim.id);
       this.saveCharacter(sim);
       if (isPldBoatMap(mapId) && sim.charId) {
         activities.onLeavePldBoat(sim.charId);
@@ -1396,7 +1399,6 @@ export class MapRoom extends Room<{ state: MapState }> {
     this.closeChat?.();
     if (LIVE_WORLDS.get(this.state.mapId) === this.world) LIVE_WORLDS.delete(this.state.mapId);
     if (LIVE_ROOMS.get(this.state.mapId) === this) LIVE_ROOMS.delete(this.state.mapId);
-    db.flush();
   }
 
   private tkBroadcastTimer = 0;
@@ -1472,9 +1474,22 @@ export class MapRoom extends Room<{ state: MapState }> {
         this.broadcastTkState();
       }
     }
+    this.dirtySaveTimer += dt;
+    if (this.dirtySaveTimer >= 3_000) {
+      this.dirtySaveTimer = 0;
+      if (this.dirtySims.size > 0) {
+        for (const id of this.dirtySims) {
+          const sim = this.world.sims.get(id);
+          if (sim && sim.kind === 'player') this.saveCharacter(sim);
+        }
+        this.dirtySims.clear();
+      }
+    }
     this.saveTimer += dt;
     if (this.saveTimer >= 10_000) {
       this.saveTimer = 0;
+      this.dirtySaveTimer = 0;
+      this.dirtySims.clear();
       for (const sim of this.world.sims.values()) if (sim.kind === 'player') this.saveCharacter(sim);
     }
   }
@@ -1531,6 +1546,7 @@ export class MapRoom extends Room<{ state: MapState }> {
     rememberTrainingReturn(sim, this.state.mapId, mapId);
     const client = this.clients.find(c => c.sessionId === sim.sessionId);
     if (isTkBattleMap(this.state.mapId) && mapId !== this.state.mapId) tongKim.onLeaveBattleMap(sim);
+    this.dirtySims.delete(sim.id);
     this.saveCharacter(sim, { mapId, x, y });
     marketOffline(sim);
     stallOffline(sim.charId!, sim, true);

@@ -1,3 +1,19 @@
+## 2026-12-15 · Chuyển DB sang SQLite (`node:sqlite` WAL) + Dirty Tracking & Cache `mapRegistry`
+
+- **Nguyên nhân:** `apps/server/src/account/db.ts` lưu toàn bộ `db.json` (18,13 MB) đồng bộ trên main thread mỗi 300 ms (`JSON.stringify` mất 61,5 ms + ghi đè 18 MB), cộng thêm `mapAvailable()` gọi `fs.existsSync` liên tục trong `MapRoom.tick()` và `trainingList()`, làm event loop server bị nghẽn và gây giật cục di chuyển khi bật 130 bot (kể cả khi đi 1 mình 1 map).
+- **Thay đổi:**
+  - `apps/server/src/account/db.ts`: chuyển sang `node:sqlite` (`DatabaseSync`, WAL mode, `synchronous = NORMAL`), giữ RAM cache lúc boot và write-behind dirty tracking theo từng thực thể (`users`, `characters`, `mails`, `chat_lines`, `market_sales`, `city_treasuries`, `kv_meta`), gom commit 1 transaction mỗi `2.000 ms` (`.unref()`), tự migrate 1 lần từ `db.json` cũ mà không xóa/sửa file `.json` gốc; thêm `markUserDirty()`, `markChatDirty()`, `markMarketSalesDirty()`, `stats()`, `close()`.
+  - `apps/server/src/world/{chat,market}.ts` & `apps/server/src/net/MapRoom.ts`: nối dirty tracking tường minh cho chat/stash/market; gom lưu nhân vật khi nhặt đồ qua `dirtySims` (chu kỳ 3s) thay vì clone/save tức thì mỗi món; bỏ `db.flush()` cưỡng bức ở `onDispose()`.
+  - `apps/server/src/index.ts`: gọi `db.close()` khi shutdown; khi `PERF=1`, đo và log `monitorEventLoopDelay` (`p50/p99/max`) cùng thống kê `db.stats()` mỗi 10s.
+  - `apps/server/src/mapRegistry.ts`: cache `mapAvailable()` (TTL 2s, tự xóa khi file thay đổi hoặc `force = true`), kiểm tra `mtimeMs` trước khi `readFileSync` trong `refreshMapRegistry()`.
+  - `apps/server/.env.example` & `tools/bots/{needs-report,reset-farm-bot-equip,setup-farm-market-squad}.ts`: chuyển mặc định sang `db.sqlite` (`needs-report.ts` đọc được cả `.sqlite` lẫn `.json`).
+  - `tests/sqlite-db.test.ts`, `tests/market-pricing.test.mts`, `tests/map-access.test.ts`: bổ sung 4 test SQLite/migration/benchmark/cache và cập nhật 2 test đọc/ghi DB sang SQLite.
+- **Kiểm chứng:**
+  - `node --import tsx --test tests/sqlite-db.test.ts` (**4/4 pass**; benchmark 350 nhân vật + 3.000 thư, dirty flush 10 nhân vật `< 30 ms`).
+  - Migrate thử bản sao `apps/server/data/db.json` (18,13 MB) trong `/tmp`: migrate 332 users, 346 chars, 3.000 mails, 5.000 chat lines trong `577,3 ms`; **dirty flush 10 nhân vật còn `1,86 ms`**; `needs-report.ts` đọc `.sqlite` thành công.
+  - `npm run test:market` (**19/19 pass**), `node --import tsx --test tests/map-access.test.ts` (**1/1 pass**), bộ test DB & Map (`activities`, `datau-item-quest`, `mail-system`, `rankings`, `server-event`, `session-cleanup`, `team-map-transfer`, `map-publication`, `sqlite-db`, `map-access`: **pass 100%**).
+  - `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Đã commit trên `main`, chưa push.
+
 ## 2026-12-15 · Chống bot Nhặt rác dồn cục 1 map & chừa quỹ mua thuốc
 
 - **Nguyên nhân:** `resolveScavengeTarget()` đếm cả bot đang `scavenging` vào dân số map nên tạo hiệu ứng quả cầu tuyết; `AutoPlay.handleScavenge()` chạy theo cả người chơi `scavenging` và `return true` trước khối kiểm tra xoay map; bot mua bí kíp/ngựa tiêu sạch tiền ngay trong thành rồi kích hoạt Nhặt rác dù vẫn còn bình máu.

@@ -10,7 +10,7 @@ import {
   type BotTemplate, type EquipSlot, type ItemDef, type NavFile,
 } from '@vltk/shared';
 
-const DEFAULT_REAL_DB = path.resolve('apps/server/data/db.json');
+const DEFAULT_REAL_DB = path.resolve('apps/server/data/db.sqlite');
 const isCustomDb = Boolean(process.env.DB_PATH);
 if (!process.env.DB_PATH) {
   process.env.DB_PATH = DEFAULT_REAL_DB;
@@ -55,7 +55,7 @@ function pickWeaponDefForLevel70(faction: string): ItemDef {
 
 async function main(): Promise<void> {
   if (!isCustomDb && await isPortOpen(2567)) {
-    console.error('Server cổng :2567 đang chạy! Vui lòng dừng server trước khi chạy script này để tránh server ghi đè db.json từ RAM.');
+    console.error('Server cổng :2567 đang chạy! Vui lòng dừng server trước khi chạy script này để tránh server ghi đè DB từ RAM.');
     process.exit(1);
   }
 

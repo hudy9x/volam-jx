@@ -91,14 +91,19 @@ export function chatSay(charId: string, name: string, raw: unknown, now = Date.n
   const line: ChatLine = { id: store.nextId++, ch, ...(offer ? { offer } : {}), from: name, text, at: now };
   store.lines.push(line);
   byId.set(line.id, line);
-  while (store.lines.length > CHAT.storeLines) byId.delete(store.lines.shift()!.id);
+  while (store.lines.length > CHAT.storeLines) {
+    const evicted = store.lines.shift()!;
+    byId.delete(evicted.id);
+    db.markChatDirty(undefined, evicted.id);
+  }
   for (const user of accounts.keys()) {
     const ids = db.userChat(user);
     if (!ids) continue;
     ids.push(line.id);
     if (ids.length > CHAT.accountLines) ids.splice(0, ids.length - CHAT.accountLines);
+    db.markUserDirty(user);
   }
-  db.touch();
+  db.markChatDirty(line.id);
   for (const send of rooms) send(S2C.chat, line);
   return null;
 }
@@ -123,7 +128,7 @@ export function chatReact(charId: string, name: string, id: unknown, emoji: unkn
   }
   if (!had) (reacts[e] ??= []).push(name);
   if (!Object.keys(reacts).length) delete line.reacts;
-  db.touch();
+  db.markChatDirty(line.id);
   for (const send of rooms) send(S2C.chatReacts, { id: line.id, reacts: line.reacts ?? {} } satisfies ChatReactsMsg);
 }
 

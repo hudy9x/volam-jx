@@ -7,6 +7,7 @@ import net from 'node:net';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import sharp from 'sharp';
+import { DatabaseSync } from 'node:sqlite';
 import { Client } from '@colyseus/sdk';
 import { MAP_ROOM, C2S, S2C } from '../packages/shared/src/protocol.js';
 import { ProjectStore } from '../tools/map-creator/Store.js';
@@ -14,9 +15,10 @@ import { PublicationStore } from '../tools/map-creator/PublicationStore.js';
 const delay=(ms:number)=>new Promise(r=>setTimeout(r,ms));
 async function until(check:()=>boolean|Promise<boolean>, timeout=12000){const end=Date.now()+timeout;while(Date.now()<end){if(await check())return;await delay(40);}throw Error('Timed out waiting for map transition');}
 test('real server: enabled entry, live disabled/deleted evacuation, rejected entry and offline fallback to Biện Kinh', {timeout:45000},async()=>{
- const root=await fs.mkdtemp(path.join(os.tmpdir(),'jx-map-access-')), maps=path.join(root,'maps'), registry=path.join(root,'registry.json'), dbFile=path.join(root,'db.json');
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'jx-map-access-')), maps=path.join(root,'maps'), registry=path.join(root,'registry.json'), dbFile=path.join(root,'db.sqlite');
  const original=path.resolve('apps/client/public/assets/maps/37');await fs.access(path.join(original,'nav.json'));
- await fs.mkdir(maps);await fs.symlink(original,path.join(maps,'37'),'dir');
+ const original53=path.resolve('apps/client/public/assets/maps/53');await fs.access(path.join(original53,'nav.json'));
+ await fs.mkdir(maps);await fs.symlink(original,path.join(maps,'37'),'dir');await fs.symlink(original53,path.join(maps,'53'),'dir');
  const store=new ProjectStore(path.join(root,'projects'));let p=await store.create(91001,'Access test');
  p.ground=await store.upload(p.id,await sharp({create:{width:128,height:64,channels:4,background:'#478934'}}).png().toBuffer(),'ground');p.width=128;p.height=64;p.entry={x:64,y:32};p=await store.save(p.id,p);
  const pub=new PublicationStore(store,registry,maps);let state=await pub.set(p.id,true,p.revision,(await pub.status(p.id)).revision);
@@ -30,12 +32,12 @@ test('real server: enabled entry, live disabled/deleted evacuation, rejected ent
  const transfer=async(id:number,action:()=>Promise<unknown>|void)=>{const received=new Promise<number>(r=>room.onMessage(S2C.transfer,(m:any)=>r(m.mapId)));await action();assert.equal(await Promise.race([received,delay(8000).then(()=>{throw Error('No transfer');})]),id);await room.leave();room=null;};
  try{
   await start();token=(await req('/api/register',{username:'map_access',password:'test-pass-123'})).token;
-  char=await req('/api/characters',{name:'MapAccess',series:'kim',gender:'male'});await join(37);
+  char=await req('/api/characters',{name:'MapAccess',series:'kim',gender:'male'});await join(char.mapId);
   await transfer(p.id,()=>room.send(C2S.teleport,{mapId:p.id}));assert.equal((await req('/api/enter-map',{charId:char.id})).mapId,p.id);await join(p.id);
   await transfer(37,async()=>{state=await pub.set(p.id,false,p.revision,state.revision);});await join(37);
   await assert.rejects(client.joinOrCreate(MAP_ROOM,{mapId:p.id,token,charId:char.id}));
   await room.leave();room=null;await stop();
-  const offline=JSON.parse(await fs.readFile(dbFile,'utf8'));offline.characters[char.id].mapId=p.id;offline.characters[char.id].x=64;offline.characters[char.id].y=32;await fs.writeFile(dbFile,JSON.stringify(offline));
+  const sq=new DatabaseSync(dbFile);const row=sq.prepare('SELECT owner, name, data FROM characters WHERE id = ?').get(char.id) as {owner:string;name:string;data:string};const c=JSON.parse(row.data);c.mapId=p.id;c.x=64;c.y=32;sq.prepare('INSERT OR REPLACE INTO characters (id, owner, name, data) VALUES (?, ?, ?, ?)').run(char.id,row.owner,row.name,JSON.stringify(c));sq.close();
   await start();assert.equal((await req('/api/characters'))[0].mapId,37);assert.equal((await req('/api/enter-map',{charId:char.id})).mapId,37);await join(37);
   state=await pub.set(p.id,true,p.revision,state.revision);await transfer(p.id,()=>room.send(C2S.teleport,{mapId:p.id}));await join(p.id);
   await transfer(37,async()=>{const cfg=JSON.parse(await fs.readFile(registry,'utf8'));delete cfg.maps[String(p.id)];await fs.writeFile(registry+'.tmp',JSON.stringify(cfg));await fs.rename(registry+'.tmp',registry);});await join(37);

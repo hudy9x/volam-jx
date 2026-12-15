@@ -1,3 +1,4 @@
+import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { Server } from 'colyseus';
 import { refreshMapRegistry, registrySnapshot } from './mapRegistry.js';
 import { WebSocketTransport } from '@colyseus/ws-transport';
@@ -9,7 +10,7 @@ import { registerAuthRoutes } from './account/auth.js';
 import { db } from './account/db.js';
 import { registerDevRoutes } from './dev/devtools.js';
 import { registerBotRoutes } from './dev/botAdmin.js';
-import { MAPS_DIR, PORT, SPAWNS_DIR, devTools } from './env.js';
+import { MAPS_DIR, PERF, PORT, SPAWNS_DIR, devTools } from './env.js';
 import { registerRankingRoutes } from './account/rankingRoutes.js';
 import { LIVE_WORLDS, MapRoom, broadcastServerEvent, evictAccountSessions } from './net/MapRoom.js';
 import { tongKim } from './world/tongkim.js';
@@ -133,7 +134,21 @@ setInterval(() => {
 // One room per map: clients join with { mapId } and Colyseus routes them to that map's instance.
 server.define(MAP_ROOM, MapRoom).filterBy(['mapId']);
 
-server.onShutdown(() => db.flush());
+server.onShutdown(() => db.close());
+
+if (PERF) {
+  const loopDelay = monitorEventLoopDelay({ resolution: 10 });
+  loopDelay.enable();
+  setInterval(() => {
+    const st = db.stats();
+    const toMs = (ns: number) => (ns / 1e6).toFixed(2);
+    console.log(
+      `[perf loop] lag p50=${toMs(loopDelay.percentile(50))}ms p99=${toMs(loopDelay.percentile(99))}ms max=${toMs(loopDelay.max)}ms` +
+      ` | db flushes=${st.count} last=${st.lastMs.toFixed(2)}ms max=${st.maxMs.toFixed(2)}ms rows=${st.lastRows}`,
+    );
+    loopDelay.reset();
+  }, 10_000).unref();
+}
 
 await server.listen(PORT);
 console.log(`[server] Colyseus listening on ws://localhost:${PORT}`);
