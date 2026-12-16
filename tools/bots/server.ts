@@ -3,7 +3,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { MAPS } from '@vltk/shared';
+import { MAPS, isMapEnabled, mapAssetSuffix } from '@vltk/shared';
 import { ConfigStore } from './ConfigStore.js';
 import { handleConfigRequest } from './ConfigRoutes.js';
 import { handleFactionProfileRequest } from './ProfileRoutes.js';
@@ -42,7 +42,7 @@ const server = http.createServer((req,res) => {
   let pathname: string;
   try { pathname = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname); } catch { res.writeHead(400);res.end();return; }
   res.setHeader('Cache-Control','no-cache');
-  if(pathname==='/api/maps'&&req.method==='GET'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify(Object.keys(MAPS).map(Number).filter(id=>fs.existsSync(path.join(ASSETS,'maps',String(id),'nav.json')))));return;}
+  if(pathname==='/api/maps'&&req.method==='GET'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify(Object.keys(MAPS).map(Number).filter(id=>isMapEnabled(id)&&fs.existsSync(path.join(ASSETS,'maps',mapAssetSuffix(id),'nav.json'))).sort((a,b)=>a-b)));return;}
   if(handleFactionProfileRequest(req,res,pathname,dataDir,GAME_SERVER_URL)) return;
   if(handleConfigRequest(req,res,pathname,store,runs)) return;
   if (pathname.startsWith('/api/runner/')) {

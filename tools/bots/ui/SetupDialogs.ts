@@ -1,6 +1,9 @@
-import { MAPS, mapLevelBand } from '@vltk/shared';
+import { MAPS, mapLevelBand, mapTypeLabel } from '@vltk/shared';
 import { assetUrl } from './assets';
 import { dialogs } from '../../../apps/client/src/ui/kit/dialog';
+
+const normSearch = (s: string): string =>
+  s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLocaleLowerCase();
 
 /** Dev forms reuse the game's window manager (dragging, close and Escape). */
 export class SetupDialogs {
@@ -49,13 +52,19 @@ export class SetupDialogs {
     this.el('bm-caption').textContent = `${m.name} · ID ${id}`;
   }
   private render(): void {
-    const query = this.input('bm-search').value.toLocaleLowerCase();
+    const query = normSearch(this.input('bm-search').value.trim());
     const list = this.el('bm-list'); list.replaceChildren();
-    for (const id of this.available.filter(id => `${MAPS[id].name} ${id}`.toLocaleLowerCase().includes(query))) {
+    for (const id of this.available.filter(id => normSearch(`${MAPS[id].name} ${id} ${mapTypeLabel(MAPS[id])}`).includes(query))) {
+      const m = MAPS[id];
       const label = document.createElement('label'); label.className = 'bp-c'; label.dataset.map = String(id);
       const box = document.createElement('input'); box.type = 'checkbox'; box.value = String(id); box.checked = this.ids.has(id);
       const band = mapLevelBand(id);
-      label.append(box, `${MAPS[id].name} · ${id} · ${MAPS[id].safe ? 'Thành thị' : `Bãi luyện công${band ? ` cấp ${band.join('–')}` : ''}`}`); list.append(label);
+      const kind = m.safe
+        ? 'Thành thị'
+        : band
+          ? `${m.type === 'Country' ? 'Thôn trấn' : 'Bãi luyện công'} cấp ${band.join('–')}`
+          : mapTypeLabel(m);
+      label.append(box, `${m.name} · ${id} · ${kind}`); list.append(label);
     }
     if (!list.childElementCount) list.textContent = 'Không có bản đồ khớp tên.';
     this.count();

@@ -14,7 +14,7 @@ import { FACTIONS } from '../characters/factions.js';
 import { guessRoute } from '../characters/suggest.js';
 import { HORSES } from '../items/horses.js';
 import { ITEMS } from '../items/items.js';
-import { MAPS, STARTER_VILLAGE_IDS } from '../maps/index.js';
+import { MAPS, STARTER_VILLAGE_IDS, isMapEnabled, mapLevelBand, type MapMeta } from '../maps/index.js';
 import { BOT_ROSTER } from './roster.js';
 
 /** Bot account names start with this; the dev API touches only accounts it created (UserRecord.bot), never others. */
@@ -28,9 +28,20 @@ export const BOT_CREATE_MAX = 500;
 
 export type BotPotential = 'suggest' | 'str' | 'dex' | 'vit' | 'eng';
 export const BOT_LEVEL_BANDS: readonly [number, number][] = [[1, 1], [1, 9], [40, 69], [70, 90], [110, 150], [150, 200]];
+const isBotTrainingMap = (m: MapMeta): boolean =>
+  isMapEnabled(m.id) && !m.safe && (
+    ['Field', 'Cave'].includes(m.type)
+    || m.id === 140
+    || (!!mapLevelBand(m.id) && m.type !== 'Country')
+  );
+
 export const botMapIds = (mode: 'town' | 'training' | 'both' | 'village'): number[] => mode === 'village'
-  ? STARTER_VILLAGE_IDS.filter(id => !!MAPS[id] && MAPS[id].enabled !== false)
-  : Object.values(MAPS).filter(m => mode === 'town' ? m.safe : mode === 'both' ? m.safe || ['Field', 'Cave'].includes(m.type) || m.id === 140 : ['Field', 'Cave'].includes(m.type) || m.id === 140).map(m => m.id);
+  ? STARTER_VILLAGE_IDS.filter(id => isMapEnabled(id))
+  : Object.values(MAPS).filter(m => mode === 'town'
+    ? isMapEnabled(m.id) && m.safe
+    : mode === 'both'
+      ? (isMapEnabled(m.id) && m.safe) || isBotTrainingMap(m)
+      : isBotTrainingMap(m)).map(m => m.id);
 
 /** CHỌN: high-level bots use only horses within 10 speed points of the strongest eligible mount. */
 export function botHorsePool(level: number): string[] {

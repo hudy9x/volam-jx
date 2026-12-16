@@ -1,6 +1,6 @@
 import {
   BOT_LEVEL_BANDS, botMapIds, BOT_ROSTER, BOT_IDENTITIES, BOT_TONGKIM_TACTICS, BOT_TONGKIM_TACTIC_IDS, CAMP_COLORS, ELEMENT_NAMES, DEFAULT_AUTO, DEFAULT_BOT_SCENARIO, DEFAULT_BOT_TEMPLATE, FACTIONS, FACTION_IDS, HORSES, MAPS,
-  SHOP_ITEMS, TK_SIGNUP_MAP_ID, describeFilter, isTkBattleMap, potionTotal, selectBotsBalanced, type AutoSettings, type BotInfo, type BotScenario, type BotTemplate, type BotTongKimTactic, type ItemFilter,
+  SHOP_ITEMS, TK_SIGNUP_MAP_ID, describeFilter, isMapEnabled, isTkBattleMap, potionTotal, selectBotsBalanced, type AutoSettings, type BotInfo, type BotScenario, type BotTemplate, type BotTongKimTactic, type ItemFilter,
 } from '@vltk/shared';
 import { SERVER_URL } from './config';
 import { storage } from '../../../apps/client/src/platform/storage';
@@ -490,8 +490,7 @@ class BotPanel {
     if (ids) { this.selectedMaps = ids; this.renderMapSelection(); }
   }
   private scenarioMapOptions(): number[] {
-    const both = botMapIds('both').filter(id => this.availableMaps.includes(id));
-    return both.length ? both : [...this.availableMaps];
+    return this.availableMaps.filter(id => !!MAPS[id] && isMapEnabled(id)).sort((a, b) => a - b);
   }
   private renderScenarioMaps(): void {
     const input = this.root.querySelector<HTMLInputElement>('#sc-maps');

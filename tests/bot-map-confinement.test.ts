@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { AutoPlay, DEFAULT_AUTO, DEFAULT_BOT_TEMPLATE, bestTrainingMap, isTrainingMapTooHard, normalizeBotScenario, trainingMapsForLevel, type AutoHost, type AutoActor, type TrainingMap } from '../packages/shared/src/index.js';
+import { AutoPlay, DEFAULT_AUTO, DEFAULT_BOT_TEMPLATE, MAPS, bestTrainingMap, botMapIds, isMapEnabled, isTrainingMapTooHard, mapLevelBand, normalizeBotScenario, trainingMapsForLevel, type AutoHost, type AutoActor, type TrainingMap } from '../packages/shared/src/index.js';
 import { Actor } from '../apps/server/src/net/schema.js';
 import { makeSim, type Sim } from '../apps/server/src/world/entity.js';
 import { resolveTrainingTarget } from '../apps/server/src/net/MapRoom.js';
@@ -330,5 +330,25 @@ test('syncBotMaps cập nhật map cho bot, thoát village, xóa trainingReturn 
   } finally {
     db.deleteUser(u1);
     db.deleteUser(u2);
+  }
+});
+
+test('botMapIds bao gồm Trường Bạch sơn Nam/Bắc, toàn bộ bãi luyện công có spawn và map tự dựng', () => {
+  const town = new Set(botMapIds('town'));
+  const training = new Set(botMapIds('training'));
+  const both = new Set(botMapIds('both'));
+
+  for (const id of [321, 322, 225, 226, 227, 124, 194, 55, 9100, 9101]) {
+    assert.ok(training.has(id), `botMapIds('training') phải chứa map ${id} (${MAPS[id]?.name})`);
+    assert.ok(both.has(id), `botMapIds('both') phải chứa map ${id} (${MAPS[id]?.name})`);
+    assert.equal(town.has(id), false, `Map ${id} không phải thành thị`);
+  }
+
+  for (const m of Object.values(MAPS)) {
+    if (!isMapEnabled(m.id) || m.safe || m.type === 'Country') continue;
+    if (mapLevelBand(m.id)) {
+      assert.ok(training.has(m.id), `Bãi luyện công có spawn ${m.id} (${m.name}) bị thiếu khỏi botMapIds('training')`);
+      assert.ok(both.has(m.id), `Bãi luyện công có spawn ${m.id} (${m.name}) bị thiếu khỏi botMapIds('both')`);
+    }
   }
 });

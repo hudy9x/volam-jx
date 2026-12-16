@@ -1,3 +1,14 @@
+## 2026-12-16 · Mở toàn bộ bản đồ game cho Kịch bản Bot UI & bổ sung đầy đủ bãi luyện công (`Trường Bạch sơn Nam/Bắc`…)
+
+- **Nguyên nhân:** `botMapIds()` trong `packages/shared/src/bots/index.ts` chỉ lọc `type` là `'Field' | 'Cave'` (cộng `140`), làm thiếu `61` bãi luyện công có `type: ""` (gồm `321` Trường Bạch sơn Nam, `322` Trường Bạch sơn Bắc, `225–227` Sa Mạc 1–3, `124` Cán Viên động, `194` Ngọc Hoa động…) và `55` Đào Hoa Nguyên (`type: "Others"`). Đồng thời `BotPanel.scenarioMapOptions()` giới hạn theo `botMapIds('both')` (`73/190` map), còn `tools/bots/server.ts` và `apps/server/src/dev/botAdmin.ts` kiểm tra `String(id)` thay vì `isMapEnabled(id)` + `mapAssetSuffix(id)` nên bỏ sót map tự dựng (`9100`, `9101`).
+- **Thay đổi:**
+  - `packages/shared/src/bots/index.ts`: thêm `isBotTrainingMap()` nhận mọi map đang bật, không `safe`, không phải `Country` có `mapLevelBand(id)` (hoặc `Field`/`Cave`/`140`), nâng `botMapIds('training')` lên `129` và `botMapIds('both')` lên `137` (giữ `town = 8`, `both = town ∪ training`).
+  - `tools/bots/server.ts` & `apps/server/src/dev/botAdmin.ts`: dùng `isMapEnabled(id)` + `mapAssetSuffix(id)` cho `/api/maps`, `/api/dev/bots/maps`, `/api/dev/bots/configure`, `placeMap()` và `syncBotMaps()`, phủ đủ `190/190` map có `nav.json` (kể cả `9100`, `9101`).
+  - `tools/bots/ui/BotPanel.ts`: cập nhật `scenarioMapOptions()` trả toàn bộ bản đồ khả dụng và đang bật trong game (`190/190` map).
+  - `tools/bots/ui/SetupDialogs.ts`: hỗ trợ tìm kiếm không dấu tiếng Việt (`truong bach` → `Trường Bạch sơn Nam/Bắc`) và hiển thị đúng nhãn loại bản đồ (`Thành thị` / `Thôn trấn` / `Bãi luyện công` / `mapTypeLabel`).
+  - `tests/bot-map-confinement.test.ts`: bổ sung test kiểm chứng `botMapIds` chứa `321`, `322`, `225–227`, `124`, `194`, `55`, `9100`, `9101` và toàn bộ bãi luyện công có spawn.
+- **Kiểm chứng:** `node --import tsx --test tests/bot-map-confinement.test.ts` (**7/7 pass**), `npm run typecheck` (**0 lỗi**), `esbuild tools/bots/ui/main.ts` (**thành công**), kiểm tra phủ map (`190/190` trong `/api/maps`, `botMapIds('both') = 137`, có `321/322/9100/9101`), `git diff --check` (**0 lỗi**). Lưu ý `tests/bots-tool.test.ts` có 1 fail sẵn có ngoài phạm vi (`ENOENT tools/bots/data/templates/cap-40-69.json`, 3/4 pass). Chưa commit/push.
+
 ## 2026-12-16 · Tối ưu hiệu năng server & bot runner (SpatialGrid trong `SkillEngine`, zero-alloc `attackable`, `enmityByTarget` AOI, tắt `S2C.fx` cho bot)
 
 - **Nguyên nhân:** Khi chạy 122 bot trên 2 bản đồ (`319`: ~474 sims, `336`: ~430 sims), server bão hòa ~100% CPU trên 1 luồng do `SkillEngine` (`collide`, `area`, `pulseAura`) duyệt toàn bộ `combatants()` và gọi `affects()`/`attackable()` (cấp phát 2 object `info()` mỗi lần) trước khi kiểm tra khoảng cách; `AoiManager.syncClient()` quét toàn map tìm `enmityTarget`; và `MapRoom` lọc + gửi `S2C.fx` cho cả 122 bot.
