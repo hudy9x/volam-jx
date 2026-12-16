@@ -24,6 +24,7 @@ import {
   rollMagicLines,
   rollMoneyWithProfile,
   rollWildHorseDrop,
+  seriesOf,
   type DropProfile,
   type DropTable,
   type Item,
@@ -81,21 +82,31 @@ function rollProfileItem(
   return null;
 }
 
+const ELEMENTAL_EQUIP_KINDS = new Set([
+  'armor', 'helm', 'melee', 'range', 'amulet', 'ring', 'pendant', 'boot', 'belt', 'cuff',
+]);
+
 function buildDroppedItem(
   def: ItemDef,
   magicEnabled: boolean,
   luck: number,
   rng: () => number,
+  fixedSeries?: number,
 ): Item {
   const item = def.gold ? createGold(def, newItemUid(), luck) : createItem(def, newItemUid());
-  if (magicEnabled && !def.gold && !def.stack && def.kind !== 'potion') {
-    const series = Math.floor(rng() * 5);
-    const lines = rollMagicLines(def, series, luck, rng);
-    if (lines.length) {
-      item.q = 1;
-      item.magic = lines;
-      item.series = series;
+  const hasElementSeries = ELEMENTAL_EQUIP_KINDS.has(def.kind) && !def.gold && !def.stack && !def.fixedMagic;
+  if (hasElementSeries) {
+    const series = (fixedSeries !== undefined && fixedSeries >= 0 && fixedSeries <= 4)
+      ? fixedSeries
+      : Math.floor(rng() * 5);
+    if (magicEnabled) {
+      const lines = rollMagicLines(def, series, luck, rng);
+      if (lines.length) {
+        item.q = 1;
+        item.magic = lines;
+      }
     }
+    item.series = series;
   }
   return item;
 }
@@ -136,19 +147,21 @@ export function dropLoot(w: World, monster: Sim, killer: Sim | undefined): void 
   const minItemLevel = mapBonus?.minItemLevel[tier] ?? 0;
   const magicEnabled = Boolean(t.magic || levelTable?.magic || tier >= 2);
   const effectiveLuck = luck + profile.luckBonus;
+  const rawSeries = seriesOf(monster.element ?? monster.a.series);
+  const monsterSeries = rawSeries >= 0 ? rawSeries : undefined;
   const out: { item: Item | null; money: number }[] = [];
 
   for (let i = 0; i < profile.rolls; i++) {
     const def = rollProfileItem(tier, monster.def?.id, level, t, profile, Math.random, minItemLevel);
     if (!def) continue;
-    out.push({ item: buildDroppedItem(def, magicEnabled, effectiveLuck, Math.random), money: 0 });
+    out.push({ item: buildDroppedItem(def, magicEnabled, effectiveLuck, Math.random, monsterSeries), money: 0 });
   }
   if (mapBonus && tier >= 2) {
     for (let i = 0; i < 2; i++) {
       if (Math.random() * 100 < mapBonus.specialRatePct[2]) {
         const id = mapBonus.specialItems[Math.floor(Math.random() * mapBonus.specialItems.length)];
         const def = id ? ITEMS[id] : undefined;
-        if (def) out.push({ item: buildDroppedItem(def, magicEnabled, effectiveLuck, Math.random), money: 0 });
+        if (def) out.push({ item: buildDroppedItem(def, magicEnabled, effectiveLuck, Math.random, monsterSeries), money: 0 });
       }
     }
   }
@@ -164,7 +177,7 @@ export function dropLoot(w: World, monster: Sim, killer: Sim | undefined): void 
   while (out.length < profile.minItems) {
     const def = rollEquipmentFromTable(equipTable, tier >= 2 ? Math.max(90, level) : level, Math.random, minItemLevel);
     if (!def) break;
-    out.push({ item: buildDroppedItem(def, magicEnabled, effectiveLuck, Math.random), money: 0 });
+    out.push({ item: buildDroppedItem(def, magicEnabled, effectiveLuck, Math.random, monsterSeries), money: 0 });
   }
 
   const moneyTable = t.moneyRate > 0 ? t : (levelTable ?? t);

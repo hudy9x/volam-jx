@@ -34,7 +34,7 @@ export function refreshMonsterCombat(sim: Sim): void {
     stuntimereduce_p: [def.controlReduction?.stun ?? 0, 0, 0],
     poisontimereduce_p: [def.controlReduction?.poison ?? 0, 0, 0],
   }, passiveBag(sim.skills, -1)), stateBag(sim.states, -1));
-  sim.combat = monsterCombat(sim.a.level, def.element, Math.round(def.resist * 100), def.hitRecover ?? 0, bag, skillBonuses(sim.skills));
+  sim.combat = monsterCombat(sim.a.level, sim.element ?? def.element, Math.round(def.resist * 100), def.hitRecover ?? 0, bag, skillBonuses(sim.skills));
   sim.combat.outgoingDamageMultiplier = (def.damagePercent ?? 100) / 100;
   if (sim.a.boss > 0) applyBossResistance(sim.combat, sim.a.boss, def.id, sim.a.level, def.resistance);
 }

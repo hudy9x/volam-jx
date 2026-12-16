@@ -1,5 +1,6 @@
 import { configuredPortals } from './portals.js';
 export * from './taytuy.js';
+export * from './series.js';
 import customSource from './custom-maps.json';
 import disabledSource from './disabled-maps.json' with { type: 'json' };
 import navOverridesSource from './nav-overrides.json' with { type: 'json' };

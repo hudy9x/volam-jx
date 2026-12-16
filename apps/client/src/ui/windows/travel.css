@@ -1,5 +1,5 @@
-#travel-panel { width: min(800px, calc(var(--hud-w, 100vw) - 16px)); height: min(640px, calc(var(--hud-h, 100vh) - 110px)); }
-#travel-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); align-content: start; align-items: start; gap: 6px; overflow-y: auto; min-height: 0; flex: 1; }
+#travel-panel { width: min(820px, calc(var(--hud-w, 100vw) - 16px)); height: min(640px, calc(var(--hud-h, 100vh) - 110px)); }
+#travel-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(154px, 1fr)); align-content: start; align-items: start; gap: 6px; overflow-y: auto; min-height: 0; flex: 1; }
 #travel-panel .dlg-body { flex: 1; }
 .map-card { display: grid; align-content: start; gap: 3px; padding: 5px; border: 1px solid var(--line); background: #0b0e0d; cursor: pointer; }
 .map-card:hover { border-color: var(--teal-hi); background: #121a17; }
@@ -17,3 +17,33 @@
 .travel-search-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .travel-search-row #travel-search { flex: 1 1 200px; min-width: 0; }
 .travel-search-all { margin: 0; white-space: nowrap; flex-shrink: 0; font-size: 12px; }
+
+.travel-series-filters { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 6px; flex-shrink: 0; }
+.travel-series-chip {
+  padding: 3px 8px;
+  min-height: 26px;
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--muted, #b8c2be);
+  background: #101614;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  cursor: pointer;
+}
+.travel-series-chip:hover { border-color: var(--teal-hi); color: #fff; }
+.travel-series-chip.on { background: #182b24; border-color: var(--teal-hi); color: #fff; }
+
+.map-series { display: flex; flex-wrap: wrap; gap: 3px; }
+.series-pill {
+  padding: 1px 4px;
+  font-size: 10px;
+  line-height: 1.25;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.04);
+}
+.el-kim { color: #e8c879; }
+.el-moc { color: #86d67d; }
+.el-thuy { color: #86c8ff; }
+.el-hoa { color: #ff8f63; }
+.el-tho { color: #cfa877; }

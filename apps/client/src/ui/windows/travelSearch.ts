@@ -1,8 +1,11 @@
+import { mapElementRate, matchesMapSeriesFilter, type MapSeriesFilter } from '@vltk/shared';
+
 export interface TravelEntryLike {
   id: number;
   name: string;
   baseName?: string;
   type: string;
+  hasMonsters?: boolean;
 }
 
 export interface TravelSearchResult<T extends TravelEntryLike> {
@@ -17,6 +20,7 @@ export interface TravelSearchOptions<T extends TravelEntryLike> {
   query: string;
   searchAll: boolean;
   manualTab?: boolean;
+  seriesFilter?: MapSeriesFilter;
 }
 
 /** Lowercase without Vietnamese marks, for searching map names typed without diacritics. */
@@ -38,27 +42,53 @@ function isPrefix(entry: TravelEntryLike, q: string): boolean {
   return foldTravelQuery(entry.name).startsWith(q);
 }
 
+function isElementFilter(filter: MapSeriesFilter): filter is Exclude<MapSeriesFilter, 'all' | 'balanced' | 'elemental'> {
+  return filter !== 'all' && filter !== 'balanced' && filter !== 'elemental';
+}
+
+function sortBySeriesFilter<T extends TravelEntryLike>(items: readonly T[], filter: MapSeriesFilter): T[] {
+  if (!isElementFilter(filter)) return [...items];
+  return items
+    .map((entry, idx) => ({ entry, idx, rate: mapElementRate(entry.id, filter) }))
+    .sort((a, b) => b.rate - a.rate || a.idx - b.idx)
+    .map(x => x.entry);
+}
+
 /** Resolve active tab and matching map entries for Xa phu search. */
 export function resolveTravelSearch<T extends TravelEntryLike>(opts: TravelSearchOptions<T>): TravelSearchResult<T> {
-  const { entries, kinds, currentType, query, searchAll, manualTab = false } = opts;
+  const { entries, kinds, currentType, query, searchAll, manualTab = false, seriesFilter = 'all' } = opts;
   const fallbackType = kinds.includes(currentType) ? currentType : (kinds[0] ?? '');
   const q = foldTravelQuery(query);
+  const filteredEntries = seriesFilter === 'all'
+    ? entries
+    : sortBySeriesFilter(
+        entries.filter(e => matchesMapSeriesFilter(e.id, seriesFilter, e.hasMonsters ?? true)),
+        seriesFilter,
+      );
 
   if (!q) {
+    if (seriesFilter !== 'all' && searchAll) {
+      return { activeType: fallbackType, items: [...filteredEntries] };
+    }
+    let activeType = fallbackType;
+    if (seriesFilter !== 'all' && !manualTab && !filteredEntries.some(e => e.type === activeType)) {
+      const firstMatchType = kinds.find(k => filteredEntries.some(e => e.type === k));
+      if (firstMatchType) activeType = firstMatchType;
+    }
     return {
-      activeType: fallbackType,
-      items: entries.filter(e => !fallbackType || e.type === fallbackType),
+      activeType,
+      items: filteredEntries.filter(e => !activeType || e.type === activeType),
     };
   }
 
   if (!searchAll) {
     return {
       activeType: fallbackType,
-      items: entries.filter(e => (!fallbackType || e.type === fallbackType) && isMatch(e, q)),
+      items: filteredEntries.filter(e => (!fallbackType || e.type === fallbackType) && isMatch(e, q)),
     };
   }
 
-  const matchedAll = entries.filter(e => isMatch(e, q));
+  const matchedAll = filteredEntries.filter(e => isMatch(e, q));
   if (matchedAll.length === 0) {
     return { activeType: fallbackType, items: [] };
   }

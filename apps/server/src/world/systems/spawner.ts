@@ -13,6 +13,7 @@ import {
   mulberry32,
   nearestWalkable,
   nextGoldenBossSpawnDelayMs,
+  rollMapElement,
   spawnsOf,
   type Point,
 } from '@vltk/shared';
@@ -131,7 +132,8 @@ export function updateSlots(w: World): void {
       : (slot.boss || (!slot.fixed && !def.dummy && Math.random() < DROPS.blueBossChance ? 1 : 0));
     const baseStats = monsterAt(def, slot.level, bossTier);
     const slotHp = slot.hp && slot.hp > 0 ? slot.hp : baseStats.hp;
-    const slotElement = slot.element ?? def.element;
+    const keepFixedElement = slot.fixed || def.dummy || def.wildHorse || bossTier >= 2;
+    const slotElement = slot.element ?? (keepFixedElement ? def.element : rollMapElement(w.meta.id));
     const slotName = slot.name || def.name;
     const mapBonus = getSpecialMapBonus(w.meta.id);
     const stats = mapBonus && (mapBonus.hpMul !== 1 || mapBonus.dmgMul !== 1)
