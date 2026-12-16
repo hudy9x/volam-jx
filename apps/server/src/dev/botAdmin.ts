@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { Application, NextFunction, Request, Response } from 'express';
 import {
   BOT_LEVEL_BANDS, botMapIds, BOT_IDENTITIES, BOT_ROSTER, BOT_CREATE_MAX, DEFAULT_AUTO, DEFAULT_BOT_TEMPLATE, BOT_FILE_RE, FACTIONS, FACTION_IDS, ITEMS, MAX_MONEY, MAPS, PROGRESS_VERSION,
-  QUALITY_NAMES, SATTHU_BY_ID, SERIES, SLOT_NAMES, TOWN_MAP_ID, addToBag, attrText, bestTrainingMap, combatRulesAt, defaultStarterVillage, expToNext,
+  QUALITY_NAMES, SATTHU_BY_ID, SERIES, SLOT_NAMES, TONG_CONFIG, TOWN_MAP_ID, addToBag, attrText, bestTrainingMap, combatRulesAt, defaultStarterVillage, expToNext,
   factionAllowsGender, getActiveBotFactionProfiles, getDaTauProgress, isBotSingleSkillGrind, isPldBoatMap, isTkBattleMap, isVuotAiMap, itemDef, itemQty, newProgress, normalizeAuto, normalizeBotScenario, normalizeBotTemplate, setActiveBotFactionProfiles, snapToMap, validateFilter, weaponTypeOf,
   type BotActivityKind, type BotInfo, type BotInspectItem, type BotInspectResult, type BotLogin, type BotMapMode, type BotReportEntry, type BotTemplate, type Element, type Gender, type Item,
 } from '@vltk/shared';
@@ -16,6 +16,7 @@ import { invalidateRankingsCache } from '../account/rankingRoutes.js';
 import { regearCharRecordGold, regearSimGold } from '../world/botSetup.js';
 import { activities } from '../world/activities.js';
 import { addMoney } from '../world/inventory.js';
+import { addMemberDirect, createTong, disbandTong, removeMemberFromTong, setCityOwner } from '../world/tong.js';
 
 /**
  * Bot dev API (docs/bots.md; page /?bots = apps/client/src/dev/bot-panel): make bot accounts from a template, list / reset /
@@ -454,8 +455,18 @@ export function registerBotRoutes(app: Application): void {
     const templates = list(dirOf('templates')!);
     const titles = Object.fromEntries(templates.map(name => { try { const raw = JSON.parse(fs.readFileSync(path.join(dirOf('templates')!, `${name}.json`), 'utf8')); return [name, raw.title || name]; } catch { return [name, name]; } }));
     const scenarios = list(dirOf('scenarios')!);
-    const scenarioTitles = Object.fromEntries(scenarios.map(name => { try { return [name, JSON.parse(fs.readFileSync(path.join(BOTS_DIR, `${name}.json`), 'utf8')).title || name]; } catch { return [name, name]; } }));
-    res.json({ templates, titles, scenarios, scenarioTitles, dir: BOTS_DIR });
+    const scenarioTitles: Record<string, string> = {};
+    const tongKimScenarios: string[] = [];
+    for (const name of scenarios) {
+      try {
+        const raw = JSON.parse(fs.readFileSync(path.join(BOTS_DIR, `${name}.json`), 'utf8'));
+        scenarioTitles[name] = raw.title || name;
+        if (raw.activities?.tongkim === true) tongKimScenarios.push(name);
+      } catch {
+        scenarioTitles[name] = name;
+      }
+    }
+    res.json({ templates, titles, scenarios, scenarioTitles, tongKimScenarios, dir: BOTS_DIR });
   });
   app.get('/api/dev/bots/files/:kind/:name', local, (req, res) => {
     const dir = dirOf(String(req.params.kind)), name = String(req.params.name);
@@ -473,6 +484,132 @@ export function registerBotRoutes(app: Application): void {
     console.log(`[bots] saved ${kind}/${name}.json`);
     res.json(value);
   });
+
+  // ---- Bang hội (Quản lý nhanh từ Bot UI) ----
+  const formatTongDev = (t: ReturnType<typeof db.listTongs>[number]) => {
+    const members = t.members.map(m => {
+      const c = db.getCharacter(m.charId);
+      return {
+        ...m,
+        username: c?.owner ?? '',
+        name: c?.name ?? m.name,
+        faction: c?.faction || c?.bot?.faction || m.faction,
+        level: c?.bot?.pending ? c.bot.level : (c?.progress?.level ?? c?.level ?? m.level),
+        online: isOnline(m.charId),
+      };
+    });
+    const leader = members.find(m => m.charId === t.leaderCharId);
+    return {
+      ...t,
+      leaderName: leader?.name ?? '',
+      leaderUsername: leader?.username ?? '',
+      memberCount: members.length,
+      minActivityMembers: TONG_CONFIG.minActivityMembers,
+      canJoinCityWar: members.length >= TONG_CONFIG.minActivityMembers,
+      members,
+    };
+  };
+
+  app.get('/api/dev/tongs', local, (_req, res) => {
+    res.json(db.listTongs().map(formatTongDev));
+  });
+
+  app.post('/api/dev/tongs', local, (req, res) => {
+    const leaderUsername = String(req.body?.leaderUsername ?? '');
+    const leaderUser = db.getUser(leaderUsername);
+    if (!leaderUser?.bot) { res.status(400).json({ error: 'Phải chọn 1 bot hợp lệ làm Bang chủ.' }); return; }
+    const leaderChar = db.getCharacter(leaderUser.characters[0] ?? '');
+    if (!leaderChar) { res.status(400).json({ error: 'Bot Bang chủ chưa được khởi tạo nhân vật.' }); return; }
+    if (!leaderChar.faction && !leaderChar.bot?.faction) {
+      res.status(400).json({ error: `Bot ${leaderChar.name} chưa có môn phái.` }); return;
+    }
+    // Nếu bot đang ở trạng thái pending (chưa vào game lần nào) nhưng có faction trong bot.faction, đồng bộ faction trước khi tạo bang.
+    if (!leaderChar.faction && leaderChar.bot?.faction) {
+      db.updateCharacter(leaderChar.id, { faction: leaderChar.bot.faction });
+    }
+
+    const initialFund = Math.max(0, Math.floor(Number(req.body?.initialFund ?? 500_000) || 0));
+    const created = createTong(leaderChar.id, req.body?.name, req.body?.camp, {
+      bypassRequirements: true,
+      initialFund,
+    });
+    if (!created.ok || !created.tong) {
+      res.status(400).json({ error: created.error ?? 'Không thể tạo bang hội.' }); return;
+    }
+
+    const added: string[] = [];
+    const skipped: string[] = [];
+    const addList = (usernames: unknown, role: 'elder' | 'member') => {
+      if (!Array.isArray(usernames)) return;
+      for (const rawU of usernames) {
+        const u = String(rawU ?? '');
+        if (!u || u === leaderUsername) continue;
+        const user = db.getUser(u);
+        const char = user?.bot ? db.getCharacter(user.characters[0] ?? '') : undefined;
+        if (!char) { skipped.push(u); continue; }
+        const r = addMemberDirect(created.tong!.id, char.id, role);
+        if (r.ok) added.push(u);
+        else skipped.push(u);
+      }
+    };
+    addList(req.body?.elderUsernames, 'elder');
+    addList(req.body?.memberUsernames, 'member');
+    db.flush();
+    res.json({ ok: true, tong: formatTongDev(db.getTong(created.tong.id)!), added, skipped });
+  });
+
+  app.post('/api/dev/tongs/:id/members', local, (req, res) => {
+    const tong = db.getTong(String(req.params.id ?? ''));
+    if (!tong) { res.status(404).json({ error: 'Không tìm thấy bang hội.' }); return; }
+    const role: 'elder' | 'member' = req.body?.role === 'elder' ? 'elder' : 'member';
+    const added: string[] = [];
+    const removed: string[] = [];
+    const skipped: string[] = [];
+
+    if (Array.isArray(req.body?.addUsernames)) {
+      for (const rawU of req.body.addUsernames) {
+        const u = String(rawU ?? '');
+        const user = db.getUser(u);
+        const char = user?.bot ? db.getCharacter(user.characters[0] ?? '') : undefined;
+        if (!char) { skipped.push(u); continue; }
+        const r = addMemberDirect(tong.id, char.id, role);
+        if (r.ok) added.push(u);
+        else skipped.push(u);
+      }
+    }
+    if (Array.isArray(req.body?.removeUsernames)) {
+      for (const rawU of req.body.removeUsernames) {
+        const u = String(rawU ?? '');
+        const user = db.getUser(u);
+        const char = user?.bot ? db.getCharacter(user.characters[0] ?? '') : undefined;
+        if (!char) { skipped.push(u); continue; }
+        const r = removeMemberFromTong(tong.id, char.id);
+        if (r.ok) removed.push(u);
+        else skipped.push(u);
+      }
+    }
+    db.flush();
+    const updated = db.getTong(tong.id);
+    res.json({ ok: true, tong: updated ? formatTongDev(updated) : null, added, removed, skipped });
+  });
+
+  app.post('/api/dev/tongs/:id/set-city', local, (req, res) => {
+    const tong = db.getTong(String(req.params.id ?? ''));
+    if (!tong) { res.status(404).json({ error: 'Không tìm thấy bang hội.' }); return; }
+    const cityId = Number(req.body?.cityId);
+    const occupy = req.body?.occupy !== false;
+    const r = setCityOwner(cityId, occupy ? tong.id : null);
+    if (!r.ok) { res.status(400).json({ error: r.error }); return; }
+    db.flush();
+    res.json({ ok: true, tong: formatTongDev(db.getTong(tong.id)!) });
+  });
+
+  app.delete('/api/dev/tongs/:id', local, (req, res) => {
+    const r = disbandTong(String(req.params.id ?? ''));
+    if (!r.ok) { res.status(404).json({ error: r.error ?? 'Không tìm thấy bang hội.' }); return; }
+    db.flush();
+    res.json({ ok: true });
+  });
 }
 
 const botUsers = () => db.users().filter(u => u.bot).sort((a, b) => a.username.localeCompare(b.username) || indexOf(a.username) - indexOf(b.username));
@@ -485,10 +622,13 @@ const selected = (names: unknown) => (Array.isArray(names) ? names : [])
 function info(user: { username: string; characters: string[] }): BotInfo | null {
   const c = db.getCharacter(user.characters[0] ?? '');
   if (!c) return null;
+  const tong = db.getTongByChar(c.id);
+  const member = tong?.members.find(m => m.charId === c.id);
   return {
     username: user.username, charId: c.id, gender: c.gender, name: c.name, faction: c.faction || c.bot?.faction || '',
     level: c.bot?.pending ? c.bot.level : c.level, mapId: c.mapId, online: isOnline(c.id), template: c.bot?.template ?? '',
     pending: !!c.bot?.pending, gear: c.bot?.setup.gear, horse: c.bot?.pending ? c.bot.setup.horse : c.horse || c.bot?.setup.horse, templateTitle: c.bot?.setup.title || c.bot?.template,
+    ...(tong && member ? { tongId: tong.id, tongName: tong.name, tongRole: member.role, tongCamp: tong.camp } : {}),
   };
 }
 

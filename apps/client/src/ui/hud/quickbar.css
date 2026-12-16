@@ -81,12 +81,12 @@ body.quickbar-carrying-skill .sk-slot.carry-over {
 /* empty slots already show their number in the original art */
 .sk-slot:not(.filled) .key-no { display: none; }
 
-.fn.b-rankings, .fn.b-bazaar, .fn.b-activities, .fn.b-mail { top: -50px; width: 46px; height: 42px; border: 1px solid #9e8346; border-radius: 5px;
+.fn.b-rankings, .fn.b-bazaar, .fn.b-activities, .fn.b-mail, .fn.b-tong { top: -50px; width: 46px; height: 42px; border: 1px solid #9e8346; border-radius: 5px;
   background: radial-gradient(circle at 50% 30%, #354737, #111b15); color: #edcc78;
   font: 700 13px/1 Tahoma, sans-serif; display: flex; align-items: center; justify-content: center;
   box-shadow: inset 0 1px 1px #e8c87966, 0 2px 6px #000b; cursor: pointer; }
 .fn.b-rankings svg, .fn.b-bazaar svg { width: 30px; height: 30px; fill: #b68a3444; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.fn.b-rankings:hover, .fn.b-rankings:focus-visible, .fn.b-bazaar:hover, .fn.b-bazaar:focus-visible, .fn.b-activities:hover, .fn.b-activities:focus-visible, .fn.b-mail:hover, .fn.b-mail:focus-visible { border-color: #ffd94e; filter: brightness(1.25); }
+.fn.b-rankings:hover, .fn.b-rankings:focus-visible, .fn.b-bazaar:hover, .fn.b-bazaar:focus-visible, .fn.b-activities:hover, .fn.b-activities:focus-visible, .fn.b-mail:hover, .fn.b-mail:focus-visible, .fn.b-tong:hover, .fn.b-tong:focus-visible { border-color: #ffd94e; filter: brightness(1.25); }
 .fn.b-mail { position: absolute; }
 .mail-badge { position: absolute; right: -4px; top: -5px; min-width: 16px; height: 16px; padding: 0 3px; border-radius: 999px;
   background: #c92a2a; color: #fff; font: 700 10px/16px Tahoma, sans-serif; text-align: center; border: 1px solid #ffd94e; pointer-events: none; }

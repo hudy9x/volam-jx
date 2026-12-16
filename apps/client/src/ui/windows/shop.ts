@@ -195,11 +195,28 @@ export class ShopWindow {
   }
 }
 
+let skipSellConfirm = false;
+
+export const isSkipSellConfirm = (): boolean => skipSellConfirm;
+export const resetSkipSellConfirm = (): void => { skipSellConfirm = false; };
+
 /** Bán ra box for bag slot `index` (the bag window calls it while a shop is in Bán mode). */
 export function askSell(confirm: TradeConfirm, ctx: HudContext, index: number, def: ItemDef): void {
+  // The slot may have changed meanwhile: sell what is there only if it is still that row.
+  const doSell = () => {
+    const i = inventory.get().bag[index]?.def === def.id ? index : bagIndexOf(def.id);
+    if (i >= 0) ctx.actions()?.sell(i);
+  };
+  if (skipSellConfirm) {
+    doSell();
+    return;
+  }
   confirm.open({
     mode: 'sell', def, unit: sellPrice(def), max: 1,
-    // The slot may have changed meanwhile: sell what is there only if it is still that row.
-    ok: () => { const i = inventory.get().bag[index]?.def === def.id ? index : bagIndexOf(def.id); if (i >= 0) ctx.actions()?.sell(i); },
+    ok: doSell,
+    quickSell: () => {
+      skipSellConfirm = true;
+      doSell();
+    },
   });
 }

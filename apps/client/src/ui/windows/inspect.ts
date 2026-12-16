@@ -35,6 +35,7 @@ const HTML = `
       </div>
       <div class="insp-grid">
         <span class="ca-l">Đẳng cấp</span><span class="ca-v green" id="insp-level"></span>
+        <span class="ca-l">Bang hội</span><span class="ca-v" id="insp-tong"></span>
         <span class="ca-l">Ngũ hành</span><span class="ca-v green" id="insp-series"></span>
         <span class="ca-l">Trận doanh</span><span class="ca-v" id="insp-camp"></span>
         <span class="ca-l">Tài phú</span><span class="ca-v green" id="insp-fortune"></span>
@@ -97,6 +98,10 @@ export class InspectWindow {
     const fac = msg.faction ? (FACTIONS[msg.faction]?.name ?? msg.faction) : 'Vô môn phái';
     $('insp-faction').textContent = fac;
     $('insp-level').textContent = String(msg.level);
+    const tongEl = $('insp-tong');
+    tongEl.textContent = msg.tongTitle || 'Chưa gia nhập';
+    tongEl.style.color = msg.tongTitle ? (CAMP_COLORS[camp] ?? '#ffffff') : '';
+    tongEl.style.fontWeight = 'normal';
     $('insp-series').textContent = ELEMENT_NAMES[msg.series] ?? msg.series;
 
     const campEl = $('insp-camp');

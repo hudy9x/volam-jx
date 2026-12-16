@@ -1,0 +1,173 @@
+#tong-panel {
+  width: min(560px, 94vw);
+  max-height: 82vh;
+  display: flex;
+  flex-direction: column;
+}
+.tong-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  overflow-y: auto;
+  max-height: 66vh;
+}
+.tong-tabs {
+  display: flex;
+  gap: 6px;
+}
+.tong-tab {
+  flex: 1;
+  padding: 6px 10px;
+  background: #141c17;
+  color: #b8c4bc;
+  border: 1px solid #3c4b3f;
+  border-radius: 4px;
+  cursor: pointer;
+  font: 600 12px/1.2 Tahoma, sans-serif;
+}
+.tong-tab.on {
+  background: #25382c;
+  color: #ffd97d;
+  border-color: #9e8346;
+}
+.tong-card {
+  background: #0d1310;
+  border: 1px solid #2b382f;
+  border-radius: 4px;
+  padding: 8px;
+}
+.tong-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.tong-card-title {
+  font: 700 12px/1.3 Tahoma, sans-serif;
+  color: #edcc78;
+  margin-bottom: 4px;
+}
+.tong-muted {
+  font-size: 11px;
+  color: #9ba89f;
+}
+.tong-gold {
+  color: #ffd94e;
+}
+.tong-name {
+  font-weight: normal;
+}
+.tong-form-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.tong-form-row input,
+.tong-form-row select {
+  flex: 1;
+  min-width: 110px;
+  padding: 4px 6px;
+  background: #080c0a;
+  color: #e8ede9;
+  border: 1px solid #3c4b3f;
+  border-radius: 3px;
+  font-size: 12px;
+}
+.tong-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.tong-members-list {
+  max-height: 280px;
+}
+.tong-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px;
+  background: #131b16;
+  border: 1px solid #233027;
+  border-radius: 3px;
+  font-size: 12px;
+}
+.tong-actions {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.tong-info-grid {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 5px 10px;
+  font-size: 12px;
+  align-items: center;
+}
+.tong-l {
+  color: #9ba89f;
+}
+.tong-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 700;
+}
+.tong-badge.ok {
+  background: #1e3f28;
+  color: #8ee59b;
+  border: 1px solid #488e56;
+}
+.tong-badge.warn {
+  background: #3d2c14;
+  color: #ffd07b;
+  border: 1px solid #8a6427;
+}
+.tong-city-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 6px;
+  padding: 2px 6px;
+  background: #19251e;
+  border: 1px solid #486350;
+  border-radius: 3px;
+}
+.tong-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #555;
+  margin-right: 4px;
+}
+.tong-dot.on {
+  background: #5ce674;
+}
+.tong-danger-row {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.btn.danger {
+  border-color: #9e4338;
+  color: #ffb8af;
+}
+.tong-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 8px;
+  border-top: 1px solid #2b382f;
+}
+.tong-msg {
+  font-size: 12px;
+}
+.tong-msg.ok { color: #8ee59b; }
+.tong-msg.err { color: #ff9c90; }

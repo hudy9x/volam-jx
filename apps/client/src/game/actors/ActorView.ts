@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import {
-  coldMovement, CAMP_COLORS, SPEED, TK_CAMP_COLORS, TK_SIEGE, tkTitleOf, getActiveSpeedConfig, trackBasePercent, resolveSpeed, type Camp, type TkCamp, jumpHeight,
+  coldMovement, CAMP_COLORS, SPEED, TK_CAMP_COLORS, TK_SIEGE, TONG_ROLE_NAMES, tkTitleOf, getActiveSpeedConfig, trackBasePercent, resolveSpeed, type Camp, type TkCamp, type TongRole, jumpHeight,
   attackSpeedPct, castSpeedPct, speedPoints, totalSpeedPercents, attrOf,
 } from '@vltk/shared';
 import { makeLook, lookKey, hasNpc, isHorseSprite, parseHorseSpriteRow, type AssocKey } from '../../art/jx';
@@ -128,7 +128,7 @@ export class ActorView {
     this.y = state.y;
     this.anchor = scene.add.zone(this.x, this.y, 1, 1);
     this.label = scene.add.text(this.x, this.y, '', {
-      resolution: textResolution(), fontFamily: 'Segoe UI, Tahoma, sans-serif', fontSize: uiPx(13), stroke: '#000', strokeThickness: ui(3),
+      resolution: textResolution(), fontFamily: 'Segoe UI, Tahoma, sans-serif', fontSize: uiPx(13), align: 'center', stroke: '#000', strokeThickness: ui(3),
     }).setOrigin(0.5, 1).setDepth(1e6);
     this.stallBg = scene.add.graphics().setDepth(1e6).setVisible(false);
     this.stallText = scene.add.text(this.x, this.y, '', {
@@ -469,10 +469,17 @@ export class ActorView {
     const badgeGap = Math.max(2, ui(4) * plate.textScale);
     const labelX = hasBadge ? Math.round(this.x + (badgeSize + badgeGap) / 2) : Math.round(this.x);
     const labelY = top - Math.max(2, ui(plate.gapY));
+    const tongRoleName = s.tongRole === 'leader' || s.tongRole === 'elder' || s.tongRole === 'member'
+      ? TONG_ROLE_NAMES[s.tongRole as TongRole]
+      : '';
+    const tongTag = s.kind === 'player' && s.hp > 0 && s.tongName
+      ? (tongRoleName ? `${s.tongName} - ${tongRoleName}` : s.tongName)
+      : '';
     if (!hidePlayerLabel) {
+      const playerText = `${s.name}${!tkCamp && s.pk === 2 ? ' [Đồ sát]' : !tkCamp && s.pk === 1 ? ' [Chiến đấu]' : ''}${s.scavenging ? ' [Nhặt rác]' : ''}`;
       const text = s.kind === 'monster'
         ? (tkCamp ? s.name : `${s.name} (${s.level})`)
-        : `${s.name}${!tkCamp && s.pk === 2 ? ' [Đồ sát]' : !tkCamp && s.pk === 1 ? ' [Chiến đấu]' : ''}${s.scavenging ? ' [Nhặt rác]' : ''}`;
+        : (tongTag ? `${tongTag}\n${playerText}` : playerText);
       if (this.label.text !== text) this.label.setText(text);
       if (this.label.style.color !== color) this.label.setColor(color);
       if (this.label.scaleX !== plate.textScale) this.label.setScale(plate.textScale);

@@ -12,6 +12,7 @@ function info(sim: Sim, deadOverride?: boolean): CombatantInfo {
   return {
     kind: sim.kind, id: sim.id, dead: deadOverride ?? sim.dead, pk: sim.a.pk,
     camp: (sim.a.camp || 'new') as Camp, team: sim.a.team,
+    tongId: sim.a.tongId || '',
     battleCamp: (sim.a.battleCamp || '') as 'tong' | 'kim' | '',
     enmityTarget: sim.a.enmityTarget || '',
     enmityAt: sim.a.enmityAt || 0,

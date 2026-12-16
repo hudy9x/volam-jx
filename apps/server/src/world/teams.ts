@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { MAX_TEAM, campOf, type Camp, type TeamMsg } from '@vltk/shared';
+import { db } from '../account/db.js';
 import type { Sim } from './entity.js';
 
 // Tổ đội (USER 2026-11-12; like jx-web-main's party: invite by name, accept / refuse, leave, kick, pass the lead).
@@ -82,10 +83,15 @@ export function teamLeaveOnDeath(charId: string, sim: Sim, mapId: number): void 
   removeMember(charId, 'đã tử vong', { mapId, x: sim.a.x, y: sim.a.y });
 }
 
+function ownCampOf(sim: Sim): Camp {
+  const tongCamp = sim.charId ? db.getTongByChar(sim.charId)?.camp : undefined;
+  return tongCamp ?? campOf(sim.a.faction, !!sim.graduated);
+}
+
 /** Camp and team id shown on the actor: the leader's camp while in a team (online or last known). */
 export function refreshCamp(sim: Sim): void {
   const charId = sim.charId;
-  const ownCamp = campOf(sim.a.faction, !!sim.graduated);
+  const ownCamp = ownCampOf(sim);
   const team = charId ? teamOf.get(charId) : undefined;
   sim.a.teamLeader = !!team && team.leader === charId;
   if (!team) { sim.a.team = ''; sim.a.camp = ownCamp; return; }
@@ -102,7 +108,7 @@ export function refreshCamp(sim: Sim): void {
     return;
   }
   const leader = seats.get(team.leader)?.sim;
-  sim.a.camp = leader ? campOf(leader.a.faction, !!leader.graduated) : (lastCamp.get(team.leader) ?? ownCamp);
+  sim.a.camp = leader ? ownCampOf(leader) : (lastCamp.get(team.leader) ?? ownCamp);
 }
 const lastCamp = new Map<string, Camp>();
 

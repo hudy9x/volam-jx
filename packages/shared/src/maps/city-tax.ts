@@ -31,6 +31,7 @@ export interface CityTaxContribution {
 export interface CityTreasuryRecord {
   cityId: number;
   /** Thái Thú (Bang chủ chiếm thành sau Công Thành Chiến); null khi chưa mở Công Thành Chiến. */
+  governorTongId?: string | null;
   governorCharId: string | null;
   governorName: string | null;
   governorGuild: string | null;
@@ -50,6 +51,7 @@ export interface CityTreasuryMsg {
   isVillage: boolean;
   cityTaxRate: number;
   villageTaxRate: number;
+  governorTongId?: string | null;
   governorCharId: string | null;
   governorName: string | null;
   governorGuild: string | null;

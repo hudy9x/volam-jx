@@ -1,3 +1,12 @@
+## 2026-12-16 · Nút Mắt thần (highlight đồ xịn/kém trong Hành trang) & nút Bán ngay (tắt confirm đến khi reload)
+
+- **Thay đổi:**
+  - `packages/shared/src/items/filter/evaluate.ts`: thêm `EquipQualityTier` (`'good' | 'poor'`) và `classifyEquipQuality()` dùng lại `evaluateItem()` + `PRESET_VALUABLE_DEFAULT` (hỗ trợ custom filter, Hoàng Kim/Tím/Bạch Kim/đồ cố định = `'good'`, đồ trắng = `'poor'`, đồ xanh >5 dòng hoặc đạt bộ lọc = `'good'`, bỏ qua vật phẩm không phải trang bị và ngựa/mặt nạ/phi phong thường).
+  - `apps/client/src/ui/windows/inventory.{ts,css}`: thêm nút **Mắt thần** (`#bag-god-eye`, state `godEye` độc lập dùng được song song với `Bán` / `Vứt` / `Định giá`) và vòng sáng highlight `::before` + `box-shadow` xanh lá (`.eye-good`) cho đồ xịn, đỏ (`.eye-poor`) cho đồ kém; tự render lại khi `autoUseItemFilter` / `autoItemFilter` thay đổi; ẩn tooltip khi click bán.
+  - `apps/client/src/ui/windows/{tradeConfirm.ts,tradeConfirm.css,shop.ts}`: thêm nút **Bán ngay** (`#trade-sell-now`) trong hộp thoại xác nhận bán; khi bấm sẽ bán ngay và đặt cờ `skipSellConfirm = true` trong RAM để bỏ qua hộp thoại xác nhận cho các lần bán tiếp theo cho tới khi reload trình duyệt.
+  - `tests/item-filter.test.ts`: bổ sung unit test cho `classifyEquipQuality()`.
+- **Kiểm chứng:** `node --import tsx --test tests/item-filter.test.ts` (**7/7 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Chưa commit/push.
+
 ## 2026-12-16 · Khảm nạm trang bị xanh/trắng bằng Thủy Tinh tại Thợ Rèn
 
 - **Thay đổi:**
@@ -5,6 +14,17 @@
   - `apps/server/src/world/tremble.ts` & `apps/server/src/net/MapRoom.ts`: xử lý khảm nạm atomic trong thành thị (`combatRulesAt(...).safe`), kiểm tra chỗ trống hành trang trước khi trừ Tử Thủy Tinh khi trang bị nâng cấp đổi kích thước ô, giữ nguyên trang bị nếu nâng cấp trượt, đồng bộ túi đồ và gửi `S2C.trembleResult`.
   - `apps/client/tools/gen-ui.ts`, `apps/client/public/assets/ui/tremble-fx.webp`, `apps/client/src/{state/tremble,net/room,game/ports,game/WorldScene}.ts`, `apps/client/src/ui/windows/{tremble.ts,tremble.css,shop.ts,shop.css}`, `apps/client/src/ui/hud/Hud.ts`: thêm cửa sổ Khảm nạm tại Thợ Rèn với đồ hình Ngũ Hành vẽ sắc nét bằng CSS + SVG (1 ô trang bị trung tâm + 5 ô Kim/Thủy/Mộc/Hỏa/Thổ + 2 ô Đẳng cấp/Linh lực) kèm hiệu ứng 27 frame (`tremble-fx.webp`), hỗ trợ kéo-thả `quickbarCarry` lẫn chạm/click chọn nhanh cho PC & Mobile; đưa `Chế tạo`, `Khảm nạm`, `Đổi Hoàng Kim` vào hộp thoại đối thoại NPC Thợ Rèn (`NpcTalk`).
 - **Kiểm chứng:** `node --import tsx --test tests/tremble-crystal.test.ts tests/tay-tuy-dao.test.ts` (**12/12 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Đã commit trên `main`, chưa push.
+
+## 2026-12-16 · Hệ thống Bang hội tối giản (nền tảng Công Thành Chiến) & Quản lý Bang hội trong Bot UI
+
+- **Thay đổi:**
+  - `docs/bang-hoi.md`: ghi đặc tả chi tiết Bang hội tối giản (3 khối lõi, ngưỡng `TONG_CONFIG` cơ bản/thấp nhất để bang đạt `>= 20` thành viên tham gia hoạt động & Công Thành).
+  - `packages/shared/src/{tong/index,index,combat/rules,maps/city-tax,protocol,bots/index}.ts`: thêm `TONG_CONFIG` (`minCreateLevel = 20`, `createFee = 100_000`, `minActivityMembers = 20`, `cityWarSignUpFee = 100_000`), 3 cấp chức vụ (`leader` / `elder` / `member`), `TongActionMsg`, `C2S.tong` / `S2C.tong*`, kênh chat `'tong'`, đầu nối combat `tongId` & `cityWarMode` trong `canAttack()` / `pvpAllowed()`, `governorTongId` trên `CityTreasuryRecord` / `CityTreasuryMsg`, và `tongId/tongName/tongRole` trên `BotInfo`.
+  - `apps/server/src/{account/db,world/tong,world/teams,world/targeting,net/schema,net/MapRoom}.ts`: thêm bảng SQLite `tongs` + `tong_members` (dirty tracking + `setCityOwner` + `claimCityTaxToTong`), nghiệp vụ `world/tong.ts` (tạo/giải tán, mời/xin/duyệt, phân quyền 3 cấp, Ngân quỹ Bang, chat bang cross-room, đăng ký Công Thành `>= 20` người, chủ thành & thu thuế thành), đồng bộ `Actor.tongId/tongName/tongRole`, và đổi màu tên theo trận doanh bang trong `refreshCamp()`.
+  - `apps/client/src/{state/tong,state/actor,net/room,game/ports,game/WorldScene,game/actors/ActorView,ui/windows/tong.{ts,css},ui/windows/character.{ts,css},ui/windows/inspect,ui/hud/chat,ui/hud/quickbar.{ts,css},ui/hud/Hud}.ts`: thêm cửa sổ Bang hội (`#tong-open` trên Quickbar), tab chat **Bang hội**, hiển thị `<Tên Bang> - <Chức vụ>` trên đầu nhân vật (`ActorView`), điền **Xưng hiệu** ở `F3` (`character.ts`), và thêm dòng **Bang hội** ở cửa sổ Xem nhân vật (`inspect.ts`); toàn bộ chữ Bang hội dùng `font-weight: normal` và tô màu theo phe (`CAMP_COLORS`, tự động đổi theo màu phe đội trưởng khi lập tổ đội).
+  - `apps/server/src/dev/botAdmin.ts` & `tools/bots/ui/{BotTongManager,BotPanel,botPanel.css}`: thêm API `/api/dev/tongs*`, trả danh sách `tongKimScenarios` ở `/api/dev/bots/files`, và giao diện **Quản lý Bang hội** trong `bots:ui` (tạo nhanh bang qua 1 bot làm Bang chủ, chọn đủ 20 người `1+19`, phân bổ/gỡ bot vào bang, gán chủ thành test; hỗ trợ tìm kiếm không dấu theo tên nhân vật/bot, tự động loại bỏ bot dùng cho Tống Kim, bot đã có bang hội và chỉ hiển thị bot có `20 < cấp < 110`).
+  - **Tối ưu hiệu năng Bang hội:** gộp dòng `<Tên Bang> - <Chức vụ>` vào chung 1 `Phaser.Text` 2 dòng trên `ActorView.ts` (giảm 50% WebGL Text texture & draw call chữ), bỏ qua `TongWindow.render()` khi cửa sổ đóng, gom nhịp `broadcastTong` (`1500 ms` + hydrate 1 lần/bang) khi online/offline, và dùng index `charToTong` O(1) trong `db.getTongByChar()`.
+- **Kiểm chứng:** `node --import tsx --test tests/tong.test.ts tests/city-bazaar.test.ts tests/sqlite-db.test.ts` (**12/12 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `esbuild tools/bots/ui/main.ts` (**thành công**), `git diff --check` (**0 lỗi**). Chưa commit/push.
 
 ## 2026-12-15 · Đảo Tẩy Tủy (map 242), Tẩy Tủy Đại Sư, Cọc gỗ / Mộc nhân / Bao cát, Tinh Hồng Bảo Thạch & 3 Thủy Tinh
 

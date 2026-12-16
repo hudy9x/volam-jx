@@ -4,7 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { DatabaseSync, type StatementSync } from 'node:sqlite';
 import {
   TAX_CITY_IDS, calculateStallTax,
-  type Bag, type BotTemplate, type ChatLine, type CityTreasuryRecord, type Element, type Equipment, type Gender, type Item, type MailMessage, type Progress,
+  type Bag, type BotTemplate, type ChatLine, type CityTreasuryRecord, type Element, type Equipment, type Gender, type Item, type MailMessage, type Progress, type TongRecord,
 } from '@vltk/shared';
 
 export interface UserRecord {
@@ -91,6 +91,8 @@ export interface CharacterRecord {
   activities?: import('@vltk/shared').CharacterActivities;
   /** Ẩn nhân vật khỏi mọi bảng xếp hạng (cấp, tài phú…). */
   excludeFromRankings?: boolean;
+  /** Bang hội hiện tại của nhân vật (nếu có). */
+  tongId?: string;
 }
 
 interface DbShape {
@@ -106,6 +108,8 @@ interface DbShape {
   chat?: { nextId: number; lines: ChatLine[] };
   /** Hộp thư theo `toCharId`. */
   mails?: Record<string, MailMessage[]>;
+  /** Bang hội theo `tongId`. */
+  tongs?: Record<string, TongRecord>;
 }
 
 const SAVE_DEBOUNCE_MS = 2000;
@@ -172,6 +176,18 @@ sqlite.exec(`
     key TEXT PRIMARY KEY,
     data TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS tongs (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    data TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS tong_members (
+    char_id TEXT PRIMARY KEY,
+    tong_id TEXT NOT NULL,
+    role TEXT NOT NULL,
+    joined_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_tong_members_tong ON tong_members(tong_id);
 `);
 
 const stmts = {
@@ -191,6 +207,12 @@ const stmts = {
   clearTreasuries: sqlite.prepare('DELETE FROM city_treasuries'),
   upsertMeta: sqlite.prepare('INSERT OR REPLACE INTO kv_meta (key, data) VALUES (?, ?)'),
   deleteMeta: sqlite.prepare('DELETE FROM kv_meta WHERE key = ?'),
+  upsertTong: sqlite.prepare('INSERT OR REPLACE INTO tongs (id, name, data) VALUES (?, ?, ?)'),
+  deleteTong: sqlite.prepare('DELETE FROM tongs WHERE id = ?'),
+  clearTongs: sqlite.prepare('DELETE FROM tongs'),
+  upsertTongMember: sqlite.prepare('INSERT OR REPLACE INTO tong_members (char_id, tong_id, role, joined_at) VALUES (?, ?, ?, ?)'),
+  deleteTongMembersByTong: sqlite.prepare('DELETE FROM tong_members WHERE tong_id = ?'),
+  clearTongMembers: sqlite.prepare('DELETE FROM tong_members'),
 };
 
 function runInTransaction(fn: () => void): void {
@@ -297,6 +319,11 @@ function loadFromSqlite(): DbShape {
     cityTreasuries[row.city_id] = JSON.parse(row.data) as CityTreasuryRecord;
   }
 
+  const tongs: Record<string, TongRecord> = {};
+  for (const row of sqlite.prepare('SELECT id, data FROM tongs').all() as { id: string; data: string }[]) {
+    tongs[row.id] = JSON.parse(row.data) as TongRecord;
+  }
+
   const meta = new Map<string, string>();
   for (const row of sqlite.prepare('SELECT key, data FROM kv_meta').all() as { key: string; data: string }[]) {
     meta.set(row.key, row.data);
@@ -313,6 +340,7 @@ function loadFromSqlite(): DbShape {
     ...(chatLines.length || chatNextRaw ? { chat: { nextId: chatNextId, lines: chatLines } } : {}),
     ...(marketSales.length ? { marketSales } : {}),
     ...(Object.keys(cityTreasuries).length ? { cityTreasuries } : {}),
+    ...(Object.keys(tongs).length ? { tongs } : {}),
   };
   if (meta.has('expElixir')) shape.expElixir = JSON.parse(meta.get('expElixir')!) as import('@vltk/shared').ExpElixirConfig;
   if (meta.has('luckyNumber')) shape.luckyNumber = JSON.parse(meta.get('luckyNumber')!) as import('@vltk/shared').LuckyNumberDbState;
@@ -322,6 +350,10 @@ function loadFromSqlite(): DbShape {
 }
 
 const data = loadFromSqlite();
+const charToTong = new Map<string, string>();
+for (const t of Object.values(data.tongs ?? {})) {
+  for (const m of t.members) charToTong.set(m.charId, t.id);
+}
 let saveTimer: NodeJS.Timeout | null = null;
 
 // Dirty-tracking sets for row-level batched writes
@@ -334,6 +366,9 @@ const deletedMails = new Set<string>();
 let resetMailsFlag = false;
 const dirtyTreasuries = new Set<string>();
 let resetTreasuriesFlag = false;
+const dirtyTongs = new Set<string>();
+const deletedTongs = new Set<string>();
+let resetTongsFlag = false;
 const dirtyMeta = new Set<string>();
 const dirtyChatLines = new Set<number>();
 const deletedChatLines = new Set<number>();
@@ -358,6 +393,9 @@ function hasDirtyState(): boolean {
     || resetMailsFlag
     || dirtyTreasuries.size > 0
     || resetTreasuriesFlag
+    || dirtyTongs.size > 0
+    || deletedTongs.size > 0
+    || resetTongsFlag
     || dirtyMeta.size > 0
     || dirtyChatLines.size > 0
     || deletedChatLines.size > 0
@@ -438,6 +476,39 @@ function flush(): void {
       }
     }
 
+    if (resetTongsFlag) {
+      stmts.clearTongMembers.run();
+      stmts.clearTongs.run();
+      rows += 2;
+      if (data.tongs) {
+        for (const rec of Object.values(data.tongs)) {
+          stmts.upsertTong.run(rec.id, rec.name, JSON.stringify(rec));
+          rows++;
+          for (const m of rec.members) {
+            stmts.upsertTongMember.run(m.charId, rec.id, m.role, m.joinedAt ?? 0);
+            rows++;
+          }
+        }
+      }
+    } else {
+      for (const tongId of deletedTongs) {
+        stmts.deleteTongMembersByTong.run(tongId);
+        stmts.deleteTong.run(tongId);
+        rows += 2;
+      }
+      for (const tongId of dirtyTongs) {
+        const rec = data.tongs?.[tongId];
+        if (!rec) continue;
+        stmts.upsertTong.run(rec.id, rec.name, JSON.stringify(rec));
+        stmts.deleteTongMembersByTong.run(rec.id);
+        rows += 2;
+        for (const m of rec.members) {
+          stmts.upsertTongMember.run(m.charId, rec.id, m.role, m.joinedAt ?? 0);
+          rows++;
+        }
+      }
+    }
+
     if (chatFullSync) {
       stmts.clearChatLines.run();
       rows++;
@@ -505,6 +576,9 @@ function flush(): void {
   resetMailsFlag = false;
   dirtyTreasuries.clear();
   resetTreasuriesFlag = false;
+  dirtyTongs.clear();
+  deletedTongs.clear();
+  resetTongsFlag = false;
   dirtyMeta.clear();
   dirtyChatLines.clear();
   deletedChatLines.clear();
@@ -707,6 +781,99 @@ export const db = {
     data.cityTreasuries = {};
     dirtyTreasuries.clear();
     resetTreasuriesFlag = true;
+  },
+  getTong(id: string): TongRecord | undefined {
+    return data.tongs?.[id];
+  },
+  getTongByName(name: string): TongRecord | undefined {
+    const low = name.trim().toLowerCase();
+    for (const t of Object.values(data.tongs ?? {})) {
+      if (t.name.trim().toLowerCase() === low) return t;
+    }
+    return undefined;
+  },
+  getTongByChar(charId: string): TongRecord | undefined {
+    const tid = charToTong.get(charId);
+    if (tid && data.tongs?.[tid]) return data.tongs[tid];
+    return undefined;
+  },
+  listTongs(): TongRecord[] {
+    return Object.values(data.tongs ?? {});
+  },
+  saveTong(rec: TongRecord): void {
+    const prev = data.tongs?.[rec.id];
+    if (prev) {
+      for (const m of prev.members) {
+        if (charToTong.get(m.charId) === rec.id) charToTong.delete(m.charId);
+      }
+    }
+    for (const m of rec.members) charToTong.set(m.charId, rec.id);
+    (data.tongs ??= {})[rec.id] = rec;
+    deletedTongs.delete(rec.id);
+    dirtyTongs.add(rec.id);
+    scheduleSave();
+  },
+  deleteTong(id: string): boolean {
+    if (!data.tongs?.[id]) return false;
+    const rec = data.tongs[id];
+    for (const m of rec.members) {
+      if (charToTong.get(m.charId) === id) charToTong.delete(m.charId);
+      const c = data.characters[m.charId];
+      if (c && c.tongId === id) {
+        delete c.tongId;
+        dirtyChars.add(c.id);
+      }
+    }
+    delete data.tongs[id];
+    dirtyTongs.delete(id);
+    deletedTongs.add(id);
+    scheduleSave();
+    return true;
+  },
+  resetTongsForTest(): void {
+    data.tongs = {};
+    charToTong.clear();
+    dirtyTongs.clear();
+    deletedTongs.clear();
+    resetTongsFlag = true;
+  },
+  setCityOwner(
+    cityId: number,
+    owner: { tongId: string; tongName: string; leaderCharId: string; leaderName: string } | null,
+  ): CityTreasuryRecord {
+    const rec = db.getCityTreasury(cityId);
+    if (owner) {
+      rec.governorTongId = owner.tongId;
+      rec.governorGuild = owner.tongName;
+      rec.governorCharId = owner.leaderCharId;
+      rec.governorName = owner.leaderName;
+    } else {
+      rec.governorTongId = null;
+      rec.governorGuild = null;
+      rec.governorCharId = null;
+      rec.governorName = null;
+    }
+    rec.updatedAt = Date.now();
+    dirtyTreasuries.add(String(cityId));
+    scheduleSave();
+    return rec;
+  },
+  claimCityTaxToTong(cityId: number, tongId: string): { ok: boolean; amount: number; error?: string } {
+    const rec = db.getCityTreasury(cityId);
+    if (rec.governorTongId !== tongId) {
+      return { ok: false, amount: 0, error: 'Bang hội không phải chủ thành này.' };
+    }
+    const tong = db.getTong(tongId);
+    if (!tong) return { ok: false, amount: 0, error: 'Không tìm thấy bang hội.' };
+    const amount = Math.max(0, Math.floor(rec.taxMoney));
+    if (amount <= 0) return { ok: false, amount: 0, error: 'Kho thuế thành thị hiện đang trống.' };
+    tong.fund += amount;
+    rec.taxMoney = 0;
+    rec.updatedAt = Date.now();
+    dirtyTreasuries.add(String(cityId));
+    dirtyTongs.add(tong.id);
+    scheduleSave();
+    return { ok: true, amount };
   },
   getMails(charId: string): MailMessage[] {
     return (data.mails?.[charId] ?? []).map(m => ({ ...m, items: m.items.map(it => ({ ...it })) }));

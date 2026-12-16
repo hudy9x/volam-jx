@@ -58,6 +58,10 @@ export interface ActorState {
   /** Players: team id ('' = none). */
   team?: string;
   teamLeader?: boolean;
+  /** Players: bang hội id / tên / chức vụ. */
+  tongId?: string;
+  tongName?: string;
+  tongRole?: string;
   /** Players: non-empty while player stall is open. */
   stallTitle?: string;
   /** Players: true while AutoPlay scavenge mode is active. */

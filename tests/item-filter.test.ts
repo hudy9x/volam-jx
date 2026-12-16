@@ -6,6 +6,7 @@ import {
   ITEMS,
   PRESET_VALUABLE_DEFAULT,
   QUALITY,
+  classifyEquipQuality,
   describeFilter,
   evaluateItem,
   normalizeAuto,
@@ -253,4 +254,64 @@ test('Round-trip normalizeAuto + tích hợp AutoPlay.sellJunk gộp 1 gói sell
 
   // Bước 0 trong thành là sellJunk -> chỉ bán 2 món không khớp trong 1 gói sellBatch
   assert.deepEqual(soldBatches, [[1, 2]]);
+});
+
+test('classifyEquipQuality phân biệt trang bị xịn, trang bị kém và vật phẩm không áp dụng', () => {
+  const potionDef = Object.values(ITEMS).find(d => d.kind === 'potion')!.id;
+  const horseDef = Object.values(ITEMS).find(d => d.kind === 'horse')!.id;
+
+  assert.equal(classifyEquipQuality(null), null);
+  assert.equal(classifyEquipQuality({ uid: 'p1', def: potionDef }), null);
+  assert.equal(classifyEquipQuality({ uid: 'h1', def: horseDef }), null);
+
+  // Trang bị trắng -> kém
+  assert.equal(classifyEquipQuality({ uid: 'w1', def: ARMOR_DEF, q: QUALITY.normal }), 'poor');
+
+  // Hoàng kim & Tím -> xịn
+  assert.equal(classifyEquipQuality({ uid: 'g1', def: GOLD_DEF, q: QUALITY.gold }), 'good');
+  assert.equal(classifyEquipQuality({ uid: 'pu1', def: ARMOR_DEF, q: QUALITY.purple }), 'good');
+
+  // Đồ xanh không đạt PRESET_VALUABLE_DEFAULT -> kém
+  const poorBlue: Item = {
+    uid: 'b-poor',
+    def: BOOT_DEF,
+    q: QUALITY.magic,
+    magic: [['fastwalkrun_p', 10], ['lifemax_v', 40]],
+  };
+  assert.equal(classifyEquipQuality(poorBlue), 'poor');
+
+  // Đồ xanh đạt PRESET_VALUABLE_DEFAULT (kể cả dòng ẩn) -> xịn
+  const goodBluePreset: Item = {
+    uid: 'b-good',
+    def: BOOT_DEF,
+    q: QUALITY.magic,
+    magic: [['fastwalkrun_p', 30, 1]],
+  };
+  assert.equal(classifyEquipQuality(goodBluePreset), 'good');
+
+  // Đồ xanh > 5 dòng -> xịn
+  const sixLinesBlue: Item = {
+    uid: 'b-6',
+    def: ARMOR_DEF,
+    q: QUALITY.magic,
+    magic: [
+      ['lifemax_v', 20],
+      ['manamax_v', 20, 1],
+      ['allres_p', 2],
+      ['fasthitrecover_v', 10, 1],
+      ['lifereplenish_v', 2],
+      ['coldres_p', 5, 1],
+    ],
+  };
+  assert.equal(classifyEquipQuality(sixLinesBlue), 'good');
+
+  // Custom filter ghi đè đánh giá đồ xanh
+  const customFilter: ItemFilter = {
+    version: 1,
+    slots: {
+      boot: [{ id: 'boot-40', conditions: [{ attr: 'fastwalkrun_p', op: '>=', value: 40 }] }],
+    },
+  };
+  assert.equal(classifyEquipQuality(goodBluePreset, customFilter), 'poor');
+  assert.equal(classifyEquipQuality({ uid: 'b-40', def: BOOT_DEF, q: QUALITY.magic, magic: [['fastwalkrun_p', 40]] }, customFilter), 'good');
 });

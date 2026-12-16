@@ -1,6 +1,6 @@
-import { EFFECTS, KIND_SLOTS, PK_MODE_NAMES, STATS, attrOf,
+import { CAMP_COLORS, EFFECTS, KIND_SLOTS, PK_MODE_NAMES, STATS, attrOf,
   ELEMENT_NAMES, SLOT_NAMES, wornActiveCount, canWear, equipError, getSkill, getSpecialMapBonus, itemDef, portraitFaction, speedPoints, attackSpeedPct, castSpeedPct, totalSpeedPercents, resolveSpeed, seriesOf, skillDamage, tuningOf,
-  type EquipSlot, type Gender, type InventoryMsg, type Item, type Potential,
+  type Camp, type EquipSlot, type Gender, type InventoryMsg, type Item, type Potential,
 } from '@vltk/shared';
 import { itemIconUrl } from '../../art/icons';
 import { itemViewer, ownSeries, progress } from '../../state/progress';
@@ -170,6 +170,18 @@ export class CharacterWindow {
     if (!p) return;
     const st = p.stats, pr = p.progress;
     const set = (id: string, v: string) => { const el = $(id); el.textContent = v; el.classList.remove('na'); el.title = ''; };
+    const titleEl = $('ca-title');
+    if (p.tongTitle) {
+      set('ca-title', p.tongTitle);
+      const camp = (this.ctx.self()?.camp || 'new') as Camp;
+      titleEl.style.color = CAMP_COLORS[camp] ?? '#ffffff';
+      titleEl.style.fontWeight = 'normal';
+    } else {
+      titleEl.textContent = NA;
+      titleEl.title = 'Chưa gia nhập bang hội';
+      titleEl.style.color = '';
+      titleEl.classList.add('na');
+    }
     set('ca-level', String(pr.level));
     const mapMeta = this.ctx.meta?.() ?? null;
     const mapLuckBonus = mapMeta ? (getSpecialMapBonus(mapMeta.id)?.luckBonus ?? 0) : 0;
@@ -325,7 +337,7 @@ export class CharacterWindow {
   /** Values from the own character (called every frame by the HUD; writes only what changed, only while open). */
   update(self: ActorState | null = this.ctx.self()): void {
     if (!self || !dialogs.isOpen(ID)) return;
-    const key = `${self.name}|${self.level}|${self.pk}|${self.faction}|${self.ctl}|${self.moveScale}|${self.actionMs}|${this.ctx.meta?.()?.id ?? 0}`;
+    const key = `${self.name}|${self.level}|${self.pk}|${self.faction}|${self.camp ?? ''}|${self.tongName ?? ''}|${self.tongRole ?? ''}|${self.ctl}|${self.moveScale}|${self.actionMs}|${this.ctx.meta?.()?.id ?? 0}`;
     if (key === this.shown) return;
     this.shown = key;
     $('ca-name').textContent = self.name;

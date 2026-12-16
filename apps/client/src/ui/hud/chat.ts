@@ -14,6 +14,7 @@ const HTML = `
   <div class="chat-head" role="tablist">
     <button type="button" class="chat-tab on" id="chat-tab-world" role="tab" data-ch="world">Thế giới</button>
     <button type="button" class="chat-tab" id="chat-tab-trade" role="tab" data-ch="trade">Mua bán</button>
+    <button type="button" class="chat-tab" id="chat-tab-tong" role="tab" data-ch="tong">Bang hội</button>
     <button type="button" class="chat-tab" id="chat-tab-sys" role="tab" data-ch="sys">Hệ thống<i class="chat-dot"></i></button>
     <span class="chat-online" id="chat-online" title="Số nhân vật đang trực tuyến (mọi bản đồ)"></span>
     <button type="button" class="chat-fold" id="chat-fold" title="Thu gọn / mở khung chat">–</button>
@@ -28,7 +29,7 @@ const HTML = `
 
 const FOLD_KEY = 'vltk.chatFolded';
 const TAB_KEY = 'vltk.chatTab';
-type Channel = 'world' | 'trade' | 'sys';
+type Channel = 'world' | 'trade' | 'tong' | 'sys';
 /** Hệ thống line time with seconds (many lines a minute under Auto). */
 const hhmmss = (at: number) => new Date(at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 /** Time of a line; older days with their date. */
@@ -75,12 +76,12 @@ export class ChatBox {
     fold(folded, false);
     $('chat-fold').addEventListener('click', () => fold(!root.classList.contains('folded')));
     // A tab of the folded box opens it on that channel.
-    for (const ch of ['world', 'trade', 'sys'] as const) $(`chat-tab-${ch}`).addEventListener('click', () => { this.show(ch); fold(false); });
+    for (const ch of ['world', 'trade', 'tong', 'sys'] as const) $(`chat-tab-${ch}`).addEventListener('click', () => { this.show(ch); fold(false); });
     this.input.addEventListener('keydown', e => {
       e.stopPropagation(); // not the game's / windows' keys (Esc closes windows)
       if (e.key === 'Enter') {
         const text = this.input.value.trim();
-        if (text) this.ctx.actions()?.chat(text, this.channel === 'trade' ? 'trade' : 'world');
+        if (text) this.ctx.actions()?.chat(text, this.channel === 'trade' ? 'trade' : this.channel === 'tong' ? 'tong' : 'world');
         this.input.value = '';
         if (!text) this.input.blur();
       } else if (e.key === 'Escape') this.input.blur();
@@ -96,7 +97,7 @@ export class ChatBox {
     syslog.watch(v => this.renderSys(v));
     let saved: string | null = null;
     try { saved = storage.getJson<string>(TAB_KEY); } catch { /* per-device convenience only */ }
-    this.show(saved === 'sys' || saved === 'trade' ? saved : 'world');
+    this.show(saved === 'sys' || saved === 'trade' || saved === 'tong' ? saved : 'world');
     // Scrolling near the top asks for the previous page of the account's history (server world/chat.ts chatOlder).
     // `stick`: the player reads the newest lines (follow the bottom). Kept while the box is hidden / resized too.
     this.log.addEventListener('scroll', () => {
@@ -174,7 +175,10 @@ export class ChatBox {
     this.root.classList.toggle('on-world', ch !== 'sys');
     $('chat-tab-trade').classList.toggle('on', ch === 'trade');
     $('chat-tab-trade').setAttribute('aria-selected', String(ch === 'trade'));
-    this.input.placeholder = `Bấm vào đây để chat (${ch === 'trade' ? 'Mua bán' : 'Thế giới'})`;
+    $('chat-tab-tong').classList.toggle('on', ch === 'tong');
+    $('chat-tab-tong').setAttribute('aria-selected', String(ch === 'tong'));
+    const chLabel = ch === 'trade' ? 'Mua bán' : ch === 'tong' ? 'Bang hội' : 'Thế giới';
+    this.input.placeholder = `Bấm vào đây để chat (${chLabel})`;
     this.root.classList.toggle('on-sys', ch === 'sys');
     $('chat-tab-world').classList.toggle('on', ch === 'world');
     $('chat-tab-sys').classList.toggle('on', ch === 'sys');
@@ -234,7 +238,8 @@ export class ChatBox {
     const head = document.createElement('div');
     head.className = 'chat-more';
     head.textContent = v.loading ? 'Đang tải tin cũ…' : v.done ? (lines.length ? '— Hết lịch sử —' : '') : '↑ Cuộn lên để xem tin cũ';
-    this.log.replaceChildren(head, ...lines.filter(l => l.ch === (this.channel === 'trade' ? 'trade' : 'world')).map(l => {
+    const activeCh = this.channel === 'trade' ? 'trade' : this.channel === 'tong' ? 'tong' : 'world';
+    this.log.replaceChildren(head, ...lines.filter(l => l.ch === activeCh).map(l => {
       const row = document.createElement('div');
       row.className = 'chat-line';
       const time = document.createElement('span');

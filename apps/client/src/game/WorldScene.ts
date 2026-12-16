@@ -472,6 +472,7 @@ export class WorldScene extends Phaser.Scene {
     return {
       pk: () => this.room.send(C2S.pk, { mode: ((this.self?.state.pk ?? 0) + 1) % 3 }),
       team: msg => this.room.send(C2S.team, msg),
+      tong: msg => this.room.send(C2S.tong, msg),
       suggest: msg => this.room.send(C2S.suggest, msg),
       respawn: () => this.room.send(C2S.respawn, {}),
       useItem: defId => {
@@ -928,8 +929,8 @@ export class WorldScene extends Phaser.Scene {
       Date.now(),
     );
     return enmity || pvpAllowed(
-      { pk: me.pk, camp: (me.camp || 'new') as Camp, team: me.team ?? '' },
-      { camp: (view.state.camp || 'new') as Camp, team: view.state.team ?? '' });
+      { pk: me.pk, camp: (me.camp || 'new') as Camp, team: me.team ?? '', tongId: me.tongId ?? '' },
+      { camp: (view.state.camp || 'new') as Camp, team: view.state.team ?? '', tongId: view.state.tongId ?? '' });
   }
 
   private isEnemyForHpBar(view: ActorView): boolean {

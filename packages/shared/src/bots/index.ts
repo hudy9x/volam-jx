@@ -376,6 +376,11 @@ export interface BotInfo {
   template: string;
   /** Template not applied yet (it is applied when the bot next enters the game). */
   pending: boolean;
+  /** Bang hội hiện tại (nếu có). */
+  tongId?: string;
+  tongName?: string;
+  tongRole?: import('../tong/index.js').TongRole;
+  tongCamp?: import('../tong/index.js').TongCamp;
 }
 
 export {

@@ -9,6 +9,7 @@ import { MAP_ROOM, S2C, type InventoryMsg, type StashMsg, type SkillsMsg, type S
 import { trembleResult } from '../state/tremble';
 import { cityTaxState } from '../state/cityTax';
 import { mailResult, setMailInbox } from '../state/mail';
+import { receiveTong, receiveTongInvite, receiveTongList, tongResult } from '../state/tong';
 import { inventory } from '../state/inventory';
 import { stash } from '../state/stash';
 import { stallClosed, stallDetail, stallDetailVersion } from '../state/stall';
@@ -66,5 +67,9 @@ export async function joinMap(mapId: number, charId: string): Promise<Room> {
   room.onMessage(S2C.mailInbox, (msg: MailInboxMsg) => setMailInbox(msg));
   room.onMessage(S2C.mailResult, (msg: MailResultMsg) => mailResult.set(msg));
   room.onMessage(S2C.trembleResult, (msg: TrembleResultMsg) => trembleResult.set(msg));
+  room.onMessage(S2C.tong, (msg: import('@vltk/shared').TongSnapshotMsg | null) => receiveTong(msg));
+  room.onMessage(S2C.tongList, (msg: import('@vltk/shared').TongSummary[]) => receiveTongList(msg));
+  room.onMessage(S2C.tongInvite, (msg: import('@vltk/shared').TongInviteMsg) => receiveTongInvite(msg));
+  room.onMessage(S2C.tongResult, (msg: import('@vltk/shared').TongResultMsg) => tongResult.set(msg));
   return room;
 }

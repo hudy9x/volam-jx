@@ -1,12 +1,13 @@
 import {
-  BOT_LEVEL_BANDS, botMapIds, BOT_ROSTER, BOT_IDENTITIES, BOT_TONGKIM_TACTICS, BOT_TONGKIM_TACTIC_IDS, ELEMENT_NAMES, DEFAULT_AUTO, DEFAULT_BOT_SCENARIO, DEFAULT_BOT_TEMPLATE, FACTIONS, FACTION_IDS, HORSES, MAPS,
-  SHOP_ITEMS, describeFilter, potionTotal, selectBotsBalanced, type AutoSettings, type BotInfo, type BotScenario, type BotTemplate, type BotTongKimTactic, type ItemFilter,
+  BOT_LEVEL_BANDS, botMapIds, BOT_ROSTER, BOT_IDENTITIES, BOT_TONGKIM_TACTICS, BOT_TONGKIM_TACTIC_IDS, CAMP_COLORS, ELEMENT_NAMES, DEFAULT_AUTO, DEFAULT_BOT_SCENARIO, DEFAULT_BOT_TEMPLATE, FACTIONS, FACTION_IDS, HORSES, MAPS,
+  SHOP_ITEMS, TK_SIGNUP_MAP_ID, describeFilter, isTkBattleMap, potionTotal, selectBotsBalanced, type AutoSettings, type BotInfo, type BotScenario, type BotTemplate, type BotTongKimTactic, type ItemFilter,
 } from '@vltk/shared';
 import { SERVER_URL } from './config';
 import { storage } from '../../../apps/client/src/platform/storage';
 import { SetupDialogs } from './SetupDialogs';
 import { BotReport } from './BotReport';
 import { BotFactionProfiles } from './BotFactionProfiles';
+import { BotTongManager } from './BotTongManager';
 import { ItemFilterModal } from './ItemFilterModal';
 import { matchesLevelFilter, type LevelFilterOp } from './levelFilter';
 import './botPanel.css';
@@ -76,6 +77,7 @@ const PAGE = `
   <div><small>ĐIỀU KHIỂN BOT</small><h1>Đội hình giang hồ</h1></div>
   <span id="bp-server"></span>
   <button type="button" id="bp-open-profiles">Hồ sơ Môn phái</button>
+  <button type="button" id="bp-open-tong">Quản lý Bang hội</button>
   <button type="button" id="bp-open-report" class="bp-main">Báo cáo Realtime</button>
   <span id="bp-status" class="bp-status" role="status" aria-live="polite"></span>
 </header>
@@ -204,6 +206,7 @@ class BotPanel {
   private running = new Map<string,{username:string;title:string;phase:string}>();
   private assignments: Record<string,string> = {};
   private scenarioTitles: Record<string,string> = {};
+  private tongKimScenarios = new Set<string>();
   private runnerErrorAt = 0;
   private runBusy = false;
   private tkRunning = false;
@@ -223,6 +226,7 @@ class BotPanel {
   private setupDialogs: SetupDialogs;
   private report: BotReport;
   private factionProfiles: BotFactionProfiles;
+  private tongManager: BotTongManager;
   private itemFilterModal: ItemFilterModal;
   private currentItemFilter: ItemFilter | null = null;
   private availableMaps: number[] = [];
@@ -260,6 +264,7 @@ class BotPanel {
       getAssignments: () => this.assignments,
     });
     this.factionProfiles = new BotFactionProfiles(root);
+    this.tongManager = new BotTongManager(root, () => this.bots, () => [...this.picked], b => this.isTongKimBot(b), () => this.refresh(true));
     this.itemFilterModal = new ItemFilterModal(root);
     this.$('sc-open-item-filter').addEventListener('click', () => {
       this.itemFilterModal.open(this.currentItemFilter, filter => {
@@ -271,6 +276,7 @@ class BotPanel {
     });
     this.$('sc-sync-item-filter').addEventListener('click', () => void this.syncItemFilterToBots());
     this.$('bp-open-profiles').addEventListener('click', () => void this.factionProfiles.open(this.$('bp-open-profiles')));
+    this.$('bp-open-tong').addEventListener('click', () => void this.tongManager.open(this.$('bp-open-tong')));
     this.$('bp-open-report').addEventListener('click', () => this.report.open('', this.$('bp-open-report')));
     this.$('bt-level').addEventListener('change', () => {
       if (this.val('bt-level').startsWith('150-')) {
@@ -774,7 +780,7 @@ class BotPanel {
 
   private async refreshFiles(): Promise<void> {
     try {
-      const files = await this.call<{ templates: string[]; titles: Record<string, string>; scenarios: string[]; scenarioTitles: Record<string, string>; dir: string }>('/files');
+      const files = await this.call<{ templates: string[]; titles: Record<string, string>; scenarios: string[]; scenarioTitles: Record<string, string>; tongKimScenarios?: string[]; dir: string }>('/files');
       const selected = this.val('bt-file');
       this.$('bt-file').innerHTML = '<optgroup label="Tự cài đặt">' + opt('', 'Tự cài đặt') + '</optgroup><optgroup label="Danh sách template thiết lập">' + files.templates.map(n => opt(n, files.titles?.[n] || n)).join('') + '</optgroup>';
       this.set('bt-file', selected);
@@ -782,6 +788,7 @@ class BotPanel {
       this.$('sc-file').innerHTML = '<optgroup label="Tự cài đặt">' + opt('', 'Tự cài đặt') + '</optgroup><optgroup label="Danh sách template kịch bản">' + files.scenarios.map(n => opt(n, files.scenarioTitles?.[n] || n)).join('') + '</optgroup>';
       this.set('sc-file', scenario);
       this.scenarioTitles=Object.fromEntries(files.scenarios.map(name=>[name,files.scenarioTitles?.[name]||name]));
+      this.tongKimScenarios = new Set(files.tongKimScenarios ?? []);
       this.renderScenarioCards();
       const runScenario = this.val('bl-scenario');
       this.$('bl-scenario').innerHTML = opt('', 'Chọn kịch bản đã lưu') + files.scenarios.map(name=>opt(name, files.scenarioTitles?.[name] || name)).join('');
@@ -1192,6 +1199,14 @@ class BotPanel {
     if (select.innerHTML !== html) { select.innerHTML = html; select.value = selected; }
   }
 
+  private isTongKimBot(b: BotInfo): boolean {
+    const scenario = this.assignments[b.username] ?? '';
+    if (scenario && this.tongKimScenarios.has(scenario)) return true;
+    const hay = this.normalizeSearch(`${scenario} ${this.scenarioTitles[scenario] ?? ''} ${b.template} ${b.templateTitle ?? ''}`);
+    if (hay.includes('tong kim') || hay.includes('tong-kim') || hay.includes('tongkim')) return true;
+    return b.mapId === TK_SIGNUP_MAP_ID || isTkBattleMap(b.mapId);
+  }
+
   private normalizeSearch(value: string): string {
     return value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
   }
@@ -1230,7 +1245,7 @@ class BotPanel {
     this.root.querySelectorAll<HTMLButtonElement>('#bl-quick-select button').forEach(button => { button.disabled = empty; });
     const rows = this.filtered().slice(0, 1000).map(b => `<tr class="${b.online ? 'on' : ''}">
       <td><label class="bp-select-cell"><input type="checkbox" aria-label="Chọn ${esc(b.name)}" data-user="${esc(b.username)}" ${this.picked.has(b.username) ? 'checked' : ''}></label></td>
-      <td class="bp-name" title="${esc(b.username)}">${esc(b.name)} <span class="bp-gender ${b.gender === 'female' ? 'female' : 'male'}" role="img" aria-label="${b.gender === 'female' ? 'Nữ' : 'Nam'}" title="${b.gender === 'female' ? 'Nữ' : 'Nam'}">${b.gender === 'female' ? '♀' : '♂'}</span></td><td>${esc(FACTIONS[b.faction]?.name ?? '—')} / ${ELEMENT_NAMES[FACTIONS[b.faction]?.element] ?? '—'}</td><td>${b.level || '—'}</td>
+      <td class="bp-name" title="${esc(b.username)}">${esc(b.name)} <span class="bp-gender ${b.gender === 'female' ? 'female' : 'male'}" role="img" aria-label="${b.gender === 'female' ? 'Nữ' : 'Nam'}" title="${b.gender === 'female' ? 'Nữ' : 'Nam'}">${b.gender === 'female' ? '♀' : '♂'}</span>${b.tongName ? ` <span class="btong-tag" style="color:${CAMP_COLORS[b.tongCamp ?? 'balance']}" title="Bang hội">${esc(b.tongName)}</span>` : ''}</td><td>${esc(FACTIONS[b.faction]?.name ?? '—')} / ${ELEMENT_NAMES[FACTIONS[b.faction]?.element] ?? '—'}</td><td>${b.level || '—'}</td>
       <td>${esc(MAPS[b.mapId]?.name ?? (b.mapId ? String(b.mapId) : '—'))}</td><td>${b.gear === 'green' ? 'Đồ xanh' : b.gear === 'gold' ? 'Hoàng kim' : '—'}</td><td>${esc(b.horse === 'random' ? 'Theo cấp' : HORSES[b.horse ?? '']?.name ?? '—')}</td><td>${this.botStatusLabel(b)}</td><td>${esc(b.templateTitle || b.template || (b.charId ? 'Tự cài đặt' : '—'))}</td><td>${esc(this.scenarioTitles[this.assignments[b.username]] ?? this.running.get(b.username)?.title ?? this.assignments[b.username] ?? '—')}</td></tr>`);
     this.$('bl-body').innerHTML = rows.join('') || '<tr><td colspan="10" class="bp-empty">Không có nhân vật khớp bộ lọc.</td></tr>';
   }

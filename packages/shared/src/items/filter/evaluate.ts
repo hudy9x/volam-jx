@@ -1,6 +1,7 @@
 import { attrText } from '../describe.js';
 import { KIND_SLOTS, QUALITY, itemDef, type Equipment, type Item } from '../items.js';
-import { activeHidden, activeLines, type MagicLine } from '../magic.js';
+import { MAGIC_KINDS, activeHidden, activeLines, type MagicLine } from '../magic.js';
+import { PRESET_VALUABLE_DEFAULT } from './presets.js';
 import {
   itemKindToFilterSlot,
   type FilterCondition,
@@ -144,4 +145,29 @@ export function evaluateItem(
     ...(best ? { best } : {}),
     reasons: [...reasonSet],
   };
+}
+
+export type EquipQualityTier = 'good' | 'poor';
+
+/** Phân loại trang bị thành xịn ('good'), kém ('poor'), hoặc không áp dụng (null). */
+export function classifyEquipQuality(
+  item: Item | null | undefined,
+  filter?: ItemFilter | null,
+  ctx?: FilterContext,
+): EquipQualityTier | null {
+  if (!item) return null;
+  const def = itemDef(item);
+  if (!def || KIND_SLOTS[def.kind].length === 0) return null;
+  const q = item.q ?? QUALITY.normal;
+  if (q >= QUALITY.purple || Boolean(def.gold) || Boolean(def.fixedMagic)) return 'good';
+  if (!MAGIC_KINDS.includes(def.kind)) return null;
+  if (q === QUALITY.normal) return 'poor';
+
+  const evalCtx: FilterContext = { ...ctx, unknownActive: 'assume-lit' };
+  if (filter) {
+    return evaluateItem(item, filter, evalCtx).matched ? 'good' : 'poor';
+  }
+  const lines = (item.magic ?? []).filter(l => l[1] !== 0);
+  if (lines.length > 5) return 'good';
+  return evaluateItem(item, PRESET_VALUABLE_DEFAULT, evalCtx).matched ? 'good' : 'poor';
 }

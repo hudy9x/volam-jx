@@ -43,6 +43,7 @@ import { CoordDialog } from '../windows/coordDialog';
 import { CityTaxWindow } from '../windows/cityTax';
 import { TayTuyWindow } from '../windows/taytuy';
 import { MailWindow } from '../windows/mail';
+import { TongWindow } from '../windows/tong';
 import { TradeConfirm } from '../windows/tradeConfirm';
 import { TravelWindow } from '../windows/travel';
 import type { HudContext, NearbyPlayer } from './context';
@@ -118,6 +119,7 @@ export class Hud implements WorldUi {
   private readonly cityTaxWin: CityTaxWindow;
   private readonly tayTuyWin: TayTuyWindow;
   private readonly mailWin: MailWindow;
+  private readonly tongWin: TongWindow;
   private readonly mobileControls: MobileControls;
   private actions: WorldActions | null = null;
   private currentMeta: MapMeta | null = null;
@@ -174,6 +176,7 @@ export class Hud implements WorldUi {
       gm: () => this.toggleWindow('gm'),
       activities: () => this.toggleWindow('activities'),
       mail: () => this.toggleWindow('mail'),
+      tong: () => this.toggleWindow('tong'),
       team: () => this.toggleWindow('team'),
       notice: text => this.notice(text),
       useItem: defId => this.actions?.useItem(defId),
@@ -232,6 +235,7 @@ export class Hud implements WorldUi {
     this.cityTaxWin = new CityTaxWindow(root);
     this.tayTuyWin = new TayTuyWindow(root, ctx);
     this.mailWin = new MailWindow(root, ctx);
+    this.tongWin = new TongWindow(root, ctx);
     new VuotAiVictoryDialog(root);
     this.bazaar = new BazaarWindow(root, ctx, trade);
     this.bag.onStallPrice = item => this.bazaar.openPriceDialog(item);
@@ -417,6 +421,7 @@ export class Hud implements WorldUi {
       case 'rankings': this.rankings.toggle(open); break;
       case 'activities': this.activitiesWin.toggle(open); break;
       case 'mail': this.mailWin.toggle(); break;
+      case 'tong': this.tongWin.toggle(open); break;
       case 'gm': this.gmTool.toggle(open); break;
     }
   }

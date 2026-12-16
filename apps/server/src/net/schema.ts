@@ -34,6 +34,9 @@ export const Actor = schema({
   tkTopAura: t.uint8(),      // Tống Kim Top 3 aura: 0 (none) | 1..3 (Top 1..3)
   teamLeader: t.boolean(), // authoritative captain marker visible to nearby players
   team: t.string(),          // players: team id ('' = none; world/teams.ts)
+  tongId: t.string(),        // players: bang hội id ('' = none; world/tong.ts)
+  tongName: t.string(),      // players: tên bang hội
+  tongRole: t.string(),      // players: '' | 'leader' | 'elder' | 'member'
   stallTitle: t.string(),    // players: non-empty while player stall is open (world/stalls.ts)
   scavenging: t.boolean(),   // players: true while AutoPlay scavenge mode is active
   boss: t.uint8(),           // monsters: 0 normal (white), 1 Boss Xanh (blue), 2 Boss Hoàng Kim (gold)

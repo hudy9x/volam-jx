@@ -48,6 +48,10 @@ export interface CombatantInfo {
   team: string;
   /** Chiến trường Tống Kim camp ('' = ngoài chiến trường). */
   battleCamp?: 'tong' | 'kim' | '';
+  /** Bang hội id ('' = chưa gia nhập). */
+  tongId?: string;
+  /** Chế độ chiến trường Công Thành Chiến (cùng bang = đồng minh, khác bang = địch). */
+  cityWarMode?: boolean;
   /** Cừu sát (enmity 1v1) opponent session id ('' = none). */
   enmityTarget?: string;
   /** Epoch ms when Cừu sát becomes active (0 = none). */
@@ -88,6 +92,12 @@ export function canAttack(a: CombatantInfo, b: CombatantInfo, rules: MapRules, n
     if (!a.battleCamp || !b.battleCamp) return false;
     return a.battleCamp !== b.battleCamp;
   }
+  // Trong chiến trường Công Thành Chiến: cùng bang là đồng minh, khác bang (hoặc không bang) là địch.
+  if (a.cityWarMode || b.cityWarMode) {
+    if (!a.cityWarMode || !b.cityWarMode) return false;
+    if (a.tongId && a.tongId === b.tongId) return false;
+    return true;
+  }
   if (a.kind === 'monster') return b.kind === 'player';
   if (b.kind === 'monster') return true;
   // player vs player
@@ -95,9 +105,13 @@ export function canAttack(a: CombatantInfo, b: CombatantInfo, rules: MapRules, n
 }
 
 /** PK rule between two players (map rules aside). */
-export function pvpAllowed(a: Pick<CombatantInfo, 'pk' | 'camp' | 'team'>, b: Pick<CombatantInfo, 'camp' | 'team'>): boolean {
+export function pvpAllowed(
+  a: Pick<CombatantInfo, 'pk' | 'camp' | 'team' | 'tongId'>,
+  b: Pick<CombatantInfo, 'camp' | 'team' | 'tongId'>,
+): boolean {
   if (!a.pk) return false;
   if (a.team && a.team === b.team) return false;
+  if (a.tongId && a.tongId === b.tongId && a.pk < 2) return false;
   if (a.camp === 'new' || b.camp === 'new') return false;
   return a.pk >= 2 || a.camp !== b.camp;
 }

@@ -23,7 +23,7 @@ import {
   type InspectMsg, type InspectResultMsg, type DevEditCharMsg, type DevEditCharStateMsg, type EnmityMsg, type FollowMsg, type VanLocMsg, type TrembleMsg,
   CITY_TAX_RATE, VILLAGE_TAX_RATE, resolveTaxJurisdiction, villagesOfCity, type CityTreasuryMsg,
   type ServerEventStateMsg, type ScavengeStateMsg,
-  MAIL_LIMITS, type MailResultMsg, type MailSendMsg,
+  MAIL_LIMITS, type MailResultMsg, type MailSendMsg, type TongActionMsg,
 } from '@vltk/shared';
 import { verifyToken } from '../account/auth.js';
 import { db } from '../account/db.js';
@@ -38,6 +38,7 @@ import { handleVanLoc } from '../world/vanloc.js';
 import { handleTremble } from '../world/tremble.js';
 import { handleTayTuy } from '../world/taytuy.js';
 import { teamLeaveInPlace, teamOffline, teamOnline, teamOrder } from '../world/teams.js';
+import { handleTongAction, tongChatSay, tongOffline, tongOnline, tongTitleForChar } from '../world/tong.js';
 import { chatHistoryFor, chatOffline, chatOlder, chatOnline, onlineCount, chatReact, chatRoomOpen, chatSay } from '../world/chat.js';
 import { addPlayer, revive } from '../world/players.js';
 import { applyBotSetup } from '../world/botSetup.js';
@@ -481,8 +482,18 @@ export class MapRoom extends Room<{ state: MapState }> {
     this.onMessage(C2S.chat, (client, msg: ChatMsg) => {
       const sim = this.simOf(client);
       if (!sim?.charId) return;
-      const err = chatSay(sim.charId, sim.a.name, msg?.text, Date.now(), msg?.ch === 'trade' ? 'trade' : 'world');
+      const err = msg?.ch === 'tong'
+        ? tongChatSay(sim.charId, sim.a.name, msg?.text)
+        : chatSay(sim.charId, sim.a.name, msg?.text, Date.now(), msg?.ch === 'trade' ? 'trade' : 'world');
       if (err) this.notify(sim, err);
+    });
+    this.onMessage(C2S.tong, (client, msg: TongActionMsg) => {
+      const sim = this.simOf(client);
+      if (!sim?.charId) return;
+      const res = handleTongAction(sim, msg);
+      client.send(S2C.tongResult, res);
+      if (res.error) this.notify(sim, res.error);
+      else if (res.message) this.notify(sim, res.message);
     });
     this.onMessage(C2S.say, (client, msg: SayMsg) => {
       const sim = this.simOf(client);
@@ -844,6 +855,7 @@ export class MapRoom extends Room<{ state: MapState }> {
           camp: target.a.camp || 'new',
           pk: target.a.pk,
           fortune: target.fortune ?? 0,
+          ...tongTitleForChar(target.charId),
           equip: target.equip ? { ...target.equip } : {},
         };
         client.send(S2C.inspect, payload);
@@ -864,6 +876,7 @@ export class MapRoom extends Room<{ state: MapState }> {
         camp: off.faction ? 'neutral' : 'new',
         pk: 0,
         fortune: 0,
+        ...tongTitleForChar(off.id),
         equip: restoreEquipment(off.equip),
       };
       client.send(S2C.inspect, payload);
@@ -1241,6 +1254,15 @@ export class MapRoom extends Room<{ state: MapState }> {
     if (char.trainingReturn && !mapAvailable(char.trainingReturn.mapId)) {
       db.updateCharacter(char.id, { trainingReturn: undefined });
     }
+    tongOnline(char.id, {
+      sim,
+      mapId: this.state.mapId,
+      send: (type, msg) => client.send(type, msg),
+      notify: text => this.notify(sim, text),
+      syncInventory: () => this.sendInventory(client, sim),
+      syncStats: () => this.sendStats(client, sim),
+      saveChar: () => this.saveCharacter(sim),
+    });
     this.sendStats(client, sim);
     if (!char.equip) this.saveCharacter(sim); // persist the starter outfit
     chatOnline(char.owner);
@@ -1306,6 +1328,7 @@ export class MapRoom extends Room<{ state: MapState }> {
       manualGear: sim.manualGear || undefined,
       tayTuyFreeUsed: !!sim.tayTuyFreeUsed,
       tayTuyMode: sim.tayTuyMode ?? null,
+      ...tongTitleForChar(sim.charId),
     } satisfies StatsMsg);
   }
 
@@ -1386,7 +1409,10 @@ export class MapRoom extends Room<{ state: MapState }> {
         activities.onLeaveVuotAi(sim.charId, this.world);
       }
       this.world.removeSim(sessionId);
-      if (resolvedCharId) teamOffline(resolvedCharId, sim, true);
+      if (resolvedCharId) {
+        teamOffline(resolvedCharId, sim, true);
+        tongOffline(resolvedCharId, sim);
+      }
       const owner = resolvedCharId ? db.getCharacter(resolvedCharId)?.owner : undefined;
       if (owner) chatOffline(owner);
     } catch (err) {
@@ -1607,6 +1633,7 @@ export class MapRoom extends Room<{ state: MapState }> {
     this.updatePlayerCount();
     const keepTeam = !!opts?.keepTeam;
     teamOffline(sim.charId!, sim, !keepTeam, 'đã chuyển bản đồ');
+    tongOffline(sim.charId!, sim);
     const owner = db.getCharacter(sim.charId!)?.owner;
     if (owner) chatOffline(owner);
     clearOnlineSession(sim.charId, this.roomId, sim.sessionId);

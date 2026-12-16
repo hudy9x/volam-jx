@@ -260,3 +260,28 @@
 @media (max-width:760px) {
   #bots-page .bp-sc-maps button {flex:1 1 auto;min-height:44px}
 }
+
+/* Bot Tong Manager */
+#bots-page .bp-tong-card {width:min(1260px,96vw);max-height:92vh;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
+#bots-page .bp-tong-grid {display:grid;grid-template-columns:1.15fr 1fr;gap:16px;align-items:start}
+#bots-page .bp-tong-col {display:flex;flex-direction:column;gap:14px;min-width:0}
+#bots-page .bp-tong-section {background:#181c19;border:1px solid #303832;border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:10px}
+#bots-page .bp-tong-section h3 {margin:0;font-size:15px;color:#e6e9e6}
+#bots-page .bp-tong-subhead {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:#b8c1ba}
+#bots-page .btong-table {max-height:240px}
+#bots-page .btong-table tr.selected {background:#263a2c}
+#bots-page .btong-pool {max-height:240px;overflow-y:auto;border:1px solid #303832;border-radius:6px;background:#111613;padding:8px;display:flex;flex-direction:column;gap:6px}
+#bots-page .btong-pick {min-height:36px;padding:4px 6px;border-radius:4px}
+#bots-page .btong-pick:hover {background:#1c241e}
+#bots-page .btong-member-row {display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 6px;border-bottom:1px solid #232b25;font-size:13px}
+#bots-page .btong-member-row:last-child {border-bottom:none}
+#bots-page .btong-split {display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#bots-page .btong-ok {color:#b9d8bf;font-weight:600}
+#bots-page .btong-warn {color:#f2ad9b}
+#bots-page .btong-tag {display:inline-block;margin-left:4px;padding:1px 6px;border-radius:4px;background:#263a2c;border:1px solid #404b43;color:#b9d8bf;font-size:11px;font-weight:normal}
+#bots-page #btong-status.err {color:#f2ad9b}
+@media (max-width:760px) {
+  #bots-page .bp-tong-grid,
+  #bots-page .btong-split {grid-template-columns:1fr}
+  #bots-page .btong-pick {min-height:44px}
+}

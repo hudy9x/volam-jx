@@ -16,6 +16,8 @@ export interface WorldActions {
   pk: () => void;
   /** Tổ đội order. */
   team: (msg: TeamOrderMsg) => void;
+  /** Bang hội order. */
+  tong: (msg: import('@vltk/shared').TongActionMsg) => void;
   /** Gợi ý cộng điểm: apply the plan of a route. */
   suggest: (msg: SuggestMsg) => void;
   respawn: () => void;
@@ -123,7 +125,7 @@ export interface PlayerMenuTarget {
 }
 
 /** Windows the scene opens (keys, NPCs). */
-export type WindowId = 'bag' | 'char' | 'skills' | 'bigmap' | 'travel' | 'shop' | 'drugstore' | 'grocer' | 'kytran' | 'tkshop' | 'horse-shop' | 'system' | 'team' | 'stash' | 'gm' | 'rankings' | 'activities' | 'mail';
+export type WindowId = 'bag' | 'char' | 'skills' | 'bigmap' | 'travel' | 'shop' | 'drugstore' | 'grocer' | 'kytran' | 'tkshop' | 'horse-shop' | 'system' | 'team' | 'stash' | 'gm' | 'rankings' | 'activities' | 'mail' | 'tong';
 export type ActivityTab = 'satthu' | 'datau' | 'longngu' | 'lucky' | 'pld' | 'vuotai';
 
 /** Which window each NPC action opens. */

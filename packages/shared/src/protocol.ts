@@ -9,6 +9,7 @@ import type { Element } from './characters/factions.js';
 import type { TokenOp } from './items/token.js';
 import type { ActivityActionMsg, ActivityStateMsg } from './activities/types.js';
 import type { ServerEventConfig, ServerEventStateMsg } from './events/serverEvent.js';
+import type { TongRole } from './tong/index.js';
 export type { ActivityActionMsg, ActivityStateMsg, ServerEventStateMsg };
 
 /** Server simulation rate. */
@@ -52,8 +53,8 @@ export interface MountMsg { on: boolean }
 export interface SayMsg { text: string }
 export interface SaidMsg { id: string; from: string; text: string }
 export const SAY = { maxLen: 80, gapMs: 1200, range: 700, bubbleMs: 5000 } as const;
-/** Kênh chat (USER 2026-11-13): 'world' = Thế giới, every online character. */
-export type ChatChannel = 'world' | 'trade';
+/** Kênh chat (USER 2026-11-13): 'world' = Thế giới, 'trade' = Mua bán, 'tong' = Bang hội. */
+export type ChatChannel = 'world' | 'trade' | 'tong';
 /** 'contact' is read-only compatibility for old chat snapshots; new posts accept money/knb only. */
 export interface TradeOffer { seller: string; item: Item; currency: TradeCurrency | 'contact'; price: number; sold?: boolean; valuation?: import('./formulas/market.js').ItemValuation }
 export interface TradePostMsg { uid: string; currency: TradeCurrency; price: number; text: string; autoPrice?: boolean }
@@ -212,7 +213,7 @@ export interface TkStateMsg {
 }
 export interface ChatMsg { text: string; ch?: ChatChannel }
 /** `id` numbers the lines of the server run; `reacts` = emoji → names of who put it (CHAT.reactions only). */
-export interface ChatLine { id: number; ch: ChatChannel; offer?: TradeOffer; from: string; text: string; at: number; reacts?: Record<string, string[]> }
+export interface ChatLine { id: number; ch: ChatChannel; tongId?: string; offer?: TradeOffer; from: string; text: string; at: number; reacts?: Record<string, string[]> }
 /** Put / take back (same emoji again) a reaction on line `id`. */
 export interface ChatReactMsg { id: number; emoji: string }
 /** Older lines of the own account's history, before line `before` (scrolling up). */
@@ -327,6 +328,10 @@ export interface InspectResultMsg {
   camp: string;
   pk: number;
   fortune: number;
+  tongId?: string;
+  tongName?: string;
+  tongRole?: TongRole;
+  tongTitle?: string;
   equip: Partial<Record<string, Item>>;
 }
 /** Cừu sát (enmity 1v1): targetId = session id of opponent; empty/omitted = cancel. */
@@ -416,6 +421,7 @@ export const C2S = {
   mailSend: 'mailSend',
   mailClaim: 'mailClaim',
   mailDelete: 'mailDelete',
+  tong: 'tong',
 } as const;
 
 // ---------- server -> client ----------
@@ -486,6 +492,10 @@ export interface StatsMsg {
   tayTuyFreeUsed?: boolean;
   /** Quyền tẩy tủy hiện tại khi đang ở Đảo Tẩy Tủy. */
   tayTuyMode?: TayTuyMode | null;
+  tongId?: string;
+  tongName?: string;
+  tongRole?: TongRole;
+  tongTitle?: string;
 }
 
 /** Dev: chỉnh sửa trực tiếp nhân vật khác / bot (chỉ hoạt động khi server bật DEV_TOOLS). */
@@ -593,6 +603,14 @@ export const S2C = {
   mailResult: 'mailResult',
   /** TrembleResultMsg: kết quả khảm nạm Thủy Tinh tại Thợ Rèn. */
   trembleResult: 'trembleResult',
+  /** TongSnapshotMsg | null: thông tin bang hội của bản thân. */
+  tong: 'tong',
+  /** TongSummary[]: danh sách các bang hội hiện có. */
+  tongList: 'tongList',
+  /** TongInviteMsg: lời mời gia nhập bang hội. */
+  tongInvite: 'tongInvite',
+  /** TongResultMsg: kết quả thao tác bang hội. */
+  tongResult: 'tongResult',
 } as const;
 
 // ---------- REST ----------

@@ -21,6 +21,7 @@ const HTML = `
     <div class="trade-left muted" id="trade-left"></div>
     <div class="row trade-btns">
       <button type="button" class="btn" id="trade-ok">Đồng ý</button>
+      <button type="button" class="btn hidden" id="trade-sell-now" title="Bán ngay và không hỏi xác nhận lại cho tới khi tải lại trang">Bán ngay</button>
       <button type="button" class="btn" id="trade-cancel">Hủy</button>
     </div>
   </div>
@@ -39,6 +40,8 @@ export interface TradeAsk {
   initial?: number;
   /** Called with the quantity on Đồng ý. */
   ok: (count: number) => void;
+  /** Optional quick-sell handler in sell mode: sells immediately and suppresses future confirm boxes until page reload. */
+  quickSell?: () => void;
 }
 
 /** The buy / sell box of the NPC shops (one at a time; Enter = Đồng ý, Esc = Hủy). */
@@ -55,6 +58,7 @@ export class TradeConfirm {
     $('trade-dec').addEventListener('click', () => this.setCount(this.count - 1));
     $('trade-inc').addEventListener('click', () => this.setCount(this.count + 1));
     $('trade-ok').addEventListener('click', () => this.confirm());
+    $('trade-sell-now').addEventListener('click', () => this.quickSell());
     $('trade-cancel').addEventListener('click', () => dialogs.close(ID));
     inventory.watch(() => { if (this.ask) this.render(); }, false);
   }
@@ -67,6 +71,7 @@ export class TradeConfirm {
     dialogs.setTitle(ID, ask.mode === 'buy' ? 'Mua vào' : ask.mode === 'sell' ? 'Bán ra' : 'Tách vật phẩm');
     $('trade-qty-row').classList.toggle('hidden', ask.mode === 'sell' || this.ask.max <= 1);
     $('trade-price').parentElement!.classList.toggle('hidden', ask.mode === 'split');
+    $('trade-sell-now').classList.toggle('hidden', !(ask.mode === 'sell' && ask.quickSell));
     $('trade-name').textContent = ask.def.name;
     this.setCount(start);
     dialogs.open(ID);
@@ -110,5 +115,12 @@ export class TradeConfirm {
     const n = this.count;
     dialogs.close(ID);
     a.ok(n);
+  }
+
+  private quickSell(): void {
+    const a = this.ask;
+    if (!a || a.mode !== 'sell' || !a.quickSell) return;
+    dialogs.close(ID);
+    a.quickSell();
   }
 }

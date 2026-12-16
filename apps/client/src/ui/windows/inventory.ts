@@ -1,12 +1,13 @@
 import { initMarket, openMarketPost } from './market';
 import {
   BAG_CELL_PX, BAG_COLS, BAG_PAGES, BAG_PAGE_SIZE, BAG_ROWS, BAG_SIZE, KIND_SLOTS, STALL_SIZE, TOWN_PORTAL_ID,
-  bagCover, bagPage, canWear, equipError, findPlace, fitsAt, itemDef, itemQty,
+  bagCover, bagPage, canWear, classifyEquipQuality, equipError, findPlace, fitsAt, itemDef, itemQty,
   itemSize, moneyText, overlappingAt, sellPrice, usableItem, type InventoryMsg, type Item, type ItemViewer,
 } from '@vltk/shared';
 import { itemIconUrl } from '../../art/icons';
 import { itemViewer, progress } from '../../state/progress';
 import { inventory } from '../../state/inventory';
+import { settings } from '../../state/settings';
 import { ownStallTitle } from '../../state/stall';
 import { trade } from '../../state/trade';
 import { dialogs } from '../kit/dialog';
@@ -38,6 +39,7 @@ const HTML = `
     <button type="button" class="btn sm" id="bag-sell" title="Bật rồi click vào món để bán (1/4 giá)">Bán</button>
     <button type="button" class="btn sm" id="bag-price" title="Bật rồi click vào món (trang 1–2) để định giá bày bán">Định giá</button>
     <button type="button" class="btn sm" id="bag-stall" title="Mở / Ngưng sạp bày bán tại chỗ">Bày bán</button>
+    <button type="button" class="btn sm" id="bag-god-eye" title="Bật/tắt Mắt thần: trang bị xịn sáng xanh lá, trang bị kém sáng đỏ">Mắt thần</button>
   </div>
   ${import.meta.env.DEV ? '<button type="button" class="btn sm" id="bag-dev-money" title="Dev: cộng 100 vạn lượng">+100 vạn</button>' : ''}
 </section>`;
@@ -55,6 +57,7 @@ export class InventoryWindow {
   private page = 0;
   /** Click mode of the bag's own buttons: throw on the ground / sell / price (USER 2026-11-12). */
   private mode: 'none' | 'throw' | 'sell' | 'announce' | 'split' | 'price' = 'none';
+  private godEye = false;
 
   constructor(parent: HTMLElement, private ctx: HudContext, private confirm: TradeConfirm) {
     mount(parent, HTML);
@@ -78,6 +81,19 @@ export class InventoryWindow {
       this.setMode('none');
       if (this.ctx.self()?.stallTitle) this.ctx.actions()?.stallClose();
       else this.onStallOpen?.();
+    });
+    $('bag-god-eye').addEventListener('click', () => {
+      this.godEye = !this.godEye;
+      $('bag-god-eye').classList.toggle('on', this.godEye);
+      this.renderBag();
+    });
+    let filterKey = '';
+    settings.watch(s => {
+      const nextKey = `${s.autoUseItemFilter ? 1 : 0}|${JSON.stringify(s.autoItemFilter ?? null)}`;
+      if (nextKey !== filterKey) {
+        filterKey = nextKey;
+        if (this.godEye) this.renderBag();
+      }
     });
     inventory.watch(inv => {
       this.inv = inv;
@@ -246,6 +262,13 @@ export class InventoryWindow {
     el.style.height = `${h * BAG_CELL_PX}px`;
     const viewer = this.viewer();
     setSlotIcon(el, def, { quality: item.q, wearable: usableItem(def) || !KIND_SLOTS[def.kind].length || canWear(def, viewer), qty: itemQty(item) });
+    if (this.godEye) {
+      const s = settings.get();
+      const activeFilter = s.autoUseItemFilter && s.autoItemFilter ? s.autoItemFilter : null;
+      const tier = classifyEquipQuality(item, activeFilter);
+      if (tier === 'good') el.classList.add('eye-good');
+      else if (tier === 'poor') el.classList.add('eye-poor');
+    }
     if (item.stallPrice && item.stallPrice.price > 0 && i < STALL_SIZE) {
       el.classList.add('stall-priced');
       const tag = document.createElement('span');
@@ -288,7 +311,7 @@ export class InventoryWindow {
         return;
       }
       if (this.mode === 'throw') { tooltip.hide(); this.ctx.actions()?.discard(i); return; }
-      if (this.selling()) { askSell(this.confirm, this.ctx, i, def); return; }
+      if (this.selling()) { tooltip.hide(); askSell(this.confirm, this.ctx, i, def); return; }
       e.stopPropagation();
       quickbarCarry.start({
         kind: 'item',
