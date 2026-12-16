@@ -575,6 +575,13 @@ for (const res of NPC_RES) {
 // ======================= icons =======================
 
 async function writeIcons(): Promise<void> {
+  // Vật phẩm viết tay (packages/shared/src/items/taytuy.ts): icon ra items/<tên>.webp theo đúng `icon` của chúng.
+  for (const [sprPath, name] of [
+    ['\\spr\\item\\obj_item_red.spr', 'tinhhong-baothach'],
+    ['\\spr\\item\\questkey\\baoshi_zhuanxu.spr', 'lam-thuytinh'],
+    ['\\spr\\item\\questkey\\baoshi_xingtian.spr', 'tu-thuytinh'],
+    ['\\spr\\item\\questkey\\baoshi_nvwa.spr', 'luc-thuytinh'],
+  ] as const) iconKeys.set(sprPath, `items/${name}`);
   let count = 0;
   for (const [gameFile, key] of iconKeys) {
     const out = path.join(PUBLIC, `${key}.webp`);
