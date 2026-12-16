@@ -37,6 +37,7 @@ const HTML = `
     <button type="button" class="tab on" data-vtab="exchange" id="vl-tab-exchange">Đổi trang bị (1 Lệnh)</button>
     <button type="button" class="tab" data-vtab="craft" id="vl-tab-craft">Ghép Lệnh</button>
     <button type="button" class="tab" data-vtab="reforge" id="vl-tab-reforge">Trùng Luyện</button>
+    <button type="button" class="btn sm hidden" id="vl-back" style="margin-left:auto" title="Quay lại danh sách chức năng Thợ rèn">← Thợ rèn</button>
   </div>
   <div id="vl-body" class="vl-body"></div>
 </section>`;
@@ -55,6 +56,8 @@ export class VanLocWindow {
   private tab: VTab = 'exchange';
   private faction = '';
   private suite = 0;
+  private fromToken = false;
+  onBackToSmith: (() => void) | null = null;
 
   constructor(parent: HTMLElement, private ctx: HudContext) {
     mount(parent, HTML);
@@ -73,6 +76,10 @@ export class VanLocWindow {
         document.querySelectorAll<HTMLElement>(`#${ID} .vl-tabs .tab`).forEach(t => t.classList.toggle('on', t === btn));
         this.render();
       });
+    });
+    $('vl-back').addEventListener('click', () => {
+      dialogs.close(ID);
+      this.onBackToSmith?.();
     });
     inventory.watch(() => {
       if (dialogs.isOpen(ID)) this.render();
@@ -95,13 +102,15 @@ export class VanLocWindow {
     }
   }
 
-  open(): void {
+  open(fromToken = false): void {
+    this.fromToken = fromToken;
     this.syncDefaultSuite(true);
     this.render();
     dialogs.open(ID);
   }
 
   private render(): void {
+    $('vl-back').classList.toggle('hidden', this.fromToken || !this.onBackToSmith);
     const cfg = GOLD_TIER_CONFIG[this.tier];
     const inv = inventory.get();
     const tokens = countBag(inv.bag, cfg.tokenId);

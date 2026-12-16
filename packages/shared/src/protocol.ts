@@ -339,6 +339,19 @@ export type VanLocMsg =
   | { op: 'exchangeSuite'; suite: number; tier?: import('./items/gold.js').GoldTier }
   | { op: 'craftToken'; tier?: import('./items/gold.js').GoldTier; universal?: boolean }
   | { op: 'reforge'; bagIndex: number; tier?: import('./items/gold.js').GoldTier };
+/** Khảm nạm trang bị xanh/trắng bằng Thủy Tinh tại Thợ Rèn. */
+export interface TrembleMsg {
+  equipBagIndex: number;
+  crystalBagIndex: number;
+  slot: import('./items/tremble.js').TrembleSlot;
+}
+export interface TrembleResultMsg {
+  ok: boolean;
+  slot: import('./items/tremble.js').TrembleSlot;
+  equipBagIndex: number;
+  equipUid?: string;
+  message: string;
+}
 
 export const C2S = {
   move: 'move',
@@ -354,6 +367,7 @@ export const C2S = {
   discard: 'discard',
   forge: 'forge',
   vanloc: 'vanloc',
+  tremble: 'tremble',
   bagMove: 'bagMove',
   bagSort: 'bagSort',
   bagSplit: 'bagSplit',
@@ -577,6 +591,8 @@ export const S2C = {
   mailInbox: 'mailInbox',
   /** MailResultMsg: kết quả gửi / nhận / xóa thư. */
   mailResult: 'mailResult',
+  /** TrembleResultMsg: kết quả khảm nạm Thủy Tinh tại Thợ Rèn. */
+  trembleResult: 'trembleResult',
 } as const;
 
 // ---------- REST ----------

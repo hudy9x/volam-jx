@@ -1,0 +1,310 @@
+#tremble-panel {
+  width: min(560px, calc(var(--hud-w, 100vw) - 16px));
+}
+
+.tr-body {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.tr-board {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.tr-stones-counts {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.tr-stones-counts b {
+  color: var(--gold);
+}
+
+/* Đồ hình Ngũ Hành Khảm Nạm vẽ sắc nét bằng CSS + SVG */
+.tr-stage {
+  --tr-w: 270px;
+  --tr-h: 310px;
+  position: relative;
+  width: var(--tr-w);
+  height: var(--tr-h);
+  border: 1px solid rgba(196, 168, 92, 0.45);
+  background:
+    radial-gradient(circle at 50% 50%, rgba(42, 34, 20, 0.48) 0%, rgba(12, 14, 13, 0.92) 72%, rgba(6, 8, 8, 0.98) 100%);
+  box-shadow: inset 0 0 22px rgba(0, 0, 0, 0.85), inset 0 0 0 1px rgba(90, 78, 46, 0.35);
+  flex: 0 0 auto;
+  overflow: hidden;
+}
+
+.tr-star {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.tr-cell {
+  position: absolute;
+  padding: 0;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  border: 1px solid rgba(176, 148, 82, 0.65);
+  background: rgba(10, 12, 11, 0.86);
+  box-shadow: inset 0 0 0 1px rgba(56, 48, 28, 0.8), 0 2px 6px rgba(0, 0, 0, 0.65);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+}
+
+.tr-cell:hover {
+  border-color: #79e2d8;
+  background: rgba(16, 30, 28, 0.92);
+}
+
+.tr-cell.is-filled {
+  border-color: #ffd966;
+  box-shadow: inset 0 0 8px rgba(255, 217, 102, 0.3), 0 0 8px rgba(255, 217, 102, 0.25);
+}
+
+.tr-cell.is-same-series {
+  opacity: 0.42;
+}
+
+.tr-cell.drop-hover {
+  border-color: #79e2d8;
+  box-shadow: 0 0 12px rgba(121, 226, 216, 0.65);
+}
+
+/* Ô trang bị trung tâm */
+.tr-cell-equip {
+  left: 50%;
+  top: 50.6%;
+  width: 74px;
+  height: 146px;
+  background: rgba(6, 8, 8, 0.72);
+  border-color: rgba(196, 168, 92, 0.55);
+  z-index: 2;
+}
+
+/* 5 ô Ngũ Hành (tròn/vuông bo góc cổ điển) + 2 ô Đẳng cấp / Linh lực */
+.tr-stone-cell {
+  width: 48px;
+  height: 48px;
+  border-radius: 6px;
+  z-index: 3;
+}
+
+.tr-stone-cell[data-tr-slot="kim"]     { left: 50%;    top: 18%; }
+.tr-stone-cell[data-tr-slot="thuy"]    { left: 84.4%;  top: 40.6%; }
+.tr-stone-cell[data-tr-slot="moc"]     { left: 71.1%;  top: 77.3%; }
+.tr-stone-cell[data-tr-slot="hoa"]     { left: 28.9%;  top: 77.3%; }
+.tr-stone-cell[data-tr-slot="tho"]     { left: 15.6%;  top: 40.6%; }
+
+.tr-stone-cell[data-tr-slot="upgrade"],
+.tr-stone-cell[data-tr-slot="reroll"] {
+  width: 52px;
+  height: 44px;
+  border-radius: 3px;
+}
+
+.tr-stone-cell[data-tr-slot="upgrade"] { left: 23.7%; top: 58%; }
+.tr-stone-cell[data-tr-slot="reroll"]  { left: 76.3%; top: 58%; }
+
+.tr-slot,
+.tr-slot-equip {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+}
+
+.tr-tag {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  line-height: 1.15;
+  text-align: center;
+  color: #e6d7a7;
+  text-shadow: 0 1px 2px #000;
+  pointer-events: none;
+  padding: 2px;
+}
+
+.tr-cell.is-filled .tr-tag {
+  display: none;
+}
+
+/* Hiệu ứng khảm nạm gốc (120x200, 27 frames ngang) phủ đúng tâm ô Trang bị */
+.tr-fx {
+  display: none;
+  position: absolute;
+  left: 50%;
+  top: 50.6%;
+  width: 150px;
+  height: 250px;
+  transform: translate(-50%, -50%);
+  background-repeat: no-repeat;
+  background-size: 2700% 100%;
+  mix-blend-mode: screen;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.tr-stage.is-working .tr-fx {
+  display: block;
+  animation: tr-fx-play 0.65s steps(26) infinite;
+}
+
+@keyframes tr-fx-play {
+  from { background-position: 0% 0%; }
+  to { background-position: 100% 0%; }
+}
+
+.tr-picker {
+  border: 1px solid var(--line);
+  background: rgba(5, 8, 8, 0.94);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.tr-picker-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  color: var(--gold);
+}
+
+.tr-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.tr-pick-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  background: rgba(14, 19, 18, 0.9);
+  color: var(--text);
+  text-align: left;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.tr-pick-item:hover {
+  border-color: var(--teal);
+}
+
+.tr-pick-item .slot {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+}
+
+.tr-side {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tr-preview {
+  padding: 8px;
+  border: 1px solid var(--line);
+  background: rgba(4, 5, 5, 0.94);
+  font-size: 12px;
+  line-height: 1.42;
+  min-height: 140px;
+  max-height: 270px;
+  overflow-y: auto;
+}
+
+.tr-preview .tip-name {
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.tr-preview .tip-sub {
+  color: #9aa49e;
+  font-size: 11px;
+  margin-bottom: 4px;
+}
+
+.tr-effect-box {
+  padding: 7px 8px;
+  border: 1px solid var(--line);
+  background: rgba(11, 16, 15, 0.85);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.tr-status {
+  min-height: 18px;
+  font-size: 12px;
+}
+
+.tr-status.is-ok {
+  color: #77e68e;
+}
+
+.tr-status.is-fail {
+  color: #ff7c7c;
+}
+
+.tr-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+@container (max-width: 540px) {
+  .tr-body {
+    flex-direction: column;
+    align-items: center;
+  }
+  .tr-stage {
+    --tr-w: 244px;
+    --tr-h: 280px;
+  }
+  .tr-cell-equip {
+    width: 66px;
+    height: 130px;
+  }
+  .tr-stone-cell {
+    width: 42px;
+    height: 42px;
+  }
+  .tr-stone-cell[data-tr-slot="upgrade"],
+  .tr-stone-cell[data-tr-slot="reroll"] {
+    width: 46px;
+    height: 40px;
+  }
+  .tr-side {
+    width: 100%;
+  }
+}

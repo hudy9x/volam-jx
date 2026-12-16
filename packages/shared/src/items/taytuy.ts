@@ -44,7 +44,7 @@ export const TAYTUY_ITEMS: ItemDef[] = [
     maxStack: 99,
     base: [],
     req: [],
-    desc: 'Thủy tinh quý hiếm. Mang đủ 3 viên Thủy Tinh (Lam/Tử/Lục bất kỳ) nộp cho Xa phu để lên Đảo Tẩy Tủy tẩy điểm kỹ năng.',
+    desc: 'Thủy tinh quý hiếm. Dùng tại Thợ rèn để đổi ngũ hành & quay lại toàn bộ thuộc tính trang bị xanh/trắng, hoặc nộp đủ 3 viên Thủy Tinh cho Xa phu để lên Đảo Tẩy Tủy.',
   },
   {
     id: TU_THUY_TINH_ID,
@@ -58,7 +58,7 @@ export const TAYTUY_ITEMS: ItemDef[] = [
     maxStack: 99,
     base: [],
     req: [],
-    desc: 'Thủy tinh quý hiếm. Mang đủ 3 viên Thủy Tinh (Lam/Tử/Lục bất kỳ) nộp cho Xa phu để lên Đảo Tẩy Tủy tẩy điểm kỹ năng.',
+    desc: 'Thủy tinh quý hiếm. Dùng tại Thợ rèn để nâng +1 cấp trang bị xanh/trắng (tối đa cấp 10, giữ nguyên dòng thuộc tính, tỉ lệ 10%), hoặc nộp đủ 3 viên Thủy Tinh cho Xa phu để lên Đảo Tẩy Tủy.',
   },
   {
     id: LUC_THUY_TINH_ID,
@@ -72,6 +72,6 @@ export const TAYTUY_ITEMS: ItemDef[] = [
     maxStack: 99,
     base: [],
     req: [],
-    desc: 'Thủy tinh quý hiếm. Mang đủ 3 viên Thủy Tinh (Lam/Tử/Lục bất kỳ) nộp cho Xa phu để lên Đảo Tẩy Tủy tẩy điểm kỹ năng.',
+    desc: 'Thủy tinh quý hiếm. Dùng tại Thợ rèn để quay lại toàn bộ dòng thuộc tính của trang bị xanh/trắng, hoặc nộp đủ 3 viên Thủy Tinh cho Xa phu để lên Đảo Tẩy Tủy.',
   },
 ];

@@ -1,3 +1,11 @@
+## 2026-12-16 · Khảm nạm trang bị xanh/trắng bằng Thủy Tinh tại Thợ Rèn
+
+- **Thay đổi:**
+  - `packages/shared/src/formulas/tuning.ts`, `packages/shared/src/items/{taytuy,tremble,index}.ts`, `packages/shared/src/protocol.ts`: thêm `TREMBLE` (`upgradeSuccessRate = 0.1`, `maxLevel = 10`, `lamLuck = 15`, `lucLuck = 35`, `fee = 0`), cập nhật mô tả 3 viên Thủy Tinh, thêm `isTrembleEquip`, `findNextLevelDef`, `trembleError`, `rollTrembleMagic`, `applyTremble`, cùng `C2S.tremble` / `S2C.trembleResult`.
+  - `apps/server/src/world/tremble.ts` & `apps/server/src/net/MapRoom.ts`: xử lý khảm nạm atomic trong thành thị (`combatRulesAt(...).safe`), kiểm tra chỗ trống hành trang trước khi trừ Tử Thủy Tinh khi trang bị nâng cấp đổi kích thước ô, giữ nguyên trang bị nếu nâng cấp trượt, đồng bộ túi đồ và gửi `S2C.trembleResult`.
+  - `apps/client/tools/gen-ui.ts`, `apps/client/public/assets/ui/tremble-fx.webp`, `apps/client/src/{state/tremble,net/room,game/ports,game/WorldScene}.ts`, `apps/client/src/ui/windows/{tremble.ts,tremble.css,shop.ts,shop.css}`, `apps/client/src/ui/hud/Hud.ts`: thêm cửa sổ Khảm nạm tại Thợ Rèn với đồ hình Ngũ Hành vẽ sắc nét bằng CSS + SVG (1 ô trang bị trung tâm + 5 ô Kim/Thủy/Mộc/Hỏa/Thổ + 2 ô Đẳng cấp/Linh lực) kèm hiệu ứng 27 frame (`tremble-fx.webp`), hỗ trợ kéo-thả `quickbarCarry` lẫn chạm/click chọn nhanh cho PC & Mobile; đưa `Chế tạo`, `Khảm nạm`, `Đổi Hoàng Kim` vào hộp thoại đối thoại NPC Thợ Rèn (`NpcTalk`).
+- **Kiểm chứng:** `node --import tsx --test tests/tremble-crystal.test.ts tests/tay-tuy-dao.test.ts` (**12/12 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Đã commit trên `main`, chưa push.
+
 ## 2026-12-15 · Đảo Tẩy Tủy (map 242), Tẩy Tủy Đại Sư, Cọc gỗ / Mộc nhân / Bao cát, Tinh Hồng Bảo Thạch & 3 Thủy Tinh
 
 - **Thay đổi:**

@@ -20,7 +20,7 @@ import {
   type StallBuyMsg, type StallInspectMsg, type StallOpenMsg, type StallPriceMsg,
   type TkActionMsg, type TkCamp, type TkTier,
   type ActivityActionMsg,
-  type InspectMsg, type InspectResultMsg, type DevEditCharMsg, type DevEditCharStateMsg, type EnmityMsg, type FollowMsg, type VanLocMsg,
+  type InspectMsg, type InspectResultMsg, type DevEditCharMsg, type DevEditCharStateMsg, type EnmityMsg, type FollowMsg, type VanLocMsg, type TrembleMsg,
   CITY_TAX_RATE, VILLAGE_TAX_RATE, resolveTaxJurisdiction, villagesOfCity, type CityTreasuryMsg,
   type ServerEventStateMsg, type ScavengeStateMsg,
   MAIL_LIMITS, type MailResultMsg, type MailSendMsg,
@@ -35,6 +35,7 @@ import {
 } from '../world/inventory.js';
 import { isRankingDisqualifyingTokenOp, markCharacterExcludedFromRankings, useToken } from '../world/token.js';
 import { handleVanLoc } from '../world/vanloc.js';
+import { handleTremble } from '../world/tremble.js';
 import { handleTayTuy } from '../world/taytuy.js';
 import { teamLeaveInPlace, teamOffline, teamOnline, teamOrder } from '../world/teams.js';
 import { chatHistoryFor, chatOffline, chatOlder, chatOnline, onlineCount, chatReact, chatRoomOpen, chatSay } from '../world/chat.js';
@@ -563,6 +564,15 @@ export class MapRoom extends Room<{ state: MapState }> {
       return forgeItem(this.world, sim, String(msg?.item), Number(msg?.series), parseLines(msg?.lines), msg?.token === true);
     });
     inventoryOp<VanLocMsg>(C2S.vanloc, (sim, msg) => handleVanLoc(this.world, sim, msg));
+    this.onMessage(C2S.tremble, (client, msg: TrembleMsg) => {
+      const sim = this.simOf(client);
+      if (!sim) return;
+      const out = handleTremble(this.world, sim, msg);
+      if (!out.handled) return;
+      this.sendInventory(client, sim);
+      this.saveCharacter(sim);
+      if (out.result) client.send(S2C.trembleResult, out.result);
+    });
     inventoryOp<BagMoveMsg>(C2S.bagMove, (sim, msg) => moveBagItem(sim, Number(msg?.from), Number(msg?.to)));
     const sendStash = (client: Client, sim: Sim) => {
       const user = sim.owner ? db.getUser(sim.owner) : undefined;

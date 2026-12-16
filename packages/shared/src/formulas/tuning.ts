@@ -249,3 +249,17 @@ export const HEAVY_HIT = {
   maxPct: 75,
   multiplier: 1.5,
 } as const;
+
+/** Khảm nạm trang bị xanh/trắng bằng Thủy Tinh tại Thợ rèn (USER 2026-12-16; volam-3005 thoren.lua). */
+export const TREMBLE = {
+  /** Tỉ lệ thành công nâng +1 cấp bằng Tử Thủy Tinh (10%). */
+  upgradeSuccessRate: 0.1,
+  /** Cấp tối đa có thể nâng bằng Tử Thủy Tinh. */
+  maxLevel: 10,
+  /** Độ may mắn roll lại dòng khi đổi hệ bằng Lam Thủy Tinh. */
+  lamLuck: 15,
+  /** Độ may mắn roll lại dòng khi quay thuộc tính bằng Lục Thủy Tinh. */
+  lucLuck: 35,
+  /** Phí ngân lượng mỗi lần khảm (0 = chỉ tốn 1 viên Thủy Tinh như volam-3005). */
+  fee: 0,
+} as const;

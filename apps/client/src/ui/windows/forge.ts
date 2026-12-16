@@ -47,7 +47,10 @@ const HTML = `
       </div>
       <div class="forge-foot">
         <span>Giá: <b id="forge-price"></b> lượng</span>
-        <button type="button" class="btn" id="forge-make">Chế tạo</button>
+        <div class="row" style="gap:6px">
+          <button type="button" class="btn sm hidden" id="forge-back" title="Quay lại danh sách chức năng Thợ rèn">← Thợ rèn</button>
+          <button type="button" class="btn" id="forge-make">Chế tạo</button>
+        </div>
       </div>
       <div class="error" id="forge-error"></div>
     </div>
@@ -72,6 +75,7 @@ export class ForgeWindow {
   private token = false;
   /** Row type of the kind (weapons: 0 Kiếm, 1 Đao, 2 Bổng, 3 Thương, 4 Chùy, 5 Song đao; ám khí 0–2). */
   private type = -1;
+  onBackToSmith: (() => void) | null = null;
 
   constructor(parent: HTMLElement, private ctx: HudContext) {
     mount(parent, HTML);
@@ -113,6 +117,10 @@ export class ForgeWindow {
       this.ctx.actions()?.forge(this.def.id, this.series, this.lines, this.token);
     });
     $('forge-auto').addEventListener('click', () => this.forgeRemainingSet());
+    $('forge-back').addEventListener('click', () => {
+      dialogs.close(ID);
+      this.onBackToSmith?.();
+    });
     inventory.watch(() => this.renderPrice());
   }
 
@@ -236,6 +244,7 @@ export class ForgeWindow {
   }
 
   private render(): void {
+    $('forge-back').classList.toggle('hidden', this.token || !this.onBackToSmith);
     document.querySelectorAll<HTMLElement>('#forge-series .tab')
       .forEach(b => b.classList.toggle('on', Number(b.dataset.series) === this.series));
     const box = $('forge-lines');

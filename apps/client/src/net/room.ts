@@ -5,7 +5,8 @@ import { marketResult, knbPurchaseResult } from '../state/market';
 import { clearTeamInvites, receiveTeam, receiveTeamInvite } from '../state/team';
 import { receiveChat, receiveOlder, receiveOnlineCount, receiveReacts } from '../state/chat';
 import { addSyslog } from '../state/syslog';
-import { MAP_ROOM, S2C, type InventoryMsg, type StashMsg, type SkillsMsg, type StatsMsg, type ChatLine, type ChatOlderMsg, type ChatReactsMsg, type LogMsg, type OnlineMsg, type StallClosedMsg, type StallDetailMsg, type TkStateMsg, type ActivityStateMsg, type InspectResultMsg, type DevEditCharStateMsg, type ServerEventStateMsg, type CityTreasuryMsg, type MailInboxMsg, type MailResultMsg, type TeamInviteMsg } from '@vltk/shared';
+import { MAP_ROOM, S2C, type InventoryMsg, type StashMsg, type SkillsMsg, type StatsMsg, type ChatLine, type ChatOlderMsg, type ChatReactsMsg, type LogMsg, type OnlineMsg, type StallClosedMsg, type StallDetailMsg, type TkStateMsg, type ActivityStateMsg, type InspectResultMsg, type DevEditCharStateMsg, type ServerEventStateMsg, type CityTreasuryMsg, type MailInboxMsg, type MailResultMsg, type TeamInviteMsg, type TrembleResultMsg } from '@vltk/shared';
+import { trembleResult } from '../state/tremble';
 import { cityTaxState } from '../state/cityTax';
 import { mailResult, setMailInbox } from '../state/mail';
 import { inventory } from '../state/inventory';
@@ -64,5 +65,6 @@ export async function joinMap(mapId: number, charId: string): Promise<Room> {
   room.onMessage(S2C.cityTax, (msg: CityTreasuryMsg) => cityTaxState.set(msg));
   room.onMessage(S2C.mailInbox, (msg: MailInboxMsg) => setMailInbox(msg));
   room.onMessage(S2C.mailResult, (msg: MailResultMsg) => mailResult.set(msg));
+  room.onMessage(S2C.trembleResult, (msg: TrembleResultMsg) => trembleResult.set(msg));
   return room;
 }

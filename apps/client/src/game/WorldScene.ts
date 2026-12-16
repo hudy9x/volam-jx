@@ -492,6 +492,7 @@ export class WorldScene extends Phaser.Scene {
       forge: (item, series, lines, token) => this.room.send(C2S.forge, { item, series, lines, token }),
       forgeBatch: (batch, token) => { if (batch.length) this.room.send(C2S.forge, { batch, token }); },
       vanloc: msg => this.room.send(C2S.vanloc, msg),
+      tremble: msg => this.room.send(C2S.tremble, msg),
       chat: (text, ch) => this.room.send(C2S.chat, { text, ch }),
       tradePost: msg => this.room.send(C2S.tradePost, msg),
       tradeBuy: id => this.room.send(C2S.tradeBuy, { id }),
@@ -857,6 +858,20 @@ export class WorldScene extends Phaser.Scene {
         options: [
           { label: 'Lên thuyền Phong Lăng Độ (Thuyền 1)', run: () => this.actions.activityAction({ op: 'pldBoard', boatIndex: 0 }) },
           { label: 'Xem lịch & trạng thái Phong Lăng Độ', run: () => this.ui.openActivities?.('pld') },
+        ],
+      });
+      return;
+    }
+    if (npc.action === 'shop') {
+      this.ui.talk({
+        name: npc.name,
+        res: npc.res,
+        text: line.text,
+        options: [
+          { label: line.option, run: () => this.ui.toggleWindow('shop', true) },
+          { label: 'Chế tạo', run: () => this.ui.openForge?.() },
+          { label: 'Khảm nạm', run: () => this.ui.openTremble?.() },
+          { label: 'Đổi Hoàng Kim', run: () => this.ui.openVanLoc?.() },
         ],
       });
       return;

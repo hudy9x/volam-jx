@@ -27,8 +27,7 @@ const HTML = `
     <div class="trade-modes">
       <button type="button" class="tab" data-mode="buy">Mua</button>
       <button type="button" class="tab" data-mode="sell">Bán</button>
-      <button type="button" class="btn sm" id="shop-forge" title="Chọn trang bị, ngũ hành và từng dòng thuộc tính (giá trị tối đa)">Chế tạo</button>
-      <button type="button" class="btn sm" id="shop-vanloc" title="Đổi, ghép Lệnh bài và trùng luyện trang bị Vân Lộc / Huyền Viên / Kim Ô">Đổi Hoàng Kim</button>
+      <button type="button" class="btn sm hidden" id="shop-back" title="Quay lại danh sách chức năng Thợ rèn">← Thợ rèn</button>
     </div>
     ${moneyHtml('shop-money')}
     <div id="shop-tk-row" class="hidden" title="Điểm tích lũy Tống Kim hiện có"><span class="money" id="shop-tk-accum"></span></div>
@@ -46,14 +45,13 @@ export class ShopWindow {
   private shop: ShopId = 'smith';
   private tab: ItemKind = 'armor';
   private allSexes = false;
+  onBackToSmith: (() => void) | null = null;
 
-  /** `openForge`: Thợ rèn → Chế tạo (windows/forge.ts), on the kind of the current tab. */
+  /** Thợ rèn (mua/bán), Chủ dược điếm, Kỳ Trân Các, Quân Nhu Quan. */
   constructor(
     parent: HTMLElement,
     private ctx: HudContext,
     private confirm: TradeConfirm,
-    openForge: (kind: ItemKind) => void,
-    openVanLoc?: () => void,
   ) {
     mount(parent, HTML);
     $('shop-buy-knb').addEventListener('click', () => {
@@ -65,10 +63,12 @@ export class ShopWindow {
     const knbLabel = () => { const n = Number($<HTMLInputElement>('shop-knb-count').value); $('shop-buy-knb').textContent = `Mua ${n || 0} Kim nguyên bảo · ${moneyText(n * KNB_PRICE)} lượng`; };
     $('shop-knb-count').addEventListener('input', knbLabel); knbLabel();
     knbPurchaseResult.watch(() => { $<HTMLButtonElement>('shop-buy-knb').disabled = false; });
-    $('shop-forge').addEventListener('click', () => openForge(this.tab));
-    $('shop-vanloc').addEventListener('click', () => openVanLoc?.());
     dialogs.register(ID, {
       onClose: () => trade.set({ shop: null, mode: 'buy' }),
+    });
+    $('shop-back').addEventListener('click', () => {
+      dialogs.close(ID);
+      this.onBackToSmith?.();
     });
     const tabs = $('shop-tabs');
     // Dev builds: hoàng kim môn phái for tests (in play they drop from bosses; the server checks DEV_TOOLS).
@@ -124,8 +124,7 @@ export class ShopWindow {
     $(ID).dataset.shop = this.shop;
     $('shop-tabs').classList.toggle('hidden', !smith);
     $('shop-all-row').classList.toggle('hidden', !smith);
-    $('shop-forge').classList.toggle('hidden', !smith);
-    $('shop-vanloc').classList.toggle('hidden', !smith);
+    $('shop-back').classList.toggle('hidden', !smith || !this.onBackToSmith);
     $(ID).querySelector('.trade-modes .tab[data-mode="sell"]')?.classList.toggle('hidden', isTkShop);
     $(ID).querySelector('.money-row')?.classList.toggle('hidden', isTkShop);
     $('shop-tk-row').classList.toggle('hidden', !isTkShop);

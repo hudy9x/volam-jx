@@ -1,4 +1,4 @@
-import type { TokenMsg, TeamOrderMsg, SuggestMsg, EquipSlot, FactionDef, MapMarker, MapMeta, NpcAction, NoticeTone, Potential, TkCamp, VanLocMsg } from '@vltk/shared';
+import type { TokenMsg, TeamOrderMsg, SuggestMsg, EquipSlot, FactionDef, MapMarker, MapMeta, NpcAction, NoticeTone, Potential, TkCamp, VanLocMsg, TrembleMsg } from '@vltk/shared';
 import type { ActorState } from '../state/actor';
 
 /**
@@ -42,6 +42,8 @@ export interface WorldActions {
   forgeBatch: (batch: Array<{ item: string; series: number; lines: ([string, number] | null)[] }>, token?: boolean) => void;
   /** Đổi / ghép / trùng luyện trang bị Vân Lộc tại Thợ Rèn. */
   vanloc: (msg: VanLocMsg) => void;
+  /** Khảm nạm trang bị xanh/trắng bằng Thủy Tinh tại Thợ Rèn. */
+  tremble: (msg: TrembleMsg) => void;
   /** Move a bag piece so its top-left cell is `to`. */
   bagMove: (from: number, to: number) => void;
   /** Sort/compact one page of bag or stash. */
@@ -171,6 +173,9 @@ export interface WorldUi {
   openActivities?(tab?: ActivityTab): void;
   openCityTax?(): void;
   openTayTuy?(view: 'enter' | 'island'): void;
+  openForge?(): void;
+  openTremble?(): void;
+  openVanLoc?(): void;
   /** Lên / xuống ngựa (explains when there is no horse). */
   toggleMount(): void;
   talk(npc: NpcTalk): void;

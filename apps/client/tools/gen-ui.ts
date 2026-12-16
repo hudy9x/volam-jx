@@ -169,6 +169,8 @@ await strip('stall-right', '摆摊\\摆摊头顶条－右.spr', 1);
     `export const CURSORS: Record<string, { url: string; x: number; y: number }> = ${JSON.stringify(out, null, 2)};\n`;
   fs.writeFileSync(path.resolve(HERE, '../src/art/cursors.gen.ts'), ts);
 }
+await save('tremble-bg', raw(canvas('物品合成\\物品合成.spr', 0)));
+await strip('tremble-fx', '物品合成\\合成特效.spr');
 await generateLoginFigures();
 updateManifest(['core']);
 console.log('done');

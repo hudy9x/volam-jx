@@ -2,7 +2,7 @@ import { characterAuto, setCharacterAutoEnabled } from '../../state/characterAut
 import type { FactionDef, LogKind, MapMarker, MapMeta, NoticeTone } from '@vltk/shared';
 import type { ActivityTab, MapActor, MapLabel, NpcTalk, PlayerMenuTarget, ViewRect, WindowId, WorldActions, WorldUi } from '../../game/ports';
 import type { ActorState } from '../../state/actor';
-import { FACTIONS, isoDistance } from '@vltk/shared';
+import { FACTIONS, NPC_LINES, isoDistance } from '@vltk/shared';
 import { keyLabel } from '../../input/keymap';
 import { progress } from '../../state/progress';
 import { settings as userSettings } from '../../state/settings';
@@ -18,6 +18,7 @@ import { BigMap } from '../windows/bigmap';
 import { CharacterWindow } from '../windows/character';
 import { DeathWindow } from '../windows/death';
 import { ForgeWindow } from '../windows/forge';
+import { TrembleWindow } from '../windows/tremble';
 import { VanLocWindow } from '../windows/vanloc';
 import { HorseShopWindow } from '../windows/horseShop';
 import { InspectWindow } from '../windows/inspect';
@@ -96,6 +97,9 @@ export class Hud implements WorldUi {
   private readonly team: TeamWindow;
   private suggestWin?: SuggestWindow;
   private readonly shop: ShopWindow;
+  private readonly forgeWin: ForgeWindow;
+  private readonly trembleWin: TrembleWindow;
+  private readonly vanlocWin: VanLocWindow;
   private readonly character: CharacterWindow;
   private readonly horseShop: HorseShopWindow;
   private readonly travel: TravelWindow;
@@ -200,11 +204,17 @@ export class Hud implements WorldUi {
     this.character = new CharacterWindow(root, ctx);
     new InspectWindow(root);
     new DevEditWindow(root, ctx);
-    const forge = new ForgeWindow(root, ctx);
-    const vanlocWin = new VanLocWindow(root, ctx);
-    this.shop = new ShopWindow(root, ctx, trade, kind => forge.open(kind), () => vanlocWin.open());
-    token.onForge = () => forge.open(undefined, true);
-    token.onVanLoc = () => vanlocWin.open();
+    this.forgeWin = new ForgeWindow(root, ctx);
+    this.trembleWin = new TrembleWindow(root, ctx);
+    this.vanlocWin = new VanLocWindow(root, ctx);
+    this.shop = new ShopWindow(root, ctx, trade);
+    const backToSmith = () => this.openSmithMenu();
+    this.shop.onBackToSmith = backToSmith;
+    this.forgeWin.onBackToSmith = backToSmith;
+    this.trembleWin.onBackToSmith = backToSmith;
+    this.vanlocWin.onBackToSmith = backToSmith;
+    token.onForge = () => this.forgeWin.open(undefined, true);
+    token.onVanLoc = () => this.vanlocWin.open(true);
     this.horseShop = new HorseShopWindow(root, ctx, trade);
     this.travel = new TravelWindow(root, ctx);
     this.skills = new SkillsWindow(root, ctx);
@@ -421,6 +431,32 @@ export class Hud implements WorldUi {
 
   openTayTuy(view: 'enter' | 'island'): void {
     this.tayTuyWin.open(view);
+  }
+
+  openForge(): void {
+    this.forgeWin.open();
+  }
+
+  openTremble(): void {
+    this.trembleWin.open();
+  }
+
+  openVanLoc(): void {
+    this.vanlocWin.open();
+  }
+
+  openSmithMenu(): void {
+    this.npcTalk.talk({
+      name: 'Thợ rèn',
+      res: 'passerby004_4',
+      text: NPC_LINES.shop.text,
+      options: [
+        { label: NPC_LINES.shop.option, run: () => this.toggleWindow('shop', true) },
+        { label: 'Chế tạo', run: () => this.openForge() },
+        { label: 'Khảm nạm', run: () => this.openTremble() },
+        { label: 'Đổi Hoàng Kim', run: () => this.openVanLoc() },
+      ],
+    });
   }
 
   /** Lên / xuống ngựa (key M). */
