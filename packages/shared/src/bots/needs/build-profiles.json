@@ -1,12 +1,12 @@
 {
-  "_doc": "Hồ sơ build mục tiêu cho bot (CHỌN 2026-12-12, docs/research/bot-needs-spec.md). Mỗi spec: attrs = các thuộc tính cùng nhóm (lấy giá trị lớn nhất trong nhóm), target = giá trị coi là 'đủ', weight = độ quan trọng. Chỉ dòng hiện + dòng ẩn đang sáng (theo ngũ hành) được tính. Sửa file này rồi khởi động lại runner bot.",
-  "version": 1,
+  "_doc": "Hồ sơ build mục tiêu cho bot (đồng bộ docs/research/blue-item-rare-attributes.md). Mỗi spec: attrs = các thuộc tính cùng nhóm (lấy giá trị lớn nhất trong nhóm), target = giá trị coi là 'đủ', weight = độ quan trọng. Chỉ dòng hiện + dòng ẩn đang sáng (theo ngũ hành) được tính. Sửa file này rồi khởi động lại runner bot.",
+  "version": 2,
   "slotWeights": {
     "_doc": "Độ quan trọng của từng ô khi tính độ hài lòng chung.",
     "weapon": 3, "armor": 2, "boot": 1.5, "helm": 1, "belt": 1, "cuff": 1, "amulet": 1.5, "ring1": 1, "ring2": 1, "pendant": 1
   },
   "totals": {
-    "_doc": "Chỉ số cộng dồn trên cả bộ đồ; vượt target không được tính thêm (trần làm chậm 77 — USER chốt). Phục hồi lấy từ dòng áo nên tính trong slot armor.",
+    "_doc": "Chỉ số cộng dồn trên cả bộ đồ; vượt target không được tính thêm (trần làm chậm 77 — USER chốt).",
     "weight": 2,
     "items": [
       { "attrs": ["freezetimereduce_p"], "target": 77, "weight": 3 },
@@ -18,59 +18,79 @@
     "armor": [
       { "attrs": ["fasthitrecover_v"], "target": 40, "weight": 3 },
       { "attrs": ["lifemax_v"], "target": 200, "weight": 2 },
-      { "attrs": ["physicsres_p", "poisonres_p", "coldres_p", "fireres_p", "lightingres_p"], "target": 25, "weight": 1 }
+      { "attrs": ["manamax_v"], "target": 200, "weight": 1 },
+      { "attrs": ["lifereplenish_v"], "target": 6, "weight": 0.8 },
+      { "attrs": ["meleedamagereturn_v"], "target": 20, "weight": 0.6 },
+      { "attrs": ["physicsres_p"], "target": 25, "weight": 1.5 },
+      { "attrs": ["poisonres_p", "coldres_p", "fireres_p", "lightingres_p"], "target": 25, "weight": 1.2 }
     ],
     "boot": [
-      { "attrs": ["fastwalkrun_p"], "target": 40, "weight": 3 },
-      { "attrs": ["lifemax_v"], "target": 200, "weight": 1 },
-      { "attrs": ["physicsres_p", "poisonres_p", "coldres_p", "fireres_p", "lightingres_p"], "target": 25, "weight": 1 }
+      { "attrs": ["fastwalkrun_p"], "target": 40, "weight": 3.5 },
+      { "attrs": ["lifemax_v"], "target": 200, "weight": 1.2 },
+      { "attrs": ["manamax_v"], "target": 200, "weight": 0.8 },
+      { "attrs": ["lifereplenish_v"], "target": 6, "weight": 0.6 },
+      { "attrs": ["physicsres_p"], "target": 25, "weight": 1.2 },
+      { "attrs": ["poisonres_p", "coldres_p", "fireres_p", "lightingres_p"], "target": 25, "weight": 1 }
     ],
     "helm": [
       { "attrs": ["lifemax_v"], "target": 200, "weight": 2 },
-      { "attrs": ["physicsres_p", "poisonres_p", "coldres_p", "fireres_p", "lightingres_p"], "target": 25, "weight": 1.5 }
+      { "attrs": ["manamax_v"], "target": 200, "weight": 1 },
+      { "attrs": ["physicsres_p"], "target": 25, "weight": 1.5 },
+      { "attrs": ["poisonres_p", "coldres_p", "fireres_p", "lightingres_p"], "target": 25, "weight": 1.5 }
     ],
     "belt": [
       { "attrs": ["lifemax_v"], "target": 200, "weight": 2 },
-      { "attrs": ["physicsres_p", "poisonres_p", "coldres_p", "fireres_p", "lightingres_p"], "target": 25, "weight": 1.5 }
+      { "attrs": ["manamax_v"], "target": 200, "weight": 1 },
+      { "attrs": ["physicsres_p"], "target": 25, "weight": 1.5 },
+      { "attrs": ["poisonres_p", "coldres_p", "fireres_p", "lightingres_p"], "target": 25, "weight": 1.5 }
     ],
     "cuff": [
       { "attrs": ["lifemax_v"], "target": 200, "weight": 2 },
-      { "attrs": ["physicsres_p", "poisonres_p", "coldres_p", "fireres_p", "lightingres_p"], "target": 25, "weight": 1.5 }
+      { "attrs": ["manamax_v"], "target": 200, "weight": 1 },
+      { "attrs": ["physicsres_p"], "target": 25, "weight": 1.5 },
+      { "attrs": ["poisonres_p", "coldres_p", "fireres_p", "lightingres_p"], "target": 25, "weight": 1.5 }
     ],
     "amulet": [
-      { "attrs": ["allres_p"], "target": 20, "weight": 3 },
-      { "attrs": ["lifemax_v"], "target": 200, "weight": 1 }
+      { "attrs": ["allres_p"], "target": 20, "weight": 3.5 },
+      { "attrs": ["lifemax_v"], "target": 200, "weight": 1.2 },
+      { "attrs": ["manamax_v"], "target": 200, "weight": 1 },
+      { "attrs": ["poisonres_p", "coldres_p", "fireres_p", "lightingres_p"], "target": 25, "weight": 1 }
     ],
     "ring1": [
-      { "attrs": ["allskill_v"], "target": 2, "weight": 3 },
+      { "attrs": ["allskill_v"], "target": 2, "weight": 3.5 },
       { "attrs": ["lifemax_v"], "target": 200, "weight": 1.5 },
-      { "attrs": ["physicsres_p", "poisonres_p", "coldres_p", "fireres_p", "lightingres_p"], "target": 25, "weight": 1 }
+      { "attrs": ["manamax_v"], "target": 200, "weight": 1 },
+      { "attrs": ["poisonres_p", "coldres_p", "fireres_p", "lightingres_p"], "target": 25, "weight": 1.2 }
     ],
     "ring2": [
-      { "attrs": ["allskill_v"], "target": 2, "weight": 3 },
+      { "attrs": ["allskill_v"], "target": 2, "weight": 3.5 },
       { "attrs": ["lifemax_v"], "target": 200, "weight": 1.5 },
-      { "attrs": ["physicsres_p", "poisonres_p", "coldres_p", "fireres_p", "lightingres_p"], "target": 25, "weight": 1 }
+      { "attrs": ["manamax_v"], "target": 200, "weight": 1 },
+      { "attrs": ["poisonres_p", "coldres_p", "fireres_p", "lightingres_p"], "target": 25, "weight": 1.2 }
     ],
     "pendant": [
       { "attrs": ["lifemax_v"], "target": 200, "weight": 2 },
-      { "attrs": ["physicsres_p", "poisonres_p", "coldres_p", "fireres_p", "lightingres_p"], "target": 25, "weight": 1 }
+      { "attrs": ["manamax_v"], "target": 200, "weight": 1 },
+      { "attrs": ["poisonres_p", "coldres_p", "fireres_p", "lightingres_p"], "target": 25, "weight": 1.2 }
     ]
   },
   "external": {
-    "_doc": "Tuyến ngoại công (damageKind external).",
+    "_doc": "Tuyến ngoại công (damageKind external): ưu tiên tốc đánh, băng sát ngoại công, hút SL/NL, allskill_v; bỏ hỏa/lôi sát ngoại công.",
     "weapon": [
-      { "attrs": ["attackspeed_v"], "target": 30, "weight": 3 },
-      { "attrs": ["addphysicsdamage_p"], "target": 100, "weight": 3 },
-      { "attrs": ["steallifeenhance_p"], "target": 10, "weight": 2 },
-      { "attrs": ["addphysicsdamage_v", "addcolddamage_v", "addfiredamage_v", "addlightingdamage_v", "addpoisondamage_v"], "target": 100, "weight": 1.5 },
-      { "attrs": ["attackratingenhance_v"], "target": 300, "weight": 1 }
+      { "attrs": ["attackspeed_v"], "target": 30, "weight": 3.5 },
+      { "attrs": ["addcolddamage_v"], "target": 100, "weight": 3 },
+      { "attrs": ["steallifeenhance_p"], "target": 10, "weight": 2.5 },
+      { "attrs": ["stealmanaenhance_p"], "target": 10, "weight": 1.5 },
+      { "attrs": ["allskill_v"], "target": 2, "weight": 3 },
+      { "attrs": ["addphysicsdamage_p"], "target": 100, "weight": 1.5 },
+      { "attrs": ["addphysicsdamage_v", "addpoisondamage_v"], "target": 100, "weight": 0.75 }
     ]
   },
   "internal": {
-    "_doc": "Tuyến nội công (damageKind internal).",
+    "_doc": "Tuyến nội công (damageKind internal): sát thương phép được lọc theo môn phái trong code.",
     "weapon": [
-      { "attrs": ["addphysicsmagic_v", "addcoldmagic_v", "addfiremagic_v", "addlightingmagic_v", "addpoisonmagic_v"], "target": 200, "weight": 3 },
-      { "attrs": ["allskill_v"], "target": 2, "weight": 3 },
+      { "attrs": ["addphysicsmagic_v", "addcoldmagic_v", "addfiremagic_v", "addlightingmagic_v", "addpoisonmagic_v"], "target": 200, "weight": 3.5 },
+      { "attrs": ["allskill_v"], "target": 2, "weight": 3.5 },
       { "attrs": ["stealmanaenhance_p"], "target": 10, "weight": 2 },
       { "attrs": ["steallifeenhance_p"], "target": 10, "weight": 1.5 },
       { "attrs": ["lifemax_v"], "target": 200, "weight": 1 }

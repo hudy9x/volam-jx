@@ -1,12 +1,17 @@
 import { FACTION_IDS } from '../characters/factions.js';
 import { guessRoute, skillRoutes } from '../characters/suggest.js';
-import { getSkill, learnableSkills } from '../skills/core/registry.js';
+import { getSkill, learnableSkills, learnTiers } from '../skills/core/registry.js';
 import { isCastable } from '../skills/core/info.js';
+import { skillGrowth } from '../skills/core/learning.js';
 import { skillCategory } from '../skills/core/category.js';
 import defaultProfilesRaw from './faction-profiles.json' with { type: 'json' };
 
 export type BotMountMode = 'auto' | 'prefer_mounted';
 export type BotWeaponMode = 'auto' | 'none';
+export type BotTrainingStage = 'train' | 'mastered';
+
+/** Cấp thục luyện chiêu 9x cần đạt trước khi lên Đảo Tẩy Tủy chuyển sang build đích. */
+export const BOT_TIER90_MASTER_LEVEL = 20;
 
 export interface BotFactionPhase {
   minLevel: number;
@@ -30,6 +35,8 @@ export interface BotFactionProfilesFile {
 export interface BotProfileDecision {
   phase: BotFactionPhase;
   routeId: string | undefined;
+  targetRouteId?: string;
+  stage: BotTrainingStage;
   mainSkills: number[];
   autoRotate: boolean;
   mountMode: BotMountMode;
@@ -152,6 +159,58 @@ function findPhase(phases: readonly BotFactionPhase[], level: number): BotFactio
   return best;
 }
 
+/** Kiểm tra bot đã luyện chiêu 9x chính đạt cấp 20 (hoặc đã học hết nếu phái không có chiêu thục luyện). */
+export function hasMasteredTier90(
+  faction: string,
+  levels: Record<number, number>,
+  targetLevel = BOT_TIER90_MASTER_LEVEL,
+): boolean {
+  if (!faction) return true;
+  const skills = learnTiers(faction)
+    .filter(t => t.level === 90 && t.label.startsWith('Cấp'))
+    .flatMap(t => t.skills)
+    .filter(id => !!getSkill(id));
+  if (!skills.length) return true;
+  const practiceSkills = skills.filter(id => {
+    const s = getSkill(id);
+    return !!s && skillGrowth(s) === 'practice';
+  });
+  if (!practiceSkills.length) return skills.every(id => (levels[id] ?? 0) > 0);
+  const attackPractice = practiceSkills.filter(id => {
+    const s = getSkill(id)!;
+    return isCastable(s) && skillCategory(s) === 'attack';
+  });
+  const tracked = attackPractice.length ? attackPractice : practiceSkills;
+  return tracked.some(id => (levels[id] ?? 0) >= targetLevel);
+}
+
+/** Xác định giai đoạn luyện cấp (`train`: cấp < 90 hoặc chưa max 9x cấp 20) hay đã thành tài (`mastered`). */
+export function resolveBotStage(
+  faction: string,
+  level: number,
+  levels?: Record<number, number>,
+): BotTrainingStage {
+  if (level < 90) return 'train';
+  if (levels && Object.keys(levels).length > 0 && !hasMasteredTier90(faction, levels)) {
+    return 'train';
+  }
+  return 'mastered';
+}
+
+/** Tuyến đích dài hạn (giai đoạn `90–200`) của bot theo tên. */
+export function resolveBotTargetRoute(
+  faction: string,
+  botName: string,
+  profiles?: BotFactionProfilesFile,
+): string | undefined {
+  if (!faction) return undefined;
+  const file = profiles ?? activeProfiles;
+  const profile = file.factions[faction];
+  if (!profile?.phases.length) return undefined;
+  const endgame = findPhase(profile.phases, 200);
+  return endgame ? pickBotProfileRoute(botName || faction, endgame.routes) : undefined;
+}
+
 export function resolveBotFactionProfile(opts: {
   faction?: string;
   level: number;
@@ -165,8 +224,10 @@ export function resolveBotFactionProfile(opts: {
   const file = opts.profiles ?? activeProfiles;
   const profile = file.factions[faction];
   if (!profile?.phases.length) return null;
+  const stage = resolveBotStage(faction, opts.level, opts.levels);
   const phase = findPhase(profile.phases, opts.level);
   if (!phase) return null;
+  const targetRouteId = resolveBotTargetRoute(faction, opts.botName || faction, file);
 
   let routeId: string | undefined;
   if (phase.routes.length === 1) {
@@ -191,6 +252,8 @@ export function resolveBotFactionProfile(opts: {
   return {
     phase,
     routeId,
+    targetRouteId,
+    stage,
     mainSkills: phase.mainSkills,
     autoRotate: phase.autoRotate,
     mountMode: phase.mountMode,

@@ -1,5 +1,5 @@
 import {
-  KNB_PRICE, KIND_SLOTS, NEED_SLOTS, bestSlotFor, buildKindOf, evaluateNeeds, incomePerHour, itemDef, quoteItem, weaponTypeOf,
+  KNB_PRICE, KIND_SLOTS, NEED_SLOTS, bestSlotFor, buildKindOf, evaluateNeeds, incomePerHour, isClassicGoldItem, itemDef, quoteItem, resolveBotStage, weaponTypeOf,
   type AutoSettings, type BotProfileDecision, type EquipSlot, type Item, type ItemDef, type NeedsInput, type NeedsReport,
   type PriceQuote, type StatsMsg,
 } from '@vltk/shared';
@@ -38,6 +38,8 @@ export interface NeedsHost {
   wearable(def: ItemDef): boolean;
   /** Đang đánh quái ngoài thành (để đo thu nhập). */
   grinding(): boolean;
+  /** Đang săn Boss (Boss Sát Thủ / săn Boss) để ưu tiên đồ May mắn. */
+  isBossHunting?(): boolean;
 }
 
 /**
@@ -86,6 +88,10 @@ export class BotNeeds {
       equip: this.bot.equip,
       charSeries: this.bot.charSeries(),
       kind: buildKindOf(me.faction, prof?.routeId, this.bot.levels),
+      level,
+      faction: me.faction,
+      purpose: this.bot.isBossHunting?.() ? 'boss_hunt' : 'combat',
+      stage: prof?.stage ?? resolveBotStage(me.faction, level, this.bot.levels),
       weaponOk: def => wt !== null && weaponTypeOf(def) === wt,
       ...(wt === null ? { skipSlots: ['weapon'] as EquipSlot[] } : {}),
     };
@@ -100,8 +106,27 @@ export class BotNeeds {
     return bestSlotFor(input, item, this.report ?? undefined);
   }
 
-  /** Món đáng giữ để mặc (bot không bán). */
-  keepForSelf(item: Item): boolean { return (this.gainOf(item)?.gain ?? 0) >= MIN_GAIN; }
+  /** Món đáng giữ để mặc (bot không bán); luôn giữ đồ Hoàng Kim cổ điển và đồ cực phẩm cho build đích sau Tẩy Tủy. */
+  keepForSelf(item: Item): boolean {
+    const def = itemDef(item);
+    if (isClassicGoldItem(def)) return true;
+    if ((this.gainOf(item)?.gain ?? 0) >= MIN_GAIN) return true;
+    const me = this.bot.me();
+    const prof = this.bot.profileDecision();
+    if (me?.faction && prof?.stage === 'train' && prof.targetRouteId && prof.targetRouteId !== prof.routeId && def && this.bot.wearable(def)) {
+      const targetInput: NeedsInput = {
+        equip: this.bot.equip,
+        charSeries: this.bot.charSeries(),
+        kind: buildKindOf(me.faction, prof.targetRouteId, {}),
+        level: this.level(),
+        faction: me.faction,
+        purpose: this.bot.isBossHunting?.() ? 'boss_hunt' : 'combat',
+        stage: 'mastered',
+      };
+      if ((bestSlotFor(targetInput, item)?.gain ?? 0) >= 0.03) return true;
+    }
+    return false;
+  }
 
   /** Món tốt nhất trong túi để mặc lên (tăng độ hài lòng nhiều nhất). */
   bestEquipFromBag(): { index: number; slot: EquipSlot } | null {

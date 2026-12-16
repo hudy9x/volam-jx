@@ -119,7 +119,13 @@ npm run bots:needs -- --db apps/server/data/db.json --min-level 10
 
 - Bot không chế tạo đồ, không đổi điểm tích lũy lấy đồ hoàng kim (trừ bot Tống Kim như cũ).
 - Chưa có tín hiệu giá thị trường cho bot. `quoteItem` đã nhận `market: { median, n }`, nhưng runner chưa thu thập giá rao trên sạp để truyền vào.
-- Hồ sơ build mới chia ngoại/nội công. Chưa tách theo hệ sát thương của từng chiêu (vd. nội công băng chỉ cần băng sát).
+- **Hồ sơ build & bậc đồ theo cấp (cập nhật 2026-12-15):**
+  - Đồng bộ trọng số `build-profiles.json` với `docs/research/blue-item-rare-attributes.md` (ngoại công ưu tiên tốc đánh, băng sát ngoại công, hút SL/NL, `allskill_v`; nội công lọc đúng hệ sát thương theo phái; giày thiếu tốc chạy `< 20%` bị phạt hệ số `0.35`).
+  - Tính thêm điểm chỉ số gốc (`base`) theo bậc kỳ vọng `expectedEquipTier(level)` cho vũ khí và 5 ô giáp/mũ/giày/đai/bao tay để bot tự nhận biết đồ quá yếu so với cấp độ và mua nâng cấp ở Thợ Rèn (`BotProgression.findWeaponUpgradeToBuy` / `findBasicArmorToBuy`).
+  - **Ưu tiên Hoàng Kim cổ điển (`isClassicGoldItem`):** giữ và tự mở Lễ bao Thiên Hoàng / Kim Phong / Hiệp Cốt / Nhu Tình khi đủ ô trống, ưu tiên mặc làm bộ nền (`+0.10` điểm nền tảng, Thiên Hoàng `+0.06` hoặc `+0.12` khi săn Boss) và chỉ thay bằng đồ xanh khi đồ xanh có dòng hiện chuẩn + dòng ẩn sáng vượt trội mà không làm tắt dây chuyền ngũ hành.
+  - **Đồ May mắn (`lucky_v`) theo mục đích:** chỉ ưu tiên trên trang sức/Thiên Hoàng khi `purpose === 'boss_hunt'` (đang săn Boss Sát Thủ), không hy sinh chỉ số chiến đấu khi luyện công thường (`purpose === 'combat'`).
+  - **Thuốc May mắn & Bảo vệ đồ nâng cấp:** `BotClient.autoSettings` tự bật `autoLuckElixir` (Thiên Sơn Bảo Lộ + Quế Hoa Tửu) khi săn Boss Sát Thủ (`money >= 25.000`) hoặc luyện công cấp `>= 50` (`money >= 50.000`, không đang gom tiền bí kíp 90); `AutoPlay.sellJunk` giữ lại món nâng cấp qua `shouldKeepEquip`.
+  - **Lộ trình luyện cấp → Đảo Tẩy Tủy (9x cấp 20):** 12 phái ngoại công (`shaolin`, `tianwang`, `wudu`, `tangmen` phi tiêu/tụ tiễn, `emei` kiếm, `cuiyan` đao, `gaibang` bổng, `tianren` kích, `kunlun` đao, `huashan` kiếm, `vuhontang` đao, `xiaoyao` kiếm) dùng giai đoạn `train` (cấp `< 90` hoặc chưa luyện 9x đạt cấp `20` theo `resolveBotStage`), ưu tiên vũ khí hệ Thủy (`series = 2`, tốc đánh + băng sát + hút NL/SL) và giữ trước đồ cực phẩm cho `targetRouteId`; khi đạt 9x cấp `20` mà khác tuyến đích, `BotProgression` tự lên Đảo Tẩy Tủy (`map 242`) bằng lượt miễn phí hoặc tự mua 6 Tinh Hồng Bảo Thạch + 3 Thủy Tinh để tẩy/cộng điểm theo `targetRouteId`.
 - Chưa đo trên server thật với nhiều bot sau thay đổi. Cần chạy `PERF=1` và xem số `lệnh/s` trong log runner (bước 12 trong kế hoạch).
 
 ## 11. Kết quả chạy thử (2026-12-13)

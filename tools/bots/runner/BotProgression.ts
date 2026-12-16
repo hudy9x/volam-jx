@@ -1,10 +1,13 @@
 import {
-  BOT_IDENTITIES, C2S, DATAU_MILESTONES, NEED_SLOTS, HORSES, ITEMS, KIND_SLOTS, LEVEL, SHOP_ITEMS, TOWN_MAP_ID, TOWN_PORTAL_ID,
-  botHorsePool, factionsFor, getSkill, guessRoute, isBotSupportAttack, isCastable, itemDef, learnTiers, planSkills, resolveBotFactionProfile, skillCategory, skillGrowth, skillRoutes, weaponTypeOf,
-  type EquipSlot, type Item, type ItemDef, type SkillDef,
+  BOT_IDENTITIES, C2S, DATAU_MILESTONES, NEED_SLOTS, HORSES, ITEMS, KIND_SLOTS, LAM_THUY_TINH_ID, LEVEL, SHOP_ITEMS, SMITH_MAX_LEVEL,
+  TAYTUY_CITIES, TAYTUY_COST_POTENTIAL, TAYTUY_COST_SKILLS, TAYTUY_MIN_LEVEL, THUY_TINH_IDS, TINH_HONG_ID, TOWN_MAP_ID, TOWN_PORTAL_ID,
+  botHorsePool, classicSuitePieces, createItem, expectedEquipTier, factionsFor, getSkill, guessRoute, isBotSupportAttack, isCastable,
+  isClassicGoldItem, isPldBoatMap, isTayTuyCity, isTayTuyMap, isTkBattleMap, isVuotAiMap, itemDef, itemQty, learnTiers, planSkills,
+  resolveBotFactionProfile, skillCategory, skillGrowth, skillRoutes, weaponTypeOf,
+  type BotProfileDecision, type EquipSlot, type Item, type ItemDef, type SkillDef,
 } from '@vltk/shared';
 import type { BotClient } from './BotClient.js';
-import { NEEDS_STATS } from './BotNeeds.js';
+import { MIN_GAIN, NEEDS_STATS } from './BotNeeds.js';
 
 const ACTION_GAP_MS = 1500;
 const GEAR_SCAN_MS = 10_000;
@@ -123,6 +126,9 @@ export class BotProgression {
   private nextGoTownForWeaponAt = 0;
   private nextGoTownForBookAt = 0;
   private lastSkillSuggestKey = '';
+  private respecDoneRoute = '';
+  private tayTuyWashedSkills = false;
+  private tayTuyWashedPotential = false;
 
   constructor(private bot: BotClient) {}
 
@@ -146,6 +152,11 @@ export class BotProgression {
 
     const prof = this.bot.profileDecision?.() ?? null;
 
+    // 1b. Tự động lên Đảo Tẩy Tủy bằng lượt miễn phí hoặc Tinh Hồng Bảo Thạch / Thủy Tinh khi đạt cấp 90 & chiêu 9x cấp 20
+    if (this.stepTayTuyRespec(now, me, level, prof)) {
+      return true;
+    }
+
     // 2. Tự cộng Tiềm năng (tân thủ lv 1–9 gom mỗi ~2 cấp = 10 điểm; từ lv 10+ cộng ngay) & Kỹ năng
     const minPotBatch = level < LEVEL.factionJoin ? 10 : 1;
     if (stats.progress.potentialPoints >= minPotBatch) {
@@ -167,7 +178,15 @@ export class BotProgression {
       }
     }
 
-    // 3. Tự tháo vũ khí nếu kỹ năng hiện tại không dùng vũ khí; ngược lại mặc đồ mạnh hơn trong túi
+    // 3. Tự mở Lễ bao Hoàng Kim cổ điển nếu đủ chỗ trống trong túi
+    const giftBoxIdx = this.findUsableGiftBoxIndex();
+    if (giftBoxIdx >= 0) {
+      this.bot.send(C2S.use, { index: giftBoxIdx });
+      this.nextActionAt = now + ACTION_GAP_MS;
+      return true;
+    }
+
+    // 3b. Tự tháo vũ khí nếu kỹ năng hiện tại không dùng vũ khí; ngược lại mặc đồ mạnh hơn trong túi
     const reqWt = requiredWeaponType(me.faction, this.bot.levels, level, this.bot.name);
     if (me.faction && reqWt === null && this.bot.equip.weapon && this.bot.bag.some(it => !it)) {
       this.bot.send(C2S.unequip, { slot: 'weapon' });
@@ -262,6 +281,13 @@ export class BotProgression {
 
       const savingForBook90 = Boolean(me.faction && level >= 80 && this.hasUnlearnedTierSkill(me.faction, 90));
       if (!savingForBook90) {
+        const upgradeWeapon = this.findWeaponUpgradeToBuy(level, reqWt);
+        if (upgradeWeapon) {
+          this.bot.send(C2S.buy, { item: upgradeWeapon, count: 1 });
+          this.nextActionAt = now + ACTION_GAP_MS;
+          return true;
+        }
+
         const buyArmor = this.findBasicArmorToBuy(level);
         if (buyArmor) {
           this.bot.send(C2S.buy, { item: buyArmor, count: 1 });
@@ -310,22 +336,78 @@ export class BotProgression {
     return pool[0]?.id ?? null;
   }
 
-  private findBasicArmorToBuy(level: number): string | null {
-    if (level < 5 || this.bot.money < 2000) return null;
-    const maxPrice = Math.min(1500, Math.floor(this.bot.money * 0.25));
-    for (const slot of ['armor', 'helm', 'boot', 'belt'] as const) {
-      if (this.bot.equip[slot]) continue;
-      const inBag = this.bot.bag.some(it => {
-        const def = itemDef(it);
-        return !!def && def.kind === slot && this.bot.host.wearable(def);
-      });
-      if (inBag) continue;
-      const match = SHOP_ITEMS.smith
-        .filter(d => d.kind === slot && d.price <= maxPrice && this.bot.host.wearable(d))
-        .sort((a, b) => b.level - a.level || a.price - b.price)[0];
-      if (match) return match.id;
+  private findWeaponUpgradeToBuy(level: number, reqWt: number | null): string | null {
+    if (reqWt === null) return null;
+    const expectedSmithTier = Math.min(SMITH_MAX_LEVEL, expectedEquipTier(level));
+    const cur = this.bot.equip.weapon;
+    const curDef = itemDef(cur);
+    if (curDef && (isClassicGoldItem(curDef) || curDef.gold || curDef.level > expectedSmithTier - 2)) {
+      return null;
+    }
+    const maxSpend = Math.min(this.bot.money - BOT_SHOP_RESERVE_MONEY, Math.floor(this.bot.money * 0.4));
+    if (maxSpend <= 0) return null;
+    const candidates = SHOP_ITEMS.smith
+      .filter(d => (d.kind === 'melee' || d.kind === 'range')
+        && weaponTypeOf(d) === reqWt
+        && d.level > (curDef?.level ?? 0)
+        && d.price <= maxSpend
+        && this.bot.host.wearable(d))
+      .sort((a, b) => b.level - a.level || a.price - b.price);
+    for (const cand of candidates) {
+      if (this.bot.bag.some(it => it?.def === cand.id)) continue;
+      if (cur && this.bot.needs?.input()) {
+        const sim = createItem(cand, 'sim-smith-weapon');
+        if ((this.bot.needs.gainOf(sim)?.gain ?? 0) < MIN_GAIN) continue;
+      }
+      return cand.id;
     }
     return null;
+  }
+
+  private findBasicArmorToBuy(level: number): string | null {
+    if (level < 5) return null;
+    const expectedSmithTier = Math.min(SMITH_MAX_LEVEL, expectedEquipTier(level));
+    const maxPrice = Math.min(this.bot.money - BOT_SHOP_RESERVE_MONEY, Math.floor(this.bot.money * 0.35));
+    if (maxPrice <= 0) return null;
+    for (const slot of ['armor', 'helm', 'boot', 'belt', 'cuff'] as const) {
+      const cur = this.bot.equip[slot];
+      const curDef = itemDef(cur);
+      if (curDef && (isClassicGoldItem(curDef) || curDef.gold || curDef.level > expectedSmithTier - 2)) {
+        continue;
+      }
+      const inBag = this.bot.bag.some(it => {
+        const def = itemDef(it);
+        return !!def && def.kind === slot && def.level >= expectedSmithTier - 1 && this.bot.host.wearable(def);
+      });
+      if (inBag) continue;
+      const candidates = SHOP_ITEMS.smith
+        .filter(d => d.kind === slot
+          && d.level > (curDef?.level ?? 0)
+          && d.price <= maxPrice
+          && this.bot.host.wearable(d))
+        .sort((a, b) => b.level - a.level || a.price - b.price);
+      for (const match of candidates) {
+        if (cur && this.bot.needs?.input()) {
+          const sim = createItem(match, 'sim-smith-armor');
+          if ((this.bot.needs.gainOf(sim)?.gain ?? 0) < MIN_GAIN) continue;
+        }
+        return match.id;
+      }
+    }
+    return null;
+  }
+
+  private findUsableGiftBoxIndex(): number {
+    const freeCells = this.bot.bag.reduce((n, it) => n + (it ? 0 : 1), 0);
+    for (let i = 0; i < this.bot.bag.length; i++) {
+      const item = this.bot.bag[i];
+      if (!item) continue;
+      const def = itemDef(item);
+      if (!def?.giftBox) continue;
+      const pieces = classicSuitePieces(def.giftBox.suite);
+      if (pieces.length > 0 && freeCells >= pieces.length) return i;
+    }
+    return -1;
   }
 
   private resolveFaction(series: string, gender: string): string {
@@ -359,6 +441,127 @@ export class BotProgression {
       if (def && this.bot.money >= def.price + BOT_SHOP_RESERVE_MONEY) return bookId;
     }
     return null;
+  }
+
+  private stepTayTuyRespec(
+    now: number,
+    me: { faction?: string; stallTitle?: string },
+    level: number,
+    prof: BotProfileDecision | null,
+  ): boolean {
+    if (!me.faction || level < Math.max(90, TAYTUY_MIN_LEVEL) || !prof || prof.stage !== 'mastered') {
+      return false;
+    }
+    const targetRoute = prof.targetRouteId;
+    if (!targetRoute) return false;
+    const mapId = this.bot.mapId ?? 0;
+
+    // Trường hợp A: Đang ở trên Đảo Tẩy Tủy (map 242)
+    if (isTayTuyMap(mapId)) {
+      const mode = this.bot.stats?.tayTuyMode ?? null;
+      const skillFree = this.bot.stats?.progress.skillPoints ?? 0;
+      const potFree = this.bot.stats?.progress.potentialPoints ?? 0;
+
+      if ((mode === 'both' || mode === 'skills') && !this.tayTuyWashedSkills) {
+        this.tayTuyWashedSkills = true;
+        this.bot.send(C2S.tayTuy, { op: 'wash', what: 'skills' });
+        this.nextActionAt = now + ACTION_GAP_MS;
+        return true;
+      }
+      if ((mode === 'both' || mode === 'potential') && !this.tayTuyWashedPotential) {
+        this.tayTuyWashedPotential = true;
+        this.bot.send(C2S.tayTuy, { op: 'wash', what: 'potential' });
+        this.nextActionAt = now + ACTION_GAP_MS;
+        return true;
+      }
+      if (skillFree > 0 && planSkills(me.faction, targetRoute, this.bot.levels, level, skillFree).spent > 0) {
+        this.bot.send(C2S.suggest, { kind: 'skills', route: targetRoute });
+        this.nextActionAt = now + ACTION_GAP_MS;
+        return true;
+      }
+      if (potFree > 0) {
+        this.bot.send(C2S.suggest, { kind: 'potential', route: targetRoute });
+        this.nextActionAt = now + ACTION_GAP_MS;
+        return true;
+      }
+      this.respecDoneRoute = targetRoute;
+      this.tayTuyWashedSkills = false;
+      this.tayTuyWashedPotential = false;
+      this.bot.send(C2S.tayTuy, { op: 'leave' });
+      this.nextActionAt = now + ACTION_GAP_MS;
+      return true;
+    }
+
+    // Trường hợp B: Đang ở ngoài đảo -> kiểm tra có cần tẩy tủy sang tuyến đích không
+    if (this.respecDoneRoute === targetRoute) return false;
+    if (!this.bot.safe() || me.stallTitle) return false;
+    if (isTkBattleMap(mapId) || isVuotAiMap(mapId) || isPldBoatMap(mapId)) return false;
+
+    const curRoute = Object.keys(this.bot.levels).length > 0 ? guessRoute(me.faction, this.bot.levels)?.id : undefined;
+    if (!curRoute || curRoute === targetRoute) {
+      this.respecDoneRoute = targetRoute;
+      return false;
+    }
+
+    if (!isTayTuyCity(mapId)) {
+      this.bot.send(C2S.teleport, { mapId: TAYTUY_CITIES[4] });
+      this.nextActionAt = now + ACTION_GAP_MS;
+      return true;
+    }
+
+    if (!this.bot.stats?.tayTuyFreeUsed) {
+      this.tayTuyWashedSkills = false;
+      this.tayTuyWashedPotential = false;
+      this.bot.send(C2S.tayTuy, { op: 'enter', mode: 'free' });
+      this.nextActionAt = now + ACTION_GAP_MS;
+      return true;
+    }
+
+    const tinhHongCount = this.countBagItems([TINH_HONG_ID]);
+    const thuyTinhCount = this.countBagItems(THUY_TINH_IDS);
+    const needTinhHong = Math.max(0, TAYTUY_COST_POTENTIAL - tinhHongCount);
+    const needThuyTinh = Math.max(0, TAYTUY_COST_SKILLS - thuyTinhCount);
+
+    if (needTinhHong > 0) {
+      const def = ITEMS[TINH_HONG_ID];
+      const hasSpace = tinhHongCount > 0 || this.bot.bag.some(it => !it);
+      if (def && hasSpace && this.bot.money >= needTinhHong * def.price + BOT_SHOP_RESERVE_MONEY) {
+        this.bot.send(C2S.buy, { item: TINH_HONG_ID, count: needTinhHong });
+        this.nextActionAt = now + ACTION_GAP_MS;
+        return true;
+      }
+      return false;
+    }
+
+    if (needThuyTinh > 0) {
+      const def = ITEMS[LAM_THUY_TINH_ID];
+      const hasSpace = thuyTinhCount > 0 || this.bot.bag.some(it => !it);
+      if (def && hasSpace && this.bot.money >= needThuyTinh * def.price + BOT_SHOP_RESERVE_MONEY) {
+        this.bot.send(C2S.buy, { item: LAM_THUY_TINH_ID, count: needThuyTinh });
+        this.nextActionAt = now + ACTION_GAP_MS;
+        return true;
+      }
+      return false;
+    }
+
+    this.tayTuyWashedSkills = false;
+    this.tayTuyWashedPotential = false;
+    this.bot.send(C2S.tayTuy, { op: 'enter', mode: 'both' });
+    this.nextActionAt = now + ACTION_GAP_MS;
+    return true;
+  }
+
+  private countBagItems(ids: readonly string[]): number {
+    const set = new Set(ids);
+    let total = 0;
+    for (const it of this.bot.bag) {
+      if (it && set.has(it.def)) total += itemQty(it);
+    }
+    return total;
+  }
+
+  hasLearnedTier90(faction: string): boolean {
+    return !this.hasUnlearnedTierSkill(faction, 90);
   }
 
   private hasUnlearnedTierSkill(faction: string, tier: 90 | 120 | 150): boolean {

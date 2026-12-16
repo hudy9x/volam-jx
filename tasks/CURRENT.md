@@ -18,6 +18,9 @@
   - `tests/auto-scavenge-and-potions.test.ts` & `docs/auto.md`: bổ sung 5 unit test mới và cập nhật tài liệu.
 - **Kiểm chứng:** `node --import tsx --test tests/auto-scavenge-and-potions.test.ts tests/luck-elixirs.test.ts` (**17/17 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Chưa commit/push.
 
+- **Bổ sung (cùng ngày):**
+  - `packages/shared/src/bots/{faction-profiles.json,profiles.ts,needs/index.ts}` & `tools/bots/runner/{BotNeeds,BotProgression}.ts`: cấu hình 12 phái luyện ngoại công giai đoạn `train` (`< 90` hoặc chưa đạt 9x cấp `20`), ưu tiên vũ khí hệ Thủy (`series = 2`, tốc đánh + băng sát + hút NL/SL), giữ trước đồ cực phẩm cho `targetRouteId`, và tự động lên Đảo Tẩy Tủy (`map 242`) bằng lượt miễn phí hoặc Tinh Hồng Bảo Thạch + Thủy Tinh khi đạt mốc 9x cấp `20` để tẩy/cộng lại điểm theo tuyến đích. Kiểm chứng bổ sung: `bot-gear-awareness` + `bot-faction-profiles` + `bot-needs` + `starter-village-and-progression` + `classic-gold-longngu` (**43/43 pass**), `test:market` (**19/19 pass**), `typecheck`, `build`, `git diff --check` (**0 lỗi**).
+
 ## 2026-12-15 · Bot tự nhận biết đồ yếu theo cấp, ưu tiên Hoàng Kim cổ điển & dùng thuốc May mắn
 
 - **Thay đổi:**

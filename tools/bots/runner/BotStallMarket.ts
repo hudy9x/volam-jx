@@ -1,7 +1,7 @@
 import {
   C2S, KIND_SLOTS, KNB_PRICE, MAPS, STALL_MIN_LEVEL, STALL_NPC_CLEARANCE, STALL_SIZE,
   TOKEN_ITEM_ID, TOWN_NPCS, TOWN_PORTAL_ID, botTradeReasons, combatRulesAt,
-  isDaTauAccessory, isPldBoatMap, isTkBattleMap, isVuotAiMap, itemDef, valueMarketItem,
+  isClassicGoldItem, isDaTauAccessory, isPldBoatMap, isTkBattleMap, isVuotAiMap, itemDef, valueMarketItem,
   weaponTypeOf,
   type AutoActor, type BotScenario, type EquipSlot, type Item, type ItemDef,
   type StallBuyMsg, type StallDetailMsg, type StallPriceMsg, type StatsMsg,
@@ -1012,6 +1012,7 @@ export class BotStallMarket {
       if (it.def === TOKEN_ITEM_ID || it.def === TOWN_PORTAL_ID) continue;
       const def = itemDef(it);
       if (!def || def.kind === 'potion' || def.kind === 'book' || def.kind === 'portal' || def.kind === 'token') continue;
+      if (isClassicGoldItem(def)) continue;
       if (includeDaTau && needs) {
         const p = needs.sellPrice(it);
         const daTau = isDaTauAccessory(it);
@@ -1051,7 +1052,7 @@ export class BotStallMarket {
       if (!it || it.def === TOKEN_ITEM_ID || it.def === TOWN_PORTAL_ID) continue;
       const def = itemDef(it);
       if (!def || !KIND_SLOTS[def.kind]?.length || def.kind === 'horse') continue;
-      if (needs.keepForSelf(it)) continue;
+      if (isClassicGoldItem(def) || needs.keepForSelf(it)) continue;
       const p = needs.sellPrice(it);
       if (!p) continue;
       const value = p.currency === 'knb' ? p.price * KNB_PRICE : p.price;
