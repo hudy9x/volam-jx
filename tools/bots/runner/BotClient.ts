@@ -104,6 +104,7 @@ export class BotClient {
   sharedTkTiers?: () => readonly TkTierSummary[];
   /** Mốc thời gian bot tạm nghỉ mọi nhiệm vụ để luyện công (1 tiếng sau khi hủy nhiệm vụ quá khó / tìm đội quá 3 phút). */
   private questGrindUntil = 0;
+  private wasAlive = false;
 
   isScavenging(): boolean { return this.scavenging; }
 
@@ -344,7 +345,8 @@ export class BotClient {
       const entered = await enter.json() as { mapId: number; tkTier?: TkTier };
       this.mapId = entered.mapId;
       this.tkTier = entered.tkTier ?? '';
-      const room = await this.client.joinOrCreate(MAP_ROOM, { mapId: this.mapId, tkTier: this.tkTier, token: this.login.token, charId: this.login.charId });
+      this.wasAlive = false;
+      const room = await this.client.joinOrCreate(MAP_ROOM, { mapId: this.mapId, tkTier: this.tkTier, token: this.login.token, charId: this.login.charId, noFx: true });
       if (this.stopped) { this.transferring = false; await room.leave(true); return; }
       this.wire(room);
     } catch (e) {
@@ -437,9 +439,13 @@ export class BotClient {
     room.onMessage(S2C.stats, (msg: StatsMsg) => { this.stats = msg; });
     room.onMessage(S2C.tkState, (msg: TkStateMsg) => { this.tkState = msg; this.tkStateVersion++; });
     room.onMessage(S2C.activityState, (msg: ActivityStateMsg) => { this.activityState = msg; });
-    room.onMessage(S2C.fx, (events: { t: string; id?: string }[]) => {
-      for (const e of events) if (e.t === 'die' && e.id === room.sessionId) this.run.deaths++;
+    room.onStateChange(() => {
+      const me = this.me();
+      if (!me) return;
+      if (this.wasAlive && me.hp <= 0) this.run.deaths++;
+      this.wasAlive = me.hp > 0;
     });
+    room.onMessage(S2C.fx, () => {});
     room.onMessage(S2C.transfer, (msg: TransferMsg) => void this.transfer(msg.mapId, msg.tkTier));
     room.onMessage(S2C.teamInvite, (msg: { from: string }) => {
       const partyAccept = typeof msg?.from === 'string' && !!this.satThuParty?.shouldAcceptTeamInvite(this.name, msg.from);

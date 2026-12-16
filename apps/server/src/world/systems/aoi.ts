@@ -141,6 +141,7 @@ export class AoiManager {
   private readonly groundGrid = new SpatialGrid<{ x: number; y: number }>(AOI_CELL_SIZE);
   private readonly queryScratch = new Set<string>();
   private readonly alwaysVisibleIds: string[] = [];
+  private readonly enmityByTarget = new Map<string, string[]>();
 
   attachClient(sessionId: string, view: StateView, viewer: Sim, world: World): void {
     this.clients.set(sessionId, {
@@ -165,10 +166,20 @@ export class AoiManager {
     this.actorGrid.clear();
     this.groundGrid.clear();
     this.alwaysVisibleIds.length = 0;
+    this.enmityByTarget.clear();
     for (const sim of world.sims.values()) {
       this.actorGrid.insert(sim.id, sim.a);
       if (sim.kind === 'monster' && (sim.a.boss >= 2 || sim.a.tkTower > 0)) {
         this.alwaysVisibleIds.push(sim.id);
+      }
+      const targetId = sim.a.enmityTarget;
+      if (targetId) {
+        let list = this.enmityByTarget.get(targetId);
+        if (!list) {
+          list = [];
+          this.enmityByTarget.set(targetId, list);
+        }
+        list.push(sim.id);
       }
     }
     for (const [id, drop] of world.ground) {
@@ -233,8 +244,9 @@ export class AoiManager {
         if (dx * dx + dy * dy <= actorLeaveR2) nextActors.add(id);
       }
       // Check any mutual enmity target not yet in state.actors
-      for (const sim of world.sims.values()) {
-        if (sim.a.enmityTarget === viewer.id) nextActors.add(sim.id);
+      const mutual = this.enmityByTarget.get(viewer.id);
+      if (mutual) {
+        for (let i = 0; i < mutual.length; i++) nextActors.add(mutual[i]);
       }
     } else {
       const actorEnterR2 = AOI_ACTOR_ENTER * AOI_ACTOR_ENTER;

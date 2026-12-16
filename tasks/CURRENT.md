@@ -1,3 +1,14 @@
+## 2026-12-16 · Tối ưu hiệu năng server & bot runner (SpatialGrid trong `SkillEngine`, zero-alloc `attackable`, `enmityByTarget` AOI, tắt `S2C.fx` cho bot)
+
+- **Nguyên nhân:** Khi chạy 122 bot trên 2 bản đồ (`319`: ~474 sims, `336`: ~430 sims), server bão hòa ~100% CPU trên 1 luồng do `SkillEngine` (`collide`, `area`, `pulseAura`) duyệt toàn bộ `combatants()` và gọi `affects()`/`attackable()` (cấp phát 2 object `info()` mỗi lần) trước khi kiểm tra khoảng cách; `AoiManager.syncClient()` quét toàn map tìm `enmityTarget`; và `MapRoom` lọc + gửi `S2C.fx` cho cả 122 bot.
+- **Thay đổi:**
+  - `packages/shared/src/skills/engine/SkillEngine.ts`: thêm `CombatantGrid` (ô `256×256` tái sử dụng bucket), dựng lại trong `update()` khi có missile/aura, dùng `candidatesNear()` cho `collide()`, `area()`, `pulseAura()`, bỏ `[...this.port.combatants()]`, và kiểm tra AABB / `isoDistance` trước `affects()`.
+  - `apps/server/src/world/targeting.ts`: tái sử dụng 2 object `_infoA`/`_infoB` trong `attackable()` qua `fillInfo()` và thêm early-exit rẻ trước `isHidden()` / `canAttack()`.
+  - `apps/server/src/world/systems/aoi.ts`: thêm `enmityByTarget` trong `AoiManager` (nạp ở `rebuildGrids`) để tra cứu `O(1)` trong `syncClient()`.
+  - `apps/server/src/net/MapRoom.ts` & `tools/bots/runner/BotClient.ts`: thêm `noFx?: boolean` (`noFxSessions`) để bỏ qua `filterFxForClient` và không gửi `S2C.fx` cho bot; `BotClient` đếm `deaths++` qua `me.hp` trên `onStateChange`; gom `bossMarkers` & `teamMembers` 1 lần mỗi 1.5s trong `MapRoom.tick()`.
+  - `tests/server-perf-hotpaths.test.ts`: bổ sung 3 test cho `CombatantGrid`, micro-benchmark 500 combatants + 100 missiles (`2.33 ms`), và `enmityByTarget` ngoài AOI.
+- **Kiểm chứng:** `tests/server-perf-hotpaths.test.ts` + `tests/minimap-aoi.test.ts` (**9/9 pass**), 9 file test kỹ năng/combat (**56/56 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Đã commit trên `main`, chưa push.
+
 ## 2026-12-16 · Nút Mắt thần (highlight đồ xịn/kém trong Hành trang) & nút Bán ngay (tắt confirm đến khi reload)
 
 - **Thay đổi:**
@@ -5,7 +16,7 @@
   - `apps/client/src/ui/windows/inventory.{ts,css}`: thêm nút **Mắt thần** (`#bag-god-eye`, state `godEye` độc lập dùng được song song với `Bán` / `Vứt` / `Định giá`) và vòng sáng highlight `::before` + `box-shadow` xanh lá (`.eye-good`) cho đồ xịn, đỏ (`.eye-poor`) cho đồ kém; tự render lại khi `autoUseItemFilter` / `autoItemFilter` thay đổi; ẩn tooltip khi click bán.
   - `apps/client/src/ui/windows/{tradeConfirm.ts,tradeConfirm.css,shop.ts}`: thêm nút **Bán ngay** (`#trade-sell-now`) trong hộp thoại xác nhận bán; khi bấm sẽ bán ngay và đặt cờ `skipSellConfirm = true` trong RAM để bỏ qua hộp thoại xác nhận cho các lần bán tiếp theo cho tới khi reload trình duyệt.
   - `tests/item-filter.test.ts`: bổ sung unit test cho `classifyEquipQuality()`.
-- **Kiểm chứng:** `node --import tsx --test tests/item-filter.test.ts` (**7/7 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Chưa commit/push.
+- **Kiểm chứng:** `node --import tsx --test tests/item-filter.test.ts` (**7/7 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Đã commit trên `main` (`dd14625`), chưa push.
 
 ## 2026-12-16 · Khảm nạm trang bị xanh/trắng bằng Thủy Tinh tại Thợ Rèn
 

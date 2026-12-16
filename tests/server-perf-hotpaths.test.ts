@@ -1,0 +1,204 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { StateView } from '@colyseus/schema';
+import {
+  SkillEngine,
+  monsterCombat,
+  getSkill,
+  type Combatant,
+  type EnginePort,
+} from '../packages/shared/src/index.js';
+import { Actor, Ground, MapState } from '../apps/server/src/net/schema.js';
+import { AoiManager } from '../apps/server/src/world/systems/aoi.js';
+import type { Sim } from '../apps/server/src/world/entity.js';
+import type { World } from '../apps/server/src/world/World.js';
+
+function makeCombatant(id: string, kind: 'player' | 'monster', x: number, y: number): Combatant {
+  return {
+    id,
+    kind,
+    a: { x, y, dir: 0, mounted: false, maxHp: 5000, boss: 0 },
+    hp: 5000,
+    dead: false,
+    element: 'metal',
+    mp: 5000,
+    baseDamage: [10, 20],
+    weaponType: 0,
+    skills: new Map([[1, 1]]),
+    cooldowns: new Map(),
+  };
+}
+
+function makePort(list: Combatant[], statsObj = monsterCombat(10, 'metal', 0, 0, {}), hooks: Partial<EnginePort> = {}) {
+  let now = 1000;
+  const map = new Map(list.map(c => [c.id, c]));
+  let hostileCalls = 0;
+  let friendlyCalls = 0;
+  const damaged: string[] = [];
+  const statesAdded: string[] = [];
+
+  const port: EnginePort = {
+    now: () => now,
+    random: () => 0.5,
+    combatants: () => map.values(),
+    get: id => map.get(id),
+    hostile: (a, b) => {
+      hostileCalls++;
+      return a.kind !== b.kind;
+    },
+    friendly: (a, b) => {
+      friendlyCalls++;
+      return a.kind === b.kind;
+    },
+    damage: (_a, t) => {
+      damaged.push(t.id);
+    },
+    stats: () => statsObj,
+    heal: () => {},
+    addState: t => {
+      statesAdded.push(t.id);
+    },
+    removeState: () => {},
+    emit: () => {},
+    ...hooks,
+  };
+
+  return {
+    port,
+    advance: (ms: number) => { now += ms; },
+    get hostileCalls() { return hostileCalls; },
+    get friendlyCalls() { return friendlyCalls; },
+    damaged,
+    statesAdded,
+  };
+}
+
+test('SkillEngine spatial grid: collide, area, pulseAura hit nearby targets and skip distant combatants', () => {
+  const combatants: Combatant[] = [];
+  const caster = makeCombatant('p0', 'player', 1000, 1000);
+  // Pick a skill with missile + area or single target; basic attack / projectile
+  // Find a castable projectile skill with rangeDmg and an aura skill from registry
+  const projectileId = 323; // Truy Tinh Trục Nguyệt
+  caster.weaponType = getSkill(projectileId)?.weapon ?? -1;
+  const auraId = 271; // Bế Nguyệt / aura skill if present
+  caster.skills.set(projectileId, 20);
+  if (getSkill(auraId)?.aura) caster.skills.set(auraId, 20);
+  combatants.push(caster);
+
+  const nearAlly = makeCombatant('p_near', 'player', 1050, 1010);
+  const nearMob = makeCombatant('m_near', 'monster', 1080, 1000);
+  combatants.push(nearAlly, nearMob);
+
+  // Add 497 distant monsters spread across a 20000x20000 map
+  for (let i = 0; i < 497; i++) {
+    const x = 3000 + (i % 25) * 700;
+    const y = 3000 + Math.floor(i / 25) * 700;
+    combatants.push(makeCombatant(`m_far_${i}`, 'monster', x, y));
+  }
+
+  const h = makePort(combatants);
+  const engine = new SkillEngine(h.port);
+
+  const usedAura = getSkill(auraId)?.aura ? auraId : undefined;
+  if (usedAura) {
+    const auraRes = engine.cast(caster, usedAura, undefined, { x: 1000, y: 1000 });
+    assert.equal(auraRes.rejected, undefined);
+  }
+
+  const castRes = engine.cast(caster, projectileId, nearMob, { x: nearMob.a.x, y: nearMob.a.y }, 100);
+  assert.equal(castRes.rejected, undefined);
+
+  for (let i = 0; i < 30; i++) {
+    h.advance(50);
+    engine.update();
+  }
+
+  assert.equal(h.damaged.includes('m_near'), true, 'near monster must be hit');
+  assert.equal(h.damaged.some(id => id.startsWith('m_far_')), false, 'distant monsters must not be hit');
+  if (usedAura) {
+    assert.equal(h.statesAdded.includes('p_near'), true, 'near ally must receive aura');
+  }
+  assert.ok(h.hostileCalls < 200, `expected < 200 hostile calls with spatial grid, got ${h.hostileCalls}`);
+  assert.ok(h.friendlyCalls < 50, `expected < 50 friendly calls with spatial grid, got ${h.friendlyCalls}`);
+});
+
+test('SkillEngine micro-benchmark: 500 combatants + 100 missiles update stays fast', () => {
+  const combatants: Combatant[] = [];
+  const projectileId = [93, 94, 318, 323, 353, 1].find(id => !!getSkill(id)?.missile) ?? 1;
+  for (let i = 0; i < 100; i++) {
+    const p = makeCombatant(`p_${i}`, 'player', 1000 + (i % 10) * 600, 1000 + Math.floor(i / 10) * 600);
+    p.skills.set(projectileId, 20);
+    combatants.push(p);
+  }
+  for (let i = 0; i < 400; i++) {
+    combatants.push(makeCombatant(`m_${i}`, 'monster', 1060 + (i % 20) * 300, 1000 + Math.floor(i / 20) * 300));
+  }
+
+  const h = makePort(combatants);
+  const engine = new SkillEngine(h.port);
+
+  for (let i = 0; i < 100; i++) {
+    const p = combatants[i];
+    const target = combatants[100 + (i % 400)];
+    engine.cast(p, projectileId, target, { x: target.a.x, y: target.a.y });
+  }
+
+  // Advance past cast pose so missiles are flying
+  h.advance(400);
+  engine.update();
+
+  const samples: number[] = [];
+  for (let i = 0; i < 5; i++) {
+    h.advance(50);
+    const t0 = performance.now();
+    engine.update();
+    samples.push(performance.now() - t0);
+  }
+  const minMs = Math.min(...samples);
+  assert.ok(minMs < 25, `expected min update < 25ms for 500 combatants + 100 missiles, got ${minMs.toFixed(2)}ms`);
+});
+
+test('AoiManager syncAll keeps mutual enmityTarget visible outside AOI radius via enmityByTarget', () => {
+  const state = new MapState();
+  state.mapId = 1;
+  const sims = new Map<string, Sim>();
+
+  const makeActorSim = (id: string, x: number, y: number, enmityTarget = ''): Sim => {
+    const actor = new Actor();
+    actor.kind = 'player';
+    actor.name = id;
+    actor.x = x;
+    actor.y = y;
+    actor.hp = 100;
+    actor.maxHp = 100;
+    actor.enmityTarget = enmityTarget;
+    state.actors.set(id, actor);
+    const sim = { id, sessionId: id, kind: 'player', a: actor } as unknown as Sim;
+    sims.set(id, sim);
+    return sim;
+  };
+
+  makeActorSim('p1', 1000, 1000, '');
+  // p2 is 10,000 px away (well outside AOI), but has enmityTarget = 'p1'
+  makeActorSim('p2', 11000, 11000, 'p1');
+  // p3 is 10,000 px away and unrelated
+  makeActorSim('p3', 12000, 12000, '');
+
+  const world = {
+    sims,
+    actors: state.actors,
+    ground: new Map(),
+    groundSync: state.ground as unknown as Map<string, Ground>,
+  } as unknown as World;
+
+  const aoi = new AoiManager();
+  const view1 = new StateView();
+  const p1 = sims.get('p1')!;
+  aoi.attachClient('p1', view1, p1, world);
+
+  // Force grid sync
+  aoi.syncAll([{ sessionId: 'p1', view: view1 }], world, true);
+  const visible = aoi.visibleActorsOf('p1');
+  assert.ok(visible?.has('p2'), 'mutual enmityTarget p2 outside AOI must be visible');
+  assert.equal(visible?.has('p3'), false, 'unrelated distant p3 must remain hidden');
+});

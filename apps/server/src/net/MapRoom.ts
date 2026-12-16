@@ -50,11 +50,11 @@ import { tongKim, scatterTkPoint } from '../world/tongkim.js';
 import { activities } from '../world/activities.js';
 import { serverEvent } from '../world/serverEvent.js';
 import { World } from '../world/World.js';
-import { AoiManager, AOI_SYNC_INTERVAL_MS, buildMapMarkersForClient, filterFxForClient } from '../world/systems/aoi.js';
+import { AoiManager, AOI_SYNC_INTERVAL_MS, filterFxForClient } from '../world/systems/aoi.js';
 import { MapState } from './schema.js';
 import { PERF, devTools } from '../env.js';
 
-interface JoinOptions { mapId: number; tkTier?: TkTier | ''; token: string; charId: string }
+interface JoinOptions { mapId: number; tkTier?: TkTier | ''; token: string; charId: string; noFx?: boolean }
 interface AuthData { username: string; charId: string }
 
 
@@ -389,6 +389,7 @@ export class MapRoom extends Room<{ state: MapState }> {
   private aoiTimer = 0;
   private markerTimer = 0;
   private lastMarkerNonEmpty = new Set<string>();
+  private readonly noFxSessions = new Set<string>();
   private closeChat?: () => void;
   private readonly lastSayAt = new Map<string, number>();
 
@@ -1211,9 +1212,10 @@ export class MapRoom extends Room<{ state: MapState }> {
     if (this.state.playerCount !== players) this.state.playerCount = players;
   }
 
-  onJoin(client: Client, _options: JoinOptions, auth: AuthData): void {
+  onJoin(client: Client, options: JoinOptions, auth: AuthData): void {
     const char = db.getCharacter(auth.charId)!;
     online.set(char.id, { roomId: this.roomId, room: this, sessionId: client.sessionId, owner: char.owner });
+    if (options?.noFx === true) this.noFxSessions.add(client.sessionId);
     try {
     const sim = addPlayer(this.world, client.sessionId, char);
     sim.a.stealth = tongKim.isDevStealth(char.id);
@@ -1388,6 +1390,7 @@ export class MapRoom extends Room<{ state: MapState }> {
     try {
       this.aoi.detachClient(sessionId, view);
       this.lastMarkerNonEmpty.delete(sessionId);
+      this.noFxSessions.delete(sessionId);
       if (!sim) return;
       const mapId = this.state.mapId;
       if (isTkBattleMap(mapId)) tongKim.onLeaveBattleMap(sim, this.tkTier);
@@ -1513,6 +1516,7 @@ export class MapRoom extends Room<{ state: MapState }> {
     const events = this.world.takeEvents();
     if (events.length) {
       for (const client of this.clients) {
+        if (this.noFxSessions.has(client.sessionId)) continue;
         const sim = this.world.sims.get(client.sessionId);
         if (!sim) continue;
         const filtered = filterFxForClient(events, sim, this.aoi.visibleActorsOf(client.sessionId));
@@ -1522,10 +1526,31 @@ export class MapRoom extends Room<{ state: MapState }> {
     this.markerTimer += dt;
     if (this.markerTimer >= 1500) {
       this.markerTimer = 0;
+      const bossMarkers: { id: string; x: number; y: number; kind: 'boss'; name: string }[] = [];
+      const teamMembers = new Map<string, Sim[]>();
+      for (const other of this.world.sims.values()) {
+        if (other.a.hp <= 0) continue;
+        if (other.kind === 'monster' && other.a.boss >= 2) {
+          bossMarkers.push({ id: other.id, x: other.a.x, y: other.a.y, kind: 'boss', name: other.a.name });
+        } else if (other.kind === 'player' && other.a.team) {
+          let list = teamMembers.get(other.a.team);
+          if (!list) { list = []; teamMembers.set(other.a.team, list); }
+          list.push(other);
+        }
+      }
       for (const client of this.clients) {
         const sim = this.world.sims.get(client.sessionId);
         if (!sim) continue;
-        const markers = buildMapMarkersForClient(sim, this.world.sims.values());
+        const teamList = sim.a.team ? teamMembers.get(sim.a.team) : undefined;
+        let markers = bossMarkers;
+        if (teamList && teamList.length > 1) {
+          const combined: import('@vltk/shared').MapMarker[] = bossMarkers.slice();
+          for (let i = 0; i < teamList.length; i++) {
+            const m = teamList[i];
+            if (m.id !== sim.id) combined.push({ id: m.id, x: m.a.x, y: m.a.y, kind: 'team', name: m.a.name });
+          }
+          markers = combined as typeof bossMarkers;
+        }
         if (markers.length > 0) {
           this.lastMarkerNonEmpty.add(client.sessionId);
           client.send(S2C.mapMarkers, markers);

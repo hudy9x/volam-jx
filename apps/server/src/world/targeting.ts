@@ -8,16 +8,28 @@ import type { World } from './World.js';
 export const isHidden = (sim: Sim): boolean => !!sim.a.stealth || attrOf(combatOf(sim).bag, 'hide') > 0;
 export const isConfused = (sim: Sim): boolean => attrOf(combatOf(sim).bag, 'randmove') > 0;
 
-function info(sim: Sim, deadOverride?: boolean): CombatantInfo {
-  return {
-    kind: sim.kind, id: sim.id, dead: deadOverride ?? sim.dead, pk: sim.a.pk,
-    camp: (sim.a.camp || 'new') as Camp, team: sim.a.team,
-    tongId: sim.a.tongId || '',
-    battleCamp: (sim.a.battleCamp || '') as 'tong' | 'kim' | '',
-    enmityTarget: sim.a.enmityTarget || '',
-    enmityAt: sim.a.enmityAt || 0,
-    protectedUntil: sim.a.protectedUntil,
-  };
+const _infoA: CombatantInfo = {
+  kind: 'player', id: '', dead: false, pk: 0, camp: 'new', team: '',
+  tongId: '', battleCamp: '', enmityTarget: '', enmityAt: 0, protectedUntil: 0,
+};
+const _infoB: CombatantInfo = {
+  kind: 'player', id: '', dead: false, pk: 0, camp: 'new', team: '',
+  tongId: '', battleCamp: '', enmityTarget: '', enmityAt: 0, protectedUntil: 0,
+};
+
+function fillInfo(dst: CombatantInfo, sim: Sim, deadOverride?: boolean): CombatantInfo {
+  dst.kind = sim.kind;
+  dst.id = sim.id;
+  dst.dead = deadOverride ?? sim.dead;
+  dst.pk = sim.a.pk;
+  dst.camp = (sim.a.camp || 'new') as Camp;
+  dst.team = sim.a.team;
+  dst.tongId = sim.a.tongId || '';
+  dst.battleCamp = (sim.a.battleCamp || '') as 'tong' | 'kim' | '';
+  dst.enmityTarget = sim.a.enmityTarget || '';
+  dst.enmityAt = sim.a.enmityAt || 0;
+  dst.protectedUntil = sim.a.protectedUntil;
+  return dst;
 }
 
 /**
@@ -36,10 +48,16 @@ export function friendly(w: World, a: Sim, b: Sim): boolean {
 }
 
 export function attackable(w: World, attacker: Sim, target: Sim, allowDeadAttacker = false): boolean {
-  if (attacker.def?.dummy) return false;
-  if (target.a.tkTower === 4) return false;
+  if (attacker.id === target.id || (!allowDeadAttacker && attacker.dead) || target.dead) return false;
+  if (attacker.def?.dummy || target.a.tkTower === 4) return false;
+  if (target.a.protectedUntil > w.now) return false;
   if (isHidden(target)) return false;
-  return canAttack(info(attacker, allowDeadAttacker ? false : undefined), info(target), combatPairRules(w.meta, attacker.a, target.a, w.rules), w.now);
+  return canAttack(
+    fillInfo(_infoA, attacker, allowDeadAttacker ? false : undefined),
+    fillInfo(_infoB, target),
+    combatPairRules(w.meta, attacker.a, target.a, w.rules),
+    w.now,
+  );
 }
 
 /** Closest Sim `sim` may hit within `radius` of x,y that also passes `ok`. */

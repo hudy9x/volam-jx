@@ -87,6 +87,59 @@ const BLINK_FORM = 13;
 const DIR64 = TAU / 64;
 /** Room a target takes up around its feet (on top of the missile's own collision radius); bosses are bigger. */
 const reachOf = (t: Combatant) => 16 + (t.a.boss ? 12 : 0);
+const MAX_REACH = 28;
+const COMBATANT_GRID_CELL = 256;
+
+/** Spatial hash grid over live combatants for O(1) collision / area / aura neighborhood queries. */
+class CombatantGrid {
+  private readonly cells = new Map<number, Combatant[]>();
+  private readonly used: Combatant[][] = [];
+
+  constructor(private readonly cellSize = COMBATANT_GRID_CELL) {}
+
+  private key(cx: number, cy: number): number {
+    return ((cx + 32768) << 16) | ((cy + 32768) & 0xffff);
+  }
+
+  clear(): void {
+    for (let i = 0; i < this.used.length; i++) this.used[i].length = 0;
+    this.used.length = 0;
+  }
+
+  insert(c: Combatant): void {
+    const cx = Math.floor(c.a.x / this.cellSize);
+    const cy = Math.floor(c.a.y / this.cellSize);
+    const k = this.key(cx, cy);
+    let bucket = this.cells.get(k);
+    if (!bucket) {
+      bucket = [];
+      this.cells.set(k, bucket);
+    }
+    if (bucket.length === 0) this.used.push(bucket);
+    bucket.push(c);
+  }
+
+  queryRadius(x: number, y: number, radius: number, out: Combatant[]): Combatant[] {
+    const minX = Math.floor((x - radius) / this.cellSize);
+    const maxX = Math.floor((x + radius) / this.cellSize);
+    const yHalf = radius * 0.5;
+    const minY = Math.floor((y - yHalf) / this.cellSize);
+    const maxY = Math.floor((y + yHalf) / this.cellSize);
+    for (let gx = minX; gx <= maxX; gx++) {
+      for (let gy = minY; gy <= maxY; gy++) {
+        const bucket = this.cells.get(this.key(gx, gy));
+        if (!bucket || bucket.length === 0) continue;
+        for (let i = 0; i < bucket.length; i++) {
+          const c = bucket[i];
+          if (c.dead) continue;
+          if (Math.abs(c.a.x - x) > radius || Math.abs(c.a.y - y) * 2 > radius) continue;
+          out.push(c);
+        }
+      }
+    }
+    return out;
+  }
+}
 
 /** Angle of a→b in logic space (the map is drawn with y halved). */
 export function logicAngle(ax: number, ay: number, bx: number, by: number): number {
@@ -127,6 +180,9 @@ export class SkillEngine {
   private triggerReady = new Map<string, number>();
   /** `${owner}:${sourceSkill}` -> time an autocastskill (passive or active state) fires next. */
   private autoCastNext = new Map<string, number>();
+  private readonly grid = new CombatantGrid(COMBATANT_GRID_CELL);
+  private gridReady = false;
+  private readonly collideScratch: Combatant[] = [];
 
   constructor(private port: EnginePort) {}
 
@@ -548,10 +604,38 @@ export class SkillEngine {
         this.timers = this.timers.filter(t => !t.cancelled);
       }
     }
-    for (const m of this.missiles) this.step(m, now);
-    this.missiles = this.missiles.filter(m => !m.done);
-    for (const [ownerId, aura] of this.auras) this.pulseAura(ownerId, aura, now);
+    if (this.missiles.length > 0 || this.auras.size > 0) {
+      this.rebuildGrid();
+      this.gridReady = true;
+    }
+    try {
+      for (const m of this.missiles) this.step(m, now);
+      this.missiles = this.missiles.filter(m => !m.done);
+      for (const [ownerId, aura] of this.auras) this.pulseAura(ownerId, aura, now);
+    } finally {
+      this.gridReady = false;
+    }
     this.tickAutoCast(now);
+  }
+
+  private rebuildGrid(): void {
+    this.grid.clear();
+    if (typeof this.port.combatants !== 'function') return;
+    for (const c of this.port.combatants()) {
+      if (!c.dead) this.grid.insert(c);
+    }
+  }
+
+  private candidatesNear(x: number, y: number, radius: number, out: Combatant[]): Combatant[] {
+    out.length = 0;
+    if (this.gridReady) return this.grid.queryRadius(x, y, radius, out);
+    if (typeof this.port.combatants !== 'function') return out;
+    for (const c of this.port.combatants()) {
+      if (c.dead) continue;
+      if (Math.abs(c.a.x - x) > radius || Math.abs(c.a.y - y) * 2 > radius) continue;
+      out.push(c);
+    }
+    return out;
   }
 
   /** Periodic autocastskill on learned passives (e.g. 2116 -> 2117 [Âm Luật]) and active states (2133 -> 2134). */
@@ -623,7 +707,9 @@ export class SkillEngine {
     if (extraLevel > 0) {
       for (const e of extra) this.port.addState(o, { skill: e.id, kind: 'buff', ms: AURA_STATE_MS, aura: true, by: o.id, level: extraLevel, ...(ownerVisualOnly ? { visualOnly: true } : {}) });
     }
-    for (const t of this.port.combatants()) {
+    const cands = this.candidatesNear(o.a.x, o.a.y, reach, []);
+    for (let i = 0; i < cands.length; i++) {
+      const t = cands[i];
       if (t === o || t.dead || isoDistance(o.a.x, o.a.y, t.a.x, t.a.y) > reach) continue;
       const ok = kind === 'buff' ? this.port.friendly(o, t) : this.port.hostile(o, t);
       if (!ok) continue;
@@ -712,9 +798,15 @@ export class SkillEngine {
     const again = (m.def.dmgInterval ?? 0) * JX_TICK_MS;
     if (m.def.rangeDmg) {
       if (now < m.areaAgain) return;
+      const cands = this.candidatesNear(m.x, m.y, r + MAX_REACH, this.collideScratch);
       let touched = false;
-      for (const t of this.port.combatants()) {
-        if (this.affects(m, owner, t) && isoDistance(m.x, m.y, t.a.x, t.a.y) <= r + reachOf(t)) { touched = true; break; }
+      for (let i = 0; i < cands.length; i++) {
+        const t = cands[i];
+        if (t.dead) continue;
+        const lim = r + reachOf(t);
+        if (Math.abs(t.a.x - m.x) > lim || Math.abs(t.a.y - m.y) * 2 > lim) continue;
+        if (isoDistance(m.x, m.y, t.a.x, t.a.y) > lim) continue;
+        if (this.affects(m, owner, t)) { touched = true; break; }
       }
       if (!touched) return;
       m.areaAgain = again > 0 ? now + again : Infinity;
@@ -723,11 +815,17 @@ export class SkillEngine {
       if (m.def.colVanish) this.end(m, true);
       return;
     }
+    const cands = this.candidatesNear(m.x, m.y, r + MAX_REACH, this.collideScratch);
     let best: Combatant | undefined, bestD = Infinity;
-    for (const t of this.port.combatants()) {
-      if (!this.affects(m, owner, t) || (m.hitAgain.get(t.id) ?? 0) > now) continue;
+    for (let i = 0; i < cands.length; i++) {
+      const t = cands[i];
+      if (t.dead || (m.hitAgain.get(t.id) ?? 0) > now) continue;
+      const lim = r + reachOf(t);
+      if (Math.abs(t.a.x - m.x) > lim || Math.abs(t.a.y - m.y) * 2 > lim) continue;
       const d = isoDistance(m.x, m.y, t.a.x, t.a.y);
-      if (d <= r + reachOf(t) && d < bestD) { best = t; bestD = d; }
+      if (d > lim || d >= bestD) continue;
+      if (!this.affects(m, owner, t)) continue;
+      best = t; bestD = d;
     }
     if (!best) return;
     m.hitAgain.set(best.id, again > 0 ? now + again : Infinity);
@@ -744,10 +842,16 @@ export class SkillEngine {
     if (m.maxHits > 0 && m.hitsDealt >= m.maxHits) return false;
     const r = cellRadius(m.def.dmgRange ?? m.def.collide ?? 1);
     const perTargetCap = m.maxHits >= 10 ? 5 : m.maxHits > 0 ? 1 : Infinity;
+    const cands = this.candidatesNear(m.x, m.y, r + MAX_REACH, []);
     let hit = false;
-    for (const t of [...this.port.combatants()]) {
+    for (let i = 0; i < cands.length; i++) {
+      const t = cands[i];
       if (m.maxHits > 0 && m.hitsDealt >= m.maxHits && t.id !== owner.id) break;
-      if (!this.affects(m, owner, t) || isoDistance(m.x, m.y, t.a.x, t.a.y) > r + reachOf(t)) continue;
+      if (t.dead) continue;
+      const lim = r + reachOf(t);
+      if (Math.abs(t.a.x - m.x) > lim || Math.abs(t.a.y - m.y) * 2 > lim) continue;
+      if (isoDistance(m.x, m.y, t.a.x, t.a.y) > lim) continue;
+      if (!this.affects(m, owner, t)) continue;
       const curHits = m.targetHits.get(t.id) ?? 0;
       if (curHits >= perTargetCap) continue;
       m.targetHits.set(t.id, curHits + 1);
