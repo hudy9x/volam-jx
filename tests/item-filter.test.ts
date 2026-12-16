@@ -9,6 +9,7 @@ import {
   classifyEquipQuality,
   describeFilter,
   evaluateItem,
+  explainEquipQuality,
   normalizeAuto,
   shouldKeepBlueItem,
   validateFilter,
@@ -314,4 +315,84 @@ test('classifyEquipQuality phân biệt trang bị xịn, trang bị kém và v�
   };
   assert.equal(classifyEquipQuality(goodBluePreset, customFilter), 'poor');
   assert.equal(classifyEquipQuality({ uid: 'b-40', def: BOOT_DEF, q: QUALITY.magic, magic: [['fastwalkrun_p', 40]] }, customFilter), 'good');
+});
+
+test('explainEquipQuality trả đầy đủ lý do cho Đồ xịn và Đồ kém', () => {
+  const potionDef = Object.values(ITEMS).find(d => d.kind === 'potion')!.id;
+  const horseDef = Object.values(ITEMS).find(d => d.kind === 'horse')!.id;
+
+  assert.equal(explainEquipQuality(null), null);
+  assert.equal(explainEquipQuality({ uid: 'p1', def: potionDef }), null);
+  assert.equal(explainEquipQuality({ uid: 'h1', def: horseDef }), null);
+
+  const gold = explainEquipQuality({ uid: 'g1', def: GOLD_DEF, q: QUALITY.gold });
+  assert.deepEqual(gold, { tier: 'good', source: 'quality', reasons: ['Trang bị Hoàng Kim'] });
+
+  const purple = explainEquipQuality({ uid: 'pu1', def: ARMOR_DEF, q: QUALITY.purple });
+  assert.deepEqual(purple, { tier: 'good', source: 'quality', reasons: ['Trang bị Tím'] });
+
+  const white = explainEquipQuality({ uid: 'w1', def: ARMOR_DEF, q: QUALITY.normal });
+  assert.deepEqual(white, { tier: 'poor', source: 'quality', reasons: ['Trang bị trắng (không có dòng ma thuật)'] });
+
+  const goodPreset = explainEquipQuality({
+    uid: 'b-good',
+    def: BOOT_DEF,
+    q: QUALITY.magic,
+    magic: [['fastwalkrun_p', 30, 1]],
+  });
+  assert.equal(goodPreset?.tier, 'good');
+  assert.equal(goodPreset?.source, 'default-filter');
+  assert.ok(goodPreset?.reasons.some(r => r.includes('30')));
+
+  const sixLines = explainEquipQuality({
+    uid: 'b-6',
+    def: ARMOR_DEF,
+    q: QUALITY.magic,
+    magic: [
+      ['lifemax_v', 20],
+      ['manamax_v', 20, 1],
+      ['allres_p', 2],
+      ['fasthitrecover_v', 10, 1],
+      ['lifereplenish_v', 2],
+      ['coldres_p', 5, 1],
+    ],
+  });
+  assert.equal(sixLines?.tier, 'good');
+  assert.equal(sixLines?.source, 'default-filter');
+  assert.ok(sixLines?.reasons[0]?.includes('> 5 dòng'));
+
+  const poorPreset = explainEquipQuality({
+    uid: 'b-poor',
+    def: BOOT_DEF,
+    q: QUALITY.magic,
+    magic: [['fastwalkrun_p', 10], ['lifemax_v', 40]],
+  });
+  assert.equal(poorPreset?.tier, 'poor');
+  assert.equal(poorPreset?.source, 'default-filter');
+  assert.ok((poorPreset?.reasons.length ?? 0) > 0);
+
+  const customFilter: ItemFilter = {
+    version: 1,
+    name: 'Bộ lọc giày 40',
+    slots: {
+      boot: [{ id: 'boot-40', conditions: [{ attr: 'fastwalkrun_p', op: '>=', value: 40 }] }],
+    },
+  };
+  const customPoor = explainEquipQuality(
+    { uid: 'b-30', def: BOOT_DEF, q: QUALITY.magic, magic: [['fastwalkrun_p', 30]] },
+    customFilter,
+  );
+  assert.equal(customPoor?.tier, 'poor');
+  assert.equal(customPoor?.source, 'custom-filter');
+  assert.equal(customPoor?.filterName, 'Bộ lọc giày 40');
+  assert.ok(customPoor?.reasons[0]?.includes('Bộ lọc giày 40'));
+
+  const customGood = explainEquipQuality(
+    { uid: 'b-40', def: BOOT_DEF, q: QUALITY.magic, magic: [['fastwalkrun_p', 40]] },
+    customFilter,
+  );
+  assert.equal(customGood?.tier, 'good');
+  assert.equal(customGood?.source, 'custom-filter');
+  assert.equal(customGood?.filterName, 'Bộ lọc giày 40');
+  assert.ok(customGood?.reasons.some(r => r.includes('40')));
 });

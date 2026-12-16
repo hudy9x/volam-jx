@@ -87,6 +87,42 @@
   font-size: 11px;
 }
 
+#item-tip .tip-god-eye {
+  padding: 5px 8px;
+  border-radius: 3px;
+  text-align: left;
+}
+
+#item-tip .tip-god-eye.eye-good {
+  border: 1px solid rgba(61, 255, 114, 0.55);
+  background: rgba(14, 42, 22, 0.65);
+}
+
+#item-tip .tip-god-eye.eye-poor {
+  border: 1px solid rgba(255, 71, 71, 0.55);
+  background: rgba(52, 14, 14, 0.65);
+}
+
+#item-tip .tip-god-eye-title {
+  font-weight: 700;
+  font-size: 11.5px;
+  margin-bottom: 2px;
+}
+
+#item-tip .tip-god-eye.eye-good .tip-god-eye-title {
+  color: #7dff9e;
+}
+
+#item-tip .tip-god-eye.eye-poor .tip-god-eye-title {
+  color: #ff8080;
+}
+
+#item-tip .tip-god-eye-reason {
+  font-size: 11px;
+  color: #e2e8e4;
+  line-height: 1.35;
+}
+
 #item-tip .tip-mantle-preview {
   display: flex;
   flex-direction: column;

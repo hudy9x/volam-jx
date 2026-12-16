@@ -124,6 +124,7 @@
     "autoHpMode": "normal",
     "autoHpBurstCount": 2,
     "autoMp": 20,
+    "autoLuckElixir": false,
     "autoReachPct": 60,
     "autoMeleeClose": true,
     "autoManualPauseMs": 150,
@@ -131,6 +132,7 @@
     "autoDaTauReward": "exp",
     "autoDaTauBuySmith": true,
     "autoDaTauBuyStall": true,
+    "autoLongNgu": false,
     "autoSatThu": false,
     "autoSatThuLimit": 20,
     "autoVuotAi": false,
@@ -188,10 +190,8 @@
     ]
   },
   "maps": [
-    77,
-    8,
-    14,
-    67
+    336,
+    319
   ],
   "human": {
     "tickMs": 150,

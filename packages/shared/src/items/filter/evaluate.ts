@@ -149,25 +149,86 @@ export function evaluateItem(
 
 export type EquipQualityTier = 'good' | 'poor';
 
+export interface EquipQualityReport {
+  tier: EquipQualityTier;
+  source: 'quality' | 'custom-filter' | 'default-filter';
+  filterName?: string;
+  reasons: string[];
+}
+
+/** Phân loại và giải thích lý do trang bị là xịn ('good'), kém ('poor'), hoặc không áp dụng (null). */
+export function explainEquipQuality(
+  item: Item | null | undefined,
+  filter?: ItemFilter | null,
+  ctx?: FilterContext,
+): EquipQualityReport | null {
+  if (!item) return null;
+  const def = itemDef(item);
+  if (!def || KIND_SLOTS[def.kind].length === 0) return null;
+  const q = item.q ?? QUALITY.normal;
+  if (q >= QUALITY.purple || Boolean(def.gold) || Boolean(def.fixedMagic)) {
+    const label = q === QUALITY.platinum
+      ? 'Trang bị Bạch Kim'
+      : Boolean(def.gold) || q === QUALITY.gold
+        ? 'Trang bị Hoàng Kim'
+        : q === QUALITY.purple
+          ? 'Trang bị Tím'
+          : 'Trang bị thuộc tính cố định';
+    return { tier: 'good', source: 'quality', reasons: [label] };
+  }
+  if (!MAGIC_KINDS.includes(def.kind)) return null;
+  if (q === QUALITY.normal) {
+    return { tier: 'poor', source: 'quality', reasons: ['Trang bị trắng (không có dòng ma thuật)'] };
+  }
+
+  const evalCtx: FilterContext = { ...ctx, unknownActive: 'assume-lit' };
+  const lines = (item.magic ?? []).filter(l => l[1] !== 0);
+  if (filter) {
+    const res = evaluateItem(item, filter, evalCtx);
+    const filterName = filter.name ? { filterName: filter.name } : {};
+    if (res.matched) {
+      return {
+        tier: 'good',
+        source: 'custom-filter',
+        ...filterName,
+        reasons: res.reasons.length ? res.reasons : ['Khớp điều kiện bộ lọc tùy chỉnh'],
+      };
+    }
+    const reasons = lines.length === 0
+      ? ['Không có dòng thuộc tính']
+      : [`Chưa khớp điều kiện nào trong bộ lọc${filter.name ? ` "${filter.name}"` : ' tùy chỉnh'}`];
+    return { tier: 'poor', source: 'custom-filter', ...filterName, reasons };
+  }
+
+  const res = evaluateItem(item, PRESET_VALUABLE_DEFAULT, evalCtx);
+  const filterName = PRESET_VALUABLE_DEFAULT.name;
+  if (lines.length > 5) {
+    return {
+      tier: 'good',
+      source: 'default-filter',
+      filterName,
+      reasons: [`Có ${lines.length} dòng thuộc tính (> 5 dòng)`, ...res.reasons],
+    };
+  }
+  if (res.matched) {
+    return {
+      tier: 'good',
+      source: 'default-filter',
+      filterName,
+      reasons: res.reasons.length ? res.reasons : ['Đạt ngưỡng dòng giá trị chuẩn'],
+    };
+  }
+  const reasons = lines.length === 0
+    ? ['Không có dòng thuộc tính']
+    : [`Chỉ có ${lines.length} dòng (≤ 5) và chưa đạt ngưỡng dòng giá trị chuẩn`];
+  return { tier: 'poor', source: 'default-filter', filterName, reasons };
+}
+
 /** Phân loại trang bị thành xịn ('good'), kém ('poor'), hoặc không áp dụng (null). */
 export function classifyEquipQuality(
   item: Item | null | undefined,
   filter?: ItemFilter | null,
   ctx?: FilterContext,
 ): EquipQualityTier | null {
-  if (!item) return null;
-  const def = itemDef(item);
-  if (!def || KIND_SLOTS[def.kind].length === 0) return null;
-  const q = item.q ?? QUALITY.normal;
-  if (q >= QUALITY.purple || Boolean(def.gold) || Boolean(def.fixedMagic)) return 'good';
-  if (!MAGIC_KINDS.includes(def.kind)) return null;
-  if (q === QUALITY.normal) return 'poor';
-
-  const evalCtx: FilterContext = { ...ctx, unknownActive: 'assume-lit' };
-  if (filter) {
-    return evaluateItem(item, filter, evalCtx).matched ? 'good' : 'poor';
-  }
-  const lines = (item.magic ?? []).filter(l => l[1] !== 0);
-  if (lines.length > 5) return 'good';
-  return evaluateItem(item, PRESET_VALUABLE_DEFAULT, evalCtx).matched ? 'good' : 'poor';
+  return explainEquipQuality(item, filter, ctx)?.tier ?? null;
 }

@@ -1,7 +1,7 @@
 import { initMarket, openMarketPost } from './market';
 import {
   BAG_CELL_PX, BAG_COLS, BAG_PAGES, BAG_PAGE_SIZE, BAG_ROWS, BAG_SIZE, KIND_SLOTS, STALL_SIZE, TOWN_PORTAL_ID,
-  bagCover, bagPage, canWear, classifyEquipQuality, equipError, findPlace, fitsAt, itemDef, itemQty,
+  bagCover, bagPage, canWear, equipError, explainEquipQuality, findPlace, fitsAt, itemDef, itemQty,
   itemSize, moneyText, overlappingAt, sellPrice, usableItem, type InventoryMsg, type Item, type ItemViewer,
 } from '@vltk/shared';
 import { itemIconUrl } from '../../art/icons';
@@ -149,8 +149,14 @@ export class InventoryWindow {
     return itemViewer(self);
   }
 
+  private activeGodEyeFilter() {
+    const s = settings.get();
+    return s.autoUseItemFilter && s.autoItemFilter ? s.autoItemFilter : null;
+  }
+
   private tip(item: Item | null | undefined, el: HTMLElement, hint: string): void {
-    showItemTip(itemDef(item), el, { item, viewer: this.viewer(), stallPrice: item?.stallPrice, hint });
+    const godEye = this.godEye && item ? explainEquipQuality(item, this.activeGodEyeFilter()) : null;
+    showItemTip(itemDef(item), el, { item, viewer: this.viewer(), stallPrice: item?.stallPrice, godEye, hint });
   }
 
   private selling(): boolean {
@@ -263,11 +269,9 @@ export class InventoryWindow {
     const viewer = this.viewer();
     setSlotIcon(el, def, { quality: item.q, wearable: usableItem(def) || !KIND_SLOTS[def.kind].length || canWear(def, viewer), qty: itemQty(item) });
     if (this.godEye) {
-      const s = settings.get();
-      const activeFilter = s.autoUseItemFilter && s.autoItemFilter ? s.autoItemFilter : null;
-      const tier = classifyEquipQuality(item, activeFilter);
-      if (tier === 'good') el.classList.add('eye-good');
-      else if (tier === 'poor') el.classList.add('eye-poor');
+      const eye = explainEquipQuality(item, this.activeGodEyeFilter());
+      if (eye?.tier === 'good') el.classList.add('eye-good');
+      else if (eye?.tier === 'poor') el.classList.add('eye-poor');
     }
     if (item.stallPrice && item.stallPrice.price > 0 && i < STALL_SIZE) {
       el.classList.add('stall-priced');

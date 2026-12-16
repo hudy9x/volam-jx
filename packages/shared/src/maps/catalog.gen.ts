@@ -146,6 +146,8 @@ export const MAP_CATALOG: MapCatalogEntry[] = [
   {"id":205,"name":"Dương Trung động","type":"","region":"Trung Nguyên","size":{"width":15360,"height":8192},"entry":{"x":7600,"y":4104}},
   {"id":206,"name":"Tần Lăng tầng 2","type":"","region":"Tây Bắc","size":{"width":7680,"height":3072},"entry":{"x":3856,"y":1544}},
   {"id":207,"name":"Tần Lăng tầng 3","type":"","region":"Tây Bắc","size":{"width":7168,"height":3072},"entry":{"x":4176,"y":1832}},
+  {"id":221,"name":"Bản đồ 221","type":"","region":"Đặc thù","size":{"width":15360,"height":8704},"entry":{"x":7216,"y":4328}},
+  {"id":222,"name":"Bản đồ 222","type":"","region":"Đặc thù","size":{"width":5120,"height":3072},"entry":{"x":2928,"y":1816}},
   {"id":224,"name":"Sa mạc địa biểu","type":"Cave","region":"Tây Bắc","size":{"width":19456,"height":9728},"entry":{"x":9744,"y":4872}},
   {"id":225,"name":"Sa Mạc 1","type":"","region":"Tây Bắc","size":{"width":15360,"height":7680},"entry":{"x":8144,"y":3848}},
   {"id":226,"name":"Sa Mạc 2","type":"","region":"Tây Bắc","size":{"width":13312,"height":7680},"entry":{"x":6672,"y":3848}},
@@ -181,5 +183,12 @@ export const MAP_CATALOG: MapCatalogEntry[] = [
   {"id":868,"name":"Chiến trường Hoang Mạc (sơ)","type":"Battlefield","region":"Đặc thù","size":{"width":25088,"height":17920},"entry":{"x":12560,"y":8968}},
   {"id":876,"name":"Cổ thành (sơ cấp)","type":"Battlefield","region":"Đặc thù","size":{"width":25088,"height":15360},"entry":{"x":12560,"y":7688}},
   {"id":879,"name":"Kim Thạch sơn (sơ cấp)","type":"Battlefield","region":"Đặc thù","size":{"width":24576,"height":14848},"entry":{"x":12304,"y":7432}},
-  {"id":902,"name":"Chiến trường tùng lâm (sơ)","type":"Battlefield","region":"Đặc thù","size":{"width":17920,"height":12800},"entry":{"x":8976,"y":6408}}
+  {"id":902,"name":"Chiến trường tùng lâm (sơ)","type":"Battlefield","region":"Đặc thù","size":{"width":17920,"height":12800},"entry":{"x":8976,"y":6408}},
+  {"id":926,"name":"Chiến trường Thành Đô","type":"","region":"Đặc thù","size":{"width":16384,"height":10240},"entry":{"x":8144,"y":5816}},
+  {"id":927,"name":"Chiến trường Biện Kinh","type":"","region":"Đặc thù","size":{"width":16384,"height":10240},"entry":{"x":9200,"y":5704}},
+  {"id":928,"name":"Chiến trường Đại Lý","type":"","region":"Đặc thù","size":{"width":17408,"height":12800},"entry":{"x":9008,"y":5656}},
+  {"id":929,"name":"Chiến trường Phượng Tường","type":"","region":"Đặc thù","size":{"width":15360,"height":11264},"entry":{"x":7952,"y":5448}},
+  {"id":930,"name":"Chiến trường Lâm An","type":"","region":"Đặc thù","size":{"width":16384,"height":10240},"entry":{"x":9968,"y":5928}},
+  {"id":931,"name":"Chiến trường Tương Dương","type":"","region":"Đặc thù","size":{"width":15360,"height":11776},"entry":{"x":7696,"y":5416}},
+  {"id":932,"name":"Chiến trường Dương Châu","type":"","region":"Đặc thù","size":{"width":16384,"height":10752},"entry":{"x":8048,"y":6152}}
 ];

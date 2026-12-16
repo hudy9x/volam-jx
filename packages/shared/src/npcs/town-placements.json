@@ -1038,6 +1038,17 @@
         "dir": 0
       }
     ],
+    "336": [
+      {
+        "id": "npc-thuyenphu",
+        "name": "Thuyền phu Phong Lăng Độ",
+        "res": "passerby043",
+        "action": "phonglangdo",
+        "x": 8297,
+        "y": 8732,
+        "dir": 0
+      }
+    ],
     "344": [
       {
         "id": "npc-cc143177-372f-48d7-8ca5-553e9e4b5548",

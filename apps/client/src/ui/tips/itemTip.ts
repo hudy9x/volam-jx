@@ -1,7 +1,7 @@
 import { assetUrl } from '../../art/assets';
 import { inventory } from '../../state/inventory';
 import {
-  HORSES, TIP_COLORS, describeItem, moneyText, speedPoints, type Item, type ItemDef, type ItemTipContext, type ItemViewer, type StallPrice, type TipLine,
+  HORSES, TIP_COLORS, describeItem, moneyText, speedPoints, type EquipQualityReport, type Item, type ItemDef, type ItemTipContext, type ItemViewer, type StallPrice, type TipLine,
 } from '@vltk/shared';
 import { tooltip } from '../kit/tooltip';
 
@@ -15,6 +15,8 @@ export interface ItemTipOptions extends ItemTipContext {
   hint?: string;
   /** Optional bazaar stall sale price shown prominently in the tooltip. */
   stallPrice?: StallPrice | null;
+  /** Lý do phân loại của Mắt thần (xịn/kém) khi bật chế độ Mắt thần trong Hành trang. */
+  godEye?: EquipQualityReport | null;
 }
 
 /**
@@ -109,6 +111,27 @@ export function fillItemTip(tip: HTMLElement, def: ItemDef, opts: ItemTipOptions
       : `Giá bán: ${moneyText(opts.stallPrice.price)} lượng`;
     text(sp, 'tip-stall-price', label, '');
     flush(sp);
+  }
+
+  // Lý do đánh giá của Mắt thần (Đồ xịn / Đồ kém)
+  if (opts.godEye) {
+    const sg = section();
+    const box = document.createElement('div');
+    box.className = `tip-god-eye eye-${opts.godEye.tier}`;
+    const title = document.createElement('div');
+    title.className = 'tip-god-eye-title';
+    const tierLabel = opts.godEye.tier === 'good' ? 'Đồ xịn' : 'Đồ kém';
+    const sourceTag = opts.godEye.source === 'custom-filter' ? ' (Bộ lọc tùy chỉnh)' : '';
+    title.textContent = `Mắt thần: ${tierLabel}${sourceTag}`;
+    box.appendChild(title);
+    for (const reason of opts.godEye.reasons) {
+      const row = document.createElement('div');
+      row.className = 'tip-god-eye-reason';
+      row.textContent = `• ${reason}`;
+      box.appendChild(row);
+    }
+    sg.appendChild(box);
+    flush(sg);
   }
 
   // Section 5: Mô tả khác
