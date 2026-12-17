@@ -12,11 +12,13 @@ import {
   dropTableFor,
   getGoldenBossConfig,
   getSpecialMapBonus,
+  isPldTeamClusterMap,
   isStackablePotion,
   isoDistance,
   itemDef,
   itemQty,
   nearestWalkable,
+  potionTotal,
   resolveDropProfile,
   rollEquipmentFromTable,
   rollGoldenBossItemWithRates,
@@ -58,6 +60,10 @@ export interface GroundDrop {
 
 let nextDrop = 1;
 
+function isHpMpPotionDef(def: ItemDef | undefined): boolean {
+  return Boolean(def && (potionTotal(def, 'hp') > 0 || potionTotal(def, 'mp') > 0));
+}
+
 function rollProfileItem(
   tier: 0 | 1 | 2,
   monsterId: number | undefined,
@@ -72,7 +78,7 @@ function rollProfileItem(
   }
   const roll = rng() * 100;
   if (roll < profile.specialRatePct) {
-    const ids = profile.specialItems?.length ? profile.specialItems : GOLDEN_BOSS_SPECIAL_ITEMS;
+    const ids = profile.specialItems !== undefined ? profile.specialItems : GOLDEN_BOSS_SPECIAL_ITEMS;
     const pool = ids.map(id => ITEMS[id]).filter((it): it is ItemDef => !!it);
     if (pool.length > 0) return pool[Math.floor(rng() * pool.length)] ?? null;
   }
@@ -124,7 +130,7 @@ export function dropLoot(w: World, monster: Sim, killer: Sim | undefined): void 
   const goldenEntry = tier >= 2 && monster.def ? bossCfg.bosses.find(b => b.id === monster.def!.id) : undefined;
   const baseProfile = resolveDropProfile(tier, monster.def?.id, goldenEntry?.tier, tier >= 2 ? bossCfg.settings : undefined);
   const mapBonus = getSpecialMapBonus(w.meta?.id ?? 0);
-  const baseMapProfile: DropProfile = mapBonus
+  const rawBaseMapProfile: DropProfile = mapBonus
     ? {
         ...baseProfile,
         rolls: baseProfile.rolls + mapBonus.extraRolls[tier],
@@ -134,6 +140,16 @@ export function dropLoot(w: World, monster: Sim, killer: Sim | undefined): void 
         luckBonus: baseProfile.luckBonus + mapBonus.luckBonus,
       }
     : baseProfile;
+  // Chỉ rơi bình máu + mana ở Phong Lăng Độ (336, thuyền 337–339) và Mạc Bắc Thảo Nguyên (341).
+  const allowPotionDrop = isPldTeamClusterMap(w.meta?.id ?? 0);
+  let baseMapProfile = rawBaseMapProfile;
+  if (!allowPotionDrop) {
+    const sourceSpecialItems = rawBaseMapProfile.specialItems ?? GOLDEN_BOSS_SPECIAL_ITEMS;
+    const filteredSpecialItems = sourceSpecialItems.filter(id => !isHpMpPotionDef(ITEMS[id]));
+    baseMapProfile = filteredSpecialItems.length === 0
+      ? { ...rawBaseMapProfile, specialRatePct: 0, specialItems: [] }
+      : { ...rawBaseMapProfile, specialItems: filteredSpecialItems };
+  }
   const ev = tier < 2 ? serverEvent.activeBonus() : undefined;
   const maxEquipPct = Math.max(0, 100 - baseMapProfile.specialRatePct - baseMapProfile.goldRatePct);
   const profile: DropProfile = ev?.active

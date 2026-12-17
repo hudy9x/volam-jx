@@ -13,8 +13,8 @@ import { isoDistance } from '../geometry.js';
 import { MAPS } from '../maps/index.js';
 import type { Point } from '../maps/nav/types.js';
 import {
-  ITEMS, KIND_SLOTS, MAX_BAG_POTIONS, PRESET_VALUABLE_DEFAULT, QUALITY, SHOP_ITEMS, SHOP_OF,
-  bagPotionCount, evaluateItem, isStackablePotion, itemDef, itemQty, potionMs, potionTotal, roomFor, sortGridPage,
+  ITEMS, KIND_SLOTS, MAX_BAG_POTIONS, QUALITY, SHOP_ITEMS, SHOP_OF,
+  appraiseEquip, bagPotionCount, evaluateItem, isAppraisalTierAtLeast, isStackablePotion, itemDef, itemQty, potionMs, potionTotal, roomFor, sortGridPage,
   type Equipment, type FilterContext, type Item, type ItemDef, type LuckBuffs, type LuckElixirKind, type PotionStat,
 } from '../items/index.js';
 import { MAX_TEAM, type StallDetailMsg, type TeamMsg, type TradeCurrency } from '../protocol.js';
@@ -250,7 +250,19 @@ export const AUTO_SCAVENGE_MAX_STAY_MS = 120_000;
 const AUTO_SCAVENGE_VISITED_LIMIT = 6;
 const AUTO_SCAVENGE_TEAM_LEAVE_GAP_MS = 2_000;
 
-/** Đánh giá món đồ xanh có nên giữ lại khi `sellJunk` chạy hay không (ưu tiên `autoItemFilter`, sau đó tới `PRESET_VALUABLE_DEFAULT`). */
+const isPureMpPotion = (def: ItemDef | undefined): boolean =>
+  Boolean(def && potionTotal(def, 'mp') > 0 && potionTotal(def, 'hp') === 0);
+
+const freeBagCells = (bag: readonly (Item | null)[]): number =>
+  bag.reduce((n, it) => n + (it ? 0 : 1), 0);
+
+const slotAlreadyEquipped = (kind: ItemDef['kind'], equip: Equipment | undefined): boolean => {
+  const slots = KIND_SLOTS[kind];
+  if (!equip || !slots.length) return false;
+  return slots.every(slot => Boolean(equip[slot]));
+};
+
+/** Đánh giá món đồ xanh có nên giữ lại khi `sellJunk` chạy hay không (ưu tiên `autoItemFilter`, sau đó dùng Giám định giữ từ hạng Xịn trở lên). */
 export function shouldKeepBlueItem(
   item: Item,
   opts: Pick<Settings, 'autoSellAllBlue' | 'autoKeepValuable' | 'autoUseItemFilter' | 'autoItemFilter'>,
@@ -261,9 +273,8 @@ export function shouldKeepBlueItem(
     return evaluateItem(item, opts.autoItemFilter, { ...ctx, unknownActive: 'assume-lit' }).matched;
   }
   if (opts.autoKeepValuable) {
-    const lines = (item.magic ?? []).filter(l => l[1] !== 0);
-    if (lines.length > 5) return true;
-    return evaluateItem(item, PRESET_VALUABLE_DEFAULT, { ...ctx, unknownActive: 'assume-lit' }).matched;
+    const res = appraiseEquip(item);
+    return Boolean(res && isAppraisalTierAtLeast(res.tier, 'good'));
   }
   return false;
 }
@@ -355,6 +366,7 @@ export class AutoPlay {
   private level = 0;
   private townStep = 0;
   private townNext = 0;
+  private townBlockedWarned = false;
   private nextTravel = 0;
   private diedAt = 0;
   private roam: { x: number; y: number; startedAt: number; until: number } | null = null;
@@ -407,6 +419,7 @@ export class AutoPlay {
   start(): void {
     const self = this.host.self();
     this.running = true;
+    this.townBlockedWarned = false;
     this.manualPauseAt = -Infinity;
     this.manualMoving = false;
     // Started before the own character is known (new map): the spot is taken on the first update.
@@ -681,7 +694,7 @@ export class AutoPlay {
       }
     }
     if (
-      opts.autoFindQuietSpot && !opts.autoFollowLeader && !this.inVuotAiCombat
+      opts.autoFindQuietSpot && !leaderPos && !this.inVuotAiCombat
       && this.activeLongNguStageId === null && this.activeSatThuBossId === null && !(curMapId && (isPldBoatMap(curMapId) || isTkBattleMap(curMapId)))
     ) {
       const crowd = this.countNearbyCrowd(self);
@@ -946,6 +959,14 @@ export class AutoPlay {
       case 2: if (opts.autoBuyPotion) this.buyPotions('mp'); return;
       case 3: if (opts.autoLuckElixir && this.buyLuckElixirs()) return;
       default:
+        if (opts.autoBuyPotion && this.potionCount('hp') === 0 && !this.canBuyHpPotion(opts)) {
+          if (!this.townBlockedWarned) {
+            this.townBlockedWarned = true;
+            this.host.notice('Túi đầy hoặc không đủ điều kiện mua bình máu, tạm chờ trong thành.');
+          }
+          return;
+        }
+        this.townBlockedWarned = false;
         if (now >= this.nextTravel) { this.nextTravel = now + TRAVEL_GAP_MS; this.host.train(false, !!opts.autoReturnTraining); }
     }
   }
@@ -1601,7 +1622,10 @@ export class AutoPlay {
   private buyPotions(stat: PotionStat): void {
     const have = this.potionCount(stat);
     if (have >= POTION_BUY[stat]) return;
-    const need = POTION_BUY[stat] - have;
+    const bag = [...this.host.bag()];
+    const potionRoom = Math.max(0, MAX_BAG_POTIONS - bagPotionCount(bag));
+    const need = Math.min(POTION_BUY[stat] - have, potionRoom);
+    if (need <= 0) return;
     const money = this.host.money();
     const budget = money * POTION_BUDGET;
     const pool = SHOP_ITEMS.drug
@@ -1620,22 +1644,47 @@ export class AutoPlay {
 
     for (let i = capIdx; i >= 0; i--) {
       const item = pool[i];
-      if (item.price * need <= budget) {
-        this.host.buy(item.id, need);
+      const room = roomFor(bag, item, need);
+      if (room <= 0) continue;
+      const qty = Math.min(need, room);
+      if (item.price * qty <= budget) {
+        this.host.buy(item.id, qty);
         return;
       }
     }
 
     const cheapest = pool[0];
-    let qty = Math.min(need, Math.floor(budget / cheapest.price));
+    const room = roomFor(bag, cheapest, need);
+    if (room <= 0) {
+      this.host.notice(`Hành trang đầy, không thể mua thêm thuốc ${STAT_NAMES[stat]}.`);
+      return;
+    }
+    const maxNeed = Math.min(need, room);
+    let qty = Math.min(maxNeed, Math.floor(budget / cheapest.price));
     if (qty === 0 && have === 0 && money >= cheapest.price) {
-      qty = Math.min(need, 5, Math.floor(money / cheapest.price));
+      qty = Math.min(maxNeed, 5, Math.floor(money / cheapest.price));
     }
     if (qty > 0) {
       this.host.buy(cheapest.id, qty);
       return;
     }
     this.host.notice(`Không đủ ngân lượng mua thuốc ${STAT_NAMES[stat]}.`);
+  }
+
+  private reservedPotionCells(opts: Settings): number {
+    if (!opts.autoBuyPotion) return 0;
+    return (this.potionCount('hp') === 0 ? 1 : 0) + (this.potionCount('mp') === 0 ? 1 : 0);
+  }
+
+  private canBuyHpPotion(opts: Settings): boolean {
+    const hpPool = SHOP_ITEMS.drug
+      .filter(d => potionTotal(d, 'hp') > 0 && potionTotal(d, 'mp') === 0)
+      .sort((a, b) => a.price - b.price);
+    const cheapestHp = hpPool[0];
+    if (!cheapestHp || this.host.money() < cheapestHp.price) return false;
+    const bag = [...this.host.bag()];
+    if (roomFor(bag, cheapestHp, 1) > 0) return true;
+    return this.collectJunkIndices(opts, true).length > 0;
   }
 
   private itemCount(defId: string): number {
@@ -1753,15 +1802,20 @@ export class AutoPlay {
       if (better) { best = i; bestTotal = total; }
     });
     if (best < 0) {
-      if (!p.warned) this.host.notice(`Hết thuốc ${STAT_NAMES[stat]} trong hành trang.`);
-      p.warned = true;
       const curMapId = this.host.mapId?.() ?? 0;
       const lockedInInstance = Boolean(curMapId && (isVuotAiMap(curMapId) || isPldBoatMap(curMapId)));
-      if (
-        stat === 'hp' && opts.autoBuyPotion && !lockedInInstance
-        && (opts.autoMap || opts.autoReturnTraining || opts.autoDaTau || opts.autoSatThu)
-        && now >= this.nextTravel
-      ) {
+      const wantTown = stat === 'hp' && opts.autoBuyPotion && !lockedInInstance
+        && (opts.autoMap || opts.autoReturnTraining || opts.autoDaTau || opts.autoSatThu);
+      if (wantTown && !this.canBuyHpPotion(opts)) {
+        if (!p.warned) {
+          p.warned = true;
+          this.host.notice('Hết thuốc Sinh lực nhưng túi đầy hoặc không đủ ngân lượng để mua thêm.');
+        }
+        return;
+      }
+      if (!p.warned) this.host.notice(`Hết thuốc ${STAT_NAMES[stat]} trong hành trang.`);
+      p.warned = true;
+      if (wantTown && now >= this.nextTravel) {
         this.nextTravel = now + TRAVEL_GAP_MS;
         this.host.notice('Về thành mua thuốc.');
         this.host.goTown();
@@ -2202,12 +2256,25 @@ export class AutoPlay {
   private canFitOrSort(def: ItemDef | undefined, opts: Settings): { fits: boolean; needsSort: boolean } {
     if (!def) return { fits: false, needsSort: false };
     const bag = this.host.bag();
-    if (isStackablePotion(def) && bagPotionCount(bag) >= MAX_BAG_POTIONS) return { fits: false, needsSort: false };
+    if (isStackablePotion(def)) {
+      const total = bagPotionCount(bag);
+      if (total >= MAX_BAG_POTIONS) return { fits: false, needsSort: false };
+      if (isPureMpPotion(def)) {
+        const hpReserve = Math.max(0, POTION_BUY.hp - this.potionCount('hp'));
+        if (total >= MAX_BAG_POTIONS - hpReserve) return { fits: false, needsSort: false };
+      }
+    }
+    const reserveCells = !isStackablePotion(def) && !def.tkItem && bag.length > 0 ? this.reservedPotionCells(opts) : 0;
+    const itemCells = def.size[0] * def.size[1];
     const copy = [...bag];
-    if (roomFor(copy, def, 1) > 0) return { fits: true, needsSort: false };
+    if (roomFor(copy, def, 1) > 0 && (bag.length === 0 || freeBagCells(bag) - itemCells >= reserveCells)) {
+      return { fits: true, needsSort: false };
+    }
     if (opts.autoSort && this.host.sortBag) {
       const sorted = bag.map(it => (it ? { ...it } : null));
-      if (sortGridPage(sorted, -1) && roomFor(sorted, def, 1) > 0) return { fits: true, needsSort: true };
+      if (sortGridPage(sorted, -1) && roomFor(sorted, def, 1) > 0 && (sorted.length === 0 || freeBagCells(sorted) - itemCells >= reserveCells)) {
+        return { fits: true, needsSort: true };
+      }
     }
     return { fits: false, needsSort: false };
   }
@@ -2313,17 +2380,20 @@ export class AutoPlay {
   }
 
   /** Tự bán đồ thừa: đồ trắng (không mặc được, hoặc mọi đồ trắng khi đang Nhặt rác) và đồ xanh không thuộc nhóm bảo vệ/ItemFilter. */
-  private sellJunk(opts: Settings): void {
+  private collectJunkIndices(opts: Settings, allowSellExcessMp = this.host.safe()): number[] {
     const dq = opts.autoDaTau ? this.getDaTauState()?.active : null;
     const protectDef = dq?.kind === 'item' ? dq.itemId : undefined;
     let protectLeft = protectDef ? Math.max(1, Math.floor(dq!.target)) : 0;
+    const equip = this.host.equip?.();
     const filterCtx: FilterContext = {
-      equip: this.host.equip?.(),
+      equip,
       charSeries: this.host.charSeries?.(),
     };
+    const selfLevel = this.host.self()?.state.level ?? 0;
     const protectAccessories = this.host.keepDaTauAccessories?.() === true;
+    const bag = this.host.bag();
     const indices: number[] = [];
-    this.host.bag().forEach((it, i) => {
+    bag.forEach((it, i) => {
       const def = itemDef(it);
       if (!it || !def || !KIND_SLOTS[def.kind].length || def.kind === 'horse') return;
       if (protectAccessories && (def.kind === 'ring' || def.kind === 'pendant' || def.kind === 'amulet')) {
@@ -2336,10 +2406,32 @@ export class AutoPlay {
       if (this.host.shouldKeepEquip?.(it)) return;
       if ((it.q ?? QUALITY.normal) === QUALITY.magic) {
         if (opts.autoSellAllBlue || (opts.autoSellBlue && !shouldKeepBlueItem(it, opts, filterCtx))) indices.push(i);
-      } else if (opts.autoJunk && (it.q ?? QUALITY.normal) === QUALITY.normal && (this.scavenging || !this.host.wearable(def))) {
+      } else if (
+        opts.autoJunk
+        && (it.q ?? QUALITY.normal) === QUALITY.normal
+        && (this.scavenging || !this.host.wearable(def) || selfLevel >= 20 || slotAlreadyEquipped(def.kind, equip))
+      ) {
         indices.push(i);
       }
     });
+    // Giải kẹt tổng 60 bình: khi trong thành, 0 bình máu và suất còn lại < POTION_BUY.hp do quá nhiều bình MP thuần, bán stack MP thuần lớn nhất.
+    if (allowSellExcessMp && opts.autoBuyPotion && this.potionCount('hp') === 0 && (MAX_BAG_POTIONS - bagPotionCount(bag)) < POTION_BUY.hp) {
+      let bestMpIdx = -1;
+      let bestMpQty = 0;
+      bag.forEach((it, i) => {
+        if (!it || indices.includes(i)) return;
+        const def = itemDef(it);
+        if (!isPureMpPotion(def)) return;
+        const q = itemQty(it);
+        if (q > bestMpQty) { bestMpQty = q; bestMpIdx = i; }
+      });
+      if (bestMpIdx >= 0) indices.push(bestMpIdx);
+    }
+    return indices;
+  }
+
+  private sellJunk(opts: Settings): void {
+    const indices = this.collectJunkIndices(opts, this.host.safe());
     if (!indices.length) return;
     if (this.host.sellBatch) this.host.sellBatch(indices);
     else for (const i of indices) this.host.sell(i);

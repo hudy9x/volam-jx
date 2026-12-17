@@ -5,15 +5,19 @@ import path from 'node:path';
 import {
   AUTO_SCAVENGE_ROTATE_MS,
   AutoPlay,
+  BAG_SIZE,
   DEFAULT_AUTO,
   ITEMS,
   LUCK_ELIXIR_MIN_RESERVE,
   LUCK_ELIXIR_RETRY_MS,
   LUCK_ELIXIR_TOWN_TRIP_GAP_MS,
   LUCK_ELIXIR_USE_GAP_MS,
+  MAX_BAG_POTIONS,
   QUALITY,
   SHOP_ITEMS,
+  appraiseEquip,
   normalizeAuto,
+  shouldKeepBlueItem,
   type AutoActor,
   type AutoDrop,
   type AutoHost,
@@ -739,4 +743,225 @@ test('autoLuckElixir không gửi quá 30 msg/s khi tick liên tục 2 giây', (
   const opts = { ...DEFAULT_AUTO, autoLuckElixir: true, autoRoam: false };
   for (let t = 1000; t <= 3000; t += 50) auto.update(t, opts);
   assert.ok(sent <= 5, `Tổng số gói gửi trong 2s phải rất thấp (thực tế ${sent})`);
+});
+
+test('Quản lý suất 60 bình HP+MP, chừa ô trống và chặn vòng lặp goTown/train khi túi đầy cứng', () => {
+  // 1) Không nhặt thêm MP thuần khi đã chạm trần dự phòng 15 suất cho HP (0 HP + 45 MP = 45/60)
+  const bag1: (Item | null)[] = Array(BAG_SIZE).fill(null);
+  bag1[0] = { uid: 'mp-45', def: 'potion-1-5', qty: 45 };
+  const pickups: string[] = [];
+  const makeTestHost = (
+    bag: (Item | null)[],
+    extra: Partial<AutoHost> = {},
+  ): AutoHost => ({
+    learnedSkills: () => [1],
+    aura: () => {},
+    self: () => ({ id: 'me', x: 100, y: 100, isSelf: true, state: { kind: 'player', level: 84, hp: 1000, maxHp: 3000, mp: 500, maxMp: 500, boss: 0, sprite: '' } }),
+    actors: () => [],
+    safe: () => false,
+    skillAt: () => null,
+    usable: () => true,
+    ready: () => true,
+    cost: () => 0,
+    range: () => 60,
+    melee: () => true,
+    cast: () => {},
+    move: () => {},
+    bag: () => bag,
+    money: () => 100_000,
+    use: () => {},
+    sell: idx => { bag[idx] = null; },
+    sellBatch: indices => { for (const idx of indices) bag[idx] = null; },
+    buy: () => {},
+    wearable: () => true,
+    drops: () => [],
+    pickup: id => { pickups.push(id); },
+    train: () => {},
+    goTown: () => {},
+    respawn: () => {},
+    notice: () => {},
+    stop: () => {},
+    ...extra,
+  });
+
+  const auto1 = new AutoPlay(makeTestHost(bag1, {
+    drops: () => [
+      { id: 'drop-mp', def: 'potion-1-5', q: 0, owner: '', x: 110, y: 100 },
+      { id: 'drop-hp', def: 'potion-0-5', q: 0, owner: '', x: 115, y: 100 },
+      { id: 'drop-dual', def: 'potion-2-5', q: 0, owner: '', x: 120, y: 100 },
+    ],
+  }));
+  auto1.start();
+  auto1.update(1000, { ...DEFAULT_AUTO, autoPickup: true, autoRoam: false });
+  assert.equal(pickups.includes('drop-mp'), false, 'Không nhặt thêm MP thuần làm chiếm suất 15 bình máu');
+  assert.equal(pickups.includes('drop-hp'), true, 'Vẫn nhặt bình HP');
+
+  // 2) Chừa tối thiểu 2 ô trống cho thuốc HP + MP khi autoBuyPotion bật
+  const bag2: (Item | null)[] = Array(BAG_SIZE).fill(null);
+  // Lấp 298/300 ô (chừa đúng 2 ô trống ở cuối)
+  for (let i = 0; i < BAG_SIZE - 2; i++) bag2[i] = { uid: `fill-${i}`, def: 'shxt-piece', qty: 1 };
+  const pickups2: string[] = [];
+  const armor1x1Like = Object.values(ITEMS).find(d => d.kind === 'ring' && !d.gold)!;
+  const auto2 = new AutoPlay(makeTestHost(bag2, {
+    drops: () => [{ id: 'drop-ring', def: armor1x1Like.id, q: QUALITY.magic, owner: '', x: 110, y: 100 }],
+    pickup: id => { pickups2.push(id); },
+  }));
+  auto2.start();
+  auto2.update(1000, { ...DEFAULT_AUTO, autoPickup: true, autoBuyPotion: true, autoRoam: false });
+  assert.deepEqual(pickups2, [], 'Phải chừa 2 ô trống cho bình HP + MP chưa có trong túi');
+
+  // 3) Kẹt 57 bình MP + 0 bình HP trong thành: sellJunk tự bán stack MP lớn nhất để giải phóng suất mua đủ 15 HP
+  const bag3: (Item | null)[] = Array(BAG_SIZE).fill(null);
+  bag3[0] = { uid: 'mp-50', def: 'potion-1-5', qty: 50 };
+  bag3[1] = { uid: 'mp-7', def: 'potion-1-5', qty: 7 };
+  const bought: Array<{ id: string; count: number }> = [];
+  const auto3 = new AutoPlay(makeTestHost(bag3, {
+    safe: () => true,
+    buy: (id, count) => { bought.push({ id, count }); },
+  }));
+  auto3.start();
+  const opts3 = { ...DEFAULT_AUTO, autoBuyPotion: true, autoMap: true, autoReturnTraining: true };
+  auto3.update(1000, opts3); // step 0: sellJunk -> bán stack 50 MP
+  assert.equal(bag3[0], null);
+  assert.equal(bag3[1]?.qty, 7);
+  auto3.update(2000, opts3); // step 1: buyPotions('hp') -> mua đủ 15 bình HP
+  assert.equal(bought.length, 1);
+  assert.equal(bought[0].count, 15);
+  assert.ok(bought[0].count <= MAX_BAG_POTIONS);
+
+  // 4) Túi đầy cứng toàn đồ được bảo vệ (không bán được món nào) + 0 bình máu -> chặn goTown() và chặn train()
+  const bag4: (Item | null)[] = Array.from({ length: BAG_SIZE }, (_, i) => ({ uid: `prot-${i}`, def: 'shxt-piece', qty: 1 }));
+  let goTownCalls = 0;
+  let trainCalls = 0;
+  let isSafe = false;
+  const auto4 = new AutoPlay(makeTestHost(bag4, {
+    safe: () => isSafe,
+    goTown: () => { goTownCalls++; },
+    train: () => { trainCalls++; },
+  }));
+  auto4.start();
+  const opts4 = { ...DEFAULT_AUTO, autoHp: 50, autoBuyPotion: true, autoReturnTraining: true, autoRoam: false };
+  auto4.update(1000, opts4);
+  assert.equal(goTownCalls, 0, 'Túi đầy cứng không bán được gì -> không gọi goTown()');
+
+  isSafe = true;
+  for (let t = 2000; t <= 8000; t += 1000) auto4.update(t, opts4);
+  assert.equal(trainCalls, 0, 'Trong thành vẫn 0 bình máu & túi đầy cứng -> không gọi train() tạo vòng lặp');
+});
+
+test('sellJunk bán đồ trắng mặc được ở cấp >= 20 và shouldKeepBlueItem không giữ mù đồ xanh 6 dòng rác', () => {
+  const whiteRange = Object.values(ITEMS).find(d => d.kind === 'range' && !d.gold)!;
+  const junkSixLines: Item = {
+    uid: 'junk-6',
+    def: ARMOR_DEF,
+    q: QUALITY.magic,
+    series: 3,
+    magic: [
+      ['lifemax_v', 10],
+      ['manamax_v', 10, 1],
+      ['staminamax_v', 10],
+      ['lifereplenish_v', 1, 1],
+      ['manareplenish_v', 1],
+      ['damage2addmana_p', 1, 1],
+    ],
+  };
+  assert.equal(
+    shouldKeepBlueItem(junkSixLines, { ...DEFAULT_AUTO, autoKeepValuable: true, autoSellAllBlue: false }),
+    false,
+    'Đồ xanh 6 dòng chỉ số thấp không đạt PRESET_VALUABLE_DEFAULT phải bị bán',
+  );
+
+  const bag: (Item | null)[] = [
+    { uid: 'w-1', def: whiteRange.id, q: QUALITY.normal },
+    junkSixLines,
+  ];
+  const sold: number[] = [];
+  const auto = new AutoPlay({
+    learnedSkills: () => [1],
+    aura: () => {},
+    self: () => ({ id: 'me', x: 100, y: 100, isSelf: true, state: { kind: 'player', level: 84, hp: 1000, maxHp: 1000, mp: 500, maxMp: 500, boss: 0, sprite: '' } }),
+    actors: () => [],
+    safe: () => true,
+    skillAt: () => null,
+    usable: () => true,
+    ready: () => true,
+    cost: () => 0,
+    range: () => 60,
+    melee: () => true,
+    cast: () => {},
+    move: () => {},
+    bag: () => bag,
+    money: () => 10_000,
+    use: () => {},
+    sell: i => { sold.push(i); },
+    sellBatch: indices => { sold.push(...indices); },
+    buy: () => {},
+    wearable: () => true,
+    drops: () => [],
+    pickup: () => {},
+    train: () => {},
+    goTown: () => {},
+    respawn: () => {},
+    notice: () => {},
+    stop: () => {},
+  });
+  auto.start();
+  auto.update(1000, { ...DEFAULT_AUTO, autoJunk: true, autoSellBlue: true, autoKeepValuable: true });
+  assert.deepEqual(sold, [0, 1]);
+});
+
+test('shouldKeepBlueItem dùng Giám định (appraiseEquip): bán Kém/Khá, giữ Xịn/Tuyệt/Cực', () => {
+  const bootDef = Object.values(ITEMS).find(d => d.kind === 'boot' && !d.gold)!.id;
+  const meleeDef = Object.values(ITEMS).find(d => d.kind === 'melee' && !d.gold && !d.id.startsWith('melee-5-'))!.id;
+  const opts = { ...DEFAULT_AUTO, autoKeepValuable: true, autoSellAllBlue: false };
+
+  // Kém (giày không có tốc chạy)
+  const poorBoot: Item = { uid: 'p1', def: bootDef, q: QUALITY.magic, magic: [['fireres_p', 20]] };
+  assert.equal(appraiseEquip(poorBoot)?.tier, 'poor');
+  assert.equal(shouldKeepBlueItem(poorBoot, opts), false);
+
+  // Khá (28–47đ): áo phục hồi 20 + SL 80
+  const fairArmor: Item = {
+    uid: 'f1',
+    def: ARMOR_DEF,
+    q: QUALITY.magic,
+    magic: [['fasthitrecover_v', 20], ['lifemax_v', 80, 1]],
+  };
+  assert.equal(appraiseEquip(fairArmor)?.tier, 'fair');
+  assert.equal(shouldKeepBlueItem(fairArmor, opts), false);
+
+  // Xịn (>= 48đ): giày tốc chạy 40%
+  const goodBoot: Item = { uid: 'g1', def: bootDef, q: QUALITY.magic, magic: [['fastwalkrun_p', 40]] };
+  assert.equal(appraiseEquip(goodBoot)?.tier, 'good');
+  assert.equal(shouldKeepBlueItem(goodBoot, opts), true);
+
+  // Tuyệt: vũ khí tốc đánh + băng sát ngoại + hút NL (lệch Ngũ hành)
+  const superbWeapon: Item = {
+    uid: 's1',
+    def: meleeDef,
+    q: QUALITY.magic,
+    series: 0,
+    magic: [
+      ['attackspeed_v', 25],
+      ['addcolddamage_v', 150, 1],
+      ['stealmanaenhance_p', 7],
+    ],
+  };
+  assert.equal(appraiseEquip(superbWeapon)?.tier, 'superb');
+  assert.equal(shouldKeepBlueItem(superbWeapon, opts), true);
+
+  // Cực: vũ khí Thủy MAX tốc đánh + băng sát ngoại + hút NL
+  const extremeWeapon: Item = {
+    uid: 'e1',
+    def: meleeDef,
+    q: QUALITY.magic,
+    series: 2,
+    magic: [
+      ['attackspeed_v', 30],
+      ['addcolddamage_v', 180, 1],
+      ['stealmanaenhance_p', 9],
+    ],
+  };
+  assert.equal(appraiseEquip(extremeWeapon)?.tier, 'extreme');
+  assert.equal(shouldKeepBlueItem(extremeWeapon, opts), true);
 });

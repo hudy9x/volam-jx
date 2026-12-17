@@ -1,3 +1,34 @@
+## 2026-12-18 · Bot tự cất vật phẩm giá trị vào rương tài khoản (`BotStashManager`)
+
+- **Thay đổi:**
+  - `tools/bots/runner/BotStash.ts`: thêm `isBotStashCandidate()` và `BotStashManager` (giãn nhịp `BOT_STASH_GAP_MS = 350 ms`, chống spam thử lại `30s`) tự động cất vật phẩm giá trị (Hoàng Kim/Tím/Bạch Kim, đồ xanh đạt Giám định từ **Xịn** trở lên, ngựa dư, đá Tẩy Tủy/Thủy Tinh, lệnh bài/đá đổi Hoàng Kim, bí kíp) vào rương khi bot đứng trong thành, còn sống và không mở sạp; bỏ qua thuốc, Thổ Địa Phù, Lệnh bài tân thủ, đồ Dã Tẩu đang cần, đồ đang giữ để mặc (`BotNeeds.keepForSelf`), và chỉ cất khi túi đạt `>= 75%` nếu bot có bật bày sạp.
+  - `tools/bots/runner/BotClient.ts`: lắng nghe `S2C.stash`, gửi `C2S.bagToStash` qua `BotStashManager.update()` trong `updateProgression()` và reset khi đổi map/ngắt kết nối.
+  - `tests/bot-stash.test.ts`: bổ sung unit test kiểm chứng phân loại vật phẩm, điều kiện thành/sạp/rương đầy và giới hạn tốc độ gửi (`<= 6` gói trong `2s`, xa dưới ngưỡng `30 msg/s`).
+- **Kiểm chứng:** `node --import tsx --test tests/bot-stash.test.ts tests/equip-appraisal.test.ts tests/auto-scavenge-and-potions.test.ts` (**23/23 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Chưa commit/push.
+
+## 2026-12-17 · Xử lý triệt để vòng lặp về thành hết bình máu, giới hạn 60 bình HP+MP & chỉ rơi thuốc ở Phong Lăng Độ / Mạc Bắc Thảo Nguyên
+
+- **Nguyên nhân (ca `Tuệ Năng Sư`):** Buff *Như Lai Thiên Diệp* (`#273`) tăng `maxHp` từ `1.938 → 5.388` khiến tỷ lệ máu tụt ngay xuống `35,97%` (`< autoHp 50%`), trong khi túi không có bình máu (`0` HP, `57` MP thuần) và đầy kín `300/300` ô bởi `94` đồ xanh 6 dòng lởm + `7` ám khí trắng mặc được → `drink()` gọi `goTown()`, về thành không bán được gì và không mua được máu rồi lại `train()` ra bãi lặp vô tận.
+- **Thay đổi:**
+  - `apps/server/src/world/systems/drops.ts`: thêm `isHpMpPotionDef()` và chỉ cho phép rơi bình máu + mana (`potion-0-*`, `potion-1-*`, `potion-2-*`, `potion-8-*`) ở Phong Lăng Độ (`336`, thuyền `337–339`) và Mạc Bắc Thảo Nguyên (`341`) qua `isPldTeamClusterMap()`; lọc sạch `specialItems` (không fallback sang `GOLDEN_BOSS_SPECIAL_ITEMS` khi rỗng) ở mọi map khác.
+  - `packages/shared/src/auto/AutoPlay.ts`:
+    - Giữ tổng `MAX_BAG_POTIONS = 60` chung cho HP + MP: không nhặt thêm bình MP thuần vượt quá `60 - hpReserve` (`hpReserve = max(0, 15 - potionCount('hp'))`), chừa `1–2` ô trống cho thuốc HP/MP chưa có khi nhặt trang bị (`reservedPotionCells`), kẹp `buyPotions()` theo suất còn lại của `60` và `roomFor()`.
+    - Tách `collectJunkIndices()`: mở rộng `autoJunk` bán đồ trắng khi `selfLevel >= 20` hoặc ô trang bị tương ứng đã có đồ; khi trong thành có `0` bình máu và suất còn lại `< 15`, tự bán stack MP thuần lớn nhất để giải phóng suất mua đủ bình máu.
+    - Nối chức năng **Giám định trang bị (`appraiseEquip` / `isAppraisalTierAtLeast`)** vào `shouldKeepBlueItem()` (nhánh `autoKeepValuable`, bỏ `PRESET_VALUABLE_DEFAULT` & giữ mù `> 5` dòng) để chỉ giữ đồ xanh từ hạng **Xịn (`good`)** trở lên (`good | superb | extreme`), tự động bán đồ **Kém (`poor`)** và **Khá (`fair`)**; cập nhật nhãn UI ở `apps/client/src/ui/windows/auto.ts`.
+    - Thêm `canBuyHpPotion()`: chặn `goTown()` trong `drink()` và chặn `train()` trong `town()` nếu túi đầy cứng không mua được bình máu.
+  - `tests/drop-config.test.ts`, `tests/auto-scavenge-and-potions.test.ts`, `tests/auto-behavior.test.ts`, `docs/auto.md`: bổ sung unit test cho rơi thuốc theo map, quản lý suất 60 bình, chừa ô trống, chặn vòng lặp về thành, bán đồ trắng/xanh theo Giám định và cập nhật tài liệu.
+- **Kiểm chứng:** `node --import tsx --test tests/equip-appraisal.test.ts tests/item-filter.test.ts tests/auto-scavenge-and-potions.test.ts tests/drop-config.test.ts` (**40/40 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Chưa commit/push.
+
+## 2026-12-17 · Disable 4 thuộc tính magic trang bị (`staminamax_v`, `staminareplenish_v`, `indestructible_b`, `ignoredefense_p`)
+
+- **Thay đổi:**
+  - `packages/shared/src/items/magic.ts`: thêm cấu hình tập trung `DISABLED_MAGIC_ATTRS` (`staminamax_v`, `staminareplenish_v`, `indestructible_b`, `ignoredefense_p`), `isMagicAttrEnabled()`, `enabledMagicAttribs()`, và lọc trong `forgeChoices()`, `forgeError()`, `suggestForgeLines()` (cho phép truyền `disabled` tùy chọn để bật lại dễ dàng); giữ nguyên `magicRange()` và `magicattrib.gen.ts` để tooltip vật phẩm cũ / Hoàng Kim cố định vẫn hiển thị bình thường.
+  - `packages/shared/src/formulas/drops.ts`: lọc `isMagicAttrEnabled(r.attr, disabled)` ở cả vòng lặp đếm số dòng (`hits`) và vòng lặp bốc thuộc tính (`pool`) trong `rollMagicLines()`.
+  - `packages/shared/src/bots/equipment.ts`: lọc `isMagicAttrEnabled(r.attr, disabled)` trong `magicCandidates()` (áp dụng cho `rollFarmBotArmorLines` / `rollFarmBotWeaponLines`).
+  - `packages/shared/src/items/filter/validate.ts`: lọc `isMagicAttrEnabled(r.attr)` trong `attrChoicesForSlot()` để ẩn khỏi danh sách chọn bộ lọc trang bị, giữ nguyên `attrRangeForSlot()` cho bộ lọc đã lưu trước đó.
+  - `tests/disabled-magic-attrs.test.ts`: bổ sung 6 unit test kiểm chứng cấu hình tập trung, `rollMagicLines` (khi disable và khi enable lại), `forgeChoices`/`forgeError`/`suggestForgeLines`, `rollTrembleMagic`, `rollFarmBot*Lines` và `attrChoicesForSlot`.
+- **Kiểm chứng:** `node --import tsx --test tests/disabled-magic-attrs.test.ts tests/drop-config.test.ts tests/tremble-crystal.test.ts tests/farm-bot-equip-reset.test.ts tests/item-filter.test.ts tests/xiaoyao.test.ts` (**44/44 pass**), `npm run test:market` (**19/19 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Đã commit trên `main`, chưa push.
+
 ## 2026-12-17 · Triển khai Nấc 1 tối ưu hiệu năng server (`PATCH_RATE_MS=80`, `maxClients=400`, `PlayerSpatialGrid` & ngủ đông quái)
 
 - **Thay đổi:**
@@ -7,6 +38,26 @@
 - **Kiểm chứng & đo A/B (120 bot trên cổng `:2568`, map `319` + `336`, `PERF=1`, 6 mẫu trong 50s):**
   - CPU server giảm từ `23.4%–37.1%` (TB `29.9%`) xuống `18.1%–31.4%` (TB **`23.2%`**, giảm ~`22.4%`); `/api/health` trung bình từ `1.39 ms` xuống **`0.69 ms`**; map `319` (`95–106` người) `tick p50 = 3.67–3.98 ms`, `p99 = 7.12–16.39 ms`.
   - Unit test (`server-perf-hotpaths`, `minimap-aoi`, `doan-hon-thich`, `golden-boss-damage`, `xiaoyao`, `skill-lock`, `tianwang-casting`): **52/52 pass**; `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Đã commit trên `main`, chưa push.
+
+## 2026-12-17 · Giảm dồn cục bot ở Lâm Du Quan (319): tăng hồi sinh quái luyện công, sửa `autoFindQuietSpot` & tản điểm spawn bot
+
+- **Nguyên nhân:** Quái thường ở bãi luyện công hồi sinh chỉ `16–17s` (so với `45–60s` ở `volam-3005/npcs.txt` `ReviveFrame=810..1080`), khiến 4 bãi / 39 quái quanh `entry` map `319` (`8208, 7432`) không bao giờ cạn nên `roamForTargets()` ít kích hoạt; toàn bộ bot cùng đổ vào `entry`; đồng thời `AutoPlay` kiểm tra `!opts.autoFollowLeader` thay vì `!leaderPos` làm đội trưởng/solo bị khóa `autoFindQuietSpot`, và `farm-4-map-gui-thu.json` đang tắt `autoFindQuietSpot`.
+- **Thay đổi:**
+  - `packages/shared/src/formulas/tuning.ts` & `apps/server/src/world/systems/spawner.ts`: thêm `MONSTER_RESPAWN` (`trainingMultiplier = 2.5`, `trainingMinMs = 40_000`, `trainingMaxMs = 60_000`), áp dụng cho quái thường tại bãi luyện công (`!w.meta.safe && w.meta.type !== 'Country'`, giữ nguyên thôn trấn/Boss Xanh/Hoàng Kim); bổ sung `pickBotTrainingSpawn(mapId)` chọn ngẫu nhiên một cụm quái thường thay vì dồn vào `entry`.
+  - `packages/shared/src/auto/AutoPlay.ts` & `tools/bots/data/farm-4-map-gui-thu.json`: đổi điều kiện `autoFindQuietSpot` từ `!opts.autoFollowLeader` sang `!leaderPos` (cả người chơi solo lẫn đội trưởng đều chủ động né bãi đông, chỉ thành viên đang theo đội trưởng giữ đội hình) và bật `"autoFindQuietSpot": true` cho kịch bản `farm-4-map-gui-thu.json`.
+  - `apps/server/src/net/MapRoom.ts` & `apps/server/src/dev/botAdmin.ts`: dùng `pickBotTrainingSpawn()` khi bot chuyển bãi qua `C2S.train`, tạo mới hoặc `syncBotMaps`.
+  - `tests/{auto-roam,map-manager-spawns}.test.ts` & `docs/auto.md`: bổ sung unit test cho `autoFindQuietSpot` với đội trưởng/thành viên, `respawnMs` 40–60s và `pickBotTrainingSpawn` trên map `319`; cập nhật tài liệu.
+- **Kiểm chứng:** `node --import tsx --test tests/auto-roam.test.ts tests/starter-village-and-progression.test.ts tests/map-manager-spawns.test.ts tests/bot-map-confinement.test.ts` (**43/43 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Chưa commit/push.
+
+## 2026-12-17 · Thay Mắt thần bằng Giám định trang bị 5 cấp độ & tách config trọng số (`APPRAISAL_CONFIG`)
+
+- **Thay đổi:**
+  - `packages/shared/src/items/{appraisal-config,appraisal,index}.ts`: tách riêng file config trọng số/ngưỡng/Ngũ hành `APPRAISAL_CONFIG` và triển khai `appraiseEquip()` chấm điểm 5 cấp độ (`Kém < 28`, `Khá 28–47`, `Xịn ≥ 48`, `Tuyệt`, `Cực`) theo công thức `W × M(val/max) × K(vị trí)` + combo `+15%` + Ngũ hành bộ Vũ khí Thủy `+12đ`, ngoại lệ Song Đao (`×0.15`), kẹp trần Giày thiếu tốc chạy `< 20%`, bắt buộc MAX 100% các mốc rời rạc & đúng Ngũ hành bộ Thủy cho `Cực`.
+  - `apps/client/src/ui/windows/inventory.{ts,css}` & `apps/client/src/ui/{tips/itemTip.ts,kit/tooltip.css}`: đổi nút **Mắt thần** (`#bag-god-eye`) thành **Giám định** (`#bag-appraisal`), tô viền 5 màu trên ô đồ (Đỏ / Vàng / Xanh lá / Tím / Cam) và hiển thị khối `Giám định: <Hạng> · <Điểm>đ` kèm chi tiết điểm từng dòng trong tooltip.
+  - `docs/giam-dinh-trang-bi.md` & `AGENTS.md`: ghi tài liệu chuẩn và gắn vào mục tra cứu bắt buộc cho các phiên sau.
+  - `tools/{equip-appraisal,roll-1a-compare}.html`: trang HTML độc lập để thử nghiệm/cân chỉnh trọng số và so sánh cơ chế roll.
+  - `tests/equip-appraisal.test.ts`: bổ sung 3 test cho `appraiseEquip()`, MAX 100%, Ngũ hành bộ Thủy, Song Đao và config tùy chỉnh.
+- **Kiểm chứng:** `node --import tsx --test tests/equip-appraisal.test.ts tests/item-filter.test.ts` (**11/11 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Chưa commit/push.
 
 ## 2026-12-16 · Phân bổ ngũ hành quái theo 2 nhóm bản đồ, rơi trang bị theo hệ quái & lọc/hiển thị tỉ lệ ở Xa phu
 

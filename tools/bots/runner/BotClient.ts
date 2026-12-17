@@ -3,12 +3,13 @@ import {
   applyMapRegistry, attr1, canAttack, combatPairRules, combatRulesAt, BOT_TRADE_RULES, C2S, FACTIONS, JX_TICK_MS, MAPS, MAP_ROOM, S2C, TOWN_MAP_ID, TOWN_PORTAL_ID, castRange, equipError, getDaTauNpcRawPos, getSatThuNpcRawPos, getSmithNpcRawPos, getSkill, isBotSingleSkillGrind, isBotSupportAttack, isCastable, isMelee, isPldBoatMap, isTkBattleMap, isVuotAiMap, itemDef, normalizeAuto, resolveBotFactionProfile, seriesOf, skillCategory, skillResourceCost, canPaySkillCost,
   tuningOf, weaponOk, weaponTypeOf, autoAuraSkill, autoBuffSkills, isoDistance,
   type ActivityStateMsg, type AutoSettings, type AutoActor, type AutoDrop, type AutoHost, type BotBehavior, type BotLogin, type BotProfileDecision, type BotScenario, type Camp, type CharacterAuto, type InventoryMsg, type Item,
-  type SkillDef, type SkillsMsg, type StallClosedMsg, type StallDetailMsg, type StatsMsg, type TkStateMsg, type TkTier, type TkTierSummary, type TransferMsg, type TeamMsg, type MapMarker,
+  type SkillDef, type SkillsMsg, type StallClosedMsg, type StallDetailMsg, type StashMsg, type StatsMsg, type TkStateMsg, type TkTier, type TkTierSummary, type TransferMsg, type TeamMsg, type MapMarker,
 } from '@vltk/shared';
 import { TeamInviter, type TeamCandidate } from './TeamInviter.js';
 import { LootAnnouncer } from './LootAnnouncer.js';
 import { BotProgression } from './BotProgression.js';
 import { BotStallMarket, isStallSellerBot } from './BotStallMarket.js';
+import { BotStashManager } from './BotStash.js';
 import { BotMailRelay } from './BotMailRelay.js';
 import { BotLifecycle } from './BotLifecycle.js';
 import { BotNeeds, NEEDS_STATS } from './BotNeeds.js';
@@ -53,6 +54,7 @@ export class BotClient {
   levels: Record<number, number> = {};
   bonus: Record<number, number> = {};
   bag: (Item | null)[] = [];
+  stash: (Item | null)[] = [];
   equip: Partial<Record<string, Item>> = {};
   money = 0;
   knb = 0;
@@ -86,6 +88,7 @@ export class BotClient {
   private actorCache: { at: number; list: AutoActor[] } = { at: -1, list: [] };
   private progression: BotProgression;
   private stallMarket: BotStallMarket;
+  private stashManager: BotStashManager;
   private mailRelay: BotMailRelay;
   private lifecycle: BotLifecycle;
   /** Lớp nhu cầu: thiếu đồ gì, đi kiếm tiền hay đi chợ, giữ/bán món nào, đặt giá bao nhiêu (BotNeeds.ts). */
@@ -174,6 +177,20 @@ export class BotClient {
       triggerSellSoon: () => selfRef.stallMarket.triggerSellSoon(),
       send: (type, msg) => selfRef.send(type, msg),
     });
+    this.stashManager = new BotStashManager({
+      safe: () => selfRef.safe(),
+      alive: () => (selfRef.me()?.hp ?? 0) > 0,
+      isStalling: () => selfRef.isStalling(),
+      bag: () => selfRef.bag,
+      stash: () => selfRef.stash,
+      stallEnabled: () => Boolean(selfRef.sc.activities.sell || isStallSellerBot(selfRef.login.username)),
+      activeDaTauItemId: () => {
+        const q = selfRef.activityState?.me.daTau.active;
+        return q?.kind === 'item' ? (q.itemId ?? null) : null;
+      },
+      shouldKeepForEquip: item => Boolean(selfRef.needs?.keepForSelf(item)),
+      sendBagToStash: from => selfRef.send(C2S.bagToStash, { from }),
+    });
     this.lifecycle = new BotLifecycle({
       get scenario() { return selfRef.sc; },
       get rand() { return selfRef.rand; },
@@ -214,6 +231,7 @@ export class BotClient {
   }
 
   updateProgression(now: number): boolean {
+    this.stashManager.update(now);
     return this.progression.update(now);
   }
 
@@ -352,6 +370,7 @@ export class BotClient {
     } catch (e) {
       this.transferring = false;
       this.stallMarket.reset();
+      this.stashManager.reset();
       this.fail(e);
       this.scheduleRejoin();
     }
@@ -364,6 +383,7 @@ export class BotClient {
     this.satThuParty?.onBotLeave(this.name);
     if (this.breakTimer) { clearTimeout(this.breakTimer); this.breakTimer = null; }
     this.stallMarket.reset();
+    this.stashManager.reset();
     this.room?.send(C2S.autoConfig, { enabled: false, settings: this.autoSettings });
     try { await this.room?.leave(true); } catch { /* already gone */ }
     this.online = false;
@@ -375,6 +395,7 @@ export class BotClient {
     this.online = false;
     this.satThuParty?.onBotLeave(this.name);
     this.stallMarket.reset();
+    this.stashManager.reset();
     try { await this.room?.leave(true); } catch { /* gone */ }
     this.room = null;
     this.mapMarkers = [];
@@ -406,6 +427,7 @@ export class BotClient {
     } else {
       this.stallMarket.reset();
     }
+    this.stashManager.reset();
     room.onMessage(S2C.autoConfig, (msg: CharacterAuto) => {
       if (!this.autoSynced) {
         this.autoSynced = true;
@@ -435,6 +457,7 @@ export class BotClient {
       this.layoutBar();
       if (msg.pickedUp) this.announcer.pickedUp(msg.pickedUp);
     });
+    room.onMessage(S2C.stash, (msg: StashMsg) => { this.stash = msg.stash; });
     room.onMessage(S2C.skills, (msg: SkillsMsg) => { this.levels = msg.levels; this.bonus = msg.bonus ?? {}; this.layoutBar(); });
     room.onMessage(S2C.stats, (msg: StatsMsg) => { this.stats = msg; });
     room.onMessage(S2C.tkState, (msg: TkStateMsg) => { this.tkState = msg; this.tkStateVersion++; });

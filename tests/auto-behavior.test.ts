@@ -41,7 +41,7 @@ test('money pickup independent of equipment pickup and full inventory', () => {
 });
 test('blue selling is opt-in and never sells golden gear or potions', () => {
   const r = rig(); const def = Object.values(ITEMS).find(d => d.kind === 'melee')!.id;
-  r.setBag([{uid:'a', def, q: QUALITY.magic}, {uid:'b', def, q: QUALITY.gold}, {uid:'c', def:'potion-2-5'}, {uid:'valuable', def, q: QUALITY.magic, magic: [['a',1],['b',1],['c',1],['d',1],['e',1],['f',1]]}]);
+  r.setBag([{uid:'a', def, q: QUALITY.magic}, {uid:'b', def, q: QUALITY.gold}, {uid:'c', def:'potion-2-5'}, {uid:'valuable', def, q: QUALITY.magic, magic: [['attackspeed_v', 25], ['addphysicsdamage_p', 80]]}]);
   r.auto.start(); r.auto.update(31000, r.opts); assert.deepEqual(r.sold, []);
   r.auto.update(62000, {...r.opts, autoSellBlue: true}); assert.deepEqual(r.sold, [0]);
 });

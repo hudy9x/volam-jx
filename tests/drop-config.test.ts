@@ -317,3 +317,60 @@ test('Thu hẹp dải cấp trang bị rơi theo dải 3 cấp (hi - 2 .. hi) tr
   assert.deepEqual(getSpecialMapBonus(337)?.minItemLevel, { 0: 8, 1: 9, 2: 9 });
   assert.deepEqual(getSpecialMapBonus(341)?.minItemLevel, { 0: 9, 1: 9, 2: 10 });
 });
+
+test('chỉ rơi bình máu + mana ở Phong Lăng Độ (336/337) và Mạc Bắc Thảo Nguyên (341)', () => {
+  const grid = decodeGrid(
+    {
+      kind: 'grid',
+      cellSize: { width: 32, height: 32 },
+      columns: 16,
+      rows: 16,
+      blockedBase64: Buffer.alloc((16 * 16) / 8, 0).toString('base64'),
+    },
+    { width: 16 * 32, height: 16 * 32 },
+  );
+  const killer = { id: 'p1', kind: 'player', stats: { luck: 20 } } as unknown as Sim;
+  const blueBoss = {
+    id: 'm1',
+    kind: 'monster',
+    a: { level: 90, boss: 1, x: 128, y: 128 },
+    def: { id: 100, dummy: false },
+  } as unknown as Sim;
+
+  const isPotionDefId = (defId: string) => /^potion-(0|1|2|8)-/.test(defId);
+
+  // Map thường (319 Lâm Du Quan): tuyệt đối không rơi bình máu/mana và không fallback sang GOLDEN_BOSS_SPECIAL_ITEMS
+  const normalWorld = {
+    now: 10_000,
+    meta: { id: 319, name: 'Lâm Du Quan' },
+    grid,
+    ground: new Map(),
+  } as unknown as World;
+  for (let run = 0; run < 150; run++) {
+    normalWorld.ground.clear();
+    dropLoot(normalWorld, blueBoss, killer);
+    for (const d of normalWorld.ground.values()) {
+      assert.equal(isPotionDefId(d.g.def), false, `Map 319 không được rơi bình thuốc (${d.g.def})`);
+      assert.equal(d.g.def.startsWith('book-'), false, `Map 319 Blue Boss không được fallback sang đồ đặc biệt Hoàng Kim (${d.g.def})`);
+    }
+  }
+
+  // Phong Lăng Độ (336) và Mạc Bắc Thảo Nguyên (341): vẫn rơi bình máu/mana từ Blue Boss
+  for (const mapId of [336, 337, 341]) {
+    const specialWorld = {
+      now: 10_000,
+      meta: { id: mapId, name: `Map ${mapId}` },
+      grid,
+      ground: new Map(),
+    } as unknown as World;
+    let sawPotion = false;
+    for (let run = 0; run < 150 && !sawPotion; run++) {
+      specialWorld.ground.clear();
+      dropLoot(specialWorld, blueBoss, killer);
+      for (const d of specialWorld.ground.values()) {
+        if (isPotionDefId(d.g.def)) sawPotion = true;
+      }
+    }
+    assert.equal(sawPotion, true, `Map ${mapId} phải rơi được bình máu/mana`);
+  }
+});
