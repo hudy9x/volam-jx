@@ -1,4 +1,5 @@
 import { attrText } from '../describe.js';
+import { isMagicAttrEnabled } from '../magic.js';
 import { MAGIC_ATTRIBS } from '../magicattrib.gen.js';
 import {
   FILTER_LIMITS,
@@ -34,6 +35,7 @@ export function attrChoicesForSlot(slot: FilterSlotKey): AttrChoice[] {
   const kinds = new Set(filterSlotToItemKinds(slot));
   const map = new Map<string, { min: number; max: number; prefix: boolean; suffix: boolean }>();
   for (const r of MAGIC_ATTRIBS) {
+    if (!isMagicAttrEnabled(r.attr)) continue;
     if (!r.kinds.some(k => kinds.has(k))) continue;
     const cur = map.get(r.attr);
     if (!cur) {

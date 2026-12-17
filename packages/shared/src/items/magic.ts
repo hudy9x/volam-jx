@@ -108,6 +108,31 @@ export function activeLines(item: Item, active: number): Set<number> {
 /** Item kinds that carry blue lines (the weight columns of magicattrib.txt). */
 export const MAGIC_KINDS: ItemKind[] = ['melee', 'range', 'armor', 'ring', 'amulet', 'boot', 'belt', 'helm', 'cuff', 'pendant'];
 
+/**
+ * Các thuộc tính magic trang bị đang tạm tắt (disable), không tham gia vào roll/chế tạo/khảm nạm/bộ lọc.
+ * - `staminamax_v`: Thể lực tối đa
+ * - `staminareplenish_v`: Phục hồi thể lực mỗi nửa giây
+ * - `indestructible_b`: Không thể phá hủy
+ * - `ignoredefense_p`: Bỏ qua né tránh
+ * Muốn bật (enable) lại thuộc tính nào chỉ cần gỡ mã đó khỏi tập hợp này.
+ */
+export const DISABLED_MAGIC_ATTRS: ReadonlySet<string> = new Set([
+  'staminamax_v',
+  'staminareplenish_v',
+  'indestructible_b',
+  'ignoredefense_p',
+]);
+
+/** Kiểm tra thuộc tính magic có đang được bật (cho phép roll/chế tạo) hay không. */
+export function isMagicAttrEnabled(attr: string, disabled: ReadonlySet<string> = DISABLED_MAGIC_ATTRS): boolean {
+  return !disabled.has(attr);
+}
+
+/** Danh sách dòng thuộc tính magic đang bật (lọc từ `MAGIC_ATTRIBS` theo `disabled`). */
+export function enabledMagicAttribs(disabled: ReadonlySet<string> = DISABLED_MAGIC_ATTRS): MagicAttribRow[] {
+  return MAGIC_ATTRIBS.filter(r => isMagicAttrEnabled(r.attr, disabled));
+}
+
 const rowsOf = (attr: string, prefix: boolean) => MAGIC_ATTRIBS.filter(r => r.attr === attr && r.prefix === prefix);
 
 /** Smallest and largest value of a line over every level (shown "[min-max]" like the SHXT tooltip). */
@@ -128,10 +153,16 @@ export interface ForgeChoice {
 }
 
 /** Choices for line `pos` (even = prefix, odd = suffix of `series`), one per attribute, at most the piece's level. */
-export function forgeChoices(def: ItemDef, series: number, pos: number): ForgeChoice[] {
+export function forgeChoices(
+  def: ItemDef,
+  series: number,
+  pos: number,
+  disabled: ReadonlySet<string> = DISABLED_MAGIC_ATTRS,
+): ForgeChoice[] {
   const prefix = pos % 2 === 0;
   const by = new Map<string, MagicAttribRow[]>();
   for (const r of MAGIC_ATTRIBS) {
+    if (!isMagicAttrEnabled(r.attr, disabled)) continue;
     if (r.prefix !== prefix || r.level > def.level || !r.kinds.includes(def.kind)) continue;
     if (!prefix && r.series !== series) continue;
     by.set(r.attr, [...(by.get(r.attr) ?? []), r]);
@@ -146,7 +177,12 @@ export function forgeChoices(def: ItemDef, series: number, pos: number): ForgeCh
 export type ForgeLines = ([string, number] | null)[];
 
 /** Why a forge order is wrong, or null. The server runs it before making the piece. */
-export function forgeError(def: ItemDef | undefined, series: number, lines: ForgeLines): string | null {
+export function forgeError(
+  def: ItemDef | undefined,
+  series: number,
+  lines: ForgeLines,
+  disabled: ReadonlySet<string> = DISABLED_MAGIC_ATTRS,
+): string | null {
   if (!def || !MAGIC_KINDS.includes(def.kind)) return 'Thợ rèn không chế tạo được món này.';
   if (!Number.isInteger(series) || series < 0 || series > 4) return 'Ngũ hành không hợp lệ.';
   if (!Array.isArray(lines) || lines.length > MAGIC_LINES) return 'Tối đa 6 dòng thuộc tính.';
@@ -155,7 +191,7 @@ export function forgeError(def: ItemDef | undefined, series: number, lines: Forg
     const l = lines[pos];
     if (!l) continue;
     const [attr, value] = l;
-    const choice = forgeChoices(def, series, pos).find(c => c.attr === attr);
+    const choice = forgeChoices(def, series, pos, disabled).find(c => c.attr === attr);
     if (!choice) return `Dòng ${pos + 1}: thuộc tính không có trên món này.`;
     if (seen.has(attr)) return 'Hai dòng trùng loại thuộc tính.';
     seen.add(attr);
@@ -196,7 +232,11 @@ const WEAPON_SUFFIX_PRIORITY_EXTERNAL = [
  * Defensive pieces prioritize resistances, slow/stun/poison duration reduction and recovery in the first 4 lines;
  * weapons prioritize attack speed, damage % / elemental damage and utility.
  */
-export function suggestForgeLines(def: ItemDef, series: number): ForgeLines {
+export function suggestForgeLines(
+  def: ItemDef,
+  series: number,
+  disabled: ReadonlySet<string> = DISABLED_MAGIC_ATTRS,
+): ForgeLines {
   const isWeapon = def.kind === 'melee' || def.kind === 'range';
   const isInternalWeapon = def.kind === 'range' && def.type === 3; // Cổ Cầm (Tiêu Dao Cầm)
   const prefixOrder = isWeapon ? WEAPON_PREFIX_PRIORITY : DEFENSIVE_PREFIX_PRIORITY;
@@ -206,7 +246,7 @@ export function suggestForgeLines(def: ItemDef, series: number): ForgeLines {
   const used = new Set<string>();
   const out: ForgeLines = Array(MAGIC_LINES).fill(null);
   for (let pos = 0; pos < MAGIC_LINES; pos++) {
-    const choices = forgeChoices(def, series, pos).filter(c => !used.has(c.attr));
+    const choices = forgeChoices(def, series, pos, disabled).filter(c => !used.has(c.attr));
     if (!choices.length) continue;
     const order = pos % 2 === 0 ? prefixOrder : suffixOrder;
     let pick: ForgeChoice | undefined;

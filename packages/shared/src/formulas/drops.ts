@@ -3,7 +3,12 @@
 import { DROP_TABLES, type DropTable } from '../drops/drops.gen.js';
 import { ITEMS, type ItemDef, type ItemKind } from '../items/items.js';
 import { MAGIC_ATTRIBS } from '../items/magicattrib.gen.js';
-import { MAGIC_LINES, type MagicLine } from '../items/magic.js';
+import {
+  DISABLED_MAGIC_ATTRS,
+  MAGIC_LINES,
+  isMagicAttrEnabled,
+  type MagicLine,
+} from '../items/magic.js';
 import { DROPS, LUCK } from './tuning.js';
 
 /** Genre 0 Detail → our item kind (DATA goldennpc/各种类droprate文字描述.txt). */
@@ -119,14 +124,21 @@ export const luckFactor = (luck: number): number => Math.max(LUCK.minFactor, 1 +
  * Odd human lines (1, 3, 5 → index 0, 2, 4) are ALWAYS visible prefixes; even human lines (2, 4, 6 → index 1, 3, 5)
  * are ALWAYS hidden suffixes of the item's ngũ hành. Never skip a position and shift later lines into the wrong parity.
  */
-export function rollMagicLines(def: ItemDef, series: number, luck: number, rng: () => number): MagicLine[] {
+export function rollMagicLines(
+  def: ItemDef,
+  series: number,
+  luck: number,
+  rng: () => number,
+  disabled: ReadonlySet<string> = DISABLED_MAGIC_ATTRS,
+): MagicLine[] {
   const f = luckFactor(luck);
   // Count how many lines pass the luck threshold across the 6 slots (preserves drop-rate & luck scaling).
   let hits = 0;
   for (let pos = 0; pos < MAGIC_LINES; pos++) {
     const prefix = pos % 2 === 0;
     const threshold = Math.floor(rng() * LUCK.range) / f;
-    const hasCand = MAGIC_ATTRIBS.some(r => r.prefix === prefix && r.level <= def.level
+    const hasCand = MAGIC_ATTRIBS.some(r => isMagicAttrEnabled(r.attr, disabled)
+      && r.prefix === prefix && r.level <= def.level
       && (prefix || r.series === -1 || r.series === series) && (r.weights[def.kind] ?? 0) > threshold);
     if (hasCand) hits++;
   }
@@ -134,7 +146,8 @@ export function rollMagicLines(def: ItemDef, series: number, luck: number, rng: 
   const used = new Set<string>();
   for (let pos = 0; pos < hits; pos++) {
     const prefix = pos % 2 === 0;
-    const pool = MAGIC_ATTRIBS.filter(r => r.prefix === prefix && r.level <= def.level && !used.has(r.attr)
+    const pool = MAGIC_ATTRIBS.filter(r => isMagicAttrEnabled(r.attr, disabled)
+      && r.prefix === prefix && r.level <= def.level && !used.has(r.attr)
       && (prefix || r.series === -1 || r.series === series) && (r.weights[def.kind] ?? 0) > 0);
     if (!pool.length) break;
     let maxW = 0;

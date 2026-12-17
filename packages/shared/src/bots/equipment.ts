@@ -1,4 +1,11 @@
-import { forgeChoices, magicRange, type ForgeLines, type MagicLine } from '../items/magic.js';
+import {
+  DISABLED_MAGIC_ATTRS,
+  forgeChoices,
+  isMagicAttrEnabled,
+  magicRange,
+  type ForgeLines,
+  type MagicLine,
+} from '../items/magic.js';
 import { MAGIC_ATTRIBS, type MagicAttribRow } from '../items/magicattrib.gen.js';
 import type { ItemDef, ItemKind } from '../items/items.js';
 
@@ -78,9 +85,16 @@ function pickWeightedMagicRow(cands: readonly MagicAttribRow[], kind: ItemKind, 
   return cands[cands.length - 1];
 }
 
-function magicCandidates(def: ItemDef, series: number, prefix: boolean, used: ReadonlySet<string>): MagicAttribRow[] {
+function magicCandidates(
+  def: ItemDef,
+  series: number,
+  prefix: boolean,
+  used: ReadonlySet<string>,
+  disabled: ReadonlySet<string> = DISABLED_MAGIC_ATTRS,
+): MagicAttribRow[] {
   return MAGIC_ATTRIBS.filter(r =>
-    r.prefix === prefix
+    isMagicAttrEnabled(r.attr, disabled)
+    && r.prefix === prefix
     && r.level <= def.level
     && !used.has(r.attr)
     && (prefix || r.series === -1 || r.series === series)
