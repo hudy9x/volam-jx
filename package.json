@@ -30,7 +30,9 @@
     "test:safe-zones": "node --import tsx --test tests/safe-zones.test.ts tests/safe-zone-store.test.ts",
     "test:map-manager": "node --import tsx --test tests/map-manager.test.ts tests/map-manager-spawns.test.ts tests/map-manager-routes.test.ts",
     "test:map-preview": "node --import tsx --test tests/map-preview.test.ts tests/map-streaming.test.cjs",
-    "test:map-portals": "node --import tsx --test tests/map-portals.test.ts"
+    "test:map-portals": "node --import tsx --test tests/map-portals.test.ts",
+    "zip:public": "bash scripts/zip-public.sh",
+    "unzip:public": "bash scripts/unzip-public.sh"
   },
   "devDependencies": {
     "concurrently": "^10.0.7",
