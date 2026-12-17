@@ -11,7 +11,7 @@ import {
 import { Actor, Ground, MapState } from '../apps/server/src/net/schema.js';
 import { AoiManager } from '../apps/server/src/world/systems/aoi.js';
 import type { Sim } from '../apps/server/src/world/entity.js';
-import type { World } from '../apps/server/src/world/World.js';
+import { MONSTER_SLEEP_RADIUS, PlayerSpatialGrid, canMonsterSleep, type World } from '../apps/server/src/world/World.js';
 
 function makeCombatant(id: string, kind: 'player' | 'monster', x: number, y: number): Combatant {
   return {
@@ -201,4 +201,52 @@ test('AoiManager syncAll keeps mutual enmityTarget visible outside AOI radius vi
   const visible = aoi.visibleActorsOf('p1');
   assert.ok(visible?.has('p2'), 'mutual enmityTarget p2 outside AOI must be visible');
   assert.equal(visible?.has('p3'), false, 'unrelated distant p3 must remain hidden');
+});
+
+test('PlayerSpatialGrid & canMonsterSleep: idle monsters sleep when no player is within MONSTER_SLEEP_RADIUS', () => {
+  const grid = new PlayerSpatialGrid(512);
+  const p1 = {
+    id: 'p1', kind: 'player', dead: false,
+    a: { x: 1000, y: 1000 },
+  } as unknown as Sim;
+  const pDead = {
+    id: 'p_dead', kind: 'player', dead: true,
+    a: { x: 5000, y: 5000 },
+  } as unknown as Sim;
+  grid.insert(p1);
+  grid.insert(pDead);
+
+  assert.equal(grid.hasAnyWithin(1500, 1100, MONSTER_SLEEP_RADIUS), true);
+  assert.equal(grid.hasAnyWithin(5000, 5000, MONSTER_SLEEP_RADIUS), false, 'dead players must not wake monsters');
+  const out: Sim[] = [];
+  assert.equal(grid.queryRadius(1500, 1100, 800, out).length, 1);
+  assert.equal(out[0].id, 'p1');
+
+  const players = new Map<string, Sim>([['p1', p1]]);
+  const w = {
+    now: 10_000,
+    players,
+    playerGrid: grid,
+  } as unknown as World;
+
+  const makeMob = (x: number, y: number, overrides: Partial<Sim> = {}, aOverrides: Record<string, unknown> = {}): Sim => ({
+    id: 'm1',
+    kind: 'monster',
+    dead: false,
+    hp: 1000,
+    target: null,
+    returning: false,
+    path: [],
+    states: new Map(),
+    castUntil: 0,
+    def: { dummy: false, boundedHome: false },
+    a: { x, y, maxHp: 1000, boss: 0, battleCamp: '', ...aOverrides },
+    ...overrides,
+  } as unknown as Sim);
+
+  assert.equal(canMonsterSleep(w, makeMob(6000, 6000)), true, 'distant idle monster sleeps');
+  assert.equal(canMonsterSleep(w, makeMob(1200, 1050)), false, 'nearby monster wakes up');
+  assert.equal(canMonsterSleep(w, makeMob(6000, 6000, { target: 'p1' })), false, 'monster with target stays awake');
+  assert.equal(canMonsterSleep(w, makeMob(6000, 6000, { hp: 800 })), false, 'injured monster stays awake');
+  assert.equal(canMonsterSleep(w, makeMob(6000, 6000, {}, { boss: 2 })), false, 'Golden Boss never sleeps');
 });

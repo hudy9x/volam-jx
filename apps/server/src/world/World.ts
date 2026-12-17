@@ -43,6 +43,92 @@ export interface WorldHooks {
 }
 
 const MAX_ASTAR_PER_TICK = 6;
+const PLAYER_GRID_CELL = 512;
+export const MONSTER_SLEEP_RADIUS = 2200;
+
+/** Uniform spatial hash grid over live players for O(1) monster aggro & sleep-region checks. */
+export class PlayerSpatialGrid {
+  private readonly cells = new Map<number, Sim[]>();
+  private readonly used: Sim[][] = [];
+
+  constructor(private readonly cellSize = PLAYER_GRID_CELL) {}
+
+  private key(cx: number, cy: number): number {
+    return ((cx + 32768) << 16) | ((cy + 32768) & 0xffff);
+  }
+
+  clear(): void {
+    for (let i = 0; i < this.used.length; i++) this.used[i].length = 0;
+    this.used.length = 0;
+  }
+
+  insert(sim: Sim): void {
+    const cx = Math.floor(sim.a.x / this.cellSize);
+    const cy = Math.floor(sim.a.y / this.cellSize);
+    const k = this.key(cx, cy);
+    let bucket = this.cells.get(k);
+    if (!bucket) {
+      bucket = [];
+      this.cells.set(k, bucket);
+    }
+    if (bucket.length === 0) this.used.push(bucket);
+    bucket.push(sim);
+  }
+
+  hasAnyWithin(x: number, y: number, radius: number): boolean {
+    const minX = Math.floor((x - radius) / this.cellSize);
+    const maxX = Math.floor((x + radius) / this.cellSize);
+    const yHalf = radius * 0.5;
+    const minY = Math.floor((y - yHalf) / this.cellSize);
+    const maxY = Math.floor((y + yHalf) / this.cellSize);
+    for (let gx = minX; gx <= maxX; gx++) {
+      for (let gy = minY; gy <= maxY; gy++) {
+        const bucket = this.cells.get(this.key(gx, gy));
+        if (!bucket || bucket.length === 0) continue;
+        for (let i = 0; i < bucket.length; i++) {
+          const p = bucket[i];
+          if (p.dead) continue;
+          if (Math.abs(p.a.x - x) <= radius && Math.abs(p.a.y - y) * 2 <= radius) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  queryRadius(x: number, y: number, radius: number, out: Sim[]): Sim[] {
+    out.length = 0;
+    const minX = Math.floor((x - radius) / this.cellSize);
+    const maxX = Math.floor((x + radius) / this.cellSize);
+    const yHalf = radius * 0.5;
+    const minY = Math.floor((y - yHalf) / this.cellSize);
+    const maxY = Math.floor((y + yHalf) / this.cellSize);
+    for (let gx = minX; gx <= maxX; gx++) {
+      for (let gy = minY; gy <= maxY; gy++) {
+        const bucket = this.cells.get(this.key(gx, gy));
+        if (!bucket || bucket.length === 0) continue;
+        for (let i = 0; i < bucket.length; i++) {
+          const p = bucket[i];
+          if (p.dead) continue;
+          if (Math.abs(p.a.x - x) <= radius && Math.abs(p.a.y - y) * 2 <= radius) out.push(p);
+        }
+      }
+    }
+    return out;
+  }
+}
+
+/** True when an idle monster has no players within MONSTER_SLEEP_RADIUS and no active combat/status work. */
+export function canMonsterSleep(w: World, sim: Sim): boolean {
+  if (sim.kind !== 'monster' || sim.dead) return false;
+  if (sim.target || sim.returning || sim.path.length > 0) return false;
+  if (sim.def?.dummy || sim.def?.boundedHome) return false;
+  if (sim.tkTowerTier || sim.tkMinionType || sim.a.battleCamp || sim.a.boss >= 2) return false;
+  if (sim.hp < sim.a.maxHp || sim.states.size > 0 || w.now < sim.castUntil) return false;
+  const e = sim.effects;
+  if (e && (e.poison || e.stunUntil > w.now || e.slowUntil > w.now)) return false;
+  if (w.players.size === 0) return true;
+  return !w.playerGrid.hasAnyWithin(sim.a.x, sim.a.y, MONSTER_SLEEP_RADIUS);
+}
 
 export class World {
   readonly meta: MapMeta;
@@ -67,6 +153,8 @@ export class World {
   groundSync: MapSchema<Ground> | null = null;
 
   readonly tkTier?: TkTier;
+  readonly playerGrid = new PlayerSpatialGrid(PLAYER_GRID_CELL);
+  playerGridReady = false;
 
   constructor(mapId: number, readonly actors: MapSchema<Actor>, readonly hooks: WorldHooks, tkTier?: TkTier) {
     this.tkTier = tkTier;
@@ -137,21 +225,36 @@ export class World {
     if (this.tkTier && this.meta.id === tongKim.battleMapIdOf(this.tkTier)) tongKim.tickBattleWorld(this, this.now);
     activities.tickWorld(this, this.now);
     updateDrops(this);
-    for (const sim of this.sims.values()) {
-      if (sim.dead) {
-        if (sim.removeAt && this.now >= sim.removeAt) this.removeSim(sim.id);
-        continue;
+    this.playerGrid.clear();
+    for (const p of this.players.values()) {
+      if (!p.dead) this.playerGrid.insert(p);
+    }
+    this.playerGridReady = true;
+    try {
+      for (const sim of this.sims.values()) {
+        if (sim.dead) {
+          if (sim.removeAt && this.now >= sim.removeAt) this.removeSim(sim.id);
+          continue;
+        }
+        if (sim.states.size) expireStates(this, sim);
+        if (sim.kind === 'player') regen(this, sim, dt);
+        if (sim.potions) updatePotions(this, sim);
+        if (sim.dead) continue;
+        if (sim.jump) updateJump(this, sim);
+        if (sim.effects) updateEffects(this, sim, (by, dmg, skill) => applyHit(this, by ?? sim, sim, { dmg, crit: false, dot: true, skill }));
+        if (sim.dead) continue;
+        if (sim.kind === 'player') { updatePlayer(this, sim, dt); if (sim.pickup && updatePickup(this, sim)) this.hooks.inventory(sim); }
+        else {
+          if (canMonsterSleep(this, sim)) {
+            if (sim.a.anim !== 'idle') sim.a.anim = 'idle';
+            continue;
+          }
+          updateMonster(this, sim, dt);
+        }
+        resolveAnim(this, sim);
       }
-      if (sim.states.size) expireStates(this, sim);
-      if (sim.kind === 'player') regen(this, sim, dt);
-      if (sim.potions) updatePotions(this, sim);
-      if (sim.dead) continue;
-      if (sim.jump) updateJump(this, sim);
-      if (sim.effects) updateEffects(this, sim, (by, dmg, skill) => applyHit(this, by ?? sim, sim, { dmg, crit: false, dot: true, skill }));
-      if (sim.dead) continue;
-      if (sim.kind === 'player') { updatePlayer(this, sim, dt); if (sim.pickup && updatePickup(this, sim)) this.hooks.inventory(sim); }
-      else updateMonster(this, sim, dt);
-      resolveAnim(this, sim);
+    } finally {
+      this.playerGridReady = false;
     }
     this.engine.update();
   }

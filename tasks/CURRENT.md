@@ -1,3 +1,13 @@
+## 2026-12-17 · Triển khai Nấc 1 tối ưu hiệu năng server (`PATCH_RATE_MS=80`, `maxClients=400`, `PlayerSpatialGrid` & ngủ đông quái)
+
+- **Thay đổi:**
+  - `apps/server/src/env.ts` & `apps/server/src/net/MapRoom.ts`: thêm `PATCH_RATE_MS` (mặc định `80 ms` = 12.5 Hz, giữ simulation 20 Hz) gọi qua `this.setPatchRate(PATCH_RATE_MS)` trong `onCreate()`, và nâng `maxClients` lên `400`.
+  - `apps/server/src/world/World.ts` & `apps/server/src/world/targeting.ts`: thêm `PlayerSpatialGrid` (ô `512×512`) dựng 1 lần mỗi tick, dùng trong `nearestPlayer()` thay cho quét toàn `w.players`, và thêm `canMonsterSleep()` (`MONSTER_SLEEP_RADIUS = 2200`) bỏ qua `updateMonster()`/`resolveAnim()` cho quái rảnh ở vùng không có người chơi.
+  - `tests/server-perf-hotpaths.test.ts`: bổ sung unit test cho `PlayerSpatialGrid` và `canMonsterSleep()`.
+- **Kiểm chứng & đo A/B (120 bot trên cổng `:2568`, map `319` + `336`, `PERF=1`, 6 mẫu trong 50s):**
+  - CPU server giảm từ `23.4%–37.1%` (TB `29.9%`) xuống `18.1%–31.4%` (TB **`23.2%`**, giảm ~`22.4%`); `/api/health` trung bình từ `1.39 ms` xuống **`0.69 ms`**; map `319` (`95–106` người) `tick p50 = 3.67–3.98 ms`, `p99 = 7.12–16.39 ms`.
+  - Unit test (`server-perf-hotpaths`, `minimap-aoi`, `doan-hon-thich`, `golden-boss-damage`, `xiaoyao`, `skill-lock`, `tianwang-casting`): **52/52 pass**; `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Đã commit trên `main`, chưa push.
+
 ## 2026-12-16 · Phân bổ ngũ hành quái theo 2 nhóm bản đồ, rơi trang bị theo hệ quái & lọc/hiển thị tỉ lệ ở Xa phu
 
 - **Thay đổi:**

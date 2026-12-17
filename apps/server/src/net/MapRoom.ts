@@ -52,7 +52,7 @@ import { serverEvent } from '../world/serverEvent.js';
 import { World } from '../world/World.js';
 import { AoiManager, AOI_SYNC_INTERVAL_MS, filterFxForClient } from '../world/systems/aoi.js';
 import { MapState } from './schema.js';
-import { PERF, devTools } from '../env.js';
+import { PATCH_RATE_MS, PERF, devTools } from '../env.js';
 
 interface JoinOptions { mapId: number; tkTier?: TkTier | ''; token: string; charId: string; noFx?: boolean }
 interface AuthData { username: string; charId: string }
@@ -378,7 +378,7 @@ function accountStash(sim: Sim) {
  * World; all gameplay lives in ../world/ (World.ts runs the tick).
  */
 export class MapRoom extends Room<{ state: MapState }> {
-  maxClients = 200;
+  maxClients = 400;
   maxMessagesPerSecond = 60;
   private world!: World;
   private tkTier?: TkTier;
@@ -402,6 +402,7 @@ export class MapRoom extends Room<{ state: MapState }> {
     this.tkTier = isTkBattleMap(mapId) && isTkTier(options.tkTier) ? options.tkTier : undefined;
     this.state = new MapState();
     this.state.mapId = mapId;
+    this.setPatchRate(PATCH_RATE_MS);
     this.world = new World(mapId, this.state.actors, {
       transfer: (sim, toMap, x, y, opts) => this.transfer(sim, toMap, x, y, opts),
       notify: (sim, text, tone, banner) => this.notify(sim, text, tone, banner),

@@ -88,11 +88,17 @@ function nearest(
 /** Closest enemy of `sim` around a point (melee click on the ground). */
 export const nearestHostile = (w: World, sim: Sim, x: number, y: number, radius: number) => nearest(w, sim, x, y, radius);
 
+const _nearPlayersScratch: Sim[] = [];
+
 /** Closest player a monster can see (line of sight). */
-export const nearestPlayer = (w: World, sim: Sim, radius: number) =>
-  w.players.size === 0
-    ? undefined
-    : nearest(w, sim, sim.a.x, sim.a.y, radius, other => clearSegment(w.grid, sim.a, other.a, false), w.players.values());
+export const nearestPlayer = (w: World, sim: Sim, radius: number) => {
+  if (w.players.size === 0) return undefined;
+  const pool = w.playerGridReady
+    ? w.playerGrid.queryRadius(sim.a.x, sim.a.y, radius, _nearPlayersScratch)
+    : w.players.values();
+  if (w.playerGridReady && _nearPlayersScratch.length === 0) return undefined;
+  return nearest(w, sim, sim.a.x, sim.a.y, radius, other => clearSegment(w.grid, sim.a, other.a, false), pool);
+};
 
 /** Closest enemy (player or opposing battlefield NPC) a Tống Kim NPC can see. */
 export const nearestBattleEnemy = (w: World, sim: Sim, radius: number) =>

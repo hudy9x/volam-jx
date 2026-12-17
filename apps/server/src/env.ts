@@ -15,6 +15,8 @@ export const SPAWNS_DIR = path.resolve(process.env.SPAWNS_DIR ?? path.join(SRC, 
 export const BOTS_DIR = path.resolve(process.env.BOTS_DIR ?? path.join(SRC, '../../../tools/bots/data'));
 /** Print tick timings. */
 export const PERF = !!process.env.PERF;
+/** Colyseus state patch interval (ms). Simulation stays at TICK_MS (50ms = 20Hz); 80ms = 12.5Hz saves ~37% StateView encode CPU. */
+export const PATCH_RATE_MS = Math.max(50, Math.min(200, Number(process.env.PATCH_RATE_MS ?? 80) || 80));
 
 /** Dev orders and routes (spawn editor, +levels, +money, skill levels, the gold shop); DEV_TOOLS=0 turns them off. */
 export const devTools = (): boolean => process.env.DEV_TOOLS !== '0';
