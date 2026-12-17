@@ -1,0 +1,180 @@
+import type { ItemKind } from './items.js';
+
+export type AppraisalTier = 'poor' | 'fair' | 'good' | 'superb' | 'extreme';
+
+export const APPRAISAL_TIER_LABELS: Record<AppraisalTier, string> = {
+  poor: 'Kém',
+  fair: 'Khá',
+  good: 'Xịn',
+  superb: 'Tuyệt',
+  extreme: 'Cực',
+};
+
+export interface AppraisalConfig {
+  /** Ngưỡng điểm tối thiểu để đạt Khá (dưới mức này là Kém). */
+  fairMin: number;
+  /** Ngưỡng điểm tối thiểu để đạt Xịn. */
+  goodMin: number;
+  /** Ngưỡng % so với max tối thiểu của dòng hiếm để đạt Tuyệt (0–100). */
+  superbRarePct: number;
+  /** Ngưỡng % so với max tối thiểu của dòng đơn giản (SL/NL) để đạt Tuyệt (0–100). */
+  superbSimplePct: number;
+  /** Ngưỡng % so với max tối thiểu của dòng hiếm dải rộng để đạt Cực (0–100). */
+  extremeRarePct: number;
+  /** Ngưỡng % so với max tối thiểu của dòng đơn giản (SL/NL) để đạt Cực (0–100). */
+  extremeSimplePct: number;
+  /** Hệ số nhân độ gần max theo 5 bậc: [<40%, 40–59%, 60–79%, 80–94%, ≥95%]. */
+  mSteps: readonly [number, number, number, number, number];
+  /** Hệ số theo vị trí dòng trên trang bị. */
+  kPos: {
+    visible: number;
+    hidden1: number;
+    hidden2: number;
+    hidden3: number;
+  };
+  /** Thưởng % tổng điểm khi đủ combo cốt lõi. */
+  comboBonusPct: number;
+  /** Hệ số giảm điểm Băng sát ngoại trên Song Đao (chuyên nội công). */
+  dualBladeColdPenalty: number;
+  /** Tốc chạy tối thiểu trên Giày; thấp hơn sẽ bị kẹp trần dưới ngưỡng Khá. */
+  bootMinWalkRun: number;
+  /** Điểm cộng khi trang bị đúng vòng Ngũ hành chuẩn bộ Vũ khí Thủy. */
+  seriesBonus: number;
+  /** Bắt buộc đúng vòng Ngũ hành bộ Vũ khí Thủy mới được lên Cực. */
+  requireSeriesForExtreme: boolean;
+  /** Trọng số mặc định nếu thuộc tính chưa khai báo trong `weightsByKind`. */
+  defaultAttrWeight: number;
+  /** Vòng Ngũ hành chuẩn bộ Vũ khí Thủy (0 Kim, 1 Mộc, 2 Thủy, 3 Hỏa, 4 Thổ). */
+  preferredSeries: Partial<Record<ItemKind, readonly number[]>>;
+  /** Các thuộc tính mốc rời rạc bắt buộc đạt MAX 100% khi xét cấp Cực. */
+  mustMaxAttrs: readonly string[];
+  /** Các thuộc tính đơn giản dùng ngưỡng mềm (`superbSimplePct` / `extremeSimplePct`). */
+  simpleAttrs: readonly string[];
+  /** Bảng trọng số từng thuộc tính theo loại trang bị (chỉnh trực tiếp tại đây). */
+  weightsByKind: Partial<Record<ItemKind, Record<string, number>>>;
+}
+
+const BASE_ARMOR_WEIGHTS: Record<string, number> = {
+  physicsres_p: 26,
+  poisonres_p: 22,
+  coldres_p: 22,
+  fireres_p: 22,
+  lightingres_p: 22,
+  freezetimereduce_p: 22,
+  stuntimereduce_p: 22,
+  poisontimereduce_p: 22,
+  lifemax_v: 20,
+  manamax_v: 14,
+  lifereplenish_v: 14,
+  manareplenish_v: 6,
+  meleedamagereturn_v: 10,
+  strength_v: 5,
+  dexterity_v: 5,
+  vitality_v: 6,
+  damage2addmana_p: 4,
+};
+
+const WEAPON_WEIGHTS: Record<string, number> = {
+  allskill_v: 90,
+  attackspeed_v: 34,
+  addcolddamage_v: 32,
+  addcoldmagic_v: 30,
+  addpoisonmagic_v: 26,
+  addlightingmagic_v: 26,
+  steallifeenhance_p: 26,
+  stealmanaenhance_p: 26,
+  addphysicsdamage_p: 14,
+  addphysicsmagic_v: 14,
+  addfiremagic_v: 14,
+  addphysicsdamage_v: 10,
+  addpoisondamage_v: 8,
+  attackratingenhance_v: 6,
+  addfiredamage_v: 2,
+  addlightingdamage_v: 2,
+  lifemax_v: 6,
+  manamax_v: 5,
+  physicsres_p: 6,
+  poisonres_p: 4,
+  coldres_p: 4,
+  fireres_p: 4,
+  lightingres_p: 4,
+  freezetimereduce_p: 6,
+  stuntimereduce_p: 6,
+  poisontimereduce_p: 6,
+};
+
+/** Cấu hình chấm điểm & trọng số Giám định trang bị (nguồn chỉnh sửa duy nhất cho client/shared). */
+export const APPRAISAL_CONFIG: AppraisalConfig = {
+  fairMin: 28,
+  goodMin: 48,
+  superbRarePct: 60,
+  superbSimplePct: 40,
+  extremeRarePct: 80,
+  extremeSimplePct: 60,
+  mSteps: [0.20, 0.45, 0.75, 1.10, 1.50],
+  kPos: {
+    visible: 1.0,
+    hidden1: 1.0,
+    hidden2: 0.9,
+    hidden3: 0.6,
+  },
+  comboBonusPct: 0.15,
+  dualBladeColdPenalty: 0.15,
+  bootMinWalkRun: 20,
+  seriesBonus: 12,
+  requireSeriesForExtreme: true,
+  defaultAttrWeight: 2,
+  preferredSeries: {
+    melee: [2],
+    range: [2],
+    helm: [2],
+    armor: [0],
+    amulet: [0],
+    belt: [4],
+    ring: [1, 4],
+    cuff: [3],
+    pendant: [3],
+    boot: [1],
+  },
+  mustMaxAttrs: [
+    'attackspeed_v',
+    'fastwalkrun_p',
+    'fasthitrecover_v',
+    'allres_p',
+    'freezetimereduce_p',
+    'stuntimereduce_p',
+    'poisontimereduce_p',
+    'allskill_v',
+  ],
+  simpleAttrs: [
+    'lifemax_v',
+    'manamax_v',
+    'staminamax_v',
+    'lifereplenish_v',
+    'manareplenish_v',
+  ],
+  weightsByKind: {
+    melee: { ...WEAPON_WEIGHTS },
+    range: { ...WEAPON_WEIGHTS },
+    armor: { ...BASE_ARMOR_WEIGHTS, fasthitrecover_v: 34, physicsres_p: 28 },
+    helm: { ...BASE_ARMOR_WEIGHTS, lifemax_v: 22 },
+    boot: {
+      ...BASE_ARMOR_WEIGHTS,
+      fastwalkrun_p: 42,
+      physicsres_p: 24,
+      poisonres_p: 20,
+      coldres_p: 20,
+      fireres_p: 20,
+      lightingres_p: 20,
+      freezetimereduce_p: 20,
+      stuntimereduce_p: 20,
+      poisontimereduce_p: 20,
+      lifemax_v: 18,
+    },
+    belt: { ...BASE_ARMOR_WEIGHTS, lifemax_v: 22 },
+    cuff: { ...BASE_ARMOR_WEIGHTS, lifemax_v: 22 },
+    amulet: { ...BASE_ARMOR_WEIGHTS, allres_p: 45, lucky_v: 40, physicsres_p: 24, lifemax_v: 18 },
+    ring: { ...BASE_ARMOR_WEIGHTS, allskill_v: 90, lucky_v: 40, physicsres_p: 24 },
+    pendant: { ...BASE_ARMOR_WEIGHTS, lucky_v: 40, physicsres_p: 24 },
+  },
+};

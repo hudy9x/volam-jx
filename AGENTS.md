@@ -9,6 +9,7 @@
 - **Định giá thị trường / cung cầu / học giá / marketSales** → [docs/rao-ban.md](docs/rao-ban.md) và [docs/research/market-pricing-plan.md](docs/research/market-pricing-plan.md) (học giá chưa triển khai).
 - **Auto / AUTO / tự động đánh** (game hoặc bot) → [docs/auto.md](docs/auto.md).
 - **Rao bán / Mua bán / Bày bán / Sạp hàng / KNB** → [docs/rao-ban.md](docs/rao-ban.md).
+- **Giám định trang bị / chấm điểm trọng số đồ xanh / `APPRAISAL_CONFIG`** → [docs/giam-dinh-trang-bi.md](docs/giam-dinh-trang-bi.md) (config trọng số ở `packages/shared/src/items/appraisal-config.ts`, logic ở `packages/shared/src/items/appraisal.ts`).
 - **UI/UX tool** (`tools/`) → [docs/tools-ui-ux-guidelines.md](docs/tools-ui-ux-guidelines.md) và [tools/AGENTS.md](tools/AGENTS.md).
 - **Phân tích Chrome Performance Trace (`Trace-*.json`) / giật lag client** → đọc [.agents/skills/phaser-webgl-texture-perf/SKILL.md](.agents/skills/phaser-webgl-texture-perf/SKILL.md) và chạy sẵn `npm run trace:analyze -- <trace.json> [after.json]` (hoặc mở Web UI `npm run trace:ui` tại `:4571`, chi tiết [tools/trace-analyzer/README.md](tools/trace-analyzer/README.md)).
 

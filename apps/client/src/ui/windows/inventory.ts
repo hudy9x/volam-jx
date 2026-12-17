@@ -1,13 +1,12 @@
 import { initMarket, openMarketPost } from './market';
 import {
   BAG_CELL_PX, BAG_COLS, BAG_PAGES, BAG_PAGE_SIZE, BAG_ROWS, BAG_SIZE, KIND_SLOTS, STALL_SIZE, TOWN_PORTAL_ID,
-  bagCover, bagPage, canWear, equipError, explainEquipQuality, findPlace, fitsAt, itemDef, itemQty,
+  appraiseEquip, bagCover, bagPage, canWear, equipError, findPlace, fitsAt, itemDef, itemQty,
   itemSize, moneyText, overlappingAt, sellPrice, usableItem, type InventoryMsg, type Item, type ItemViewer,
 } from '@vltk/shared';
 import { itemIconUrl } from '../../art/icons';
 import { itemViewer, progress } from '../../state/progress';
 import { inventory } from '../../state/inventory';
-import { settings } from '../../state/settings';
 import { ownStallTitle } from '../../state/stall';
 import { trade } from '../../state/trade';
 import { dialogs } from '../kit/dialog';
@@ -39,7 +38,7 @@ const HTML = `
     <button type="button" class="btn sm" id="bag-sell" title="Bật rồi click vào món để bán (1/4 giá)">Bán</button>
     <button type="button" class="btn sm" id="bag-price" title="Bật rồi click vào món (trang 1–2) để định giá bày bán">Định giá</button>
     <button type="button" class="btn sm" id="bag-stall" title="Mở / Ngưng sạp bày bán tại chỗ">Bày bán</button>
-    <button type="button" class="btn sm" id="bag-god-eye" title="Bật/tắt Mắt thần: trang bị xịn sáng xanh lá, trang bị kém sáng đỏ">Mắt thần</button>
+    <button type="button" class="btn sm" id="bag-appraisal" title="Bật/tắt Giám định: Kém (đỏ), Khá (vàng), Xịn (xanh lá), Tuyệt (tím), Cực (cam)">Giám định</button>
   </div>
   ${import.meta.env.DEV ? '<button type="button" class="btn sm" id="bag-dev-money" title="Dev: cộng 100 vạn lượng">+100 vạn</button>' : ''}
 </section>`;
@@ -57,7 +56,7 @@ export class InventoryWindow {
   private page = 0;
   /** Click mode of the bag's own buttons: throw on the ground / sell / price (USER 2026-11-12). */
   private mode: 'none' | 'throw' | 'sell' | 'announce' | 'split' | 'price' = 'none';
-  private godEye = false;
+  private appraisalOn = false;
 
   constructor(parent: HTMLElement, private ctx: HudContext, private confirm: TradeConfirm) {
     mount(parent, HTML);
@@ -82,18 +81,10 @@ export class InventoryWindow {
       if (this.ctx.self()?.stallTitle) this.ctx.actions()?.stallClose();
       else this.onStallOpen?.();
     });
-    $('bag-god-eye').addEventListener('click', () => {
-      this.godEye = !this.godEye;
-      $('bag-god-eye').classList.toggle('on', this.godEye);
+    $('bag-appraisal').addEventListener('click', () => {
+      this.appraisalOn = !this.appraisalOn;
+      $('bag-appraisal').classList.toggle('on', this.appraisalOn);
       this.renderBag();
-    });
-    let filterKey = '';
-    settings.watch(s => {
-      const nextKey = `${s.autoUseItemFilter ? 1 : 0}|${JSON.stringify(s.autoItemFilter ?? null)}`;
-      if (nextKey !== filterKey) {
-        filterKey = nextKey;
-        if (this.godEye) this.renderBag();
-      }
     });
     inventory.watch(inv => {
       this.inv = inv;
@@ -149,14 +140,9 @@ export class InventoryWindow {
     return itemViewer(self);
   }
 
-  private activeGodEyeFilter() {
-    const s = settings.get();
-    return s.autoUseItemFilter && s.autoItemFilter ? s.autoItemFilter : null;
-  }
-
   private tip(item: Item | null | undefined, el: HTMLElement, hint: string): void {
-    const godEye = this.godEye && item ? explainEquipQuality(item, this.activeGodEyeFilter()) : null;
-    showItemTip(itemDef(item), el, { item, viewer: this.viewer(), stallPrice: item?.stallPrice, godEye, hint });
+    const appraisal = this.appraisalOn && item ? appraiseEquip(item) : null;
+    showItemTip(itemDef(item), el, { item, viewer: this.viewer(), stallPrice: item?.stallPrice, appraisal, hint });
   }
 
   private selling(): boolean {
@@ -268,10 +254,9 @@ export class InventoryWindow {
     el.style.height = `${h * BAG_CELL_PX}px`;
     const viewer = this.viewer();
     setSlotIcon(el, def, { quality: item.q, wearable: usableItem(def) || !KIND_SLOTS[def.kind].length || canWear(def, viewer), qty: itemQty(item) });
-    if (this.godEye) {
-      const eye = explainEquipQuality(item, this.activeGodEyeFilter());
-      if (eye?.tier === 'good') el.classList.add('eye-good');
-      else if (eye?.tier === 'poor') el.classList.add('eye-poor');
+    if (this.appraisalOn) {
+      const ap = appraiseEquip(item);
+      if (ap) el.classList.add(`eye-${ap.tier}`);
     }
     if (item.stallPrice && item.stallPrice.price > 0 && i < STALL_SIZE) {
       el.classList.add('stall-priced');

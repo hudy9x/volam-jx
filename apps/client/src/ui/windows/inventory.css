@@ -164,14 +164,44 @@
   color: var(--hl, #ffd94e);
 }
 
-#bag-god-eye {
+#bag-appraisal {
   grid-column: 1 / -1;
 }
 
-#bag-god-eye.on {
+#bag-appraisal.on {
   outline: 1px solid #3dff72;
   border-color: #3dff72;
   color: #7dff9e;
+}
+
+#bag-grid .bag-item.eye-extreme {
+  z-index: 4;
+  box-shadow: 0 0 8px rgba(255, 155, 61, 0.85);
+}
+
+#bag-grid .bag-item.eye-extreme::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid #ff9b3d;
+  box-shadow: inset 0 0 9px rgba(255, 155, 61, 0.75);
+  pointer-events: none;
+  z-index: 3;
+}
+
+#bag-grid .bag-item.eye-superb {
+  z-index: 3;
+  box-shadow: 0 0 8px rgba(201, 133, 255, 0.8);
+}
+
+#bag-grid .bag-item.eye-superb::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid #c985ff;
+  box-shadow: inset 0 0 8px rgba(201, 133, 255, 0.7);
+  pointer-events: none;
+  z-index: 3;
 }
 
 #bag-grid .bag-item.eye-good {
@@ -185,6 +215,21 @@
   inset: 0;
   border: 2px solid #3dff72;
   box-shadow: inset 0 0 8px rgba(61, 255, 114, 0.7);
+  pointer-events: none;
+  z-index: 3;
+}
+
+#bag-grid .bag-item.eye-fair {
+  z-index: 2;
+  box-shadow: 0 0 7px rgba(255, 210, 74, 0.72);
+}
+
+#bag-grid .bag-item.eye-fair::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid #ffd24a;
+  box-shadow: inset 0 0 8px rgba(255, 210, 74, 0.65);
   pointer-events: none;
   z-index: 3;
 }

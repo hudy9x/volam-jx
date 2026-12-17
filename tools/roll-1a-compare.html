@@ -1,0 +1,1516 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>So sánh Cơ chế Roll 1a: Hiện tại vs Cải thiện</title>
+  <style>
+    /* Tuân thủ docs/tools-ui-ux-guidelines.md */
+    .tool-page {
+      --tool-bg: #101211;
+      --tool-panel: #181c19;
+      --tool-input: #111613;
+      --tool-border: #303832;
+      --tool-control-border: #404b43;
+      --tool-text: #e6e9e6;
+      --tool-label: #b8c1ba;
+      --tool-muted: #9ba69e;
+      --tool-accent: #b9d8bf;
+      --tool-on-accent: #142318;
+      --tool-btn: #242d26;
+      --tool-btn-hover: #303e33;
+      --good: #4dff88;
+      --warn: #ffd24a;
+      --bad: #ff6b6b;
+      --tier-poor: #ff6b6b;
+      --tier-poor-bg: rgba(255, 71, 71, 0.14);
+      --tier-fair: #ffd24a;
+      --tier-fair-bg: rgba(255, 210, 74, 0.14);
+      --tier-good: #4dff88;
+      --tier-good-bg: rgba(61, 255, 114, 0.14);
+      --tier-superb: #c985ff;
+      --tier-superb-bg: rgba(201, 133, 255, 0.16);
+      --tier-extreme: #ff9b3d;
+      --tier-extreme-bg: rgba(255, 155, 61, 0.18);
+
+      margin: 0;
+      padding: 0;
+      background: var(--tool-bg);
+      color: var(--tool-text);
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    .tool-page *,
+    .tool-page *::before,
+    .tool-page *::after {
+      box-sizing: border-box;
+    }
+
+    .tool-wrap {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 24px 28px 36px;
+    }
+
+    .tool-header {
+      margin-bottom: 18px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--tool-border);
+    }
+
+    .tool-title {
+      margin: 0;
+      font-size: 26px;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+
+    .tool-subtitle {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: var(--tool-muted);
+    }
+
+    .panel {
+      background: var(--tool-panel);
+      border: 1px solid var(--tool-border);
+      border-radius: 10px;
+      padding: 18px 20px;
+    }
+
+    .controls-panel {
+      margin-bottom: 20px;
+    }
+
+    .controls-bar {
+      display: grid;
+      grid-template-columns: minmax(160px, 1.2fr) repeat(3, minmax(105px, 0.8fr)) minmax(130px, 0.9fr) auto auto;
+      gap: 12px;
+      align-items: end;
+    }
+
+    .controls-sub {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--tool-border);
+    }
+
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .btn-sm {
+      min-height: 32px;
+      padding: 4px 10px;
+      font-size: 12.5px;
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    input[type="number"] {
+      width: 100%;
+      min-height: 40px;
+      padding: 8px 11px;
+      font-family: inherit;
+      font-size: 13.5px;
+      color: var(--tool-text);
+      background: var(--tool-input);
+      border: 1px solid var(--tool-control-border);
+      border-radius: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="number"]:focus {
+      outline: 2px solid #acd4b5;
+      outline-offset: 2px;
+    }
+
+    .status-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 12.5px;
+      color: var(--tool-label);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 6px;
+      background: var(--tool-input);
+      border: 1px solid var(--tool-border);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--tool-accent);
+      transition: width 80ms linear;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .field label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--tool-label);
+    }
+
+    select {
+      width: 100%;
+      min-height: 40px;
+      padding: 8px 11px;
+      font-family: inherit;
+      font-size: 13.5px;
+      color: var(--tool-text);
+      background: var(--tool-input);
+      border: 1px solid var(--tool-control-border);
+      border-radius: 6px;
+    }
+
+    select:focus,
+    button:focus-visible {
+      outline: 2px solid #acd4b5;
+      outline-offset: 2px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 40px;
+      padding: 8px 14px;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--tool-text);
+      background: var(--tool-btn);
+      border: 1px solid var(--tool-control-border);
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn:hover { background: var(--tool-btn-hover); }
+
+    .btn-primary {
+      background: var(--tool-accent);
+      color: var(--tool-on-accent);
+      border-color: var(--tool-accent);
+      font-weight: 700;
+    }
+
+    .btn-primary:hover { background: #cbe5d0; }
+
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+      align-items: start;
+    }
+
+    .col-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .col-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .badge {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .badge-old {
+      color: var(--bad);
+      background: rgba(255, 107, 107, 0.14);
+      border: 1px solid rgba(255, 107, 107, 0.4);
+    }
+
+    .badge-new {
+      color: var(--good);
+      background: rgba(77, 255, 136, 0.14);
+      border: 1px solid rgba(77, 255, 136, 0.4);
+    }
+
+    .desc-box {
+      background: var(--tool-input);
+      border: 1px solid var(--tool-border);
+      border-radius: 6px;
+      padding: 11px 13px;
+      font-size: 13px;
+      color: var(--tool-label);
+      margin-bottom: 14px;
+    }
+
+    .desc-box p { margin: 0 0 6px; }
+    .desc-box p:last-child { margin-bottom: 0; }
+
+    .item-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 560px;
+      overflow-y: auto;
+      padding-right: 4px;
+      margin-bottom: 14px;
+    }
+
+    .item-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      background: var(--tool-input);
+      border: 1px solid var(--tool-control-border);
+      border-radius: 6px;
+      padding: 10px 12px;
+    }
+
+    .item-card.tier-extreme { border-left: 3px solid var(--tier-extreme); background: rgba(255, 155, 61, 0.06); }
+    .item-card.tier-superb { border-left: 3px solid var(--tier-superb); background: rgba(201, 133, 255, 0.05); }
+    .item-card.tier-good { border-left: 3px solid var(--tier-good); background: rgba(61, 255, 114, 0.04); }
+    .item-card.tier-fair { border-left: 3px solid var(--tier-fair); background: rgba(255, 210, 74, 0.03); }
+    .item-card.tier-poor { border-left: 3px solid var(--tier-poor); background: rgba(255, 71, 71, 0.02); }
+
+    .tier-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tier-chip {
+      display: block;
+      width: 100%;
+      text-align: left;
+      font-family: inherit;
+      background: var(--tool-input);
+      border: 1px solid var(--tool-border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      cursor: pointer;
+      opacity: 0.45;
+      transition: opacity 100ms ease, border-color 100ms ease, background 100ms ease;
+    }
+
+    .tier-chip:hover {
+      opacity: 0.85;
+    }
+
+    .tier-chip.is-on {
+      opacity: 1;
+    }
+
+    .tier-chip.extreme.is-on { border-color: rgba(255, 155, 61, 0.7); background: rgba(255, 155, 61, 0.08); }
+    .tier-chip.superb.is-on { border-color: rgba(201, 133, 255, 0.7); background: rgba(201, 133, 255, 0.08); }
+    .tier-chip.good.is-on { border-color: rgba(77, 255, 136, 0.65); background: rgba(61, 255, 114, 0.07); }
+
+    .tier-chip-lbl {
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .tier-chip-val {
+      margin-top: 2px;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--tool-text);
+    }
+
+    .tier-chip-sub {
+      font-size: 11.5px;
+      color: var(--tool-muted);
+    }
+
+    .other-counts {
+      font-size: 12px;
+      color: var(--tool-muted);
+      margin-bottom: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tier-chip.extreme .tier-chip-lbl, .tier-chip.extreme .tier-chip-val { color: var(--tier-extreme); }
+    .tier-chip.superb .tier-chip-lbl, .tier-chip.superb .tier-chip-val { color: var(--tier-superb); }
+    .tier-chip.good .tier-chip-lbl, .tier-chip.good .tier-chip-val { color: var(--tier-good); }
+    .tier-chip.fair .tier-chip-lbl, .tier-chip.fair .tier-chip-val { color: var(--tier-fair); }
+    .tier-chip.poor .tier-chip-lbl, .tier-chip.poor .tier-chip-val { color: var(--tier-poor); }
+
+    .tier-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 7px;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .tier-pill.extreme { color: var(--tier-extreme); background: var(--tier-extreme-bg); border: 1px solid rgba(255, 155, 61, 0.55); }
+    .tier-pill.superb { color: var(--tier-superb); background: var(--tier-superb-bg); border: 1px solid rgba(201, 133, 255, 0.55); }
+    .tier-pill.good { color: var(--tier-good); background: var(--tier-good-bg); border: 1px solid rgba(77, 255, 136, 0.45); }
+    .tier-pill.fair { color: var(--tier-fair); background: var(--tier-fair-bg); border: 1px solid rgba(255, 210, 74, 0.45); }
+    .tier-pill.poor { color: var(--tier-poor); background: var(--tier-poor-bg); border: 1px solid rgba(255, 107, 107, 0.45); }
+
+    .item-notes {
+      margin-top: 4px;
+      font-size: 11.5px;
+      color: var(--tool-muted);
+    }
+
+    .item-icon-box {
+      flex: 0 0 40px;
+      width: 40px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0b0e0c;
+      border: 1px solid var(--tool-control-border);
+      border-radius: 6px;
+      padding: 2px;
+    }
+
+    .item-icon-box img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      image-rendering: pixelated;
+    }
+
+    .item-card-body {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .item-name-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .item-name {
+      font-weight: 700;
+      font-size: 13.5px;
+      color: #7b8cff;
+    }
+
+    .item-no {
+      font-size: 11.5px;
+      color: var(--tool-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .item-meta {
+      font-size: 12px;
+      color: var(--tool-muted);
+      margin-bottom: 5px;
+    }
+
+    .item-lines {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 12.5px;
+    }
+
+    .line-vis { color: #7b8cff; }
+    .line-hid { color: #9ba69e; }
+    .line-rare { color: var(--good); font-weight: 700; }
+
+    details.trace-toggle {
+      margin-top: 6px;
+      border-top: 1px dashed #2a332d;
+      padding-top: 5px;
+    }
+
+    details.trace-toggle summary {
+      cursor: pointer;
+      font-size: 12px;
+      color: var(--tool-muted);
+      user-select: none;
+    }
+
+    details.trace-toggle[open] summary {
+      color: var(--tool-accent);
+      margin-bottom: 6px;
+    }
+
+    .section-sub {
+      margin: 14px 0 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--tool-label);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .trace-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .trace-step {
+      background: var(--tool-input);
+      border: 1px solid var(--tool-border);
+      border-radius: 6px;
+      padding: 9px 11px;
+      font-size: 12.5px;
+    }
+
+    .trace-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 6px;
+      font-weight: 700;
+      color: var(--tool-text);
+      margin-bottom: 4px;
+    }
+
+    .trace-meta {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      color: var(--tool-muted);
+    }
+
+    .trace-body {
+      color: var(--tool-label);
+      line-height: 1.45;
+    }
+
+    .trace-picked {
+      margin-top: 4px;
+      color: var(--tool-accent);
+      font-weight: 600;
+    }
+
+    .table-scroll {
+      overflow-x: auto;
+      max-height: 440px;
+      overflow-y: auto;
+      border: 1px solid var(--tool-border);
+      border-radius: 6px;
+      background: var(--tool-input);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    thead th {
+      position: sticky;
+      top: 0;
+      background: #1d231f;
+      color: var(--tool-label);
+      font-weight: 700;
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--tool-border);
+      white-space: nowrap;
+    }
+
+    tbody td {
+      padding: 7px 10px;
+      border-bottom: 1px solid #222924;
+    }
+
+    tbody tr:last-child td { border-bottom: none; }
+
+    .boost-up { color: var(--good); font-weight: 700; }
+    .boost-down { color: var(--warn); }
+
+    @media (max-width: 960px) {
+      .compare-grid { grid-template-columns: 1fr; }
+      .controls-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 600px) {
+      .tool-wrap { padding: 16px; }
+      .controls-bar { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body class="tool-page">
+  <div class="tool-wrap">
+    <header class="tool-header">
+      <h1 class="tool-title">So sánh Cơ chế Roll 1a: Hiện tại vs Sau cải thiện</h1>
+      <p class="tool-subtitle">Nhập số lượng roll (20, 1.000, 10.000, 100.000…) để xem đồng thời nhiều trang bị và thống kê tỉ lệ từng thuộc tính ở 2 bên.</p>
+    </header>
+
+    <section class="panel controls-panel" aria-label="Điều khiển roll so sánh">
+      <div class="controls-bar">
+        <div class="field">
+          <label for="sel-kind">Nhóm trang bị</label>
+          <select id="sel-kind"></select>
+        </div>
+        <div class="field">
+          <label for="sel-level">Cấp đồ</label>
+          <select id="sel-level">
+            <option value="10" selected>Cấp 10</option>
+            <option value="9">Cấp 9</option>
+            <option value="8">Cấp 8</option>
+            <option value="6">Cấp 6</option>
+            <option value="4">Cấp 4</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="sel-series">Ngũ hành</label>
+          <select id="sel-series">
+            <option value="0">Kim</option>
+            <option value="1">Mộc</option>
+            <option value="2" selected>Thủy</option>
+            <option value="3">Hỏa</option>
+            <option value="4">Thổ</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="sel-luck">May mắn</label>
+          <select id="sel-luck">
+            <option value="5">5 (Mặc định)</option>
+            <option value="25" selected>25 (Khá)</option>
+            <option value="45">45 (Full đồ Mộc)</option>
+            <option value="60">60 (Kèm thuốc)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="inp-count">Số lượng roll</label>
+          <input type="number" id="inp-count" min="1" max="200000" step="10" value="20" />
+        </div>
+        <button type="button" class="btn btn-primary" id="btn-roll">Roll so sánh</button>
+        <button type="button" class="btn" id="btn-stop" disabled>Dừng</button>
+      </div>
+
+      <div class="controls-sub">
+        <div class="preset-row" id="count-presets">
+          <button type="button" class="btn btn-sm" data-cnt="10">10</button>
+          <button type="button" class="btn btn-sm" data-cnt="20">20</button>
+          <button type="button" class="btn btn-sm" data-cnt="100">100</button>
+          <button type="button" class="btn btn-sm" data-cnt="1000">1.000</button>
+          <button type="button" class="btn btn-sm" data-cnt="10000">10.000</button>
+          <button type="button" class="btn btn-sm" data-cnt="50000">50.000</button>
+          <button type="button" class="btn btn-sm" data-cnt="100000">100.000</button>
+        </div>
+        <span style="font-size: 12.5px; color: var(--tool-muted);">Bấm vào thẻ <b>Cực / Tuyệt / Xịn</b> bên dưới để bật/tắt lọc danh sách (ẩn Khá &amp; Kém).</span>
+      </div>
+
+      <div class="status-row" role="status" aria-live="polite">
+        <span id="cmp-status">Sẵn sàng</span>
+        <span id="cmp-summary"></span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="cmp-progress-fill"></div></div>
+    </section>
+
+    <main class="compare-grid">
+      <!-- BÊN TRÁI: CƠ CHẾ HIỆN TẠI -->
+      <section class="panel" aria-label="Cơ chế hiện tại">
+        <div class="col-head">
+          <h2 class="col-title">Bên trái: Cơ chế Hiện tại (Bốc theo từng hàng)</h2>
+          <span class="badge badge-old" id="left-ticket-badge">—</span>
+        </div>
+        <div class="desc-box">
+          <p><b>Cách chạy:</b> Lọc các hàng có trọng số &gt; ngưỡng vào chung một thùng phiếu, rồi bốc ngẫu nhiên đều.</p>
+          <p><b>Nhược điểm:</b> Mỗi thuộc tính phổ thông (Chính xác, Sinh lực, Nội lực, Thể lực) có tới <b>10 bậc = 10 lá thăm</b>, đè bẹp Tốc đánh (3 lá) và Hút NL/SL (4 lá).</p>
+        </div>
+
+        <div class="section-sub">Thống kê &amp; Lọc cấp độ (bấm để bật/tắt)</div>
+        <div class="tier-strip" id="left-tier-strip"></div>
+        <div class="other-counts" id="left-other"></div>
+
+        <div class="section-sub">Danh sách trang bị vừa roll <span id="left-list-hint" style="font-weight:400;text-transform:none;color:var(--tool-muted);"></span></div>
+        <div class="item-list" id="left-items"></div>
+
+        <div class="section-sub">Thống kê tỉ lệ từng thuộc tính</div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Thuộc tính</th>
+                <th>Loại</th>
+                <th>Số lần ra</th>
+                <th>Tỉ lệ / món</th>
+              </tr>
+            </thead>
+            <tbody id="left-stats"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- BÊN PHẢI: CƠ CHẾ 1A SAU CẢI THIỆN -->
+      <section class="panel" aria-label="Cơ chế 1a sau cải thiện">
+        <div class="col-head">
+          <h2 class="col-title">Bên phải: Cơ chế 1a Cải thiện (Tên trước → Bậc sau)</h2>
+          <span class="badge badge-new" id="right-ticket-badge">—</span>
+        </div>
+        <div class="desc-box">
+          <p><b>Cách chạy (2 bước):</b> <b>Bước 1</b> gom mỗi tên thuộc tính thành đúng <b>1 lá thăm duy nhất</b> để chọn tên thuộc tính trước; <b>Bước 2</b> mới chọn bậc (1..10) của thuộc tính vừa trúng.</p>
+          <p><b>Hiệu quả:</b> Các dòng phổ thông không còn chiếm 10 lá thăm nữa — khi dòng hiếm lọt vào thùng phiếu sẽ có cơ hội được bốc ngang bằng theo từng tên thuộc tính.</p>
+        </div>
+
+        <div class="section-sub">Thống kê &amp; Lọc cấp độ (bấm để bật/tắt)</div>
+        <div class="tier-strip" id="right-tier-strip"></div>
+        <div class="other-counts" id="right-other"></div>
+
+        <div class="section-sub">Danh sách trang bị vừa roll <span id="right-list-hint" style="font-weight:400;text-transform:none;color:var(--tool-muted);"></span></div>
+        <div class="item-list" id="right-items"></div>
+
+        <div class="section-sub">Thống kê tỉ lệ từng thuộc tính (so với bên trái)</div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Thuộc tính</th>
+                <th>Loại</th>
+                <th>Số lần ra</th>
+                <th>Tỉ lệ / món</th>
+                <th>So sánh</th>
+              </tr>
+            </thead>
+            <tbody id="right-stats"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const MAGIC_DATA = {"rows":[{"a":"addphysicsdamage_p","p":1,"s":-1,"l":1,"mn":5,"mx":10,"w":{"melee":100000,"range":100000}},{"a":"addphysicsdamage_p","p":1,"s":-1,"l":2,"mn":10,"mx":20,"w":{"melee":100000,"range":100000}},{"a":"addphysicsdamage_p","p":1,"s":-1,"l":3,"mn":20,"mx":30,"w":{"melee":100000,"range":100000}},{"a":"addphysicsdamage_p","p":1,"s":-1,"l":4,"mn":30,"mx":40,"w":{"melee":100000,"range":100000}},{"a":"addphysicsdamage_p","p":1,"s":-1,"l":5,"mn":40,"mx":50,"w":{"melee":100000,"range":100000}},{"a":"addphysicsdamage_p","p":1,"s":-1,"l":6,"mn":50,"mx":60,"w":{"melee":100000,"range":100000}},{"a":"addphysicsdamage_p","p":1,"s":-1,"l":7,"mn":60,"mx":70,"w":{"melee":100000,"range":100000}},{"a":"addphysicsdamage_p","p":1,"s":-1,"l":8,"mn":70,"mx":80,"w":{"melee":100000,"range":100000}},{"a":"addphysicsdamage_p","p":1,"s":-1,"l":9,"mn":80,"mx":90,"w":{"melee":100000,"range":100000}},{"a":"addphysicsdamage_p","p":1,"s":-1,"l":10,"mn":90,"mx":100,"w":{"melee":100000,"range":100000}},{"a":"attackratingenhance_v","p":1,"s":-1,"l":1,"mn":10,"mx":30,"w":{"melee":300000,"range":300000}},{"a":"attackratingenhance_v","p":1,"s":-1,"l":2,"mn":30,"mx":60,"w":{"melee":300000,"range":300000}},{"a":"attackratingenhance_v","p":1,"s":-1,"l":3,"mn":60,"mx":90,"w":{"melee":300000,"range":300000}},{"a":"attackratingenhance_v","p":1,"s":-1,"l":4,"mn":90,"mx":120,"w":{"melee":300000,"range":300000}},{"a":"attackratingenhance_v","p":1,"s":-1,"l":5,"mn":120,"mx":150,"w":{"melee":300000,"range":300000}},{"a":"attackratingenhance_v","p":1,"s":-1,"l":6,"mn":150,"mx":180,"w":{"melee":300000,"range":300000}},{"a":"attackratingenhance_v","p":1,"s":-1,"l":7,"mn":180,"mx":210,"w":{"melee":300000,"range":300000}},{"a":"attackratingenhance_v","p":1,"s":-1,"l":8,"mn":210,"mx":240,"w":{"melee":300000,"range":300000}},{"a":"attackratingenhance_v","p":1,"s":-1,"l":9,"mn":240,"mx":270,"w":{"melee":300000,"range":300000}},{"a":"attackratingenhance_v","p":1,"s":-1,"l":10,"mn":270,"mx":300,"w":{"melee":300000,"range":300000}},{"a":"attackspeed_v","p":1,"s":-1,"l":2,"mn":10,"mx":10,"w":{"melee":20000,"range":20000}},{"a":"attackspeed_v","p":1,"s":-1,"l":5,"mn":20,"mx":20,"w":{"melee":20000,"range":20000}},{"a":"attackspeed_v","p":1,"s":-1,"l":9,"mn":30,"mx":30,"w":{"melee":20000,"range":20000}},{"a":"fastwalkrun_p","p":1,"s":-1,"l":2,"mn":10,"mx":15,"w":{"boot":200000}},{"a":"fastwalkrun_p","p":1,"s":-1,"l":4,"mn":15,"mx":20,"w":{"boot":200000}},{"a":"fastwalkrun_p","p":1,"s":-1,"l":6,"mn":20,"mx":25,"w":{"boot":200000}},{"a":"fastwalkrun_p","p":1,"s":-1,"l":8,"mn":25,"mx":30,"w":{"boot":200000}},{"a":"fastwalkrun_p","p":1,"s":-1,"l":10,"mn":30,"mx":40,"w":{"boot":200000}},{"a":"meleedamagereturn_v","p":1,"s":-1,"l":3,"mn":1,"mx":10,"w":{"armor":10000}},{"a":"meleedamagereturn_v","p":1,"s":-1,"l":9,"mn":10,"mx":20,"w":{"armor":10000}},{"a":"fasthitrecover_v","p":1,"s":-1,"l":3,"mn":20,"mx":20,"w":{"armor":25000}},{"a":"fasthitrecover_v","p":1,"s":-1,"l":6,"mn":30,"mx":30,"w":{"armor":25000}},{"a":"fasthitrecover_v","p":1,"s":-1,"l":9,"mn":40,"mx":40,"w":{"armor":25000}},{"a":"allskill_v","p":1,"s":-1,"l":5,"mn":1,"mx":1,"w":{"melee":2,"ring":1}},{"a":"allskill_v","p":1,"s":-1,"l":10,"mn":2,"mx":2,"w":{"melee":2,"ring":1}},{"a":"allres_p","p":1,"s":-1,"l":1,"mn":1,"mx":2,"w":{"amulet":10000}},{"a":"allres_p","p":1,"s":-1,"l":2,"mn":2,"mx":4,"w":{"amulet":9000}},{"a":"allres_p","p":1,"s":-1,"l":3,"mn":4,"mx":6,"w":{"amulet":8000}},{"a":"allres_p","p":1,"s":-1,"l":4,"mn":6,"mx":8,"w":{"amulet":7000}},{"a":"allres_p","p":1,"s":-1,"l":5,"mn":8,"mx":10,"w":{"amulet":6000}},{"a":"allres_p","p":1,"s":-1,"l":6,"mn":10,"mx":12,"w":{"amulet":5000}},{"a":"allres_p","p":1,"s":-1,"l":7,"mn":12,"mx":14,"w":{"amulet":4000}},{"a":"allres_p","p":1,"s":-1,"l":8,"mn":14,"mx":16,"w":{"amulet":3000}},{"a":"allres_p","p":1,"s":-1,"l":9,"mn":16,"mx":18,"w":{"amulet":2000}},{"a":"allres_p","p":1,"s":-1,"l":10,"mn":18,"mx":20,"w":{"amulet":1000}},{"a":"steallifeenhance_p","p":1,"s":-1,"l":2,"mn":1,"mx":3,"w":{"melee":1200,"range":1200}},{"a":"steallifeenhance_p","p":1,"s":-1,"l":5,"mn":3,"mx":5,"w":{"melee":1200,"range":1200}},{"a":"steallifeenhance_p","p":1,"s":-1,"l":7,"mn":5,"mx":7,"w":{"melee":1200,"range":1200}},{"a":"steallifeenhance_p","p":1,"s":-1,"l":10,"mn":7,"mx":10,"w":{"melee":1200,"range":1200}},{"a":"stealmanaenhance_p","p":1,"s":-1,"l":2,"mn":1,"mx":3,"w":{"melee":800,"range":800}},{"a":"stealmanaenhance_p","p":1,"s":-1,"l":5,"mn":3,"mx":5,"w":{"melee":700,"range":700}},{"a":"stealmanaenhance_p","p":1,"s":-1,"l":7,"mn":5,"mx":7,"w":{"melee":600,"range":600}},{"a":"stealmanaenhance_p","p":1,"s":-1,"l":10,"mn":7,"mx":10,"w":{"melee":600,"range":600}},{"a":"lifemax_v","p":1,"s":-1,"l":1,"mn":5,"mx":20,"w":{"melee":500000,"range":500000,"armor":500000,"ring":500000,"amulet":500000,"boot":500000,"belt":500000,"helm":500000,"cuff":500000,"pendant":500000}},{"a":"lifemax_v","p":1,"s":-1,"l":2,"mn":20,"mx":40,"w":{"melee":300000,"range":300000,"armor":300000,"ring":300000,"amulet":300000,"boot":300000,"belt":300000,"helm":300000,"cuff":300000,"pendant":300000}},{"a":"lifemax_v","p":1,"s":-1,"l":3,"mn":40,"mx":60,"w":{"melee":200000,"range":200000,"armor":200000,"ring":200000,"amulet":200000,"boot":200000,"belt":200000,"helm":200000,"cuff":200000,"pendant":200000}},{"a":"lifemax_v","p":1,"s":-1,"l":4,"mn":60,"mx":80,"w":{"melee":200000,"range":200000,"armor":200000,"ring":200000,"amulet":200000,"boot":200000,"belt":200000,"helm":200000,"cuff":200000,"pendant":200000}},{"a":"lifemax_v","p":1,"s":-1,"l":5,"mn":80,"mx":100,"w":{"melee":150000,"range":150000,"armor":150000,"ring":150000,"amulet":150000,"boot":150000,"belt":150000,"helm":150000,"cuff":150000,"pendant":150000}},{"a":"lifemax_v","p":1,"s":-1,"l":6,"mn":100,"mx":120,"w":{"melee":100000,"range":100000,"armor":100000,"ring":100000,"amulet":100000,"boot":100000,"belt":100000,"helm":100000,"cuff":100000,"pendant":100000}},{"a":"lifemax_v","p":1,"s":-1,"l":7,"mn":120,"mx":140,"w":{"melee":75000,"range":75000,"armor":75000,"ring":75000,"amulet":75000,"boot":75000,"belt":75000,"helm":75000,"cuff":75000,"pendant":75000}},{"a":"lifemax_v","p":1,"s":-1,"l":8,"mn":140,"mx":160,"w":{"melee":20000,"range":20000,"armor":20000,"ring":20000,"amulet":20000,"boot":20000,"belt":20000,"helm":20000,"cuff":20000,"pendant":20000}},{"a":"lifemax_v","p":1,"s":-1,"l":9,"mn":160,"mx":180,"w":{"melee":3000,"range":3000,"armor":3000,"ring":3000,"amulet":3000,"boot":3000,"belt":3000,"helm":3000,"cuff":3000,"pendant":3000}},{"a":"lifemax_v","p":1,"s":-1,"l":10,"mn":180,"mx":200,"w":{"melee":2000,"range":2000,"armor":2000,"ring":2000,"amulet":2000,"boot":2000,"belt":2000,"helm":2000,"cuff":2000,"pendant":2000}},{"a":"manamax_v","p":1,"s":-1,"l":1,"mn":5,"mx":20,"w":{"melee":300000,"range":300000,"armor":300000,"ring":300000,"amulet":300000,"boot":300000,"belt":300000,"helm":300000,"cuff":300000,"pendant":300000}},{"a":"manamax_v","p":1,"s":-1,"l":2,"mn":20,"mx":40,"w":{"melee":200000,"range":200000,"armor":200000,"ring":200000,"amulet":200000,"boot":200000,"belt":200000,"helm":200000,"cuff":200000,"pendant":200000}},{"a":"manamax_v","p":1,"s":-1,"l":3,"mn":40,"mx":60,"w":{"melee":200000,"range":200000,"armor":200000,"ring":200000,"amulet":200000,"boot":200000,"belt":200000,"helm":200000,"cuff":200000,"pendant":200000}},{"a":"manamax_v","p":1,"s":-1,"l":4,"mn":60,"mx":80,"w":{"melee":150000,"range":150000,"armor":150000,"ring":150000,"amulet":150000,"boot":150000,"belt":150000,"helm":150000,"cuff":150000,"pendant":150000}},{"a":"manamax_v","p":1,"s":-1,"l":5,"mn":80,"mx":100,"w":{"melee":100000,"range":100000,"armor":100000,"ring":100000,"amulet":100000,"boot":100000,"belt":100000,"helm":100000,"cuff":100000,"pendant":100000}},{"a":"manamax_v","p":1,"s":-1,"l":6,"mn":100,"mx":120,"w":{"melee":75000,"range":75000,"armor":75000,"ring":75000,"amulet":75000,"boot":75000,"belt":75000,"helm":75000,"cuff":75000,"pendant":75000}},{"a":"manamax_v","p":1,"s":-1,"l":7,"mn":120,"mx":140,"w":{"melee":20000,"range":20000,"armor":20000,"ring":20000,"amulet":20000,"boot":20000,"belt":20000,"helm":20000,"cuff":20000,"pendant":20000}},{"a":"manamax_v","p":1,"s":-1,"l":8,"mn":140,"mx":160,"w":{"melee":10000,"range":10000,"armor":10000,"ring":10000,"amulet":10000,"boot":10000,"belt":10000,"helm":10000,"cuff":10000,"pendant":10000}},{"a":"manamax_v","p":1,"s":-1,"l":9,"mn":160,"mx":180,"w":{"melee":2500,"range":2500,"armor":2500,"ring":2500,"amulet":2500,"boot":2500,"belt":2500,"helm":2500,"cuff":2500,"pendant":2500}},{"a":"manamax_v","p":1,"s":-1,"l":10,"mn":180,"mx":200,"w":{"melee":1000,"range":1000,"armor":1000,"ring":1000,"amulet":1000,"boot":1000,"belt":1000,"helm":1000,"cuff":1000,"pendant":1000}},{"a":"lifereplenish_v","p":1,"s":-1,"l":1,"mn":1,"mx":1,"w":{"armor":2000,"boot":2000,"belt":2000,"helm":2000,"cuff":2000}},{"a":"lifereplenish_v","p":1,"s":-1,"l":3,"mn":2,"mx":2,"w":{"armor":1800,"boot":1800,"belt":1800,"helm":1800,"cuff":1800}},{"a":"lifereplenish_v","p":1,"s":-1,"l":5,"mn":3,"mx":3,"w":{"armor":1500,"boot":1500,"belt":1500,"helm":1500,"cuff":1500}},{"a":"lifereplenish_v","p":1,"s":-1,"l":6,"mn":4,"mx":4,"w":{"armor":1000,"boot":1000,"belt":1000,"helm":1000,"cuff":1000}},{"a":"lifereplenish_v","p":1,"s":-1,"l":8,"mn":5,"mx":5,"w":{"armor":500,"boot":500,"belt":500,"helm":500,"cuff":500}},{"a":"lifereplenish_v","p":1,"s":-1,"l":10,"mn":6,"mx":6,"w":{"armor":100,"boot":100,"belt":100,"helm":100,"cuff":100}},{"a":"manareplenish_v","p":1,"s":-1,"l":2,"mn":1,"mx":1,"w":{"pendant":3500}},{"a":"manareplenish_v","p":1,"s":-1,"l":5,"mn":2,"mx":2,"w":{"pendant":3000}},{"a":"manareplenish_v","p":1,"s":-1,"l":7,"mn":3,"mx":3,"w":{"pendant":2500}},{"a":"manareplenish_v","p":1,"s":-1,"l":10,"mn":4,"mx":4,"w":{"pendant":2000}},{"a":"strength_v","p":0,"s":0,"l":1,"mn":1,"mx":2,"w":{"ring":100000,"amulet":100000,"pendant":100000}},{"a":"strength_v","p":0,"s":0,"l":2,"mn":3,"mx":4,"w":{"ring":90000,"amulet":90000,"pendant":90000}},{"a":"strength_v","p":0,"s":0,"l":3,"mn":5,"mx":6,"w":{"ring":80000,"amulet":80000,"pendant":80000}},{"a":"strength_v","p":0,"s":0,"l":4,"mn":7,"mx":8,"w":{"ring":70000,"amulet":70000,"pendant":70000}},{"a":"strength_v","p":0,"s":0,"l":5,"mn":9,"mx":10,"w":{"ring":60000,"amulet":60000,"pendant":60000}},{"a":"strength_v","p":0,"s":0,"l":6,"mn":11,"mx":12,"w":{"ring":50000,"amulet":50000,"pendant":50000}},{"a":"strength_v","p":0,"s":0,"l":7,"mn":13,"mx":14,"w":{"ring":40000,"amulet":40000,"pendant":40000}},{"a":"strength_v","p":0,"s":0,"l":8,"mn":15,"mx":16,"w":{"ring":30000,"amulet":30000,"pendant":30000}},{"a":"strength_v","p":0,"s":0,"l":9,"mn":17,"mx":18,"w":{"ring":20000,"amulet":20000,"pendant":20000}},{"a":"strength_v","p":0,"s":0,"l":10,"mn":19,"mx":20,"w":{"ring":10000,"amulet":10000,"pendant":10000}},{"a":"addphysicsdamage_v","p":0,"s":0,"l":1,"mn":1,"mx":5,"w":{"melee":100000,"range":100000}},{"a":"addphysicsdamage_v","p":0,"s":0,"l":2,"mn":5,"mx":10,"w":{"melee":90000,"range":90000}},{"a":"addphysicsdamage_v","p":0,"s":0,"l":3,"mn":10,"mx":15,"w":{"melee":90000,"range":90000}},{"a":"addphysicsdamage_v","p":0,"s":0,"l":4,"mn":15,"mx":20,"w":{"melee":80000,"range":80000}},{"a":"addphysicsdamage_v","p":0,"s":0,"l":5,"mn":20,"mx":25,"w":{"melee":70000,"range":70000}},{"a":"addphysicsdamage_v","p":0,"s":0,"l":6,"mn":25,"mx":30,"w":{"melee":60000,"range":60000}},{"a":"addphysicsdamage_v","p":0,"s":0,"l":7,"mn":30,"mx":35,"w":{"melee":40000,"range":40000}},{"a":"addphysicsdamage_v","p":0,"s":0,"l":8,"mn":35,"mx":40,"w":{"melee":30000,"range":30000}},{"a":"addphysicsdamage_v","p":0,"s":0,"l":9,"mn":40,"mx":45,"w":{"melee":10000,"range":10000}},{"a":"addphysicsdamage_v","p":0,"s":0,"l":10,"mn":45,"mx":50,"w":{"melee":5000,"range":5000}},{"a":"addpoisondamage_v","p":0,"s":1,"l":1,"mn":1,"mx":5,"w":{"melee":100000,"range":100000}},{"a":"addpoisondamage_v","p":0,"s":1,"l":2,"mn":5,"mx":10,"w":{"melee":90000,"range":90000}},{"a":"addpoisondamage_v","p":0,"s":1,"l":3,"mn":10,"mx":15,"w":{"melee":90000,"range":90000}},{"a":"addpoisondamage_v","p":0,"s":1,"l":4,"mn":15,"mx":20,"w":{"melee":80000,"range":80000}},{"a":"addpoisondamage_v","p":0,"s":1,"l":5,"mn":20,"mx":25,"w":{"melee":70000,"range":70000}},{"a":"addpoisondamage_v","p":0,"s":1,"l":6,"mn":25,"mx":30,"w":{"melee":60000,"range":60000}},{"a":"addpoisondamage_v","p":0,"s":1,"l":7,"mn":30,"mx":35,"w":{"melee":40000,"range":40000}},{"a":"addpoisondamage_v","p":0,"s":1,"l":8,"mn":35,"mx":40,"w":{"melee":30000,"range":30000}},{"a":"addpoisondamage_v","p":0,"s":1,"l":9,"mn":40,"mx":45,"w":{"melee":10000,"range":10000}},{"a":"addpoisondamage_v","p":0,"s":1,"l":10,"mn":45,"mx":50,"w":{"melee":5000,"range":5000}},{"a":"addcolddamage_v","p":0,"s":2,"l":1,"mn":1,"mx":10,"w":{"melee":100000,"range":100000}},{"a":"addcolddamage_v","p":0,"s":2,"l":2,"mn":10,"mx":20,"w":{"melee":90000,"range":90000}},{"a":"addcolddamage_v","p":0,"s":2,"l":3,"mn":20,"mx":30,"w":{"melee":90000,"range":90000}},{"a":"addcolddamage_v","p":0,"s":2,"l":4,"mn":30,"mx":40,"w":{"melee":80000,"range":80000}},{"a":"addcolddamage_v","p":0,"s":2,"l":5,"mn":40,"mx":50,"w":{"melee":70000,"range":70000}},{"a":"addcolddamage_v","p":0,"s":2,"l":6,"mn":50,"mx":60,"w":{"melee":60000,"range":60000}},{"a":"addcolddamage_v","p":0,"s":2,"l":7,"mn":60,"mx":70,"w":{"melee":40000,"range":40000}},{"a":"addcolddamage_v","p":0,"s":2,"l":8,"mn":70,"mx":80,"w":{"melee":30000,"range":30000}},{"a":"addcolddamage_v","p":0,"s":2,"l":9,"mn":80,"mx":90,"w":{"melee":10000,"range":10000}},{"a":"addcolddamage_v","p":0,"s":2,"l":10,"mn":90,"mx":100,"w":{"melee":5000,"range":5000}},{"a":"addfiredamage_v","p":0,"s":3,"l":1,"mn":1,"mx":10,"w":{"melee":100000,"range":100000}},{"a":"addfiredamage_v","p":0,"s":3,"l":2,"mn":10,"mx":20,"w":{"melee":90000,"range":90000}},{"a":"addfiredamage_v","p":0,"s":3,"l":3,"mn":20,"mx":30,"w":{"melee":90000,"range":90000}},{"a":"addfiredamage_v","p":0,"s":3,"l":4,"mn":30,"mx":40,"w":{"melee":80000,"range":80000}},{"a":"addfiredamage_v","p":0,"s":3,"l":5,"mn":40,"mx":50,"w":{"melee":70000,"range":70000}},{"a":"addfiredamage_v","p":0,"s":3,"l":6,"mn":50,"mx":60,"w":{"melee":60000,"range":60000}},{"a":"addfiredamage_v","p":0,"s":3,"l":7,"mn":60,"mx":70,"w":{"melee":40000,"range":40000}},{"a":"addfiredamage_v","p":0,"s":3,"l":8,"mn":70,"mx":80,"w":{"melee":30000,"range":30000}},{"a":"addfiredamage_v","p":0,"s":3,"l":9,"mn":80,"mx":90,"w":{"melee":10000,"range":10000}},{"a":"addfiredamage_v","p":0,"s":3,"l":10,"mn":90,"mx":100,"w":{"melee":5000,"range":5000}},{"a":"addlightingdamage_v","p":0,"s":4,"l":1,"mn":1,"mx":10,"w":{"melee":100000,"range":100000}},{"a":"addlightingdamage_v","p":0,"s":4,"l":2,"mn":10,"mx":20,"w":{"melee":90000,"range":90000}},{"a":"addlightingdamage_v","p":0,"s":4,"l":3,"mn":20,"mx":30,"w":{"melee":90000,"range":90000}},{"a":"addlightingdamage_v","p":0,"s":4,"l":4,"mn":30,"mx":40,"w":{"melee":80000,"range":80000}},{"a":"addlightingdamage_v","p":0,"s":4,"l":5,"mn":40,"mx":50,"w":{"melee":70000,"range":70000}},{"a":"addlightingdamage_v","p":0,"s":4,"l":6,"mn":50,"mx":60,"w":{"melee":60000,"range":60000}},{"a":"addlightingdamage_v","p":0,"s":4,"l":7,"mn":60,"mx":70,"w":{"melee":40000,"range":40000}},{"a":"addlightingdamage_v","p":0,"s":4,"l":8,"mn":70,"mx":80,"w":{"melee":30000,"range":30000}},{"a":"addlightingdamage_v","p":0,"s":4,"l":9,"mn":80,"mx":90,"w":{"melee":10000,"range":10000}},{"a":"addlightingdamage_v","p":0,"s":4,"l":10,"mn":90,"mx":100,"w":{"melee":5000,"range":5000}},{"a":"damage2addmana_p","p":0,"s":0,"l":3,"mn":2,"mx":4,"w":{"armor":50000,"boot":50000,"belt":50000,"helm":50000,"cuff":50000}},{"a":"damage2addmana_p","p":0,"s":0,"l":6,"mn":4,"mx":7,"w":{"armor":50000,"boot":50000,"belt":50000,"helm":50000,"cuff":50000}},{"a":"damage2addmana_p","p":0,"s":0,"l":10,"mn":7,"mx":10,"w":{"armor":50000,"boot":50000,"belt":50000,"helm":50000,"cuff":50000}},{"a":"physicsres_p","p":0,"s":3,"l":2,"mn":1,"mx":5,"w":{"armor":10000,"boot":10000,"belt":10000,"helm":10000,"cuff":10000}},{"a":"physicsres_p","p":0,"s":3,"l":4,"mn":5,"mx":10,"w":{"armor":9000,"boot":9000,"belt":9000,"helm":9000,"cuff":9000}},{"a":"physicsres_p","p":0,"s":3,"l":6,"mn":10,"mx":15,"w":{"armor":8000,"boot":8000,"belt":8000,"helm":8000,"cuff":8000}},{"a":"physicsres_p","p":0,"s":3,"l":8,"mn":15,"mx":20,"w":{"armor":7000,"boot":7000,"belt":7000,"helm":7000,"cuff":7000}},{"a":"physicsres_p","p":0,"s":3,"l":10,"mn":20,"mx":25,"w":{"armor":6000,"boot":6000,"belt":6000,"helm":6000,"cuff":6000}},{"a":"poisonres_p","p":0,"s":0,"l":2,"mn":1,"mx":5,"w":{"melee":500000,"range":500000,"armor":500000,"ring":500000,"amulet":500000,"boot":500000,"belt":500000,"helm":500000,"cuff":500000,"pendant":500000}},{"a":"poisonres_p","p":0,"s":0,"l":4,"mn":5,"mx":10,"w":{"melee":400000,"range":400000,"armor":400000,"ring":400000,"amulet":400000,"boot":400000,"belt":400000,"helm":400000,"cuff":400000,"pendant":400000}},{"a":"poisonres_p","p":0,"s":0,"l":6,"mn":10,"mx":15,"w":{"melee":300000,"range":300000,"armor":300000,"ring":300000,"amulet":300000,"boot":300000,"belt":300000,"helm":300000,"cuff":300000,"pendant":300000}},{"a":"poisonres_p","p":0,"s":0,"l":8,"mn":15,"mx":20,"w":{"melee":200000,"range":200000,"armor":200000,"ring":200000,"amulet":200000,"boot":200000,"belt":200000,"helm":200000,"cuff":200000,"pendant":200000}},{"a":"poisonres_p","p":0,"s":0,"l":10,"mn":20,"mx":25,"w":{"melee":100000,"range":100000,"armor":100000,"ring":100000,"amulet":100000,"boot":100000,"belt":100000,"helm":100000,"cuff":100000,"pendant":100000}},{"a":"coldres_p","p":0,"s":4,"l":2,"mn":1,"mx":5,"w":{"melee":500000,"range":500000,"armor":500000,"ring":500000,"amulet":500000,"boot":500000,"belt":500000,"helm":500000,"cuff":500000,"pendant":500000}},{"a":"coldres_p","p":0,"s":4,"l":4,"mn":5,"mx":10,"w":{"melee":400000,"range":400000,"armor":400000,"ring":400000,"amulet":400000,"boot":400000,"belt":400000,"helm":400000,"cuff":400000,"pendant":400000}},{"a":"coldres_p","p":0,"s":4,"l":6,"mn":10,"mx":15,"w":{"melee":300000,"range":300000,"armor":300000,"ring":300000,"amulet":300000,"boot":300000,"belt":300000,"helm":300000,"cuff":300000,"pendant":300000}},{"a":"coldres_p","p":0,"s":4,"l":8,"mn":15,"mx":20,"w":{"melee":200000,"range":200000,"armor":200000,"ring":200000,"amulet":200000,"boot":200000,"belt":200000,"helm":200000,"cuff":200000,"pendant":200000}},{"a":"coldres_p","p":0,"s":4,"l":10,"mn":20,"mx":25,"w":{"melee":100000,"range":100000,"armor":100000,"ring":100000,"amulet":100000,"boot":100000,"belt":100000,"helm":100000,"cuff":100000,"pendant":100000}},{"a":"fireres_p","p":0,"s":2,"l":2,"mn":1,"mx":5,"w":{"melee":500000,"range":500000,"armor":500000,"ring":500000,"amulet":500000,"boot":500000,"belt":500000,"helm":500000,"cuff":500000,"pendant":500000}},{"a":"fireres_p","p":0,"s":2,"l":4,"mn":5,"mx":10,"w":{"melee":400000,"range":400000,"armor":400000,"ring":400000,"amulet":400000,"boot":400000,"belt":400000,"helm":400000,"cuff":400000,"pendant":400000}},{"a":"fireres_p","p":0,"s":2,"l":6,"mn":10,"mx":15,"w":{"melee":300000,"range":300000,"armor":300000,"ring":300000,"amulet":300000,"boot":300000,"belt":300000,"helm":300000,"cuff":300000,"pendant":300000}},{"a":"fireres_p","p":0,"s":2,"l":8,"mn":15,"mx":20,"w":{"melee":200000,"range":200000,"armor":200000,"ring":200000,"amulet":200000,"boot":200000,"belt":200000,"helm":200000,"cuff":200000,"pendant":200000}},{"a":"fireres_p","p":0,"s":2,"l":10,"mn":20,"mx":25,"w":{"melee":100000,"range":100000,"armor":100000,"ring":100000,"amulet":100000,"boot":100000,"belt":100000,"helm":100000,"cuff":100000,"pendant":100000}},{"a":"lightingres_p","p":0,"s":1,"l":1,"mn":1,"mx":5,"w":{"melee":500000,"range":500000,"armor":500000,"ring":500000,"amulet":500000,"boot":500000,"belt":500000,"helm":500000,"cuff":500000,"pendant":500000}},{"a":"lightingres_p","p":0,"s":1,"l":4,"mn":5,"mx":10,"w":{"melee":400000,"range":400000,"armor":400000,"ring":400000,"amulet":400000,"boot":400000,"belt":400000,"helm":400000,"cuff":400000,"pendant":400000}},{"a":"lightingres_p","p":0,"s":1,"l":7,"mn":10,"mx":15,"w":{"melee":300000,"range":300000,"armor":300000,"ring":300000,"amulet":300000,"boot":300000,"belt":300000,"helm":300000,"cuff":300000,"pendant":300000}},{"a":"lightingres_p","p":0,"s":1,"l":8,"mn":15,"mx":20,"w":{"melee":200000,"range":200000,"armor":200000,"ring":200000,"amulet":200000,"boot":200000,"belt":200000,"helm":200000,"cuff":200000,"pendant":200000}},{"a":"lightingres_p","p":0,"s":1,"l":10,"mn":20,"mx":30,"w":{"melee":100000,"range":100000,"armor":100000,"ring":100000,"amulet":100000,"boot":100000,"belt":100000,"helm":100000,"cuff":100000,"pendant":100000}},{"a":"damage2addmana_p","p":0,"s":2,"l":3,"mn":2,"mx":6,"w":{"melee":1200,"range":1200,"armor":1200,"ring":1200,"amulet":1200,"boot":1200,"belt":1200,"helm":1200,"cuff":1200,"pendant":1200}},{"a":"damage2addmana_p","p":0,"s":2,"l":6,"mn":6,"mx":10,"w":{"melee":1200,"range":1200,"armor":1200,"ring":1200,"amulet":1200,"boot":1200,"belt":1200,"helm":1200,"cuff":1200,"pendant":1200}},{"a":"damage2addmana_p","p":0,"s":2,"l":10,"mn":10,"mx":15,"w":{"melee":1200,"range":1200,"armor":1200,"ring":1200,"amulet":1200,"boot":1200,"belt":1200,"helm":1200,"cuff":1200,"pendant":1200}},{"a":"vitality_v","p":0,"s":2,"l":1,"mn":1,"mx":2,"w":{"melee":100000,"range":100000,"armor":100000,"ring":100000,"amulet":100000,"boot":100000,"belt":100000,"helm":100000,"cuff":100000,"pendant":100000}},{"a":"vitality_v","p":0,"s":2,"l":2,"mn":3,"mx":4,"w":{"melee":90000,"range":90000,"armor":90000,"ring":90000,"amulet":90000,"boot":90000,"belt":90000,"helm":90000,"cuff":90000,"pendant":90000}},{"a":"vitality_v","p":0,"s":2,"l":3,"mn":5,"mx":6,"w":{"melee":80000,"range":80000,"armor":80000,"ring":80000,"amulet":80000,"boot":80000,"belt":80000,"helm":80000,"cuff":80000,"pendant":80000}},{"a":"vitality_v","p":0,"s":2,"l":4,"mn":7,"mx":8,"w":{"melee":70000,"range":70000,"armor":70000,"ring":70000,"amulet":70000,"boot":70000,"belt":70000,"helm":70000,"cuff":70000,"pendant":70000}},{"a":"vitality_v","p":0,"s":2,"l":5,"mn":9,"mx":10,"w":{"melee":60000,"range":60000,"armor":60000,"ring":60000,"amulet":60000,"boot":60000,"belt":60000,"helm":60000,"cuff":60000,"pendant":60000}},{"a":"vitality_v","p":0,"s":2,"l":6,"mn":11,"mx":12,"w":{"melee":50000,"range":50000,"armor":50000,"ring":50000,"amulet":50000,"boot":50000,"belt":50000,"helm":50000,"cuff":50000,"pendant":50000}},{"a":"vitality_v","p":0,"s":2,"l":7,"mn":13,"mx":14,"w":{"melee":40000,"range":40000,"armor":40000,"ring":40000,"amulet":40000,"boot":40000,"belt":40000,"helm":40000,"cuff":40000,"pendant":40000}},{"a":"vitality_v","p":0,"s":2,"l":8,"mn":15,"mx":16,"w":{"melee":30000,"range":30000,"armor":30000,"ring":30000,"amulet":30000,"boot":30000,"belt":30000,"helm":30000,"cuff":30000,"pendant":30000}},{"a":"vitality_v","p":0,"s":2,"l":9,"mn":17,"mx":18,"w":{"melee":20000,"range":20000,"armor":20000,"ring":20000,"amulet":20000,"boot":20000,"belt":20000,"helm":20000,"cuff":20000,"pendant":20000}},{"a":"vitality_v","p":0,"s":2,"l":10,"mn":19,"mx":20,"w":{"melee":10000,"range":10000,"armor":10000,"ring":10000,"amulet":10000,"boot":10000,"belt":10000,"helm":10000,"cuff":10000,"pendant":10000}},{"a":"stuntimereduce_p","p":0,"s":2,"l":4,"mn":20,"mx":20,"w":{"melee":100000,"range":100000,"armor":100000,"ring":100000,"amulet":100000,"boot":100000,"belt":100000,"helm":100000,"cuff":100000,"pendant":100000}},{"a":"stuntimereduce_p","p":0,"s":2,"l":7,"mn":30,"mx":30,"w":{"melee":75000,"range":75000,"armor":75000,"ring":75000,"amulet":75000,"boot":75000,"belt":75000,"helm":75000,"cuff":75000,"pendant":75000}},{"a":"stuntimereduce_p","p":0,"s":2,"l":10,"mn":40,"mx":40,"w":{"melee":50000,"range":50000,"armor":50000,"ring":50000,"amulet":50000,"boot":50000,"belt":50000,"helm":50000,"cuff":50000,"pendant":50000}},{"a":"damage2addmana_p","p":0,"s":1,"l":3,"mn":2,"mx":6,"w":{"armor":1200,"ring":1200,"amulet":1200,"boot":1200,"belt":1200,"helm":1200,"cuff":1200,"pendant":1200}},{"a":"damage2addmana_p","p":0,"s":1,"l":6,"mn":6,"mx":10,"w":{"armor":1200,"ring":1200,"amulet":1200,"boot":1200,"belt":1200,"helm":1200,"cuff":1200,"pendant":1200}},{"a":"damage2addmana_p","p":0,"s":1,"l":10,"mn":10,"mx":15,"w":{"armor":1200,"ring":1200,"amulet":1200,"boot":1200,"belt":1200,"helm":1200,"cuff":1200,"pendant":1200}},{"a":"lucky_v","p":0,"s":1,"l":1,"mn":1,"mx":1,"w":{"ring":10000,"amulet":10000,"pendant":10000}},{"a":"lucky_v","p":0,"s":1,"l":2,"mn":2,"mx":2,"w":{"ring":9000,"amulet":9000,"pendant":9000}},{"a":"lucky_v","p":0,"s":1,"l":3,"mn":3,"mx":3,"w":{"ring":8000,"amulet":8000,"pendant":8000}},{"a":"lucky_v","p":0,"s":1,"l":4,"mn":4,"mx":4,"w":{"ring":7000,"amulet":7000,"pendant":7000}},{"a":"lucky_v","p":0,"s":1,"l":5,"mn":5,"mx":5,"w":{"ring":6000,"amulet":6000,"pendant":6000}},{"a":"lucky_v","p":0,"s":1,"l":6,"mn":6,"mx":6,"w":{"ring":5000,"amulet":5000,"pendant":5000}},{"a":"lucky_v","p":0,"s":1,"l":7,"mn":7,"mx":7,"w":{"ring":4000,"amulet":4000,"pendant":4000}},{"a":"lucky_v","p":0,"s":1,"l":8,"mn":8,"mx":8,"w":{"ring":3000,"amulet":3000,"pendant":3000}},{"a":"lucky_v","p":0,"s":1,"l":9,"mn":9,"mx":9,"w":{"ring":2000,"amulet":2000,"pendant":2000}},{"a":"lucky_v","p":0,"s":1,"l":10,"mn":10,"mx":10,"w":{"ring":1000,"amulet":1000,"pendant":1000}},{"a":"damage2addmana_p","p":0,"s":3,"l":3,"mn":2,"mx":6,"w":{"armor":1200,"boot":1200,"belt":1200,"helm":1200,"cuff":1200}},{"a":"damage2addmana_p","p":0,"s":3,"l":6,"mn":6,"mx":10,"w":{"armor":1200,"boot":1200,"belt":1200,"helm":1200,"cuff":1200}},{"a":"damage2addmana_p","p":0,"s":3,"l":10,"mn":10,"mx":15,"w":{"armor":1200,"boot":1200,"belt":1200,"helm":1200,"cuff":1200}},{"a":"freezetimereduce_p","p":0,"s":3,"l":3,"mn":20,"mx":20,"w":{"melee":100000,"range":100000,"armor":100000,"ring":100000,"amulet":100000,"boot":100000,"belt":100000,"helm":100000,"cuff":100000,"pendant":100000}},{"a":"freezetimereduce_p","p":0,"s":3,"l":6,"mn":30,"mx":30,"w":{"melee":75000,"range":75000,"armor":75000,"ring":75000,"amulet":75000,"boot":75000,"belt":75000,"helm":75000,"cuff":75000,"pendant":75000}},{"a":"freezetimereduce_p","p":0,"s":3,"l":10,"mn":40,"mx":40,"w":{"melee":50000,"range":50000,"armor":50000,"ring":50000,"amulet":50000,"boot":50000,"belt":50000,"helm":50000,"cuff":50000,"pendant":50000}},{"a":"dexterity_v","p":0,"s":3,"l":1,"mn":1,"mx":2,"w":{"armor":100000,"ring":100000,"amulet":100000,"boot":100000,"belt":100000,"helm":100000,"cuff":100000,"pendant":100000}},{"a":"dexterity_v","p":0,"s":3,"l":2,"mn":3,"mx":4,"w":{"armor":90000,"ring":90000,"amulet":90000,"boot":90000,"belt":90000,"helm":90000,"cuff":90000,"pendant":90000}},{"a":"dexterity_v","p":0,"s":3,"l":3,"mn":5,"mx":6,"w":{"armor":80000,"ring":80000,"amulet":80000,"boot":80000,"belt":80000,"helm":80000,"cuff":80000,"pendant":80000}},{"a":"dexterity_v","p":0,"s":3,"l":4,"mn":7,"mx":8,"w":{"armor":70000,"ring":70000,"amulet":70000,"boot":70000,"belt":70000,"helm":70000,"cuff":70000,"pendant":70000}},{"a":"dexterity_v","p":0,"s":3,"l":5,"mn":9,"mx":10,"w":{"armor":60000,"ring":60000,"amulet":60000,"boot":60000,"belt":60000,"helm":60000,"cuff":60000,"pendant":60000}},{"a":"dexterity_v","p":0,"s":3,"l":6,"mn":11,"mx":12,"w":{"armor":50000,"ring":50000,"amulet":50000,"boot":50000,"belt":50000,"helm":50000,"cuff":50000,"pendant":50000}},{"a":"dexterity_v","p":0,"s":3,"l":7,"mn":13,"mx":14,"w":{"armor":40000,"ring":40000,"amulet":40000,"boot":40000,"belt":40000,"helm":40000,"cuff":40000,"pendant":40000}},{"a":"dexterity_v","p":0,"s":3,"l":8,"mn":15,"mx":16,"w":{"armor":30000,"ring":30000,"amulet":30000,"boot":30000,"belt":30000,"helm":30000,"cuff":30000,"pendant":30000}},{"a":"dexterity_v","p":0,"s":3,"l":9,"mn":17,"mx":18,"w":{"armor":20000,"ring":20000,"amulet":20000,"boot":20000,"belt":20000,"helm":20000,"cuff":20000,"pendant":20000}},{"a":"dexterity_v","p":0,"s":3,"l":10,"mn":19,"mx":20,"w":{"armor":10000,"ring":10000,"amulet":10000,"boot":10000,"belt":10000,"helm":10000,"cuff":10000,"pendant":10000}},{"a":"damage2addmana_p","p":0,"s":4,"l":3,"mn":2,"mx":6,"w":{"melee":1200,"range":1200,"armor":1200,"ring":1200,"amulet":1200,"boot":1200,"belt":1200,"helm":1200,"cuff":1200,"pendant":1200}},{"a":"damage2addmana_p","p":0,"s":4,"l":6,"mn":6,"mx":10,"w":{"melee":1200,"range":1200,"armor":1200,"ring":1200,"amulet":1200,"boot":1200,"belt":1200,"helm":1200,"cuff":1200,"pendant":1200}},{"a":"damage2addmana_p","p":0,"s":4,"l":10,"mn":10,"mx":15,"w":{"melee":1200,"range":1200,"armor":1200,"ring":1200,"amulet":1200,"boot":1200,"belt":1200,"helm":1200,"cuff":1200,"pendant":1200}},{"a":"poisontimereduce_p","p":0,"s":4,"l":4,"mn":20,"mx":20,"w":{"melee":100000,"range":100000,"armor":100000,"ring":100000,"amulet":100000,"boot":100000,"belt":100000,"helm":100000,"cuff":100000,"pendant":100000}},{"a":"poisontimereduce_p","p":0,"s":4,"l":6,"mn":30,"mx":30,"w":{"melee":75000,"range":75000,"armor":75000,"ring":75000,"amulet":75000,"boot":75000,"belt":75000,"helm":75000,"cuff":75000,"pendant":75000}},{"a":"poisontimereduce_p","p":0,"s":4,"l":10,"mn":40,"mx":40,"w":{"melee":50000,"range":50000,"armor":50000,"ring":50000,"amulet":50000,"boot":50000,"belt":50000,"helm":50000,"cuff":50000,"pendant":50000}},{"a":"addphysicsmagic_v","p":0,"s":0,"l":1,"mn":1,"mx":20,"w":{"melee":2000,"range":2000}},{"a":"addphysicsmagic_v","p":0,"s":0,"l":2,"mn":20,"mx":40,"w":{"melee":2000,"range":2000}},{"a":"addphysicsmagic_v","p":0,"s":0,"l":3,"mn":40,"mx":60,"w":{"melee":2000,"range":2000}},{"a":"addphysicsmagic_v","p":0,"s":0,"l":4,"mn":60,"mx":80,"w":{"melee":2000,"range":2000}},{"a":"addphysicsmagic_v","p":0,"s":0,"l":5,"mn":80,"mx":100,"w":{"melee":2000,"range":2000}},{"a":"addphysicsmagic_v","p":0,"s":0,"l":6,"mn":100,"mx":120,"w":{"melee":1800,"range":1800}},{"a":"addphysicsmagic_v","p":0,"s":0,"l":7,"mn":120,"mx":140,"w":{"melee":1600,"range":1600}},{"a":"addphysicsmagic_v","p":0,"s":0,"l":8,"mn":140,"mx":160,"w":{"melee":1400,"range":1400}},{"a":"addphysicsmagic_v","p":0,"s":0,"l":9,"mn":160,"mx":180,"w":{"melee":1200,"range":1200}},{"a":"addphysicsmagic_v","p":0,"s":0,"l":10,"mn":180,"mx":200,"w":{"melee":1000,"range":1000}},{"a":"addcoldmagic_v","p":0,"s":2,"l":1,"mn":1,"mx":20,"w":{"melee":2000,"range":2000}},{"a":"addcoldmagic_v","p":0,"s":2,"l":2,"mn":20,"mx":40,"w":{"melee":2000,"range":2000}},{"a":"addcoldmagic_v","p":0,"s":2,"l":3,"mn":40,"mx":60,"w":{"melee":2000,"range":2000}},{"a":"addcoldmagic_v","p":0,"s":2,"l":4,"mn":60,"mx":80,"w":{"melee":2000,"range":2000}},{"a":"addcoldmagic_v","p":0,"s":2,"l":5,"mn":80,"mx":100,"w":{"melee":2000,"range":2000}},{"a":"addcoldmagic_v","p":0,"s":2,"l":6,"mn":100,"mx":120,"w":{"melee":1800,"range":1800}},{"a":"addcoldmagic_v","p":0,"s":2,"l":7,"mn":120,"mx":140,"w":{"melee":1600,"range":1600}},{"a":"addcoldmagic_v","p":0,"s":2,"l":8,"mn":140,"mx":160,"w":{"melee":1400,"range":1400}},{"a":"addcoldmagic_v","p":0,"s":2,"l":9,"mn":160,"mx":180,"w":{"melee":1200,"range":1200}},{"a":"addcoldmagic_v","p":0,"s":2,"l":10,"mn":180,"mx":200,"w":{"melee":1000,"range":1000}},{"a":"addfiremagic_v","p":0,"s":3,"l":1,"mn":1,"mx":20,"w":{"melee":2000,"range":2000}},{"a":"addfiremagic_v","p":0,"s":3,"l":2,"mn":20,"mx":40,"w":{"melee":2000,"range":2000}},{"a":"addfiremagic_v","p":0,"s":3,"l":3,"mn":40,"mx":60,"w":{"melee":2000,"range":2000}},{"a":"addfiremagic_v","p":0,"s":3,"l":4,"mn":60,"mx":80,"w":{"melee":2000,"range":2000}},{"a":"addfiremagic_v","p":0,"s":3,"l":5,"mn":80,"mx":100,"w":{"melee":2000,"range":2000}},{"a":"addfiremagic_v","p":0,"s":3,"l":6,"mn":100,"mx":120,"w":{"melee":1800,"range":1800}},{"a":"addfiremagic_v","p":0,"s":3,"l":7,"mn":120,"mx":140,"w":{"melee":1600,"range":1600}},{"a":"addfiremagic_v","p":0,"s":3,"l":8,"mn":140,"mx":160,"w":{"melee":1400,"range":1400}},{"a":"addfiremagic_v","p":0,"s":3,"l":9,"mn":160,"mx":180,"w":{"melee":1200,"range":1200}},{"a":"addfiremagic_v","p":0,"s":3,"l":10,"mn":180,"mx":200,"w":{"melee":1000,"range":1000}},{"a":"addlightingmagic_v","p":0,"s":4,"l":1,"mn":1,"mx":20,"w":{"melee":2000,"range":2000}},{"a":"addlightingmagic_v","p":0,"s":4,"l":2,"mn":20,"mx":40,"w":{"melee":2000,"range":2000}},{"a":"addlightingmagic_v","p":0,"s":4,"l":3,"mn":40,"mx":60,"w":{"melee":2000,"range":2000}},{"a":"addlightingmagic_v","p":0,"s":4,"l":4,"mn":60,"mx":80,"w":{"melee":2000,"range":2000}},{"a":"addlightingmagic_v","p":0,"s":4,"l":5,"mn":80,"mx":100,"w":{"melee":2000,"range":2000}},{"a":"addlightingmagic_v","p":0,"s":4,"l":6,"mn":100,"mx":120,"w":{"melee":1800,"range":1800}},{"a":"addlightingmagic_v","p":0,"s":4,"l":7,"mn":120,"mx":140,"w":{"melee":1600,"range":1600}},{"a":"addlightingmagic_v","p":0,"s":4,"l":8,"mn":140,"mx":160,"w":{"melee":1400,"range":1400}},{"a":"addlightingmagic_v","p":0,"s":4,"l":9,"mn":160,"mx":180,"w":{"melee":1200,"range":1200}},{"a":"addlightingmagic_v","p":0,"s":4,"l":10,"mn":180,"mx":200,"w":{"melee":1000,"range":1000}},{"a":"addpoisonmagic_v","p":0,"s":1,"l":1,"mn":1,"mx":5,"w":{"melee":2000,"range":2000}},{"a":"addpoisonmagic_v","p":0,"s":1,"l":2,"mn":5,"mx":10,"w":{"melee":2000,"range":2000}},{"a":"addpoisonmagic_v","p":0,"s":1,"l":3,"mn":10,"mx":15,"w":{"melee":2000,"range":2000}},{"a":"addpoisonmagic_v","p":0,"s":1,"l":4,"mn":15,"mx":20,"w":{"melee":2000,"range":2000}},{"a":"addpoisonmagic_v","p":0,"s":1,"l":5,"mn":20,"mx":25,"w":{"melee":2000,"range":2000}},{"a":"addpoisonmagic_v","p":0,"s":1,"l":6,"mn":25,"mx":30,"w":{"melee":1800,"range":1800}},{"a":"addpoisonmagic_v","p":0,"s":1,"l":7,"mn":30,"mx":35,"w":{"melee":1600,"range":1600}},{"a":"addpoisonmagic_v","p":0,"s":1,"l":8,"mn":35,"mx":40,"w":{"melee":1400,"range":1400}},{"a":"addpoisonmagic_v","p":0,"s":1,"l":9,"mn":40,"mx":45,"w":{"melee":1200,"range":1200}},{"a":"addpoisonmagic_v","p":0,"s":1,"l":10,"mn":45,"mx":50,"w":{"melee":1000,"range":1000}}],"attrMeta":{"addphysicsdamage_p":{"label":"Sát thương vật lý - ngoại công","tpl":"Sát thương vật lý - ngoại công: #d1+%","p":1,"mn":5,"mx":100},"attackratingenhance_v":{"label":"Tỉ lệ công kích chính xác","tpl":"Tỉ lệ công kích chính xác: #d1+ điểm","p":1,"mn":10,"mx":300},"attackspeed_v":{"label":"Tốc độ đánh - ngoại công","tpl":"Tốc độ đánh - ngoại công: #d1+%","p":1,"mn":10,"mx":30},"fastwalkrun_p":{"label":"Tốc độ di chuyển","tpl":"Tốc độ di chuyển: #d1+%","p":1,"mn":10,"mx":40},"meleedamagereturn_v":{"label":"Phản đòn cận chiến","tpl":"Phản đòn cận chiến: #d1+ điểm","p":1,"mn":1,"mx":20},"fasthitrecover_v":{"label":"Thời gian phục hồi","tpl":"Thời gian phục hồi: #d1~","p":1,"mn":20,"mx":40},"allskill_v":{"label":"Kỹ năng vốn có","tpl":"Kỹ năng #l3: #d1+ cấp","p":1,"mn":1,"mx":2},"allres_p":{"label":"Kháng tất cả","tpl":"Kháng tất cả: #d1+%","p":1,"mn":1,"mx":20},"steallifeenhance_p":{"label":"Hút sinh lực","tpl":"Hút sinh lực: #d1+%","p":1,"mn":1,"mx":10},"stealmanaenhance_p":{"label":"Hút nội lực","tpl":"Hút nội lực: #d1+%","p":1,"mn":1,"mx":10},"lifemax_v":{"label":"Sinh lực tối đa","tpl":"Sinh lực tối đa: #d1+ điểm","p":1,"mn":5,"mx":200},"manamax_v":{"label":"Nội lực tối đa","tpl":"Nội lực tối đa: #d1+ điểm","p":1,"mn":5,"mx":200},"lifereplenish_v":{"label":"Phục hồi sinh lực mỗi nửa giây","tpl":"Phục hồi sinh lực mỗi nửa giây: #d1+ điểm","p":1,"mn":1,"mx":6},"manareplenish_v":{"label":"Phục hồi nội lực mỗi nửa giây","tpl":"Phục hồi nội lực mỗi nửa giây: #d1+ điểm","p":1,"mn":1,"mx":4},"strength_v":{"label":"Sức mạnh","tpl":"Sức mạnh: #d1+ điểm","p":0,"mn":1,"mx":20},"addphysicsdamage_v":{"label":"Sát thương vật lý - ngoại công","tpl":"Sát thương vật lý - ngoại công: #d1+ điểm","p":0,"mn":1,"mx":50},"addpoisondamage_v":{"label":"Độc sát - ngoại công","tpl":"Độc sát - ngoại công: #d1+ điểm/lần","p":0,"mn":1,"mx":50},"addcolddamage_v":{"label":"Băng sát - ngoại công","tpl":"Băng sát - ngoại công: #d1+ điểm","p":0,"mn":1,"mx":100},"addfiredamage_v":{"label":"Hỏa sát - ngoại công","tpl":"Hỏa sát - ngoại công: #d1+ điểm","p":0,"mn":1,"mx":100},"addlightingdamage_v":{"label":"Lôi sát - ngoại công","tpl":"Lôi sát - ngoại công: #d1+ điểm","p":0,"mn":1,"mx":100},"damage2addmana_p":{"label":"Chuyển hóa sát thương thành nội lực","tpl":"Chuyển hóa sát thương thành nội lực: #d1+%","p":0,"mn":2,"mx":15},"physicsres_p":{"label":"Phòng thủ vật lý","tpl":"Phòng thủ vật lý: #d1+%","p":0,"mn":1,"mx":25},"poisonres_p":{"label":"Kháng độc","tpl":"Kháng độc: #d1+%","p":0,"mn":1,"mx":25},"coldres_p":{"label":"Kháng băng","tpl":"Kháng băng: #d1+%","p":0,"mn":1,"mx":25},"fireres_p":{"label":"Kháng hỏa","tpl":"Kháng hỏa: #d1+%","p":0,"mn":1,"mx":25},"lightingres_p":{"label":"Kháng lôi","tpl":"Kháng lôi: #d1+%","p":0,"mn":1,"mx":30},"vitality_v":{"label":"Sinh khí","tpl":"Sinh khí: #d1+ điểm","p":0,"mn":1,"mx":20},"stuntimereduce_p":{"label":"Thời gian choáng","tpl":"Thời gian choáng: #d1~%","p":0,"mn":20,"mx":40},"lucky_v":{"label":"May mắn","tpl":"May mắn: #d1+%","p":0,"mn":1,"mx":10},"freezetimereduce_p":{"label":"Thời gian làm chậm","tpl":"Thời gian làm chậm: #d1~%","p":0,"mn":20,"mx":40},"dexterity_v":{"label":"Thân pháp","tpl":"Thân pháp: #d1+ điểm","p":0,"mn":1,"mx":20},"poisontimereduce_p":{"label":"Thời gian trúng độc","tpl":"Thời gian trúng độc: #d1~%","p":0,"mn":20,"mx":40},"addphysicsmagic_v":{"label":"Sát thương vật lý - nội công","tpl":"Sát thương vật lý - nội công: #d1+ điểm","p":0,"mn":1,"mx":200},"addcoldmagic_v":{"label":"Băng sát - nội công","tpl":"Băng sát - nội công: #d1+ điểm","p":0,"mn":1,"mx":200},"addfiremagic_v":{"label":"Hỏa sát - nội công","tpl":"Hỏa sát - nội công: #d1+ điểm","p":0,"mn":1,"mx":200},"addlightingmagic_v":{"label":"Lôi sát - nội công","tpl":"Lôi sát - nội công: #d1+ điểm","p":0,"mn":1,"mx":200},"addpoisonmagic_v":{"label":"Độc sát - nội công","tpl":"Độc sát - nội công: #d1+ điểm/lần","p":0,"mn":1,"mx":50}}};
+    const ITEM_SAMPLES = {"melee":{"4":[{"name":"Long Tuyền Kiếm","icon":"items/obj-sword04"},{"name":"Nhạn Linh Đao","icon":"items/obj-blade12"},{"name":"Hổ Vĩ Côn","icon":"items/obj-staff03"},{"name":"Câu Liêm Thương","icon":"items/obj-spear22"},{"name":"Tích Lịch chùy","icon":"items/obj-adha03"},{"name":"Hắc Bạch Song Đao","icon":"items/obj-adsd02"},{"name":"Hợp Kim Triền Thủ","icon":"items/obj-bangle17"},{"name":"Tinh Chế Đao Thuẫn (Cấp 4)","icon":"items/obj-shield02"},{"name":"Tinh Chế Thuẫn Đao (Cấp 4)","icon":"items/obj-shield02"}],"6":[{"name":"Ô Kim Kiếm","icon":"items/obj-sword06"},{"name":"Phá Phong Đao","icon":"items/obj-blade14"},{"name":"Can Bổng","icon":"items/obj-staff11"},{"name":"Báo vĩ thương","icon":"items/obj-spear03"},{"name":"Lang Nha chùy","icon":"items/obj-adha12"},{"name":"Uyên Ương Đao","icon":"items/obj-adsd02"},{"name":"Thiết Quyền Triền Thủ","icon":"items/obj-bangle17"},{"name":"Tinh Chế Đao Thuẫn (Cấp 6)","icon":"items/obj-shield03"},{"name":"Tinh Chế Thuẫn Đao (Cấp 6)","icon":"items/obj-shield03"}],"8":[{"name":"Thất Xích Kiếm","icon":"items/obj-sword21"},{"name":"Yển Nguyệt Đao","icon":"items/obj-blade22"},{"name":"Hỗn Thiết Bổng","icon":"items/obj-staff12"},{"name":"Tú Cốt Thương","icon":"items/obj-spear23"},{"name":"Kim Qua chùy","icon":"items/obj-adha13"},{"name":"Hồ Điệp Song Đao","icon":"items/obj-adsd11"},{"name":"Huyền Thiết Triền Thủ","icon":"items/obj-bangle03"},{"name":"Tinh Chế Đao Thuẫn (Cấp 8)","icon":"items/obj-shield04"},{"name":"Tinh Chế Thuẫn Đao (Cấp 8)","icon":"items/obj-shield04"}],"9":[{"name":"Thiên Nhận Kiếm","icon":"items/obj-sword22"},{"name":"Thanh Long Đao","icon":"items/obj-blade23"},{"name":"Giác Hải Bổng","icon":"items/obj-staff13"},{"name":"Hỏa Nhuệ Thương","icon":"items/obj-spear14"},{"name":"Nghiệt Long chùy","icon":"items/obj-adha14"},{"name":"Thu Vũ Đao","icon":"items/obj-adsd13"},{"name":"Hỏa Vân Triền Thủ","icon":"items/obj-bangle15"},{"name":"Tinh Chế Đao Thuẫn (Cấp 9)","icon":"items/obj-shield05"},{"name":"Tinh Chế Thuẫn Đao (Cấp 9)","icon":"items/obj-shield05"}],"10":[{"name":"Huyền Thiết Kiếm","icon":"items/obj-sword24"},{"name":"Đại Phong Đao","icon":"items/obj-blade24"},{"name":"Kim Cô Bổng","icon":"items/obj-staff13"},{"name":"Phá Thiên Kích","icon":"items/obj-spear04"},{"name":"Phá Thiên chùy","icon":"items/obj-adha04"},{"name":"Thôn Nhật Trãm","icon":"items/obj-adsd14"},{"name":"Mật Vân Triền Thủ","icon":"items/obj-bangle15"},{"name":"Tinh Chế Đao Thuẫn (Cấp 10)","icon":"items/obj-shield05"},{"name":"Tinh Chế Thuẫn Đao (Cấp 10)","icon":"items/obj-shield05"}]},"range":{"4":[{"name":"Thập tự tiêu","icon":"items/obj-adart02"},{"name":"Nhạn Vĩ Đao","icon":"items/obj-adart11"},{"name":"Thanh Phong Đinh","icon":"items/obj-adart24"},{"name":"Lục Ỷ Cầm","icon":"items/obj-lyre02"}],"6":[{"name":"Phi Hoàng Tiêu","icon":"items/obj-adart02"},{"name":"Đào Hoa Đao","icon":"items/obj-adart12"},{"name":"Hàm Sa Xạ ảnh","icon":"items/obj-adart25"},{"name":"Hiệu Chung Cầm","icon":"items/obj-lyre03"}],"8":[{"name":"Hồ Điệp Tiêu","icon":"items/obj-adart03"},{"name":"Tâm ý Đao","icon":"items/obj-adart12"},{"name":"Bạo Vũ Lê Hoa Châm","icon":"items/obj-adart25"},{"name":"Cửu Tiêu Hoàn Bội","icon":"items/obj-lyre04"}],"9":[{"name":"Kim Tiêu","icon":"items/obj-adart03"},{"name":"Độc Cơ Đao","icon":"items/obj-adart12"},{"name":"Gia Cát Nỗ","icon":"items/obj-adart23"},{"name":"Phục Hy Thức Cầm","icon":"items/obj-lyre05"}],"10":[{"name":"Bá VươngTiêu","icon":"items/obj-adart04"},{"name":"Toái Nguyệt Đao","icon":"items/obj-adart12"},{"name":"Khổng Tước Linh","icon":"items/obj-adart26"},{"name":"Tiêu Dao Cổ Cầm","icon":"items/obj-lyre05"}]},"armor":{"4":[{"name":"An đà hội","icon":"items/obj-ma-cloth01-3"},{"name":"Thanh Tùng Pháp bào","icon":"items/obj-ma-cloth04-3"},{"name":"Mộng mị y","icon":"items/obj-ma-cloth07-3"},{"name":"Dật Hiệp y","icon":"items/obj-ma-cloth10-3"},{"name":"Tế Lân giáp","icon":"items/obj-ma-cloth13-3"},{"name":"Thổ Ma Cái y","icon":"items/obj-ma-cloth16-3"},{"name":"áo vải thô","icon":"items/obj-ma-cloth19-1"},{"name":"An đà hội","icon":"items/obj-fm-cloth01-3"},{"name":"Bích Hà đạo y","icon":"items/obj-fm-cloth04-3"},{"name":"Linh Xà y","icon":"items/obj-fm-cloth07-3"},{"name":"Thục Cẩm Sam","icon":"items/obj-fm-cloth10-3"},{"name":"Lam Yến Cang giáp","icon":"items/obj-fm-cloth13-3"},{"name":"Bạch Bổ y","icon":"items/obj-fm-cloth16-3"},{"name":"Song Điệp Tú La quần","icon":"items/obj-fm-cloth19-1"}],"6":[{"name":"Tăng Già y (nữ)","icon":"items/obj-ma-cloth02-2"},{"name":"Huyền Võ pháp y","icon":"items/obj-ma-cloth05-2"},{"name":"Ngư Nhẫn y","icon":"items/obj-ma-cloth08-2"},{"name":"Lưu Thái Phục","icon":"items/obj-ma-cloth11-2"},{"name":"Sơn Văn Tự giáp","icon":"items/obj-ma-cloth14-2"},{"name":"Hỏa Ma Cái y","icon":"items/obj-ma-cloth17-2"},{"name":"Chức giáp đoản sam","icon":"items/obj-ma-cloth20-2"},{"name":"Tăng Già y","icon":"items/obj-fm-cloth02-2"},{"name":"Hàn Mai đạo y","icon":"items/obj-fm-cloth05-2"},{"name":"Hắc Báo y","icon":"items/obj-fm-cloth08-2"},{"name":"Vân Cẩm Sam","icon":"items/obj-fm-cloth11-2"},{"name":"Xích Nhạn giáp","icon":"items/obj-fm-cloth14-2"},{"name":"Dương Bì giáp","icon":"items/obj-fm-cloth17-2"},{"name":"Nguyệt Hoa quần","icon":"items/obj-fm-cloth20-2"}],"8":[{"name":"Minh tĩnh cà sa (nữ)","icon":"items/obj-ma-cloth03-1"},{"name":"Tam Thanh Bào","icon":"items/obj-ma-cloth06-1"},{"name":"Thiên Mộng y","icon":"items/obj-ma-cloth09-1"},{"name":"Tử Kim bào","icon":"items/obj-ma-cloth12-1"},{"name":"Toan Nghê giáp","icon":"items/obj-ma-cloth15-1"},{"name":"Bách kết Cái y","icon":"items/obj-ma-cloth18-1"},{"name":"Bích Hoa Bào","icon":"items/obj-ma-cloth21-1"},{"name":"Minh tĩnh cà sa","icon":"items/obj-fm-cloth03-1"},{"name":"Địa Duyên đạo y","icon":"items/obj-fm-cloth06-1"},{"name":"Vận Nghê thường","icon":"items/obj-fm-cloth09-1"},{"name":"Tất Sa sam","icon":"items/obj-fm-cloth12-1"},{"name":"Lan Ngân giáp","icon":"items/obj-fm-cloth15-1"},{"name":"Tử Thử y","icon":"items/obj-fm-cloth18-1"},{"name":"Kinh Bảo quần","icon":"items/obj-fm-cloth21-1"}],"9":[{"name":"Kim Lô cà sa(nữ)","icon":"items/obj-ma-cloth03-2"},{"name":"Thiên Niên Hạc Sưởng","icon":"items/obj-ma-cloth06-2"},{"name":"Vô Dung Kính y","icon":"items/obj-ma-cloth09-2"},{"name":"Hàn Sương bào","icon":"items/obj-ma-cloth12-2"},{"name":"Tỏa Tử Hoàng Kim giáp","icon":"items/obj-ma-cloth15-2"},{"name":"Triền Tơ Thiên Kết phục","icon":"items/obj-ma-cloth18-2"},{"name":"Tương Như bào","icon":"items/obj-ma-cloth21-2"},{"name":"Kim Lô cà sa","icon":"items/obj-fm-cloth03-2"},{"name":"Băng Tàm đạo y","icon":"items/obj-fm-cloth06-2"},{"name":"Mê Hồn Thường","icon":"items/obj-fm-cloth09-2"},{"name":"Lăng La sam","icon":"items/obj-fm-cloth12-2"},{"name":"Huyền Thiết Tuyết Ngân giáp","icon":"items/obj-fm-cloth15-2"},{"name":"Khôi Điêu y","icon":"items/obj-fm-cloth18-2"},{"name":"Bách Phong Triều Dương quần","icon":"items/obj-fm-cloth21-2"}],"10":[{"name":"Thất Bảo cà sa (Nữ)","icon":"items/obj-ma-cloth03-3"},{"name":"Chân thức thánh y","icon":"items/obj-ma-cloth06-3"},{"name":"Thiên Nhẫn Mật y","icon":"items/obj-ma-cloth09-3"},{"name":"Giáng Sa bào","icon":"items/obj-ma-cloth12-3"},{"name":"Đường Nghê giáp","icon":"items/obj-ma-cloth15-3"},{"name":"Vạn Lưu Quy tông y","icon":"items/obj-ma-cloth18-3"},{"name":"Tuyền Long bào","icon":"items/obj-ma-cloth21-3"},{"name":"Thất Bảo cà sa","icon":"items/obj-fm-cloth03-3"},{"name":"Long Tiêu Đạo nhân","icon":"items/obj-fm-cloth06-3"},{"name":"Cửu Vĩ Bạch Hồ y","icon":"items/obj-fm-cloth09-3"},{"name":"Trầm Hương sam","icon":"items/obj-fm-cloth12-3"},{"name":"Tích Lịch Kim Phong giáp","icon":"items/obj-fm-cloth15-3"},{"name":"Vạn Chúng Tề Tâm y","icon":"items/obj-fm-cloth18-3"},{"name":"Lưu Tiên quần","icon":"items/obj-fm-cloth21-3"}]},"ring":{"4":[{"name":"Phỉ Thúy Giới Chỉ","icon":"items/obj-ring04"}],"6":[{"name":"Tổ Mẫu Lục Giới Chỉ","icon":"items/obj-ring06"}],"8":[{"name":"Hồng Bảo Thạch Giới Chỉ","icon":"items/obj-ring08"}],"9":[{"name":"Lam Bảo Thạch Giới Chỉ","icon":"items/obj-ring09"}],"10":[{"name":"Toàn Thạch Giới Chỉ","icon":"items/obj-ring10"}]},"amulet":{"4":[{"name":"Bạch Kim Hạng Liệm","icon":"items/obj_neck04"},{"name":"Hổ Tình hộ thân phù","icon":"items/obj-neck14"}],"6":[{"name":"Lục Tùng Thạch Hạng Liệm","icon":"items/obj_neck06"},{"name":"Hổ Phách hộ thân phù","icon":"items/obj-neck16"}],"8":[{"name":"Khổng Tước Thạch Hạng Liệm","icon":"items/obj-neck08"},{"name":"Hồng Phỉ Thúy hộ thân phù","icon":"items/obj-neck18"}],"9":[{"name":"Trân Châu Hạng Liệm","icon":"items/obj-neck09"},{"name":"Tử Phỉ Thúy hộ thân phù","icon":"items/obj-neck19"}],"10":[{"name":"Toàn Thạch Hạng Liệm","icon":"items/obj-neck10"},{"name":"Lục Phỉ Thúy hộ thân phù","icon":"items/obj-neck20"}]},"boot":{"4":[{"name":"Cát Ngoa","icon":"items/obj-shoes02"},{"name":"Đằng Mộng Ngoa","icon":"items/obj-shoes07"},{"name":"Uyên Ương Ngoa","icon":"items/obj-shoes12"},{"name":"Phù Dung ngoa","icon":"items/obj-shoes17"}],"6":[{"name":"Bách Niên Thương Cát Ngoa","icon":"items/obj-shoes03"},{"name":"Lục Thúy Ngoa","icon":"items/obj-shoes08"},{"name":"Lâm Ngọc hài","icon":"items/obj-shoes13"},{"name":"Mục Vân ngoa","icon":"items/obj-shoes18"}],"8":[{"name":"Giao Ngoa","icon":"items/obj-shoes04"},{"name":"Tê Bì Ngoa","icon":"items/obj-shoes09"},{"name":"Phạm Hồng Ngoa","icon":"items/obj-shoes14"},{"name":"Tuyết Doanh ngoa","icon":"items/obj-shoes19"}],"9":[{"name":"Phong Vĩ Tống Ngoa","icon":"items/obj-shoes05"},{"name":"Long Lân Ngoa","icon":"items/obj-shoes10"},{"name":"Bạch Chu ngoa","icon":"items/obj-shoes15"},{"name":"Sính Sa ngoa","icon":"items/obj-shoes20"}],"10":[{"name":"Cửu Tiết Xương Vĩ Ngoa","icon":"items/obj-shoes05"},{"name":"Thiên Tàm Ngoa","icon":"items/obj-shoes10"},{"name":"Kim Lũ hài","icon":"items/obj-shoes15"},{"name":"Phi Phụng ngoa","icon":"items/obj-shoes20"}]},"belt":{"4":[{"name":"Mãng Bì Yêu Đái","icon":"items/obj-sash04"},{"name":"Thiết Yêu Đái","icon":"items/obj-sash14"}],"6":[{"name":"Tượng Bì Yêu Đái","icon":"items/obj-sash06"},{"name":"Ngân Yêu Đái","icon":"items/obj-sash16"}],"8":[{"name":"Tê Giác Yêu Đái","icon":"items/obj-sash08"},{"name":"Kim Yêu Đái","icon":"items/obj-sash18"}],"9":[{"name":"Long Lân Yêu Đái","icon":"items/obj-sash09"},{"name":"Ô Ngân Yêu Đái","icon":"items/obj-sash19"}],"10":[{"name":"Thiên Tàm Yêu Đái","icon":"items/obj-sash10"},{"name":"Bạch Kim Yêu Đái","icon":"items/obj-sash20"}]},"helm":{"4":[{"name":"Tăng Già Giới Cô","icon":"items/obj-ma-cap01-1"},{"name":"Thái cực Quán","icon":"items/obj-ma-cap04-3"},{"name":"Chu Tao thảo Mão","icon":"items/obj-ma-cap07-3"},{"name":"Phi Yến Quán","icon":"items/obj-ma-cap10-3"},{"name":"Thiết Khôi","icon":"items/obj-ma-cap13-3"},{"name":"Lộ Thiên Cân","icon":"items/obj-ma-cap16-3"},{"name":"Nhạn Vũ Cân","icon":"items/obj-ma-cap19-1"},{"name":"Thích Ni Mão","icon":"items/obj-fm-cap01-1"},{"name":"Ngân Hoàn Thoa","icon":"items/obj-fm-cap04-3"},{"name":"Xích Đồn Bì Mão","icon":"items/obj-fm-cap07-3"},{"name":"Lục Ngọc Đầu Hoàn","icon":"items/obj-fm-cap10-3"},{"name":"tỷ Giác Mão","icon":"items/obj-fm-cap13-3"},{"name":"Thanh Văn Khôi","icon":"items/obj-fm-cap16-3"},{"name":"Hoàng Bố Phát Đái","icon":"items/obj-fm-cap19-1"}],"6":[{"name":"Lâm Liên Mão","icon":"items/obj-ma-cap02-2"},{"name":"Càn Khảm Cân","icon":"items/obj-ma-cap05-2"},{"name":"Thanh Sát diện tráo","icon":"items/obj-ma-cap08-2"},{"name":"Lang Tà Quán","icon":"items/obj-ma-cap11-2"},{"name":"Cang Khôi","icon":"items/obj-ma-cap14-2"},{"name":"Lưu Ly Hoàn","icon":"items/obj-ma-cap17-2"},{"name":"Kim Tơ Quán","icon":"items/obj-ma-cap20-2"},{"name":"Thanh Anh Mão","icon":"items/obj-fm-cap02-2"},{"name":"Kim Hoàn Thoa","icon":"items/obj-fm-cap05-2"},{"name":"Tử Cốt Trâm","icon":"items/obj-fm-cap08-2"},{"name":"Anh vũ Thoa","icon":"items/obj-fm-cap11-2"},{"name":"Kim Phụng Quán","icon":"items/obj-fm-cap14-2"},{"name":"Xích Huyết Thoa","icon":"items/obj-fm-cap17-2"},{"name":"Hồng Mã Não Phát Xoa","icon":"items/obj-fm-cap20-2"}],"8":[{"name":"Thẩm Luân Mão","icon":"items/obj-ma-cap03-1"},{"name":"Thượng Thanh Quán","icon":"items/obj-ma-cap06-1"},{"name":"Ngũ Độc phát kết","icon":"items/obj-ma-cap09-1"},{"name":"Tử Kim phát Quán","icon":"items/obj-ma-cap12-1"},{"name":"Ô Cang Khôi","icon":"items/obj-ma-cap15-1"},{"name":"Tín nhớa Hoàn","icon":"items/obj-ma-cap18-1"},{"name":"Doanh Giác Mão","icon":"items/obj-ma-cap21-1"},{"name":"Xích ảnh phát Quán","icon":"items/obj-fm-cap03-1"},{"name":"Phỉ Thúy Thoa","icon":"items/obj-fm-cap06-1"},{"name":"Hổ BìDiện Tráo","icon":"items/obj-fm-cap09-1"},{"name":"Chu Sa Đầu Hoàn","icon":"items/obj-fm-cap12-1"},{"name":"Phỉ Thúy Khôi","icon":"items/obj-fm-cap15-1"},{"name":"Lộc nhĩ Thoa","icon":"items/obj-fm-cap18-1"},{"name":"Huy Thủy Khôi","icon":"items/obj-fm-cap21-1"}],"9":[{"name":"Niệm Ninh Mão","icon":"items/obj-ma-cap03-2"},{"name":"Tinh Quán","icon":"items/obj-ma-cap06-2"},{"name":"Bách Độc phát kết","icon":"items/obj-ma-cap09-2"},{"name":"Thất Bảo phát Quán","icon":"items/obj-ma-cap12-2"},{"name":"Kim Khôi","icon":"items/obj-ma-cap15-2"},{"name":"Tình nhớa Hoàn","icon":"items/obj-ma-cap18-2"},{"name":"Tàm Tơ Mão","icon":"items/obj-ma-cap21-2"},{"name":"Vô Tướng Pháp Quán","icon":"items/obj-fm-cap03-2"},{"name":"Thái cực Quán","icon":"items/obj-fm-cap06-2"},{"name":"Điêu Bì Diện Tráo","icon":"items/obj-fm-cap09-2"},{"name":"Minh Châu Đầu Hoàn","icon":"items/obj-fm-cap12-2"},{"name":"Giải Trại Khôi","icon":"items/obj-fm-cap15-2"},{"name":"Lam Tinh Thoa","icon":"items/obj-fm-cap18-2"},{"name":"Phụng Nhãn Khôi","icon":"items/obj-fm-cap21-2"}],"10":[{"name":"Tì Lô Mão","icon":"items/obj-ma-cap03-3"},{"name":"Ngũ Lão Quán","icon":"items/obj-ma-cap06-3"},{"name":"Tu La phát kết","icon":"items/obj-ma-cap09-3"},{"name":"Thông Thiên Phát Quán","icon":"items/obj-ma-cap12-3"},{"name":"Yểm Nhật Khôi","icon":"items/obj-ma-cap15-3"},{"name":"Trích Tinh Hoàn","icon":"items/obj-ma-cap18-3"},{"name":"Ô Tàm Mão","icon":"items/obj-ma-cap21-3"},{"name":"Quan âm Pháp Quán","icon":"items/obj-fm-cap03-3"},{"name":"Âm Dương Vô Cực Quán","icon":"items/obj-fm-cap06-3"},{"name":"Huyền Tê Diện Tráo","icon":"items/obj-fm-cap09-3"},{"name":"Long Huyết Đầu Hoàn","icon":"items/obj-fm-cap12-3"},{"name":"Long Lân Khôi","icon":"items/obj-fm-cap15-3"},{"name":"Thanh Tinh Thoa","icon":"items/obj-fm-cap18-3"},{"name":"Kim Phụng Triển Sí","icon":"items/obj-fm-cap21-3"}]},"cuff":{"4":[{"name":"Ngân Tơ Trạc","icon":"items/obj-bangle04"},{"name":"Mãng Bì Hộ Uyển","icon":"items/obj-bangle14"}],"6":[{"name":"Bạch Ngọc TRạc","icon":"items/obj-bangle06"},{"name":"Tượng Bì Hộ Uyển","icon":"items/obj-bangle16"}],"8":[{"name":"Ôn Lương Ngọc TRạc","icon":"items/obj-bangle08"},{"name":"Tê Giác Hộ Uyển","icon":"items/obj-bangle18"}],"9":[{"name":"Băng Phách Hàn Ngọc Trạc","icon":"items/obj-bangle09"},{"name":"Long Lân Hộ Uyển","icon":"items/obj-bangle19"}],"10":[{"name":"Long Phụng Huyết Ngọc Trạc","icon":"items/obj-bangle10"},{"name":"Thiên Tầm Hộ Uyển","icon":"items/obj-bangle20"}]},"pendant":{"4":[{"name":"Lan hoa Hương Nang","icon":"items/obj-waist04"},{"name":"Mai Hoa Ngọc Bội","icon":"items/obj-waist14"}],"6":[{"name":"Tử Phương Hương Nang","icon":"items/obj-waist06"},{"name":"Thanh Ngọc Ngọc Bội","icon":"items/obj-waist16"}],"8":[{"name":"Tiên Xạ Hương Nang","icon":"items/obj-waist08"},{"name":"Mặc Ngọc Ngọc Bội","icon":"items/obj-waist18"}],"9":[{"name":"Già Nam Hương Nang","icon":"items/obj-waist09"},{"name":"Hoàng Ngọc Ngọc Bội","icon":"items/obj-waist19"}],"10":[{"name":"Long Tiên Hương Nang","icon":"items/obj-waist10"},{"name":"Dương Chỉ Bạch Ngọc","icon":"items/obj-waist20"}]}};
+
+    const SERIES_NAMES = ['Kim', 'Mộc', 'Thủy', 'Hỏa', 'Thổ'];
+    const SERIES_COLORS = ['#ffd24a', '#58d070', '#6fb8ff', '#ff6b6b', '#d8a466'];
+    const KINDS = [
+      { id: 'melee', label: 'Vũ khí cận chiến' },
+      { id: 'range', label: 'Vũ khí tầm xa' },
+      { id: 'armor', label: 'Áo' },
+      { id: 'helm', label: 'Mũ' },
+      { id: 'boot', label: 'Giày' },
+      { id: 'belt', label: 'Đai lưng' },
+      { id: 'cuff', label: 'Bao tay' },
+      { id: 'amulet', label: 'Dây chuyền' },
+      { id: 'ring', label: 'Nhẫn' },
+      { id: 'pendant', label: 'Ngọc bội' },
+    ];
+
+    const $ = id => document.getElementById(id);
+    const LUCK_RANGE = 1_000_000;
+    const luckFactor = luck => Math.max(0.2, 1 + 0.2 * (luck - 5));
+
+    const POOL_CACHE = new Map();
+    function getPool(kind, level, prefix, series) {
+      const key = `${kind}|${level}|${prefix}|${series}`;
+      let entry = POOL_CACHE.get(key);
+      if (entry) return entry;
+      const rows = [];
+      const byAttr = new Map();
+      let maxW = 0;
+      for (const r of MAGIC_DATA.rows) {
+        if (r.p !== prefix || r.l > level) continue;
+        if (!prefix && r.s !== -1 && r.s !== series) continue;
+        const w = r.w[kind] ?? 0;
+        if (w <= 0) continue;
+        rows.push({ r, w });
+        if (w > maxW) maxW = w;
+        let g = byAttr.get(r.a);
+        if (!g) {
+          g = { attr: r.a, maxW: 0, rows: [] };
+          byAttr.set(r.a, g);
+        }
+        g.rows.push({ r, w });
+        if (w > g.maxW) g.maxW = w;
+      }
+      entry = { rows, groups: [...byAttr.values()], maxW };
+      POOL_CACHE.set(key, entry);
+      return entry;
+    }
+
+    function countHits(kind, level, series, luck) {
+      const f = luckFactor(luck);
+      let hits = 0;
+      for (let pos = 0; pos < 6; pos++) {
+        const prefix = pos % 2 === 0 ? 1 : 0;
+        const threshold = Math.floor(Math.random() * LUCK_RANGE) / f;
+        const { maxW } = getPool(kind, level, prefix, series);
+        if (maxW > threshold) hits++;
+      }
+      return hits;
+    }
+
+    // BÊN TRÁI: Cơ chế hiện tại (bốc trực tiếp từng hàng)
+    function rollCurrent(kind, level, series, luck, withTrace = false) {
+      const f = luckFactor(luck);
+      const hits = countHits(kind, level, series, luck);
+      const lines = [];
+      const steps = [];
+      const used = new Set();
+
+      for (let pos = 0; pos < hits; pos++) {
+        const prefix = pos % 2 === 0 ? 1 : 0;
+        const { rows } = getPool(kind, level, prefix, series);
+        const avail = [];
+        let maxW = 0;
+        for (const item of rows) {
+          if (used.has(item.r.a)) continue;
+          avail.push(item);
+          if (item.w > maxW) maxW = item.w;
+        }
+        if (!avail.length) break;
+        let limit = Math.max(1, Math.min(LUCK_RANGE, Math.ceil(maxW * f)));
+        if (limit > 1 && (limit - 1) / f >= maxW) limit--;
+        const threshold = Math.floor(Math.random() * limit) / f;
+        const cands = [];
+        for (const item of avail) {
+          if (item.w > threshold) cands.push(item.r);
+        }
+        if (!cands.length) break;
+        const r = cands[Math.floor(Math.random() * cands.length)];
+        used.add(r.a);
+        const v = r.mn + Math.floor(Math.random() * (Math.max(r.mn, r.mx) - r.mn + 1));
+        lines.push({ attr: r.a, val: v, hidden: !prefix, pos, level: r.l });
+
+        if (withTrace) {
+          const counts = new Map();
+          for (const c of cands) counts.set(c.a, (counts.get(c.a) ?? 0) + 1);
+          const breakdown = [...counts.entries()]
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 6)
+            .map(([a, n]) => `${attrLabel(a)} (${n} lá)`)
+            .join(', ');
+          steps.push({
+            pos: pos + 1,
+            prefix,
+            threshold: Math.round(threshold),
+            totalTickets: cands.length,
+            breakdown,
+            pickedAttr: r.a,
+            pickedLevel: r.l,
+            pickedVal: v,
+          });
+        }
+      }
+      return { lines, steps };
+    }
+
+    // BÊN PHẢI: Cơ chế 1a cải thiện (Bước 1 chọn tên thuộc tính, Bước 2 chọn bậc)
+    function rollImproved1a(kind, level, series, luck, withTrace = false) {
+      const f = luckFactor(luck);
+      const hits = countHits(kind, level, series, luck);
+      const lines = [];
+      const steps = [];
+      const used = new Set();
+
+      for (let pos = 0; pos < hits; pos++) {
+        const prefix = pos % 2 === 0 ? 1 : 0;
+        const { groups } = getPool(kind, level, prefix, series);
+        const availGroups = [];
+        let maxW = 0;
+        for (const g of groups) {
+          if (used.has(g.attr)) continue;
+          availGroups.push(g);
+          if (g.maxW > maxW) maxW = g.maxW;
+        }
+        if (!availGroups.length) break;
+        let limit = Math.max(1, Math.min(LUCK_RANGE, Math.ceil(maxW * f)));
+        if (limit > 1 && (limit - 1) / f >= maxW) limit--;
+        const threshold = Math.floor(Math.random() * limit) / f;
+
+        // Bước 1: Mỗi tên thuộc tính chỉ có 1 lá thăm duy nhất
+        const attrCands = [];
+        for (const g of availGroups) {
+          if (g.maxW > threshold) attrCands.push(g);
+        }
+        if (!attrCands.length) break;
+        const chosenGroup = attrCands[Math.floor(Math.random() * attrCands.length)];
+
+        // Bước 2: Chọn bậc trong thuộc tính vừa trúng
+        const rowCands = chosenGroup.rows.filter(item => item.w > threshold);
+        const tierPool = rowCands.length ? rowCands : chosenGroup.rows;
+        const pickedRow = tierPool[Math.floor(Math.random() * tierPool.length)].r;
+
+        used.add(pickedRow.a);
+        const v = pickedRow.mn + Math.floor(Math.random() * (Math.max(pickedRow.mn, pickedRow.mx) - pickedRow.mn + 1));
+        lines.push({ attr: pickedRow.a, val: v, hidden: !prefix, pos, level: pickedRow.l });
+
+        if (withTrace) {
+          const names = attrCands.slice(0, 7).map(g => `${attrLabel(g.attr)} (1 lá)`).join(', ');
+          const extra = attrCands.length > 7 ? `, ... (+${attrCands.length - 7} loại)` : '';
+          steps.push({
+            pos: pos + 1,
+            prefix,
+            threshold: Math.round(threshold),
+            totalTickets: attrCands.length,
+            breakdown: names + extra,
+            tierChoices: tierPool.length,
+            pickedAttr: pickedRow.a,
+            pickedLevel: pickedRow.l,
+            pickedVal: v,
+          });
+        }
+      }
+      return { lines, steps };
+    }
+
+    function attrLabel(attr) {
+      return MAGIC_DATA.attrMeta[attr]?.label ?? attr;
+    }
+
+    function formatLineText(line) {
+      const meta = MAGIC_DATA.attrMeta[line.attr];
+      if (!meta) return `${line.attr}: +${line.val}`;
+      const sign = line.attr.includes('reduce') ? '-' : '+';
+      const suffix = meta.tpl.includes('%') ? '%' : (meta.tpl.includes('điểm/lần') ? ' điểm/lần' : (meta.tpl.includes('điểm') ? ' điểm' : (meta.tpl.includes('cấp') ? ' cấp' : '')));
+      if (line.attr === 'indestructible_b') return meta.label;
+      return `${meta.label}: ${sign}${line.val}${suffix}`;
+    }
+
+    function pickSample(kindId, level) {
+      const byLv = ITEM_SAMPLES[kindId] || {};
+      const list = byLv[level] || Object.values(byLv)[0] || [];
+      return list[Math.floor(Math.random() * list.length)] || { name: kindId, icon: '' };
+    }
+
+    const RARE_ATTRS = new Set([
+      'attackspeed_v', 'steallifeenhance_p', 'stealmanaenhance_p',
+      'allskill_v', 'allres_p', 'lucky_v',
+    ]);
+
+    function isRareLine(l) {
+      return RARE_ATTRS.has(l.attr) || (l.attr === 'addcolddamage_v' && l.val >= 70);
+    }
+
+    function hasRareLine(lines) {
+      return lines.some(isRareLine);
+    }
+
+    // === Bộ chấm điểm Giám định 5 cấp độ (đồng bộ tools/equip-appraisal.html) ===
+    const APPRAISAL_CFG = {
+      fairMin: 28,
+      goodMin: 48,
+      superbRarePct: 60,
+      superbSimplePct: 40,
+      extremeRarePct: 80,
+      extremeSimplePct: 60,
+      seriesBonus: 12,
+      requireSeriesForExtreme: true,
+      mSteps: [0.20, 0.45, 0.75, 1.10, 1.50],
+      kPos: { vis: 1.0, h1: 1.0, h2: 0.9, h3: 0.6 },
+    };
+    const TIER_RANK = { poor: 1, fair: 2, good: 3, superb: 4, extreme: 5 };
+    const TIER_LABEL = { poor: 'Kém', fair: 'Khá', good: 'Xịn', superb: 'Tuyệt', extreme: 'Cực' };
+    const SIMPLE_ATTRS = new Set(['lifemax_v', 'manamax_v', 'staminamax_v', 'lifereplenish_v', 'manareplenish_v']);
+    const MUST_MAX_ATTRS = new Set([
+      'attackspeed_v', 'fastwalkrun_p', 'fasthitrecover_v', 'allres_p',
+      'freezetimereduce_p', 'stuntimereduce_p', 'poisontimereduce_p', 'allskill_v',
+    ]);
+    const PREFERRED_SERIES = {
+      melee: [2], range: [2], helm: [2],
+      armor: [0], amulet: [0],
+      belt: [4], ring: [1, 4],
+      cuff: [3], pendant: [3],
+      boot: [1],
+    };
+    const isPreferredSeries = (kind, series) => (PREFERRED_SERIES[kind] || []).includes(series);
+    const RES_ELEMENTAL = ['poisonres_p', 'coldres_p', 'fireres_p', 'lightingres_p'];
+    const RES_ALL_SINGLE = ['physicsres_p', ...RES_ELEMENTAL];
+    const REDUCE_ATTRS = ['freezetimereduce_p', 'stuntimereduce_p', 'poisontimereduce_p'];
+
+    const DEFAULT_WEIGHTS_BY_KIND = (() => {
+      const baseArmor = {
+        physicsres_p: 26, poisonres_p: 22, coldres_p: 22, fireres_p: 22, lightingres_p: 22,
+        freezetimereduce_p: 22, stuntimereduce_p: 22, poisontimereduce_p: 22,
+        lifemax_v: 20, manamax_v: 14, lifereplenish_v: 14, manareplenish_v: 6,
+        meleedamagereturn_v: 10, strength_v: 5, dexterity_v: 5, vitality_v: 6,
+        damage2addmana_p: 4, staminamax_v: 1, staminareplenish_v: 1, indestructible_b: 1,
+      };
+      const weapon = {
+        allskill_v: 90, attackspeed_v: 34, addcolddamage_v: 32, addcoldmagic_v: 30,
+        addpoisonmagic_v: 26, addlightingmagic_v: 26, steallifeenhance_p: 26, stealmanaenhance_p: 26,
+        addphysicsdamage_p: 14, addphysicsmagic_v: 14, addfiremagic_v: 14,
+        addphysicsdamage_v: 10, addpoisondamage_v: 8, attackratingenhance_v: 6,
+        ignoredefense_p: 8, addfiredamage_v: 2, addlightingdamage_v: 2,
+        lifemax_v: 6, manamax_v: 5, physicsres_p: 6, poisonres_p: 4, coldres_p: 4, fireres_p: 4, lightingres_p: 4,
+        freezetimereduce_p: 6, stuntimereduce_p: 6, poisontimereduce_p: 6,
+      };
+      return {
+        melee: { ...weapon }, range: { ...weapon },
+        armor: { ...baseArmor, fasthitrecover_v: 34, physicsres_p: 28 },
+        helm: { ...baseArmor, lifemax_v: 22 },
+        boot: { ...baseArmor, fastwalkrun_p: 42, physicsres_p: 24, poisonres_p: 20, coldres_p: 20, fireres_p: 20, lightingres_p: 20, freezetimereduce_p: 20, stuntimereduce_p: 20, poisontimereduce_p: 20, lifemax_v: 18 },
+        belt: { ...baseArmor, lifemax_v: 22 },
+        cuff: { ...baseArmor, lifemax_v: 22 },
+        amulet: { ...baseArmor, allres_p: 45, lucky_v: 40, physicsres_p: 24, lifemax_v: 18 },
+        ring: { ...baseArmor, allskill_v: 90, lucky_v: 40, physicsres_p: 24 },
+        pendant: { ...baseArmor, lucky_v: 40, physicsres_p: 24 },
+      };
+    })();
+
+    function nearMaxMultiplier(ratio) {
+      if (ratio >= 0.95) return APPRAISAL_CFG.mSteps[4];
+      if (ratio >= 0.80) return APPRAISAL_CFG.mSteps[3];
+      if (ratio >= 0.60) return APPRAISAL_CFG.mSteps[2];
+      if (ratio >= 0.40) return APPRAISAL_CFG.mSteps[1];
+      return APPRAISAL_CFG.mSteps[0];
+    }
+
+    function posMultiplier(pos, hidden) {
+      if (!hidden) return APPRAISAL_CFG.kPos.vis;
+      if (pos === 1) return APPRAISAL_CFG.kPos.h1;
+      if (pos === 3) return APPRAISAL_CFG.kPos.h2;
+      return APPRAISAL_CFG.kPos.h3;
+    }
+
+    function comboSpecsFor(kind, isSongDao) {
+      if (kind === 'melee' || kind === 'range') {
+        const specs = [
+          {
+            name: 'Vũ khí nội công chuẩn',
+            reqs: [
+              { label: 'Sát thương nội công', attrs: ['addcoldmagic_v', 'addpoisonmagic_v', 'addlightingmagic_v'], rare: true },
+              { label: 'Hút NL/SL', attrs: ['stealmanaenhance_p', 'steallifeenhance_p'], rare: true },
+            ],
+          },
+          { name: 'Đột biến Kỹ năng vốn có', reqs: [{ label: 'Kỹ năng vốn có', attrs: ['allskill_v'], rare: true }] },
+        ];
+        if (!isSongDao) {
+          specs.unshift({
+            name: 'Tốc đánh + Băng sát + Hút SL/NL',
+            reqs: [
+              { label: 'Tốc độ đánh', attrs: ['attackspeed_v'], rare: true },
+              { label: 'Băng sát ngoại', attrs: ['addcolddamage_v'], rare: true },
+              { label: 'Hút NL/SL', attrs: ['stealmanaenhance_p', 'steallifeenhance_p'], rare: true },
+            ],
+          });
+        }
+        return specs;
+      }
+      if (kind === 'armor') {
+        return [
+          {
+            name: 'Phục hồi + Kháng + Giảm hiệu ứng',
+            reqs: [
+              { label: 'Thời gian phục hồi', attrs: ['fasthitrecover_v'], rare: true },
+              { label: 'Kháng', attrs: RES_ALL_SINGLE, rare: true },
+              { label: 'Giảm hiệu ứng', attrs: REDUCE_ATTRS, rare: true },
+            ],
+          },
+          {
+            name: 'Phục hồi + Kháng + SL tối đa',
+            reqs: [
+              { label: 'Thời gian phục hồi', attrs: ['fasthitrecover_v'], rare: true },
+              { label: 'Kháng', attrs: RES_ALL_SINGLE, rare: true },
+              { label: 'SL tối đa', attrs: ['lifemax_v'], rare: false },
+            ],
+          },
+        ];
+      }
+      if (kind === 'amulet') {
+        return [
+          { name: 'Kháng tất cả + Kháng ngũ hành', reqs: [{ label: 'Kháng tất cả', attrs: ['allres_p'], rare: true }, { label: 'Kháng ngũ hành', attrs: RES_ELEMENTAL, rare: true }] },
+          { name: 'Kháng tất cả + May mắn', reqs: [{ label: 'Kháng tất cả', attrs: ['allres_p'], rare: true }, { label: 'May mắn', attrs: ['lucky_v'], rare: true }] },
+        ];
+      }
+      if (kind === 'boot') {
+        return [
+          { name: 'Tốc chạy + Kháng + Giảm hiệu ứng', reqs: [{ label: 'Tốc độ di chuyển', attrs: ['fastwalkrun_p'], rare: true }, { label: 'Kháng', attrs: RES_ALL_SINGLE, rare: true }, { label: 'Giảm hiệu ứng', attrs: REDUCE_ATTRS, rare: true }] },
+          { name: 'Tốc chạy + Kháng + SL tối đa', reqs: [{ label: 'Tốc độ di chuyển', attrs: ['fastwalkrun_p'], rare: true }, { label: 'Kháng', attrs: RES_ALL_SINGLE, rare: true }, { label: 'SL tối đa', attrs: ['lifemax_v'], rare: false }] },
+        ];
+      }
+      if (kind === 'ring') {
+        return [
+          { name: 'Đột biến Kỹ năng vốn có', reqs: [{ label: 'Kỹ năng vốn có', attrs: ['allskill_v'], rare: true }] },
+          { name: 'May mắn + Kháng', reqs: [{ label: 'May mắn', attrs: ['lucky_v'], rare: true }, { label: 'Kháng', attrs: RES_ALL_SINGLE, rare: true }] },
+          { name: 'SL tối đa + Kháng + Giảm hiệu ứng', reqs: [{ label: 'SL tối đa', attrs: ['lifemax_v'], rare: false }, { label: 'Kháng', attrs: RES_ALL_SINGLE, rare: true }, { label: 'Giảm hiệu ứng', attrs: REDUCE_ATTRS, rare: true }] },
+        ];
+      }
+      if (kind === 'pendant') {
+        return [
+          { name: 'May mắn + Kháng', reqs: [{ label: 'May mắn', attrs: ['lucky_v'], rare: true }, { label: 'Kháng', attrs: RES_ALL_SINGLE, rare: true }] },
+          { name: 'SL tối đa + Kháng + Giảm hiệu ứng', reqs: [{ label: 'SL tối đa', attrs: ['lifemax_v'], rare: false }, { label: 'Kháng', attrs: RES_ALL_SINGLE, rare: true }, { label: 'Giảm hiệu ứng', attrs: REDUCE_ATTRS, rare: true }] },
+          { name: 'SL tối đa + Giảm hiệu ứng', reqs: [{ label: 'SL tối đa', attrs: ['lifemax_v'], rare: false }, { label: 'Giảm hiệu ứng', attrs: REDUCE_ATTRS, rare: true }] },
+        ];
+      }
+      return [{ name: 'SL tối đa + Kháng + Giảm hiệu ứng', reqs: [{ label: 'SL tối đa', attrs: ['lifemax_v'], rare: false }, { label: 'Kháng', attrs: RES_ALL_SINGLE, rare: true }, { label: 'Giảm hiệu ứng', attrs: REDUCE_ATTRS, rare: true }] }];
+    }
+
+    function evaluateComboTier(kind, lines, isSongDao, total, seriesMatch) {
+      const specs = comboSpecsFor(kind, isSongDao);
+      const supRareCut = APPRAISAL_CFG.superbRarePct / 100;
+      const supSimpleCut = APPRAISAL_CFG.superbSimplePct / 100;
+      const extRareCut = APPRAISAL_CFG.extremeRarePct / 100;
+      const extSimpleCut = APPRAISAL_CFG.extremeSimplePct / 100;
+      let bestMatch = null;
+
+      for (const spec of specs) {
+        const isAllSkill = spec.reqs.length === 1 && spec.reqs[0].attrs.includes('allskill_v');
+        if (!isAllSkill && total < APPRAISAL_CFG.goodMin) continue;
+        const matched = [];
+        let ok = true;
+        for (const req of spec.reqs) {
+          let bestLine = null, bestRatio = -1;
+          for (const l of lines) {
+            if (!req.attrs.includes(l.attr)) continue;
+            const maxV = Math.max(1, MAGIC_DATA.attrMeta[l.attr]?.mx ?? l.val);
+            const ratio = l.val / maxV;
+            if (ratio > bestRatio) { bestRatio = ratio; bestLine = l; }
+          }
+          if (!bestLine) { ok = false; break; }
+          const isSimple = SIMPLE_ATTRS.has(bestLine.attr) || !req.rare;
+          if (bestRatio < (isAllSkill ? 0.5 : (isSimple ? supSimpleCut : supRareCut))) { ok = false; break; }
+          const maxV = Math.max(1, MAGIC_DATA.attrMeta[bestLine.attr]?.mx ?? bestLine.val);
+          const isExtremeLine = MUST_MAX_ATTRS.has(bestLine.attr)
+            ? bestLine.val >= maxV
+            : bestRatio >= (isSimple ? extSimpleCut : extRareCut);
+          matched.push({ isExtreme: isExtremeLine });
+        }
+        if (!ok) continue;
+        const linesExtreme = matched.every(m => m.isExtreme);
+        const missedSeries = linesExtreme && APPRAISAL_CFG.requireSeriesForExtreme && !seriesMatch;
+        const tier = (linesExtreme && !missedSeries) ? 'extreme' : 'superb';
+        if (!bestMatch || TIER_RANK[tier] > TIER_RANK[bestMatch.tier]) {
+          bestMatch = { tier, specName: spec.name, missedSeries };
+        }
+      }
+      return bestMatch;
+    }
+
+    function scoreItem(kind, name, series, lines) {
+      const slotW = DEFAULT_WEIGHTS_BY_KIND[kind] || {};
+      const isSongDao = name.includes('Song Đao');
+      const notes = [];
+      let raw = 0;
+
+      for (const line of lines) {
+        const meta = MAGIC_DATA.attrMeta[line.attr];
+        const w = slotW[line.attr] ?? 2;
+        const maxV = Math.max(1, meta?.mx ?? line.val);
+        let pts = w * nearMaxMultiplier(Math.min(1, line.val / maxV)) * posMultiplier(line.pos, line.hidden);
+        if (isSongDao && line.attr === 'addcolddamage_v') {
+          pts *= 0.15;
+          notes.push('Song Đao: giảm Băng sát ngoại');
+        }
+        raw += pts;
+      }
+
+      let bonusPct = 0;
+      const has = (attr, minVal, maxPos = 5) =>
+        lines.some(l => l.pos <= maxPos && l.attr === attr && l.val >= minVal);
+
+      if (kind === 'melee' || kind === 'range') {
+        if (has('attackspeed_v', 20) && ((!isSongDao && has('addcolddamage_v', 70)) || has('steallifeenhance_p', 5) || has('stealmanaenhance_p', 5))) {
+          bonusPct += 0.15;
+          notes.push('Combo vũ khí ngoại (+15%)');
+        }
+      }
+      if (kind === 'armor' || kind === 'boot' || kind === 'amulet') {
+        const coreOk = (kind === 'armor' && has('fasthitrecover_v', 30, 3))
+          || (kind === 'boot' && has('fastwalkrun_p', 30, 3))
+          || (kind === 'amulet' && has('allres_p', 15, 3));
+        const subOk = RES_ALL_SINGLE.some(a => has(a, 20, 3)) || REDUCE_ATTRS.some(a => has(a, 30, 3));
+        if (coreOk && subOk) {
+          bonusPct += 0.15;
+          notes.push('Combo 4 dòng đầu (+15%)');
+        }
+      }
+
+      const seriesMatch = isPreferredSeries(kind, series);
+      let total = raw * (1 + bonusPct);
+      let bootCapped = false;
+
+      if (kind === 'boot' && !has('fastwalkrun_p', 20)) {
+        const cap = Math.max(0, APPRAISAL_CFG.fairMin - 1);
+        bootCapped = true;
+        if (total > cap) total = cap;
+        notes.push('Giày thiếu tốc chạy ≥ 20%');
+      }
+      if (!bootCapped && seriesMatch && APPRAISAL_CFG.seriesBonus > 0) {
+        total += APPRAISAL_CFG.seriesBonus;
+        notes.push(`Ngũ hành bộ Thủy (+${APPRAISAL_CFG.seriesBonus}đ)`);
+      }
+
+      total = Math.round(total * 10) / 10;
+      let tier = total >= APPRAISAL_CFG.goodMin ? 'good' : total >= APPRAISAL_CFG.fairMin ? 'fair' : 'poor';
+
+      if (!bootCapped) {
+        const combo = evaluateComboTier(kind, lines, isSongDao, total, seriesMatch);
+        if (combo) {
+          tier = combo.tier;
+          notes.unshift(combo.tier === 'extreme'
+            ? `Cực (${combo.specName})`
+            : combo.missedSeries
+              ? `Tuyệt (${combo.specName} · lệch Ngũ hành)`
+              : `Tuyệt (${combo.specName})`);
+        }
+      }
+      return { total, tier, notes };
+    }
+
+    function renderTraceHtml(steps, isImproved) {
+      if (!steps || !steps.length) {
+        return `<div class="trace-step" style="color:var(--tool-muted)">Không có chi tiết bước cho món này.</div>`;
+      }
+      return steps.map(s => {
+        const lineType = s.prefix ? 'Dòng hiện' : 'Dòng ẩn';
+        const stepNote = isImproved
+          ? `Bước 1: <b>${s.totalTickets} tên thuộc tính</b> vào thùng (${s.breakdown}) → Bước 2: chọn trong <b>${s.tierChoices}</b> bậc hợp lệ`
+          : `Thùng phiếu có <b>${s.totalTickets} lá</b> (${s.breakdown}${s.totalTickets > 6 ? ', ...' : ''})`;
+        return `
+          <div class="trace-step">
+            <div class="trace-head">
+              <span>Dòng ${s.pos} (${lineType})</span>
+              <span class="trace-meta">Ngưỡng threshold: ${s.threshold.toLocaleString('vi-VN')}</span>
+            </div>
+            <div class="trace-body">${stepNote}</div>
+            <div class="trace-picked">→ Trúng: ${attrLabel(s.pickedAttr)} (Bậc ${s.pickedLevel}, giá trị ${s.pickedVal})</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateHeaderBadges() {
+      const kind = $('sel-kind').value;
+      const level = Number($('sel-level').value);
+      const series = Number($('sel-series').value);
+      const pre = getPool(kind, level, 1, series);
+      const suf = getPool(kind, level, 0, series);
+      $('left-ticket-badge').textContent = `${pre.rows.length} lá hiện · ${suf.rows.length} lá ẩn`;
+      $('right-ticket-badge').textContent = `${pre.groups.length} loại hiện · ${suf.groups.length} loại ẩn`;
+    }
+
+    const LIST_CAP = 50;
+    const CHUNK_SIZE = 2000;
+
+    function emptySide() {
+      return {
+        map: new Map(),
+        tierCounts: { poor: 0, fair: 0, good: 0, superb: 0, extreme: 0 },
+        extreme: [],
+        superb: [],
+        good: [],
+      };
+    }
+
+    const cmpState = {
+      running: false,
+      cancel: false,
+      done: 0,
+      target: 0,
+      kind: 'melee',
+      level: 10,
+      series: 2,
+      luck: 25,
+      activeTiers: new Set(['extreme', 'superb', 'good']),
+      left: emptySide(),
+      right: emptySide(),
+    };
+
+    function renderTierStrip(el, otherEl, counts, total, otherCounts) {
+      const order = ['extreme', 'superb', 'good'];
+      const denom = Math.max(1, total);
+      el.innerHTML = '';
+      for (const t of order) {
+        const cnt = counts[t];
+        const pct = total > 0 ? (cnt / denom * 100) : 0;
+        const pctStr = pct >= 1 ? `${pct.toFixed(1)}%` : `${pct.toFixed(2)}%`;
+        let cmpTag = '';
+        if (otherCounts) {
+          const base = otherCounts[t];
+          if (base > 0 && cnt > 0) cmpTag = `<span>×${(cnt / base).toFixed(1)}</span>`;
+          else if (base === 0 && cnt > 0) cmpTag = `<span>Mới</span>`;
+        }
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `tier-chip ${t}${cmpState.activeTiers.has(t) ? ' is-on' : ''}`;
+        btn.setAttribute('aria-pressed', cmpState.activeTiers.has(t) ? 'true' : 'false');
+        btn.innerHTML = `
+          <div class="tier-chip-lbl"><span>${TIER_LABEL[t]}</span>${cmpTag}</div>
+          <div class="tier-chip-val">${cnt.toLocaleString('vi-VN')}</div>
+          <div class="tier-chip-sub">${pctStr}</div>
+        `;
+        btn.addEventListener('click', () => {
+          if (cmpState.activeTiers.has(t)) cmpState.activeTiers.delete(t);
+          else cmpState.activeTiers.add(t);
+          renderAll();
+        });
+        el.appendChild(btn);
+      }
+      if (otherEl) {
+        otherEl.textContent = `Khá: ${counts.fair.toLocaleString('vi-VN')} · Kém: ${counts.poor.toLocaleString('vi-VN')}`;
+      }
+    }
+
+    function listForActiveTiers(side) {
+      const out = [];
+      if (cmpState.activeTiers.has('extreme')) out.push(...side.extreme);
+      if (cmpState.activeTiers.has('superb')) out.push(...side.superb);
+      if (cmpState.activeTiers.has('good')) out.push(...side.good);
+      return out.slice(0, LIST_CAP);
+    }
+
+    function renderItemList(el, hintEl, side, totalDone, isImproved) {
+      const list = listForActiveTiers(side);
+      const tc = side.tierCounts;
+      const goodPlusTotal = tc.good + tc.superb + tc.extreme;
+      if (!list.length) {
+        hintEl.textContent = '';
+        const msg = cmpState.activeTiers.size === 0
+          ? 'Đang tắt cả 3 bộ lọc — bấm Cực / Tuyệt / Xịn ở trên để hiện danh sách.'
+          : (totalDone > 0 ? 'Chưa có món nào đạt các hạng đang bật.' : 'Chưa có dữ liệu.');
+        el.innerHTML = `<div class="trace-step" style="color:var(--tool-muted);text-align:center;">${msg}</div>`;
+        return;
+      }
+      hintEl.textContent = `(hiện ${list.length} / ${goodPlusTotal.toLocaleString('vi-VN')} món Xịn / Tuyệt / Cực)`;
+
+      const kindLabel = KINDS.find(k => k.id === cmpState.kind)?.label ?? cmpState.kind;
+      el.innerHTML = list.map(entry => {
+        const ev = entry.eval;
+        const iconHtml = entry.sample.icon
+          ? `<div class="item-icon-box"><img src="../apps/client/public/assets/${entry.sample.icon}.webp" alt="${entry.sample.name}" loading="lazy" /></div>`
+          : '';
+        const linesHtml = entry.lines.length
+          ? entry.lines.map(l => {
+              const cls = isRareLine(l) ? 'line-rare' : (l.hidden ? 'line-hid' : 'line-vis');
+              return `<div class="${cls}">${formatLineText(l)} <span style="color:#6f7a72;font-size:11px;">(bậc ${l.level})</span></div>`;
+            }).join('')
+          : `<div style="color:var(--tool-muted)">Không có dòng ma thuật</div>`;
+        const notesHtml = ev.notes.length ? `<div class="item-notes">${ev.notes.join(' · ')}</div>` : '';
+        const traceHtml = entry.steps?.length
+          ? `<details class="trace-toggle"><summary>Xem từng bước bốc thăm (${entry.steps.length} dòng)</summary><div class="trace-list">${renderTraceHtml(entry.steps, isImproved)}</div></details>`
+          : '';
+        return `
+          <div class="item-card tier-${ev.tier}">
+            ${iconHtml}
+            <div class="item-card-body">
+              <div class="item-name-row">
+                <span class="item-name">${entry.sample.name}</span>
+                <span style="display:inline-flex;align-items:center;gap:6px;">
+                  <span class="item-no">${ev.total.toFixed(1)}đ</span>
+                  <span class="tier-pill ${ev.tier}">${TIER_LABEL[ev.tier]}</span>
+                  <span class="item-no">#${entry.rollNo.toLocaleString('vi-VN')}</span>
+                </span>
+              </div>
+              <div class="item-meta">${kindLabel} · Cấp ${cmpState.level} · <span style="color:${SERIES_COLORS[cmpState.series]}">${SERIES_NAMES[cmpState.series]}</span></div>
+              <div class="item-lines">${linesHtml}</div>
+              ${notesHtml}
+              ${traceHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderStatsTables() {
+      const N = cmpState.done || 1;
+      const allAttrs = new Set([...cmpState.left.map.keys(), ...cmpState.right.map.keys()]);
+      const rows = [...allAttrs].map(attr => {
+        const l = cmpState.left.map.get(attr);
+        const r = cmpState.right.map.get(attr);
+        return {
+          attr,
+          hidden: (l ?? r).hidden,
+          lCount: l?.count ?? 0,
+          rCount: r?.count ?? 0,
+        };
+      }).sort((a, b) => (b.lCount - a.lCount) || (b.rCount - a.rCount));
+
+      if (!rows.length) {
+        $('left-stats').innerHTML = '';
+        $('right-stats').innerHTML = '';
+        return;
+      }
+
+      $('left-stats').innerHTML = rows.map(row => `
+        <tr>
+          <td>${attrLabel(row.attr)}</td>
+          <td style="color:${row.hidden ? '#9ba69e' : '#7b8cff'}">${row.hidden ? 'Ẩn' : 'Hiện'}</td>
+          <td>${row.lCount.toLocaleString('vi-VN')}</td>
+          <td>${(row.lCount / N * 100).toFixed(2)}%</td>
+        </tr>
+      `).join('');
+
+      $('right-stats').innerHTML = rows.map(row => {
+        const ratio = row.lCount > 0 ? (row.rCount / row.lCount) : (row.rCount > 0 ? Infinity : 1);
+        let cmpHtml = '—';
+        if (row.lCount === 0 && row.rCount > 0) cmpHtml = '<span class="boost-up">Mới có</span>';
+        else if (ratio >= 1.25) cmpHtml = `<span class="boost-up">×${ratio.toFixed(1)}</span>`;
+        else if (ratio <= 0.85) cmpHtml = `<span class="boost-down">×${ratio.toFixed(2)}</span>`;
+        else cmpHtml = `×${ratio.toFixed(2)}`;
+        return `
+          <tr>
+            <td>${attrLabel(row.attr)}</td>
+            <td style="color:${row.hidden ? '#9ba69e' : '#7b8cff'}">${row.hidden ? 'Ẩn' : 'Hiện'}</td>
+            <td>${row.rCount.toLocaleString('vi-VN')}</td>
+            <td>${(row.rCount / N * 100).toFixed(2)}%</td>
+            <td>${cmpHtml}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderAll() {
+      const pct = cmpState.target > 0 ? Math.min(100, Math.round((cmpState.done / cmpState.target) * 100)) : 0;
+      $('cmp-progress-fill').style.width = `${pct}%`;
+      if (cmpState.running) {
+        $('cmp-status').textContent = `Đang roll: ${cmpState.done.toLocaleString('vi-VN')} / ${cmpState.target.toLocaleString('vi-VN')} (${pct}%)`;
+      } else if (cmpState.done > 0) {
+        const tag = cmpState.cancel ? 'Đã dừng' : 'Hoàn tất';
+        $('cmp-status').textContent = `${tag}: ${cmpState.done.toLocaleString('vi-VN')} món mỗi bên`;
+      }
+      const lGood = cmpState.left.tierCounts.good + cmpState.left.tierCounts.superb + cmpState.left.tierCounts.extreme;
+      const rGood = cmpState.right.tierCounts.good + cmpState.right.tierCounts.superb + cmpState.right.tierCounts.extreme;
+      $('cmp-summary').textContent = `Xịn / Tuyệt / Cực — Hiện tại: ${lGood.toLocaleString('vi-VN')} · Cải thiện 1a: ${rGood.toLocaleString('vi-VN')}`;
+
+      renderTierStrip($('left-tier-strip'), $('left-other'), cmpState.left.tierCounts, cmpState.done, null);
+      renderTierStrip($('right-tier-strip'), $('right-other'), cmpState.right.tierCounts, cmpState.done, cmpState.left.tierCounts);
+      renderItemList($('left-items'), $('left-list-hint'), cmpState.left, cmpState.done, false);
+      renderItemList($('right-items'), $('right-list-hint'), cmpState.right, cmpState.done, true);
+      renderStatsTables();
+    }
+
+    function setRunButtons(running) {
+      $('btn-roll').disabled = running;
+      $('btn-stop').disabled = !running;
+    }
+
+    function recordSideRoll(side, rollNo, sample, res) {
+      for (const l of res.lines) {
+        const cur = side.map.get(l.attr) ?? { attr: l.attr, hidden: l.hidden, count: 0 };
+        cur.count++;
+        side.map.set(l.attr, cur);
+      }
+      const ev = scoreItem(cmpState.kind, sample.name, cmpState.series, res.lines);
+      const t = ev.tier;
+      side.tierCounts[t]++;
+      if (t === 'good' || t === 'superb' || t === 'extreme') {
+        const entry = { rollNo, sample, lines: res.lines, steps: res.steps, eval: ev };
+        side[t].unshift(entry);
+        if (side[t].length > LIST_CAP) side[t].pop();
+      }
+    }
+
+    function runCompareBatch() {
+      if (cmpState.running) return;
+      const target = Math.min(200_000, Math.max(1, Math.floor(Number($('inp-count').value) || 20)));
+      $('inp-count').value = String(target);
+
+      cmpState.running = true;
+      cmpState.cancel = false;
+      cmpState.done = 0;
+      cmpState.target = target;
+      cmpState.kind = $('sel-kind').value;
+      cmpState.level = Number($('sel-level').value);
+      cmpState.series = Number($('sel-series').value);
+      cmpState.luck = Number($('sel-luck').value);
+      cmpState.left = emptySide();
+      cmpState.right = emptySide();
+
+      updateHeaderBadges();
+      setRunButtons(true);
+
+      const step = () => {
+        if (cmpState.cancel || cmpState.done >= cmpState.target) {
+          cmpState.running = false;
+          setRunButtons(false);
+          renderAll();
+          return;
+        }
+        const end = Math.min(cmpState.target, cmpState.done + CHUNK_SIZE);
+        while (cmpState.done < end) {
+          const rollNo = cmpState.done + 1;
+          cmpState.done = rollNo;
+          const keepTrace = cmpState.target <= 100 || rollNo > cmpState.target - LIST_CAP;
+          const sample = pickSample(cmpState.kind, cmpState.level);
+
+          recordSideRoll(cmpState.left, rollNo, sample, rollCurrent(cmpState.kind, cmpState.level, cmpState.series, cmpState.luck, keepTrace));
+          recordSideRoll(cmpState.right, rollNo, sample, rollImproved1a(cmpState.kind, cmpState.level, cmpState.series, cmpState.luck, keepTrace));
+        }
+
+        if (cmpState.done >= cmpState.target || cmpState.cancel) {
+          cmpState.running = false;
+          setRunButtons(false);
+          renderAll();
+        } else {
+          $('cmp-status').textContent = `Đang roll: ${cmpState.done.toLocaleString('vi-VN')} / ${cmpState.target.toLocaleString('vi-VN')}`;
+          $('cmp-progress-fill').style.width = `${Math.round((cmpState.done / cmpState.target) * 100)}%`;
+          renderTierStrip($('left-tier-strip'), $('left-other'), cmpState.left.tierCounts, cmpState.done, null);
+          renderTierStrip($('right-tier-strip'), $('right-other'), cmpState.right.tierCounts, cmpState.done, cmpState.left.tierCounts);
+          setTimeout(step, 0);
+        }
+      };
+
+      setTimeout(step, 0);
+    }
+
+    function init() {
+      const selKind = $('sel-kind');
+      for (const k of KINDS) {
+        const opt = document.createElement('option');
+        opt.value = k.id;
+        opt.textContent = k.label;
+        selKind.appendChild(opt);
+      }
+      for (const id of ['sel-kind', 'sel-level', 'sel-series']) {
+        $(id).addEventListener('change', () => {
+          updateHeaderBadges();
+          if (!cmpState.running) runCompareBatch();
+        });
+      }
+      $('count-presets').querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          $('inp-count').value = btn.dataset.cnt;
+          if (!cmpState.running) runCompareBatch();
+        });
+      });
+      $('btn-roll').addEventListener('click', runCompareBatch);
+      $('btn-stop').addEventListener('click', () => { cmpState.cancel = true; });
+
+      runCompareBatch();
+    }
+
+    init();
+  </script>
+</body>
+</html>

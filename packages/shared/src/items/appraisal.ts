@@ -1,0 +1,410 @@
+import {
+  APPRAISAL_CONFIG,
+  APPRAISAL_TIER_LABELS,
+  type AppraisalConfig,
+  type AppraisalTier,
+} from './appraisal-config.js';
+import { attrText } from './describe.js';
+import { KIND_SLOTS, QUALITY, itemDef, type Item, type ItemKind } from './items.js';
+import { MAGIC_KINDS, magicRange } from './magic.js';
+
+export interface AppraisalLineDetail {
+  text: string;
+  points: number;
+}
+
+export interface EquipAppraisal {
+  tier: AppraisalTier;
+  label: string;
+  score: number;
+  special?: boolean;
+  lines: AppraisalLineDetail[];
+  notes: string[];
+}
+
+interface ComboReq {
+  label: string;
+  attrs: readonly string[];
+  rare: boolean;
+}
+
+interface ComboSpec {
+  name: string;
+  reqs: ComboReq[];
+}
+
+const TIER_RANK: Record<AppraisalTier, number> = {
+  poor: 1,
+  fair: 2,
+  good: 3,
+  superb: 4,
+  extreme: 5,
+};
+
+/** Kiểm tra hạng giám định `tier` có đạt từ ngưỡng `min` trở lên hay không. */
+export function isAppraisalTierAtLeast(tier: AppraisalTier, min: AppraisalTier): boolean {
+  return TIER_RANK[tier] >= TIER_RANK[min];
+}
+
+const RES_ELEMENTAL = ['poisonres_p', 'coldres_p', 'fireres_p', 'lightingres_p'] as const;
+const RES_ALL_SINGLE = ['physicsres_p', ...RES_ELEMENTAL] as const;
+const REDUCE_ATTRS = ['freezetimereduce_p', 'stuntimereduce_p', 'poisontimereduce_p'] as const;
+
+function nearMaxMultiplier(ratio: number, cfg: AppraisalConfig): number {
+  if (ratio >= 0.95) return cfg.mSteps[4];
+  if (ratio >= 0.80) return cfg.mSteps[3];
+  if (ratio >= 0.60) return cfg.mSteps[2];
+  if (ratio >= 0.40) return cfg.mSteps[1];
+  return cfg.mSteps[0];
+}
+
+function posMultiplier(pos: number, hidden: boolean, cfg: AppraisalConfig): number {
+  if (!hidden) return cfg.kPos.visible;
+  if (pos === 1) return cfg.kPos.hidden1;
+  if (pos === 3) return cfg.kPos.hidden2;
+  return cfg.kPos.hidden3;
+}
+
+function attrMaxValue(attr: string, prefix: boolean, fallback: number): number {
+  if (attr === 'allskill_v') return 2;
+  const range = magicRange(attr, prefix);
+  return Math.max(1, range?.[1] ?? fallback);
+}
+
+function comboSpecsFor(kind: ItemKind, isSongDao: boolean): ComboSpec[] {
+  if (kind === 'melee' || kind === 'range') {
+    const specs: ComboSpec[] = [
+      {
+        name: 'Vũ khí nội công chuẩn',
+        reqs: [
+          { label: 'Sát thương nội công', attrs: ['addcoldmagic_v', 'addpoisonmagic_v', 'addlightingmagic_v'], rare: true },
+          { label: 'Hút NL/SL', attrs: ['stealmanaenhance_p', 'steallifeenhance_p'], rare: true },
+        ],
+      },
+      {
+        name: 'Đột biến Kỹ năng vốn có',
+        reqs: [{ label: 'Kỹ năng vốn có', attrs: ['allskill_v'], rare: true }],
+      },
+    ];
+    if (!isSongDao) {
+      specs.unshift({
+        name: 'Tốc đánh + Băng sát + Hút SL/NL',
+        reqs: [
+          { label: 'Tốc độ đánh', attrs: ['attackspeed_v'], rare: true },
+          { label: 'Băng sát ngoại', attrs: ['addcolddamage_v'], rare: true },
+          { label: 'Hút NL/SL', attrs: ['stealmanaenhance_p', 'steallifeenhance_p'], rare: true },
+        ],
+      });
+    }
+    return specs;
+  }
+  if (kind === 'armor') {
+    return [
+      {
+        name: 'Phục hồi + Kháng + Giảm hiệu ứng',
+        reqs: [
+          { label: 'Thời gian phục hồi', attrs: ['fasthitrecover_v'], rare: true },
+          { label: 'Kháng', attrs: RES_ALL_SINGLE, rare: true },
+          { label: 'Giảm hiệu ứng', attrs: REDUCE_ATTRS, rare: true },
+        ],
+      },
+      {
+        name: 'Phục hồi + Kháng + SL tối đa',
+        reqs: [
+          { label: 'Thời gian phục hồi', attrs: ['fasthitrecover_v'], rare: true },
+          { label: 'Kháng', attrs: RES_ALL_SINGLE, rare: true },
+          { label: 'SL tối đa', attrs: ['lifemax_v'], rare: false },
+        ],
+      },
+    ];
+  }
+  if (kind === 'amulet') {
+    return [
+      {
+        name: 'Kháng tất cả + Kháng ngũ hành',
+        reqs: [
+          { label: 'Kháng tất cả', attrs: ['allres_p'], rare: true },
+          { label: 'Kháng ngũ hành', attrs: RES_ELEMENTAL, rare: true },
+        ],
+      },
+      {
+        name: 'Kháng tất cả + May mắn',
+        reqs: [
+          { label: 'Kháng tất cả', attrs: ['allres_p'], rare: true },
+          { label: 'May mắn', attrs: ['lucky_v'], rare: true },
+        ],
+      },
+    ];
+  }
+  if (kind === 'boot') {
+    return [
+      {
+        name: 'Tốc chạy + Kháng + Giảm hiệu ứng',
+        reqs: [
+          { label: 'Tốc độ di chuyển', attrs: ['fastwalkrun_p'], rare: true },
+          { label: 'Kháng', attrs: RES_ALL_SINGLE, rare: true },
+          { label: 'Giảm hiệu ứng', attrs: REDUCE_ATTRS, rare: true },
+        ],
+      },
+      {
+        name: 'Tốc chạy + Kháng + SL tối đa',
+        reqs: [
+          { label: 'Tốc độ di chuyển', attrs: ['fastwalkrun_p'], rare: true },
+          { label: 'Kháng', attrs: RES_ALL_SINGLE, rare: true },
+          { label: 'SL tối đa', attrs: ['lifemax_v'], rare: false },
+        ],
+      },
+    ];
+  }
+  if (kind === 'ring') {
+    return [
+      { name: 'Đột biến Kỹ năng vốn có', reqs: [{ label: 'Kỹ năng vốn có', attrs: ['allskill_v'], rare: true }] },
+      {
+        name: 'May mắn + Kháng',
+        reqs: [
+          { label: 'May mắn', attrs: ['lucky_v'], rare: true },
+          { label: 'Kháng', attrs: RES_ALL_SINGLE, rare: true },
+        ],
+      },
+      {
+        name: 'SL tối đa + Kháng + Giảm hiệu ứng',
+        reqs: [
+          { label: 'SL tối đa', attrs: ['lifemax_v'], rare: false },
+          { label: 'Kháng', attrs: RES_ALL_SINGLE, rare: true },
+          { label: 'Giảm hiệu ứng', attrs: REDUCE_ATTRS, rare: true },
+        ],
+      },
+    ];
+  }
+  if (kind === 'pendant') {
+    return [
+      {
+        name: 'May mắn + Kháng',
+        reqs: [
+          { label: 'May mắn', attrs: ['lucky_v'], rare: true },
+          { label: 'Kháng', attrs: RES_ALL_SINGLE, rare: true },
+        ],
+      },
+      {
+        name: 'SL tối đa + Kháng + Giảm hiệu ứng',
+        reqs: [
+          { label: 'SL tối đa', attrs: ['lifemax_v'], rare: false },
+          { label: 'Kháng', attrs: RES_ALL_SINGLE, rare: true },
+          { label: 'Giảm hiệu ứng', attrs: REDUCE_ATTRS, rare: true },
+        ],
+      },
+      {
+        name: 'SL tối đa + Giảm hiệu ứng',
+        reqs: [
+          { label: 'SL tối đa', attrs: ['lifemax_v'], rare: false },
+          { label: 'Giảm hiệu ứng', attrs: REDUCE_ATTRS, rare: true },
+        ],
+      },
+    ];
+  }
+  return [
+    {
+      name: 'SL tối đa + Kháng + Giảm hiệu ứng',
+      reqs: [
+        { label: 'SL tối đa', attrs: ['lifemax_v'], rare: false },
+        { label: 'Kháng', attrs: RES_ALL_SINGLE, rare: true },
+        { label: 'Giảm hiệu ứng', attrs: REDUCE_ATTRS, rare: true },
+      ],
+    },
+  ];
+}
+
+function evaluateComboTier(
+  kind: ItemKind,
+  rawLines: { attr: string; val: number; hidden: boolean }[],
+  isSongDao: boolean,
+  total: number,
+  seriesMatch: boolean,
+  cfg: AppraisalConfig,
+): { tier: 'superb' | 'extreme'; specName: string; missedSeries: boolean } | null {
+  const specs = comboSpecsFor(kind, isSongDao);
+  const supRareCut = cfg.superbRarePct / 100;
+  const supSimpleCut = cfg.superbSimplePct / 100;
+  const extRareCut = cfg.extremeRarePct / 100;
+  const extSimpleCut = cfg.extremeSimplePct / 100;
+  const simpleSet = new Set(cfg.simpleAttrs);
+  const mustMaxSet = new Set(cfg.mustMaxAttrs);
+  let bestMatch: { tier: 'superb' | 'extreme'; specName: string; missedSeries: boolean } | null = null;
+
+  for (const spec of specs) {
+    const isAllSkill = spec.reqs.length === 1 && spec.reqs[0].attrs.includes('allskill_v');
+    if (!isAllSkill && total < cfg.goodMin) continue;
+
+    let ok = true;
+    let allExtreme = true;
+    for (const req of spec.reqs) {
+      let bestLine: { attr: string; val: number; hidden: boolean } | null = null;
+      let bestMax = 1;
+      let bestRatio = -1;
+      for (const l of rawLines) {
+        if (!req.attrs.includes(l.attr)) continue;
+        const maxV = attrMaxValue(l.attr, !l.hidden, l.val);
+        const ratio = l.val / maxV;
+        if (ratio > bestRatio) {
+          bestRatio = ratio;
+          bestMax = maxV;
+          bestLine = l;
+        }
+      }
+      if (!bestLine) {
+        ok = false;
+        break;
+      }
+      const isSimple = simpleSet.has(bestLine.attr) || !req.rare;
+      const needSuperb = isAllSkill ? 0.5 : (isSimple ? supSimpleCut : supRareCut);
+      if (bestRatio < needSuperb) {
+        ok = false;
+        break;
+      }
+      const isExtremeLine = mustMaxSet.has(bestLine.attr)
+        ? bestLine.val >= bestMax
+        : bestRatio >= (isSimple ? extSimpleCut : extRareCut);
+      if (!isExtremeLine) allExtreme = false;
+    }
+    if (!ok) continue;
+
+    const missedSeries = allExtreme && cfg.requireSeriesForExtreme && !seriesMatch;
+    const tier: 'superb' | 'extreme' = (allExtreme && !missedSeries) ? 'extreme' : 'superb';
+    if (!bestMatch || TIER_RANK[tier] > TIER_RANK[bestMatch.tier]) {
+      bestMatch = { tier, specName: spec.name, missedSeries };
+    }
+  }
+  return bestMatch;
+}
+
+/** Giám định trang bị theo bảng trọng số & ngưỡng cấu hình (`APPRAISAL_CONFIG`). */
+export function appraiseEquip(
+  item: Item | null | undefined,
+  cfg: AppraisalConfig = APPRAISAL_CONFIG,
+): EquipAppraisal | null {
+  if (!item) return null;
+  const def = itemDef(item);
+  if (!def || KIND_SLOTS[def.kind].length === 0) return null;
+  const q = item.q ?? QUALITY.normal;
+
+  if (q >= QUALITY.purple || Boolean(def.gold) || Boolean(def.fixedMagic)) {
+    const labelNote = q === QUALITY.platinum
+      ? 'Trang bị Bạch Kim'
+      : Boolean(def.gold) || q === QUALITY.gold
+        ? 'Trang bị Hoàng Kim'
+        : q === QUALITY.purple
+          ? 'Trang bị Tím'
+          : 'Trang bị thuộc tính cố định';
+    return {
+      tier: 'extreme',
+      label: APPRAISAL_TIER_LABELS.extreme,
+      score: 0,
+      special: true,
+      lines: [],
+      notes: [labelNote],
+    };
+  }
+
+  if (!MAGIC_KINDS.includes(def.kind)) return null;
+  if (q === QUALITY.normal) {
+    return {
+      tier: 'poor',
+      label: APPRAISAL_TIER_LABELS.poor,
+      score: 0,
+      lines: [],
+      notes: ['Trang bị trắng (không có dòng ma thuật)'],
+    };
+  }
+
+  const slotW = cfg.weightsByKind[def.kind] ?? {};
+  const isSongDao = def.id.startsWith('melee-5-') || def.name.includes('Song Đao');
+  const notes: string[] = [];
+  const lineDetails: AppraisalLineDetail[] = [];
+  const rawLines: { attr: string; val: number; hidden: boolean; pos: number }[] = [];
+  let raw = 0;
+
+  (item.magic ?? []).forEach(([attr, val, hiddenFlag], pos) => {
+    if (!val) return;
+    const hidden = Boolean(hiddenFlag);
+    rawLines.push({ attr, val, hidden, pos });
+    const w = slotW[attr] ?? cfg.defaultAttrWeight;
+    const maxV = attrMaxValue(attr, !hidden, val);
+    const ratio = Math.min(1, val / maxV);
+    let pts = w * nearMaxMultiplier(ratio, cfg) * posMultiplier(pos, hidden, cfg);
+    if (isSongDao && attr === 'addcolddamage_v') {
+      pts *= cfg.dualBladeColdPenalty;
+      notes.push(`Song Đao: giảm Băng sát ngoại (×${cfg.dualBladeColdPenalty})`);
+    }
+    raw += pts;
+    lineDetails.push({
+      text: attrText(attr, val),
+      points: Math.round(pts * 10) / 10,
+    });
+  });
+
+  const has = (attr: string, minVal: number, maxPos = 5) =>
+    rawLines.some(l => l.pos <= maxPos && l.attr === attr && l.val >= minVal);
+
+  let bonusPct = 0;
+  if (def.kind === 'melee' || def.kind === 'range') {
+    const speedOk = has('attackspeed_v', 20);
+    const coldOutOk = !isSongDao && has('addcolddamage_v', 70);
+    const stealOk = has('steallifeenhance_p', 5) || has('stealmanaenhance_p', 5);
+    if (speedOk && (coldOutOk || stealOk)) {
+      bonusPct += cfg.comboBonusPct;
+      notes.push(`Combo vũ khí ngoại (+${Math.round(cfg.comboBonusPct * 100)}%)`);
+    }
+  }
+
+  if (def.kind === 'armor' || def.kind === 'boot' || def.kind === 'amulet') {
+    const coreOk = (def.kind === 'armor' && has('fasthitrecover_v', 30, 3))
+      || (def.kind === 'boot' && has('fastwalkrun_p', 30, 3))
+      || (def.kind === 'amulet' && has('allres_p', 15, 3));
+    const subOk = RES_ALL_SINGLE.some(a => has(a, 20, 3))
+      || REDUCE_ATTRS.some(a => has(a, 30, 3));
+    if (coreOk && subOk) {
+      bonusPct += cfg.comboBonusPct;
+      notes.push(`Combo 4 dòng đầu (+${Math.round(cfg.comboBonusPct * 100)}%)`);
+    }
+  }
+
+  const preferred = cfg.preferredSeries[def.kind];
+  const seriesMatch = item.series !== undefined && Boolean(preferred?.includes(item.series));
+  let total = raw * (1 + bonusPct);
+  let bootCapped = false;
+
+  if (def.kind === 'boot' && !has('fastwalkrun_p', cfg.bootMinWalkRun)) {
+    const cap = Math.max(0, cfg.fairMin - 1);
+    bootCapped = true;
+    if (total > cap) total = cap;
+    notes.push(`Giày thiếu tốc chạy ≥ ${cfg.bootMinWalkRun}%`);
+  }
+
+  if (!bootCapped && seriesMatch && cfg.seriesBonus > 0) {
+    total += cfg.seriesBonus;
+    notes.push(`Đúng Ngũ hành bộ Thủy (+${cfg.seriesBonus}đ)`);
+  }
+
+  total = Math.round(total * 10) / 10;
+  let tier: AppraisalTier = total >= cfg.goodMin ? 'good' : total >= cfg.fairMin ? 'fair' : 'poor';
+
+  if (!bootCapped) {
+    const combo = evaluateComboTier(def.kind, rawLines, isSongDao, total, seriesMatch, cfg);
+    if (combo) {
+      tier = combo.tier;
+      notes.unshift(combo.tier === 'extreme'
+        ? `Cực (${combo.specName} · MAX mốc & đúng Ngũ hành)`
+        : combo.missedSeries
+          ? `Tuyệt (${combo.specName} · lệch Ngũ hành bộ Thủy)`
+          : `Tuyệt (${combo.specName})`);
+    }
+  }
+
+  return {
+    tier,
+    label: APPRAISAL_TIER_LABELS[tier],
+    score: total,
+    lines: lineDetails,
+    notes,
+  };
+}

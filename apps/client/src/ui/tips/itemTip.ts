@@ -1,7 +1,7 @@
 import { assetUrl } from '../../art/assets';
 import { inventory } from '../../state/inventory';
 import {
-  HORSES, TIP_COLORS, describeItem, moneyText, speedPoints, type EquipQualityReport, type Item, type ItemDef, type ItemTipContext, type ItemViewer, type StallPrice, type TipLine,
+  HORSES, TIP_COLORS, describeItem, moneyText, speedPoints, type EquipAppraisal, type Item, type ItemDef, type ItemTipContext, type ItemViewer, type StallPrice, type TipLine,
 } from '@vltk/shared';
 import { tooltip } from '../kit/tooltip';
 
@@ -15,8 +15,8 @@ export interface ItemTipOptions extends ItemTipContext {
   hint?: string;
   /** Optional bazaar stall sale price shown prominently in the tooltip. */
   stallPrice?: StallPrice | null;
-  /** Lý do phân loại của Mắt thần (xịn/kém) khi bật chế độ Mắt thần trong Hành trang. */
-  godEye?: EquipQualityReport | null;
+  /** Kết quả Giám định 5 cấp độ & điểm trọng số khi bật Giám định trong Hành trang. */
+  appraisal?: EquipAppraisal | null;
 }
 
 /**
@@ -113,21 +113,29 @@ export function fillItemTip(tip: HTMLElement, def: ItemDef, opts: ItemTipOptions
     flush(sp);
   }
 
-  // Lý do đánh giá của Mắt thần (Đồ xịn / Đồ kém)
-  if (opts.godEye) {
+  // Kết quả Giám định trang bị (Kém / Khá / Xịn / Tuyệt / Cực)
+  if (opts.appraisal) {
+    const ap = opts.appraisal;
     const sg = section();
     const box = document.createElement('div');
-    box.className = `tip-god-eye eye-${opts.godEye.tier}`;
+    box.className = `tip-appraisal tier-${ap.tier}`;
     const title = document.createElement('div');
-    title.className = 'tip-god-eye-title';
-    const tierLabel = opts.godEye.tier === 'good' ? 'Đồ xịn' : 'Đồ kém';
-    const sourceTag = opts.godEye.source === 'custom-filter' ? ' (Bộ lọc tùy chỉnh)' : '';
-    title.textContent = `Mắt thần: ${tierLabel}${sourceTag}`;
+    title.className = 'tip-appraisal-title';
+    title.textContent = ap.special
+      ? `Giám định: ${ap.label}`
+      : `Giám định: ${ap.label} · ${ap.score.toFixed(1)}đ`;
     box.appendChild(title);
-    for (const reason of opts.godEye.reasons) {
+    for (const note of ap.notes) {
       const row = document.createElement('div');
-      row.className = 'tip-god-eye-reason';
-      row.textContent = `• ${reason}`;
+      row.className = 'tip-appraisal-note';
+      row.textContent = `• ${note}`;
+      box.appendChild(row);
+    }
+    for (const l of ap.lines) {
+      if (l.points <= 0) continue;
+      const row = document.createElement('div');
+      row.className = 'tip-appraisal-line';
+      row.textContent = `• ${l.text} (+${l.points.toFixed(1)}đ)`;
       box.appendChild(row);
     }
     sg.appendChild(box);
