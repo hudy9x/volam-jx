@@ -63,7 +63,7 @@ export function useToken(
   fortune?: number | null,
 ): boolean {
   if (sim.dead || !sim.progress) return false;
-  if (!sim.bag?.some(it => it?.def === TOKEN_ITEM_ID)) { w.hooks.notify(sim, 'Không có Lệnh bài tân thủ trong hành trang.'); return false; }
+  if (!sim.bag?.some(it => it?.def === TOKEN_ITEM_ID)) { w.hooks.notify(sim, 'Không có Lệnh bài GM trong hành trang.'); return false; }
   const p = sim.progress.prog;
   switch (op) {
     case 'level': {

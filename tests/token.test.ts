@@ -85,9 +85,9 @@ test('potionMax only tops up remaining room up to 60 when other potions exist', 
   assert.equal(notices[0], `Nhận được 35 × ${ITEMS[TOKEN.potionId]?.name}.`);
 });
 
-test('TOKEN_ITEM is named Lệnh bài tân thủ while tk-token keeps Lệnh Bài Chiến Trường', () => {
-  assert.equal(TOKEN_ITEM.name, 'Lệnh bài tân thủ');
-  assert.equal(ITEMS[TOKEN_ITEM_ID]?.name, 'Lệnh bài tân thủ');
+test('TOKEN_ITEM is named Lệnh bài GM while tk-token keeps Lệnh Bài Chiến Trường', () => {
+  assert.equal(TOKEN_ITEM.name, 'Lệnh bài GM');
+  assert.equal(ITEMS[TOKEN_ITEM_ID]?.name, 'Lệnh bài GM');
   assert.equal(ITEMS['tk-token']?.name, 'Lệnh Bài Chiến Trường');
 });
 

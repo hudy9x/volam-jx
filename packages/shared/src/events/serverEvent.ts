@@ -1,4 +1,4 @@
-/** Cấu hình Sự kiện Server (nhân EXP, ngân lượng, tỉ lệ rơi đồ xanh & may mắn) chỉnh qua Lệnh bài tân thủ (DEV_TOOLS). */
+/** Cấu hình Sự kiện Server (nhân EXP, ngân lượng, tỉ lệ rơi đồ xanh & may mắn) chỉnh qua Lệnh bài GM (DEV_TOOLS). */
 export interface ServerEventConfig {
   /** Bật / tắt sự kiện toàn server. */
   enabled: boolean;

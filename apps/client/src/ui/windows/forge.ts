@@ -127,7 +127,7 @@ export class ForgeWindow {
   /** Open with the character's own ngũ hành and the kind the smith window shows. */
   open(kind?: ItemKind, token = false): void {
     this.token = token;
-    dialogs.setTitle(ID, token ? 'Lệnh bài tân thủ · Nhận đồ xanh' : 'Thợ rèn · Chế tạo');
+    dialogs.setTitle(ID, token ? 'Lệnh bài GM · Nhận đồ xanh' : 'Thợ rèn · Chế tạo');
     const self = this.ctx.self();
     const own = seriesOf(ownSeries(self));
     if (!dialogs.isOpen(ID) && own >= 0) this.series = own;
@@ -312,7 +312,7 @@ export class ForgeWindow {
     if (!this.def) return;
     const price = this.token ? 0 : forgePrice(this.def, this.lines);
     const el = $('forge-price');
-    el.textContent = this.token ? '0 (Lệnh bài tân thủ)' : moneyText(price);
+    el.textContent = this.token ? '0 (Lệnh bài GM)' : moneyText(price);
     el.classList.toggle('short', price > inventory.get().money);
     const err = this.error();
     $('forge-error').textContent = err ?? '';

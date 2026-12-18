@@ -3,15 +3,17 @@ import assert from 'node:assert/strict';
 import { StateView } from '@colyseus/schema';
 import {
   SkillEngine,
+  applyInventoryDelta,
   monsterCombat,
   getSkill,
   type Combatant,
   type EnginePort,
+  type InventoryMsg,
 } from '../packages/shared/src/index.js';
 import { Actor, Ground, MapState } from '../apps/server/src/net/schema.js';
 import { AOI_STAGGER_BUCKETS, AoiManager } from '../apps/server/src/world/systems/aoi.js';
 import type { Sim } from '../apps/server/src/world/entity.js';
-import { MONSTER_SLEEP_RADIUS, PlayerSpatialGrid, canMonsterSleep, type World } from '../apps/server/src/world/World.js';
+import { MONSTER_SLEEP_RADIUS, PlayerSpatialGrid, canMonsterSleep, captureBagKeys, diffBagDelta, type World } from '../apps/server/src/world/World.js';
 
 function makeCombatant(id: string, kind: 'player' | 'monster', x: number, y: number): Combatant {
   return {
@@ -301,4 +303,47 @@ test('AoiManager.syncAll staggers force-sync across buckets and syncs all client
   for (let i = 0; i < 4; i++) {
     assert.equal(aoi.visibleActorsOf(`c${i}`)?.has('late_actor'), true, `client c${i} synced after full cycle`);
   }
+});
+
+test('applyInventoryDelta & diffBagDelta: delta gọn theo slot/tiền và fallback khi đổi nhiều ô', () => {
+  const pot = { uid: 'p1', def: 'potion-hp-1', qty: 5 };
+  const cur: InventoryMsg = {
+    bag: [pot, null, null],
+    equip: { weapon: { uid: 'w1', def: 'melee-1-10' } },
+    money: 1000,
+    knb: 2,
+  };
+
+  // Đổi mỗi tiền: giữ nguyên tham chiếu mảng bag
+  const moneyOnly = applyInventoryDelta(cur, { money: 1500 });
+  assert.equal(moneyOnly.bag, cur.bag);
+  assert.equal(moneyOnly.money, 1500);
+  assert.equal(moneyOnly.knb, 2);
+  assert.equal(moneyOnly.equip, cur.equip);
+
+  // Đổi 1 ô + mở rộng mảng khi idx vượt chiều dài cũ + gắn pickedUp
+  const dropped = { uid: 'eq1', def: 'armor-1-10' };
+  const withSlot = applyInventoryDelta(cur, {
+    slots: [[0, { ...pot, qty: 4 }], [4, dropped]],
+    pickedUp: dropped,
+  });
+  assert.notEqual(withSlot.bag, cur.bag);
+  assert.equal(withSlot.bag[0]?.qty, 4);
+  assert.equal(withSlot.bag[4]?.uid, 'eq1');
+  assert.equal(withSlot.bag.length, 5);
+  assert.equal(withSlot.pickedUp?.uid, 'eq1');
+
+  // diffBagDelta: phát hiện đúng 1 ô đổi qty in-place & fallback null khi vượt maxSlots
+  const bag = [{ uid: 'p1', def: 'potion-hp-1', qty: 5 }, null, null];
+  const prevKeys = captureBagKeys(bag);
+  bag[0]!.qty = 4;
+  const delta = diffBagDelta(prevKeys, bag, 1000, 1000, 0, 0);
+  assert.ok(delta);
+  assert.equal(delta.slots?.length, 1);
+  assert.equal(delta.slots?.[0][0], 0);
+  assert.equal(delta.slots?.[0][1]?.qty, 4);
+  assert.equal(delta.money, undefined);
+
+  const many = Array.from({ length: 20 }, (_, i) => ({ uid: `u${i}`, def: 'potion-hp-1', qty: 1 }));
+  assert.equal(diffBagDelta(prevKeys, many, 0, 0, 0, 0, 16), null);
 });

@@ -5,7 +5,7 @@ import { marketResult, knbPurchaseResult } from '../state/market';
 import { clearTeamInvites, receiveTeam, receiveTeamInvite } from '../state/team';
 import { receiveChat, receiveOlder, receiveOnlineCount, receiveReacts } from '../state/chat';
 import { addSyslog } from '../state/syslog';
-import { MAP_ROOM, S2C, type InventoryMsg, type StashMsg, type SkillsMsg, type StatsMsg, type ChatLine, type ChatOlderMsg, type ChatReactsMsg, type LogMsg, type OnlineMsg, type StallClosedMsg, type StallDetailMsg, type TkStateMsg, type ActivityStateMsg, type InspectResultMsg, type DevEditCharStateMsg, type ServerEventStateMsg, type CityTreasuryMsg, type MailInboxMsg, type MailResultMsg, type TeamInviteMsg, type TrembleResultMsg } from '@vltk/shared';
+import { MAP_ROOM, S2C, applyInventoryDelta, type InventoryDeltaMsg, type InventoryMsg, type StashMsg, type SkillsMsg, type StatsMsg, type ChatLine, type ChatOlderMsg, type ChatReactsMsg, type LogMsg, type OnlineMsg, type StallClosedMsg, type StallDetailMsg, type TkStateMsg, type ActivityStateMsg, type InspectResultMsg, type DevEditCharStateMsg, type ServerEventStateMsg, type CityTreasuryMsg, type MailInboxMsg, type MailResultMsg, type TeamInviteMsg, type TrembleResultMsg } from '@vltk/shared';
 import { trembleResult } from '../state/tremble';
 import { cityTaxState } from '../state/cityTax';
 import { mailResult, setMailInbox } from '../state/mail';
@@ -43,6 +43,7 @@ export async function joinMap(mapId: number, charId: string): Promise<Room> {
   room.onMessage(S2C.tradePost, (msg: { error?: string }) => marketResult.set({ kind: 'post', ...msg }));
   room.onMessage(S2C.tradeBuy, (msg: { error?: string }) => marketResult.set({ kind: 'buy', ...msg }));
   room.onMessage(S2C.inventory, (msg: InventoryMsg) => inventory.set(msg));
+  room.onMessage(S2C.inventoryDelta, (msg: InventoryDeltaMsg) => inventory.set(applyInventoryDelta(inventory.get(), msg)));
   room.onMessage(S2C.stash, (msg: StashMsg) => stash.set(msg));
   room.onMessage(S2C.skills, (msg: SkillsMsg) => skillbar.setLevels(msg.levels, msg.exp, msg.bonus, msg.locked));
   room.onMessage(S2C.stats, (msg: StatsMsg) => progress.set(msg));

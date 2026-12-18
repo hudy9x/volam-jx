@@ -324,12 +324,27 @@ export class StashWindow {
       const bagGrid = document.getElementById('bag-grid');
       if (bagGrid) clearGridDropPreview(bagGrid);
     }
+    const grid = $('stash-grid');
+    const hoveredUid = grid.querySelector<HTMLElement>('.bag-item:hover')?.dataset.uid ?? null;
     const pieces: HTMLElement[] = [];
+    let hoveredMatch: { item: Item; el: HTMLElement } | null = null;
     this.data.stash.forEach((item, i) => {
-      if (item && itemDef(item) && bagPage(i) === this.page) pieces.push(this.piece(i, item));
+      if (item && itemDef(item) && bagPage(i) === this.page) {
+        const pieceEl = this.piece(i, item);
+        if (hoveredUid && item.uid === hoveredUid) hoveredMatch = { item, el: pieceEl };
+        pieces.push(pieceEl);
+      }
     });
-    if ($('stash-grid').querySelector('.bag-item:hover')) tooltip.hide();
-    $('stash-grid').replaceChildren(...pieces);
+    grid.replaceChildren(...pieces);
+    if (hoveredUid) {
+      if (hoveredMatch) {
+        const match = hoveredMatch as { item: Item; el: HTMLElement };
+        const def = itemDef(match.item);
+        if (def) showItemTip(def, match.el, { item: match.item, viewer: this.viewer(), hint: 'Click để di chuyển sang Hành trang' });
+      } else {
+        tooltip.hide();
+      }
+    }
     const cover = bagCover(this.data.stash, -1, STASH_SIZE);
     const used = cover.slice(this.page * BAG_PAGE_SIZE, (this.page + 1) * BAG_PAGE_SIZE).filter(c => c >= 0).length;
     $('stash-count').textContent = `${used}/${BAG_PAGE_SIZE} ô`;

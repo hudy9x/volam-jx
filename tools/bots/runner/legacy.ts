@@ -9,9 +9,9 @@
  */
 import { Client, type Room } from '@colyseus/sdk';
 import {
-  C2S, HORSE_IDS, SERIES, ITEMS, MAPS, MAP_ROOM, S2C, TOWN_MAP_ID, getSkill, isCastable, isoDistance,
+  C2S, HORSE_IDS, SERIES, ITEMS, MAPS, MAP_ROOM, S2C, TOWN_MAP_ID, applyInventoryDelta, getSkill, isCastable, isoDistance,
   itemDef, learnableSkills, skillCategory, starterEquipment, weaponOk, weaponTypeOf, type Item,
-  type CharacterSummary, type FxEvent, type InventoryMsg, type TransferMsg,
+  type CharacterSummary, type FxEvent, type InventoryDeltaMsg, type InventoryMsg, type TransferMsg,
 } from '@vltk/shared';
 
 let ENDPOINT = 'http://localhost:2567';
@@ -72,6 +72,7 @@ async function runBot(index: number): Promise<Stats> {
     });
     r.onMessage(S2C.notice, () => {});
     r.onMessage(S2C.inventory, (msg: InventoryMsg) => { bag = msg.bag; });
+    r.onMessage(S2C.inventoryDelta, (msg: InventoryDeltaMsg) => { bag = applyInventoryDelta({ bag, equip: {}, money: 0 }, msg).bag; });
     r.onMessage(S2C.stats, () => undefined);
     r.onMessage(S2C.skills, () => {});
     for (const type of [S2C.online, S2C.chat, S2C.chatReacts, S2C.chatOlder, S2C.team, S2C.teamInvite, S2C.log]) r.onMessage(type, () => {});

@@ -14,7 +14,7 @@ import {
   BAG_SIZE, STASH_SIZE, C2S, MAPS, MAX_MONEY, PLD_DOCK_MAP_ID, PROGRESS_VERSION, S2C, TK_SIGNUP_ENTRY, TK_SIGNUP_MAP_ID, TOKEN, TOKEN_ITEM_ID, expToNext, TICK_MS, TOWN_MAP_ID, TOWN_NPCS, combatRulesAt, getExpElixirMultiplier, getGrid, isPldBoatMap, isPldTeamClusterMap, isPldTeamClusterTransition, isTayTuyMap, isTkBattleMap, isTkTier, isVuotAiMap, isoDistance, nearestWalkable, pruneLuckBuffs,
   DEFAULT_SPEED, setActiveSpeedConfig,
   type BagMoveMsg, type BagSortMsg, type BagSplitMsg, type BagStashTransferMsg, type StashCurrencyMsg, type StashMoveMsg, type StashMsg,
-  type BuyMsg, type CastMsg, type DevMoneyMsg, type DevLevelMsg, type DevSpeedMsg, type DiscardMsg, type EquipMsg, type ForgeMsg, type InventoryMsg, type MountMsg, type AuraMsg, type ChatMsg, type ChatMoreMsg, type ChatReactMsg, type MoveMsg,
+  type BuyMsg, type CastMsg, type DevMoneyMsg, type DevLevelMsg, type DevSpeedMsg, type DiscardMsg, type EquipMsg, type ForgeMsg, type InventoryDeltaMsg, type InventoryMsg, type MountMsg, type AuraMsg, type ChatMsg, type ChatMoreMsg, type ChatReactMsg, type MoveMsg,
   type AddPotentialMsg, type PickupMsg, type JoinFactionMsg, type Potential, type RaiseSkillMsg, type ToggleSkillLockMsg, type StatsMsg, type LogMsg, type NoticeMsg, type OnlineMsg, type PkMsg, type SellMsg, type SkillLevelMsg, type SkillsMsg, type TeleportMsg, type TransferMsg,
   type UnequipMsg, type UseMsg, type TayTuyMsg,
   type StallBuyMsg, type StallInspectMsg, type StallOpenMsg, type StallPriceMsg,
@@ -50,7 +50,7 @@ import { pickup } from '../world/systems/drops.js';
 import { tongKim, scatterTkPoint } from '../world/tongkim.js';
 import { activities } from '../world/activities.js';
 import { serverEvent } from '../world/serverEvent.js';
-import { World } from '../world/World.js';
+import { World, captureBagKeys, diffBagDelta } from '../world/World.js';
 import { AoiManager, AOI_STAGGER_BUCKETS, filterFxForClient } from '../world/systems/aoi.js';
 import { MapState } from './schema.js';
 import { PATCH_RATE_MS, PERF, devTools } from '../env.js';
@@ -416,7 +416,14 @@ export class MapRoom extends Room<{ state: MapState }> {
       },
       progress: sim => { const c = this.clientOf(sim); if (c) this.sendStats(c, sim); },
       skills: sim => { const c = this.clientOf(sim); if (c) this.sendSkills(c, sim); },
-      inventory: sim => { const c = this.clientOf(sim); if (c) { this.sendInventory(c, sim); this.dirtySims.add(sim.id); } },
+      inventory: (sim, delta) => {
+        const c = this.clientOf(sim);
+        if (c) {
+          if (delta) this.sendInventoryDelta(c, sim, delta);
+          else this.sendInventory(c, sim);
+          this.dirtySims.add(sim.id);
+        }
+      },
     }, this.tkTier);
     this.world.groundSync = this.state.ground;
     if (!this.tkTier) LIVE_WORLDS.set(mapId, this.world);
@@ -534,14 +541,27 @@ export class MapRoom extends Room<{ state: MapState }> {
       setMounted(this.world, sim, !!msg?.on);
       this.saveCharacter(sim);
     });
-    // Orders on the sender's Sim. inventoryOp: send inventory and any recalculated stats, then save;
+    // Orders on the sender's Sim. inventoryOp: send inventory (or compact delta) and any recalculated stats, then save;
     // progressOp: save (world/progress.ts sends its own messages).
-    const inventoryOp = <M>(type: string, op: (sim: Sim, msg: M) => boolean) => this.onMessage(type, (client, msg: M) => {
+    const inventoryOp = <M>(
+      type: string,
+      op: (sim: Sim, msg: M) => boolean,
+      opts?: { sendSkills?: boolean; delta?: boolean },
+    ) => this.onMessage(type, (client, msg: M) => {
       const sim = this.simOf(client);
       if (!sim) return;
       const previousStats = sim.stats;
+      const prevKeys = opts?.delta ? captureBagKeys(sim.bag) : null;
+      const prevMoney = sim.money ?? 0;
+      const prevKnb = sim.knb ?? 0;
       if (!op(sim, msg)) return;
-      this.sendInventory(client, sim);
+      if (prevKeys) {
+        const delta = diffBagDelta(prevKeys, sim.bag, prevMoney, sim.money ?? 0, prevKnb, sim.knb ?? 0);
+        if (delta) this.sendInventoryDelta(client, sim, delta);
+        else this.sendInventory(client, sim, !!opts?.sendSkills);
+      } else {
+        this.sendInventory(client, sim, !!opts?.sendSkills);
+      }
       if (sim.stats !== previousStats) this.sendStats(client, sim);
       this.saveCharacter(sim);
     });
@@ -552,8 +572,8 @@ export class MapRoom extends Room<{ state: MapState }> {
 
     // ---- hành trang / trang bị (world/inventory.ts) ----
     inventoryOp<EquipMsg>(C2S.equip, (sim, msg) =>
-      equipItem(this.world, sim, Number(msg?.index), typeof msg?.slot === 'string' ? msg.slot : undefined));
-    inventoryOp<UnequipMsg>(C2S.unequip, (sim, msg) => unequipItem(this.world, sim, String(msg?.slot)));
+      equipItem(this.world, sim, Number(msg?.index), typeof msg?.slot === 'string' ? msg.slot : undefined), { sendSkills: true });
+    inventoryOp<UnequipMsg>(C2S.unequip, (sim, msg) => unequipItem(this.world, sim, String(msg?.slot)), { sendSkills: true });
     inventoryOp<BuyMsg>(C2S.buy, (sim, msg) => {
       const ok = buyItem(this.world, sim, String(msg?.item), Number(msg?.count ?? 1));
       if (ok && (this.state.mapId === TK_SIGNUP_MAP_ID || isTkBattleMap(this.state.mapId))) {
@@ -564,9 +584,9 @@ export class MapRoom extends Room<{ state: MapState }> {
     inventoryOp<SellMsg>(C2S.sell, (sim, msg) =>
       Array.isArray(msg?.indices)
         ? sellItems(this.world, sim, msg.indices.map(Number))
-        : sellItem(this.world, sim, Number(msg?.index)));
-    inventoryOp<UseMsg>(C2S.use, (sim, msg) => useItem(this.world, sim, Number(msg?.index)));
-    inventoryOp<DiscardMsg>(C2S.discard, (sim, msg) => discardItem(this.world, sim, Number(msg?.index)));
+        : sellItem(this.world, sim, Number(msg?.index)), { delta: true });
+    inventoryOp<UseMsg>(C2S.use, (sim, msg) => useItem(this.world, sim, Number(msg?.index)), { delta: true });
+    inventoryOp<DiscardMsg>(C2S.discard, (sim, msg) => discardItem(this.world, sim, Number(msg?.index)), { delta: true });
     inventoryOp<ForgeMsg>(C2S.forge, (sim, msg) => {
       const parseLines = (raw: unknown) =>
         Array.isArray(raw) ? raw.map(l => (Array.isArray(l) ? [String(l[0]), Number(l[1])] as [string, number] : null)) : [];
@@ -587,7 +607,7 @@ export class MapRoom extends Room<{ state: MapState }> {
       this.saveCharacter(sim);
       if (out.result) client.send(S2C.trembleResult, out.result);
     });
-    inventoryOp<BagMoveMsg>(C2S.bagMove, (sim, msg) => moveBagItem(sim, Number(msg?.from), Number(msg?.to)));
+    inventoryOp<BagMoveMsg>(C2S.bagMove, (sim, msg) => moveBagItem(sim, Number(msg?.from), Number(msg?.to)), { delta: true });
     const sendStash = (client: Client, sim: Sim) => {
       const user = sim.owner ? db.getUser(sim.owner) : undefined;
       const stash = accountStash(sim);
@@ -668,7 +688,7 @@ export class MapRoom extends Room<{ state: MapState }> {
       sendStash(client, sim);
       this.saveCharacter(sim);
     });
-    inventoryOp<PickupMsg>(C2S.pickup, (sim, msg) => pickup(this.world, sim, String(msg?.id), !!msg?.noWalk));
+    inventoryOp<PickupMsg>(C2S.pickup, (sim, msg) => pickup(this.world, sim, String(msg?.id), !!msg?.noWalk), { delta: true });
 
     // ---- progression: potential points (F3), faction at level 10, skill points, suggestions (world/progress.ts) ----
     progressOp<AddPotentialMsg>(C2S.addPotential, (sim, msg) => addPotential(this.world, sim, msg?.stat as Potential, Number(msg?.n)));
@@ -981,10 +1001,10 @@ export class MapRoom extends Room<{ state: MapState }> {
     this.onMessage(C2S.token, (client, msg: TokenMsg) => {
       const sim = this.simOf(client);
       if (!sim || typeof msg?.op !== 'string') return;
-      if (isTkBattleMap(this.state.mapId)) { this.notify(sim, 'Không thể dùng Lệnh bài tân thủ trong chiến trường Tống Kim.'); return; }
+      if (isTkBattleMap(this.state.mapId)) { this.notify(sim, 'Không thể dùng Lệnh bài GM trong chiến trường Tống Kim.'); return; }
       if (msg.op === 'serverEvent') {
         if (!sim.bag?.some(it => it?.def === TOKEN_ITEM_ID)) {
-          this.notify(sim, 'Không có Lệnh bài tân thủ trong hành trang.');
+          this.notify(sim, 'Không có Lệnh bài GM trong hành trang.');
           return;
         }
         if (!devTools()) {
@@ -1304,10 +1324,17 @@ export class MapRoom extends Room<{ state: MapState }> {
     }
   }
 
-  private sendInventory(client: Client, sim: Sim): void {
+  private sendInventory(client: Client, sim: Sim, withSkills = false): void {
     client.send(S2C.inventory, { ...(sim.pickedUp ? { pickedUp: sim.pickedUp } : {}), bag: sim.bag ?? [], equip: sim.equip ?? {}, money: sim.money ?? 0, knb: sim.knb ?? 0 } satisfies InventoryMsg);
     sim.pickedUp = undefined;
-    this.sendSkills(client, sim); // worn pieces change skill levels (allskill_v)
+    if (withSkills) this.sendSkills(client, sim); // worn pieces change skill levels (allskill_v)
+  }
+
+  private sendInventoryDelta(client: Client, sim: Sim, delta: InventoryDeltaMsg): void {
+    const payload = sim.pickedUp ? { ...delta, pickedUp: sim.pickedUp } : delta;
+    sim.pickedUp = undefined;
+    if (!payload.slots?.length && payload.money === undefined && payload.knb === undefined && !payload.pickedUp) return;
+    client.send(S2C.inventoryDelta, payload satisfies InventoryDeltaMsg);
   }
 
   private sendSkills(client: Client, sim: Sim): void {
@@ -1353,7 +1380,7 @@ export class MapRoom extends Room<{ state: MapState }> {
   private syncTargetClient(target: Sim): void {
     const targetClient = this.clientOf(target);
     if (!targetClient) return;
-    this.sendInventory(targetClient, target);
+    this.sendInventory(targetClient, target, true);
     this.sendStats(targetClient, target);
   }
 

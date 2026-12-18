@@ -1,8 +1,8 @@
 import { Client, type Room } from '@colyseus/sdk';
 import {
-  applyMapRegistry, attr1, canAttack, combatPairRules, combatRulesAt, BOT_TRADE_RULES, C2S, FACTIONS, JX_TICK_MS, MAPS, MAP_ROOM, S2C, TOWN_MAP_ID, TOWN_PORTAL_ID, castRange, equipError, getDaTauNpcRawPos, getSatThuNpcRawPos, getSmithNpcRawPos, getSkill, isBotSingleSkillGrind, isBotSupportAttack, isCastable, isMelee, isPldBoatMap, isTkBattleMap, isVuotAiMap, itemDef, normalizeAuto, resolveBotFactionProfile, seriesOf, skillCategory, skillResourceCost, canPaySkillCost,
+  applyMapRegistry, applyInventoryDelta, attr1, canAttack, combatPairRules, combatRulesAt, BOT_TRADE_RULES, C2S, FACTIONS, JX_TICK_MS, MAPS, MAP_ROOM, S2C, TOWN_MAP_ID, TOWN_PORTAL_ID, castRange, equipError, getDaTauNpcRawPos, getSatThuNpcRawPos, getSmithNpcRawPos, getSkill, isBotSingleSkillGrind, isBotSupportAttack, isCastable, isMelee, isPldBoatMap, isTkBattleMap, isVuotAiMap, itemDef, normalizeAuto, resolveBotFactionProfile, seriesOf, skillCategory, skillResourceCost, canPaySkillCost,
   tuningOf, weaponOk, weaponTypeOf, autoAuraSkill, autoBuffSkills, isoDistance,
-  type ActivityStateMsg, type AutoSettings, type AutoActor, type AutoDrop, type AutoHost, type BotBehavior, type BotLogin, type BotProfileDecision, type BotScenario, type Camp, type CharacterAuto, type InventoryMsg, type Item,
+  type ActivityStateMsg, type AutoSettings, type AutoActor, type AutoDrop, type AutoHost, type BotBehavior, type BotLogin, type BotProfileDecision, type BotScenario, type Camp, type CharacterAuto, type InventoryDeltaMsg, type InventoryMsg, type Item,
   type SkillDef, type SkillsMsg, type StallClosedMsg, type StallDetailMsg, type StashMsg, type StatsMsg, type TkStateMsg, type TkTier, type TkTierSummary, type TransferMsg, type TeamMsg, type MapMarker,
 } from '@vltk/shared';
 import { TeamInviter, type TeamCandidate } from './TeamInviter.js';
@@ -457,6 +457,14 @@ export class BotClient {
       this.invVersion++;
       this.layoutBar();
       if (msg.pickedUp) this.announcer.pickedUp(msg.pickedUp);
+    });
+    room.onMessage(S2C.inventoryDelta, (msg: InventoryDeltaMsg) => {
+      const next = applyInventoryDelta({ bag: this.bag, equip: this.equip, money: this.money, knb: this.knb }, msg);
+      this.bag = next.bag; this.money = next.money;
+      if (typeof next.knb === 'number') this.knb = next.knb;
+      this.invVersion++;
+      this.layoutBar();
+      if (next.pickedUp) this.announcer.pickedUp(next.pickedUp);
     });
     room.onMessage(S2C.stash, (msg: StashMsg) => { this.stash = msg.stash; });
     room.onMessage(S2C.skills, (msg: SkillsMsg) => { this.levels = msg.levels; this.bonus = msg.bonus ?? {}; this.layoutBar(); });

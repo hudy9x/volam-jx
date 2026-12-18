@@ -1,3 +1,22 @@
+## 2026-12-18 · Tối ưu đồng bộ Hành trang (`S2C.inventoryDelta`), tách `sendSkills()` & giữ tooltip khi hover
+
+- **Thay đổi:**
+  - `packages/shared/src/protocol.ts`: thêm `S2C.inventoryDelta`, `InventoryDeltaMsg` (`slots`, `money`, `knb`, `pickedUp`) và `applyInventoryDelta()` (giữ nguyên tham chiếu `bag` khi chỉ đổi tiền).
+  - `apps/server/src/world/World.ts` & `apps/server/src/net/MapRoom.ts`: thêm `captureBagKeys()` / `diffBagDelta()`, tách `sendSkills()` khỏi `sendInventory()` (chỉ gửi khi vào phòng, `C2S.equip`/`C2S.unequip` hoặc GM sửa nhân vật), bật gửi `S2C.inventoryDelta` cho nhặt tiền/đồ (`updatePickup`, `C2S.pickup`), uống thuốc (`C2S.use`), bán đồ (`C2S.sell`), vứt đồ (`C2S.discard`), di chuyển ô (`C2S.bagMove`) và fallback full snapshot nếu đổi > 16 ô.
+  - `apps/client/src/net/room.ts`, `tools/bots/runner/{BotClient,legacy}.ts`: lắng nghe `S2C.inventoryDelta` qua `applyInventoryDelta()`.
+  - `apps/client/src/ui/windows/{inventory,stash}.ts`: `InventoryWindow.renderBag()` bỏ qua vẽ lại lưới khi cửa sổ đóng hoặc chữ ký trang hiện tại không đổi (`pageSignature`), giữ nguyên tooltip trên món `.bag-item:hover` còn trên trang (cả Hành trang và Rương chứa đồ).
+  - `tests/server-perf-hotpaths.test.ts`: bổ sung unit test cho `applyInventoryDelta`, `captureBagKeys` và `diffBagDelta`.
+- **Kiểm chứng:** `tests/{server-perf-hotpaths,bot-stash,equip-appraisal}.test.ts` (**13/13 pass**), `npm run test:market` (**19/19 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Đã commit trên `main`, chưa push.
+
+## 2026-12-18 · Nút Bán hết (dialog 5 chế độ theo Giám định) & đổi tên Lệnh bài tân thủ → Lệnh bài GM
+
+- **Thay đổi:**
+  - `packages/shared/src/items/{sellAll,index}.ts`: thêm `SELL_ALL_OPTIONS`, `SellAllMode` (`all | star4 | star3 | star2 | star1`) và `collectSellAllIndices()` dùng `appraiseEquip()` xác định số sao (đồ trắng mặc định `1 sao`, Hoàng Kim/Tím/Bạch Kim `5 sao`, thuốc/bí kíp/ngựa trả `null`), luôn giữ lại `TOWN_PORTAL_ID` (Thổ Địa Phù) và `TOKEN_ITEM_ID` (Lệnh bài GM).
+  - `apps/client/src/ui/windows/inventory.{ts,css}`: thêm nút **Bán hết** (`#bag-sell-all`, cạnh nút **Giám định**) và dialog `#bag-sell-all-dlg` hiển thị 5 tùy chọn kèm số lượng món + lượng thu về, xác nhận nội tuyến (không dùng `window.confirm()`) và gửi đúng 1 gói `C2S.sell` batch qua `sellBatch()`.
+  - Đổi tên **Lệnh bài tân thủ** → **Lệnh bài GM** ở `packages/shared/src/items/books.ts` (`TOKEN_ITEM.name`), `packages/shared/src/events/serverEvent.ts`, `apps/client/src/ui/windows/{token,forge,inventory}.ts`, `apps/server/src/{world/token,world/inventory,net/MapRoom}.ts`, `tests/{token,server-event}.test.ts`.
+  - `tests/sell-all-bag.test.ts`: bổ sung 5 unit test kiểm chứng `collectSellAllIndices`, `sellItems` batch >35 món và kiểm tra tĩnh `InventoryWindow`.
+- **Kiểm chứng:** `tests/{sell-all-bag,token,equip-appraisal,server-event}.test.ts` (**24/24 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Đã commit trên `main`, chưa push.
+
 ## 2026-12-18 · Chia nhỏ 82 bí kíp võ công 90 / 120 / 150 theo kỹ năng, môn phái & tuyến hệ (3 icon Phương án A)
 
 - **Thay đổi:**

@@ -37,7 +37,7 @@ function itemBtn(op: TokenOp | 'forge' | 'vanloc', title: string, desc?: string,
 }
 
 const HTML = `
-<section id="${ID}" class="dlg hidden" data-title="Lệnh bài tân thủ">
+<section id="${ID}" class="dlg hidden" data-title="Lệnh bài GM">
   <div id="token-main">
     <div class="token-group-title">Nhân vật &amp; Tài nguyên</div>
     <div class="token-grid">
@@ -277,7 +277,7 @@ export class TokenWindow {
         pick: () => { this.send({ op: 'sellAllEquipAndTk' }); this.back(); },
       });
     }
-    this.sub('Xác nhận bán trong Hành trang (giữ lại thuốc thường, bí kíp, nguyên liệu, Lệnh bài tân thủ, Thổ Địa Phù & đồ đang mặc):', items);
+    this.sub('Xác nhận bán trong Hành trang (giữ lại thuốc thường, bí kíp, nguyên liệu, Lệnh bài GM, Thổ Địa Phù & đồ đang mặc):', items);
   }
 
   private factions(): void {

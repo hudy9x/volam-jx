@@ -1,5 +1,5 @@
 import type { MapSchema } from '@colyseus/schema';
-import { MAPS, SkillEngine, attrOf, getGrid, type EnginePort, type FxEvent, type LogKind, type MapMeta, type MapRules, type NavigationGrid, type NoticeTone, type TkTier } from '@vltk/shared';
+import { MAPS, SkillEngine, attrOf, getGrid, itemQty, type EnginePort, type FxEvent, type InventoryDeltaMsg, type Item, type LogKind, type MapMeta, type MapRules, type NavigationGrid, type NoticeTone, type TkTier } from '@vltk/shared';
 import type { Actor, Ground } from '../net/schema.js';
 import { updateMonster } from './ai/monster.js';
 import type { Sim, SpawnSlot } from './entity.js';
@@ -39,7 +39,7 @@ export interface WorldHooks {
   /** Owner-only: learned skills or their levels changed. */
   skills(sim: Sim): void;
   /** Owner-only: bag / money changed by the world (picking up). */
-  inventory(sim: Sim): void;
+  inventory(sim: Sim, delta?: InventoryDeltaMsg): void;
 }
 
 const MAX_ASTAR_PER_TICK = 6;
@@ -128,6 +128,42 @@ export function canMonsterSleep(w: World, sim: Sim): boolean {
   if (e && (e.poison || e.stunUntil > w.now || e.slowUntil > w.now)) return false;
   if (w.players.size === 0) return true;
   return !w.playerGrid.hasAnyWithin(sim.a.x, sim.a.y, MONSTER_SLEEP_RADIUS);
+}
+
+/** Chụp chữ ký ngắn của từng ô hành trang để phát hiện các ô đổi khi phát gói `S2C.inventoryDelta`. */
+export function captureBagKeys(bag: (Item | null)[] | undefined): string[] {
+  if (!bag) return [];
+  return bag.map(it => (it ? `${it.uid}|${itemQty(it)}|${it.stallPrice?.price ?? ''}|${it.stallPrice?.currency ?? ''}` : ''));
+}
+
+/** Tính gói `InventoryDeltaMsg` gọn giữa hai trạng thái túi đồ; trả `null` nếu đổi quá `maxSlots` ô để fallback full snapshot. */
+export function diffBagDelta(
+  prevKeys: readonly string[],
+  bag: (Item | null)[] | undefined,
+  prevMoney: number,
+  money: number,
+  prevKnb: number,
+  knb: number,
+  maxSlots = 16,
+): InventoryDeltaMsg | null {
+  const curBag = bag ?? [];
+  const len = Math.max(prevKeys.length, curBag.length);
+  const slots: [number, Item | null][] = [];
+  for (let i = 0; i < len; i++) {
+    const curItem = curBag[i] ?? null;
+    const curKey = curItem
+      ? `${curItem.uid}|${itemQty(curItem)}|${curItem.stallPrice?.price ?? ''}|${curItem.stallPrice?.currency ?? ''}`
+      : '';
+    if ((prevKeys[i] ?? '') !== curKey) {
+      slots.push([i, curItem]);
+      if (slots.length > maxSlots) return null;
+    }
+  }
+  const delta: InventoryDeltaMsg = {};
+  if (slots.length > 0) delta.slots = slots;
+  if (money !== prevMoney) delta.money = money;
+  if (knb !== prevKnb) delta.knb = knb;
+  return delta;
 }
 
 export class World {
@@ -243,7 +279,23 @@ export class World {
         if (sim.jump) updateJump(this, sim);
         if (sim.effects) updateEffects(this, sim, (by, dmg, skill) => applyHit(this, by ?? sim, sim, { dmg, crit: false, dot: true, skill }));
         if (sim.dead) continue;
-        if (sim.kind === 'player') { updatePlayer(this, sim, dt); if (sim.pickup && updatePickup(this, sim)) this.hooks.inventory(sim); }
+        if (sim.kind === 'player') {
+          updatePlayer(this, sim, dt);
+          if (sim.pickup) {
+            const drop = this.ground.get(sim.pickup);
+            if (!drop?.item) {
+              if (updatePickup(this, sim)) this.hooks.inventory(sim, { money: sim.money ?? 0 });
+            } else {
+              const prevKeys = captureBagKeys(sim.bag);
+              const prevMoney = sim.money ?? 0;
+              const prevKnb = sim.knb ?? 0;
+              if (updatePickup(this, sim)) {
+                const delta = diffBagDelta(prevKeys, sim.bag, prevMoney, sim.money ?? 0, prevKnb, sim.knb ?? 0);
+                this.hooks.inventory(sim, delta ?? undefined);
+              }
+            }
+          }
+        }
         else {
           if (canMonsterSleep(this, sim)) {
             if (sim.a.anim !== 'idle') sim.a.anim = 'idle';

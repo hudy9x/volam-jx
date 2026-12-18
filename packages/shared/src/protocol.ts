@@ -458,6 +458,31 @@ export interface TeamMsg {
 export interface TeamInviteMsg { from: string }
 /** Owner-only, after any change: hành trang + worn items of the own character (concrete items, items/items.ts) + tiền túi. */
 export interface InventoryMsg { pickedUp?: Item; bag: (Item | null)[]; equip: Partial<Record<string, Item>>; money: number; knb?: number }
+/** Gói cập nhật gọn cho Hành trang (chỉ gửi các ô/tiền thay đổi thay vì toàn bộ 300 ô). */
+export interface InventoryDeltaMsg {
+  slots?: [number, Item | null][];
+  money?: number;
+  knb?: number;
+  pickedUp?: Item;
+}
+/** Ghép gói `InventoryDeltaMsg` vào state `InventoryMsg` hiện có (giữ nguyên tham chiếu `bag` nếu chỉ đổi tiền). */
+export function applyInventoryDelta(cur: InventoryMsg, delta: InventoryDeltaMsg): InventoryMsg {
+  let bag = cur.bag;
+  if (delta.slots?.length) {
+    bag = cur.bag.slice();
+    for (const [idx, item] of delta.slots) {
+      while (bag.length <= idx) bag.push(null);
+      bag[idx] = item;
+    }
+  }
+  return {
+    ...(delta.pickedUp ? { pickedUp: delta.pickedUp } : {}),
+    bag,
+    equip: cur.equip,
+    money: delta.money ?? cur.money,
+    knb: delta.knb ?? cur.knb,
+  };
+}
 /** Account-shared stash (3 pages = STASH_SIZE) + shared money & KNB. */
 export interface StashMsg { stash: (Item | null)[]; money: number; knb: number }
 export type NoticeTone = 'default' | 'danger' | 'victory';
@@ -556,6 +581,7 @@ export const S2C = {
   transfer: 'transfer',
   notice: 'notice',
   inventory: 'inventory',
+  inventoryDelta: 'inventoryDelta',
   stash: 'stash',
   skills: 'skills',
   stats: 'stats',

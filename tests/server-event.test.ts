@@ -28,7 +28,7 @@ function makeLocalDate(hour: number, min: number): Date {
   return new Date(2026, 11, 11, hour, min, 0, 0);
 }
 
-describe('Server Event (Lệnh bài tân thủ DEV_TOOLS)', () => {
+describe('Server Event (Lệnh bài GM DEV_TOOLS)', () => {
   before(async () => {
     ({ db } = await import('../apps/server/src/account/db.js'));
     ({ serverEvent } = await import('../apps/server/src/world/serverEvent.js'));
