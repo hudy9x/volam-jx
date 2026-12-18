@@ -19,10 +19,19 @@ const DMG_CELL_H = 38;
 
 export const MAX_ACTIVE_FLOATS = 42;
 export const SOFT_CROWD_FLOATS = 22;
+export const DMG_AGG_WINDOW_MS = 180;
+export const DMG_COLOR_NORMAL = '#dc352e';
+export const DMG_COLOR_CRIT = '#ff8c1a';
+export const DMG_COLOR_DOT = '#7ee06a';
 const FLOAT_DURATION_MS = 900;
 const FLOAT_RISE_PX = 42;
 const MAX_BITMAP_POOL = 48;
 const MAX_TEXT_POOL = 24;
+
+export function resolveDamageColor(crit: boolean, dot: boolean): string {
+  if (dot) return DMG_COLOR_DOT;
+  return crit ? DMG_COLOR_CRIT : DMG_COLOR_NORMAL;
+}
 
 /** True when a floating label only uses digits/punctuation covered by the shared BitmapFont atlas. */
 export function isNumericFloatText(value: string): boolean {
@@ -48,12 +57,12 @@ function ensureDamageFont(scene: Phaser.Scene): boolean {
     canvas.height = DMG_CELL_H;
     const ctx = canvas.getContext('2d');
     if (!ctx) return false;
-    ctx.font = 'bold 26px Segoe UI, sans-serif';
+    ctx.font = '26px Segoe UI, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
     ctx.strokeStyle = '#000000';
-    ctx.lineWidth = 5;
+    ctx.lineWidth = 4;
     ctx.fillStyle = '#ffffff';
     for (let i = 0; i < DMG_FONT_CHARS.length; i++) {
       const ch = DMG_FONT_CHARS[i];
@@ -92,11 +101,20 @@ interface ActiveFloat {
   priority: boolean;
 }
 
+interface PendingDamage {
+  id: string;
+  dmg: number;
+  crit: boolean;
+  dot: boolean;
+  elapsed: number;
+}
+
 export class Effects {
   readonly skills: SkillFx;
   private activeFloats: ActiveFloat[] = [];
   private bitmapPool: Phaser.GameObjects.BitmapText[] = [];
   private textPool: Phaser.GameObjects.Text[] = [];
+  private pendingDmg = new Map<string, PendingDamage>();
   private showDamageNumbers = true;
 
   constructor(
@@ -125,7 +143,10 @@ export class Effects {
 
   setShowDamageNumbers(on: boolean): void {
     this.showDamageNumbers = on;
-    if (!on && this.activeFloats.length > 0) this.clearFloatsByCategory('dmg');
+    if (!on) {
+      this.pendingDmg.clear();
+      if (this.activeFloats.length > 0) this.clearFloatsByCategory('dmg');
+    }
   }
 
   handle(events: FxEvent[]): void {
@@ -145,21 +166,21 @@ export class Effects {
         case 'hit': {
           if (!this.showDamageNumbers) break;
           const view = this.views.get(e.id);
-          if (!view) break;
+          if (!view || view.state.kind !== 'monster') break;
           const isSelf = view.id === this.selfId;
           if (e.miss) { this.floatText(view, 'Trượt', '#c8c8c8', 14, 0, isSelf, 'dmg'); break; }
-          if (e.fatal) this.floatText(view, 'Chí tử!', '#ff3df0', 16, -22, true, 'dmg');
+          if (e.fatal) this.floatText(view, 'Chí tử!', DMG_COLOR_CRIT, 16, -22, true, 'dmg');
           const shownDmg = Math.floor(e.dmg);
           if (shownDmg <= 0) break;
-          this.floatText(
-            view,
-            e.crit ? `${shownDmg}!` : `${shownDmg}`,
-            this.damageColor(view, !!e.crit, !!e.dot),
-            e.crit ? 22 : 16,
-            0,
-            isSelf || !!e.crit,
-            'dmg',
-          );
+          const dot = !!e.dot;
+          const crit = !!e.crit && !dot;
+          const key = `${e.id}:${dot ? 'dot' : crit ? 'crit' : 'norm'}`;
+          const prev = this.pendingDmg.get(key);
+          if (prev) {
+            prev.dmg += shownDmg;
+          } else {
+            this.pendingDmg.set(key, { id: e.id, dmg: shownDmg, crit, dot, elapsed: 0 });
+          }
           break;
         }
         case 'ctl': { // choáng / chậm / độc started (formulas/effects.ts)
@@ -175,7 +196,9 @@ export class Effects {
           break;
         }
         case 'st': break; // state icons are shown on the HUD without floating world text
-        case 'die': break; // the die animation comes from the actor state
+        case 'die':
+          this.flushPendingFor(e.id);
+          break; // the die animation comes from the actor state
         case 'lvup': {
           const view = this.views.get(e.id);
           if (view) this.floatText(view, `Thăng cấp ${e.level}!`, '#ffe14d', 20, -30, true);
@@ -185,10 +208,45 @@ export class Effects {
     }
   }
 
+  private emitDamageFloat(entry: PendingDamage): void {
+    if (!this.showDamageNumbers) return;
+    const view = this.views.get(entry.id);
+    if (!view || view.state.kind !== 'monster') return;
+    const shownDmg = Math.floor(entry.dmg);
+    if (shownDmg <= 0) return;
+    const isSelf = view.id === this.selfId;
+    this.floatText(
+      view,
+      entry.crit ? `${shownDmg}!` : `${shownDmg}`,
+      this.damageColor(view, entry.crit, entry.dot),
+      entry.crit ? 22 : 16,
+      0,
+      isSelf || entry.crit,
+      'dmg',
+    );
+  }
+
+  private flushPendingFor(id: string): void {
+    for (const [key, entry] of this.pendingDmg) {
+      if (entry.id !== id) continue;
+      this.pendingDmg.delete(key);
+      this.emitDamageFloat(entry);
+    }
+  }
+
   update(dtMs = 16.67): void {
     this.skills.update();
-    if (this.activeFloats.length === 0) return;
     const step = Math.max(0, dtMs);
+    if (this.pendingDmg.size > 0) {
+      for (const [key, entry] of this.pendingDmg) {
+        entry.elapsed += step;
+        if (entry.elapsed >= DMG_AGG_WINDOW_MS) {
+          this.pendingDmg.delete(key);
+          this.emitDamageFloat(entry);
+        }
+      }
+    }
+    if (this.activeFloats.length === 0) return;
     let write = 0;
     for (let i = 0; i < this.activeFloats.length; i++) {
       const f = this.activeFloats[i];
@@ -205,10 +263,8 @@ export class Effects {
     this.activeFloats.length = write;
   }
 
-  private damageColor(view: ActorView, crit: boolean, dot: boolean): string {
-    if (dot) return '#7ee06a';
-    if (view.id === this.selfId) return '#ff4b3a';
-    return crit ? '#ffd23a' : '#ffffff';
+  private damageColor(_view: ActorView, crit: boolean, dot: boolean): string {
+    return resolveDamageColor(crit, dot);
   }
 
   private recycleFloat(f: ActiveFloat): void {
@@ -257,7 +313,7 @@ export class Effects {
         resolution: textResolution(),
         fontFamily: 'Segoe UI, sans-serif',
         fontSize: uiPx(size),
-        fontStyle: 'bold',
+        fontStyle: 'normal',
         color,
         stroke: '#000',
         strokeThickness: ui(4),
@@ -270,6 +326,7 @@ export class Effects {
   }
 
   destroy(): void {
+    this.pendingDmg.clear();
     for (const f of this.activeFloats) f.obj.destroy();
     for (const bmp of this.bitmapPool) bmp.destroy();
     for (const txt of this.textPool) txt.destroy();

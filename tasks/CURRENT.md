@@ -1,3 +1,11 @@
+## 2026-12-18 · Cộng dồn hiển thị sát thương lên quái (`180 ms`), màu đỏ/da cam & bỏ bold
+
+- **Thay đổi:**
+  - `apps/server/src/world/World.ts`: thêm `coalesceHitEvents()` gộp các sự kiện `hit` cùng `(id, crit/dot/thường)` trong cùng tick ở `World.takeEvents()`.
+  - `apps/client/src/game/fx/Effects.ts`: cộng dồn sát thương trong cửa sổ `DMG_AGG_WINDOW_MS = 180` (xả ngay khi `die`), chỉ hiển thị điểm sát thương lên quái (`view.state.kind === 'monster'`, không hiển thị trên người chơi kể cả khi PK), đổi màu sát thương thường sang đỏ (`#dc352e`), chí mạng & `'Chí tử!'` sang màu da cam (`#ff8c1a`), và bỏ `bold` cho cả BitmapFont lẫn `Phaser.Text`.
+  - `tests/damage-aggregation.test.cjs`: bổ sung 4 unit test cho `coalesceHitEvents()`, `resolveDamageColor()`, cộng dồn `180 ms` + flush khi `die`, và chặn hiển thị sát thương trên `player`.
+- **Kiểm chứng:** `node --import tsx --test tests/damage-aggregation.test.cjs` (**4/4 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Đã commit trên `main`, chưa push.
+
 ## 2026-12-18 · Tối ưu Phần A (chia batch `db.flush()`, rải đều AOI) & cài đặt `uWebSockets` tùy chọn (`dev:uws`)
 
 - **Thay đổi:**

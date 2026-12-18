@@ -261,6 +261,32 @@ export class World {
 
   /** Drain the fx events gathered during this tick. */
   takeEvents(): FxEvent[] {
-    return this.events.splice(0, this.events.length);
+    return coalesceHitEvents(this.events.splice(0, this.events.length));
   }
+}
+
+/** Merge multiple non-miss damage `hit` events targeting the same actor and damage kind within a single tick. */
+export function coalesceHitEvents(events: FxEvent[]): FxEvent[] {
+  if (events.length <= 1) return events;
+  const out: FxEvent[] = [];
+  const hitIndex = new Map<string, Extract<FxEvent, { t: 'hit' }>>();
+  for (let i = 0; i < events.length; i++) {
+    const e = events[i];
+    if (e.t === 'hit' && !e.miss && e.dmg > 0) {
+      const kind = e.dot ? 2 : e.crit ? 1 : 0;
+      const key = `${e.id}:${kind}`;
+      const prev = hitIndex.get(key);
+      if (prev) {
+        prev.dmg += e.dmg;
+        if (e.fatal) prev.fatal = true;
+        continue;
+      }
+      const copy: Extract<FxEvent, { t: 'hit' }> = { ...e };
+      hitIndex.set(key, copy);
+      out.push(copy);
+      continue;
+    }
+    out.push(e);
+  }
+  return out;
 }
