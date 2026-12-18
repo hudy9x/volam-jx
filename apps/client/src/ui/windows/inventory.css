@@ -3,6 +3,27 @@
   width: auto;
 }
 
+.bag-header-row {
+  width: calc(6 * 28px + 2px);
+  max-width: calc(6 * 28px + 2px);
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+
+#bag-mode-hint {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bag-header-right {
+  flex: 0 0 auto;
+  gap: 6px;
+  white-space: nowrap;
+}
+
 #bag-grid {
   position: relative;
   width: calc(var(--cols) * var(--cell));
@@ -80,11 +101,6 @@
   padding: 4px 6px;
   border: 1px solid var(--line);
   background: #080a09;
-}
-
-#bag-dev-money {
-  margin-top: 6px;
-  width: 100%;
 }
 
 #bag-grid.selling .slot,
@@ -257,6 +273,12 @@
 #bag-grid.selling-own .slot,
 #bag-grid.selling-own .slot * {
   cursor: var(--cur-sell, pointer);
+}
+
+#bag-grid.stash-quick,
+#bag-grid.stash-quick .slot,
+#bag-grid.stash-quick .slot * {
+  cursor: var(--cur-pick, pointer);
 }
 
 /* Shared drop-target preview footprint for Hành trang, Rương chứa đồ, and Quầy hàng */

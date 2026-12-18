@@ -1,12 +1,12 @@
 import {
-  BAG_CELL_PX, BAG_COLS, BAG_PAGE_SIZE, BAG_ROWS, KIND_SLOTS, STASH_PAGES, STASH_SIZE,
-  bagCover, bagPage, canWear, findPlace, fitsAt, itemDef, itemQty, itemSize, overlappingAt, usableItem,
+  BAG_CELL_PX, BAG_COLS, BAG_PAGE_SIZE, BAG_ROWS, BAG_SIZE, KIND_SLOTS, STASH_PAGES, STASH_SIZE,
+  bagCover, bagPage, canWear, findPlace, fitsAt, itemDef, itemQty, itemSize, moneyText, overlappingAt, usableItem,
   type Item, type ItemViewer, type StashMsg,
 } from '@vltk/shared';
 import { itemIconUrl } from '../../art/icons';
 import { itemViewer, progress } from '../../state/progress';
 import { inventory } from '../../state/inventory';
-import { stash } from '../../state/stash';
+import { bagActivePage, stash, stashActivePage, stashQuickMode } from '../../state/stash';
 import { dialogs } from '../kit/dialog';
 import { $, mount } from '../kit/dom';
 import { clearGridDropPreview, gridCellAt, updateGridDropPreview } from '../kit/itemGrid';
@@ -19,26 +19,35 @@ import { showItemTip } from '../tips/itemTip';
 import './stash.css';
 
 const ID = 'stash-panel';
+const BANK_DLG_ID = 'stash-bank-dlg';
 const HTML = `
 <section id="${ID}" class="dlg hidden" data-title="Rương chứa đồ">
   <div id="stash-tabs" class="bag-tabs">${Array.from({ length: STASH_PAGES }, (_, p) =>
     `<button type="button" class="bag-tab${p ? '' : ' on'}" data-page="${p}">${p + 1}</button>`).join('')}</div>
-  <div class="row spread muted"><span>Dùng chung tài khoản</span><span class="row" style="gap:6px"><span id="stash-count"></span><button type="button" class="btn sm" id="stash-sort" title="Sắp xếp gọn lại trang hiện tại">Xếp</button></span></div>
+  <div class="row spread muted">
+    <span id="stash-count"></span>
+    <span class="row" style="gap:4px">
+      <button type="button" class="btn sm" id="stash-quick" title="Bật rồi click vật phẩm để cất nhanh vào Rương hoặc lấy ra Hành trang">Cất</button>
+      <button type="button" class="btn sm" id="stash-sort" title="Sắp xếp gọn lại trang hiện tại">Xếp</button>
+    </span>
+  </div>
   <div id="stash-grid" style="--cell: ${BAG_CELL_PX}px; --cols: ${BAG_COLS}; --rows: ${BAG_ROWS}"></div>
-  <div class="bag-money">${moneyHtml('stash-money')}</div>
-  <div id="stash-knb" class="stash-knb">0 Kim nguyên bảo</div>
-  <div class="stash-bank">
-    <div class="stash-bank-tabs">
-      <button type="button" class="btn sm on" id="stash-cur-money" data-cur="money">Ngân lượng</button>
-      <button type="button" class="btn sm" id="stash-cur-knb" data-cur="knb">KNB</button>
-    </div>
-    <div class="row stash-bank-row">
-      <input type="number" id="stash-amount" min="1" step="1" placeholder="Số lượng" />
-      <button type="button" class="btn sm" id="stash-deposit" title="Gửi từ hành trang vào rương">Gửi</button>
-      <button type="button" class="btn sm" id="stash-withdraw" title="Rút từ rương về hành trang">Rút</button>
+  <button type="button" id="stash-money-btn" class="bag-money stash-cur-btn" title="Nhấn để gửi hoặc rút Ngân lượng">${moneyHtml('stash-money')}</button>
+  <button type="button" id="stash-knb" class="stash-knb stash-cur-btn" title="Nhấn để gửi hoặc rút KNB">0 KNB</button>
+  <div id="stash-note" class="muted stash-note">Nhấn Ngân lượng / KNB để gửi rút. Click vật phẩm để kéo thả.</div>
+</section>
+
+<section id="${BANK_DLG_ID}" class="dlg hidden" data-title="Gửi / Rút">
+  <div class="stash-bank-dlg-body">
+    <div id="stash-bank-balances" class="stash-bank-balances"></div>
+    <input type="number" id="stash-bank-amount" inputmode="numeric" min="1" step="1" placeholder="Nhập số lượng (trống = tất cả)" />
+    <div id="stash-bank-preview" class="stash-bank-preview muted"></div>
+    <div class="row stash-bank-dlg-btns">
+      <button type="button" class="btn sm" id="stash-bank-deposit">Gửi</button>
+      <button type="button" class="btn sm" id="stash-bank-withdraw">Rút</button>
+      <button type="button" class="btn sm" id="stash-bank-cancel">Hủy</button>
     </div>
   </div>
-  <div class="muted stash-note">Click vật phẩm rồi click sang Hành trang hoặc Rương chứa đồ để chuyển.</div>
 </section>`;
 
 /**
@@ -47,43 +56,81 @@ const HTML = `
 export class StashWindow {
   private data: StashMsg = stash.get();
   private page = 0;
-  private currency: 'money' | 'knb' = 'money';
+  private bankCurrency: 'money' | 'knb' = 'money';
 
   constructor(parent: HTMLElement, private ctx: HudContext) {
     mount(parent, HTML);
-    dialogs.register(ID);
+    stashActivePage.set(0);
+    dialogs.register(ID, {
+      onClose: () => {
+        stashQuickMode.set(false);
+        dialogs.close(BANK_DLG_ID);
+        clearGridDropPreview($('stash-grid'));
+        const bagGrid = document.getElementById('bag-grid');
+        if (bagGrid) clearGridDropPreview(bagGrid);
+      },
+    });
+    dialogs.register(BANK_DLG_ID);
     this.buildGrid();
     $('stash-tabs').querySelectorAll<HTMLElement>('.bag-tab').forEach(tab => {
       const page = Number(tab.dataset.page);
       tab.addEventListener('click', () => this.showPage(page));
     });
+    $('stash-quick').addEventListener('click', () => {
+      const next = !stashQuickMode.get();
+      stashQuickMode.set(next);
+      if (next) this.ctx.openBag();
+    });
     $('stash-sort').addEventListener('click', () => this.ctx.actions()?.bagSort(this.page, 'stash'));
-    const setCurrency = (c: 'money' | 'knb') => {
-      this.currency = c;
-      $('stash-cur-money').classList.toggle('on', c === 'money');
-      $('stash-cur-knb').classList.toggle('on', c === 'knb');
-    };
-    $('stash-cur-money').addEventListener('click', () => setCurrency('money'));
-    $('stash-cur-knb').addEventListener('click', () => setCurrency('knb'));
+    $('stash-money-btn').addEventListener('click', () => this.openBankDialog('money'));
+    $('stash-knb').addEventListener('click', () => this.openBankDialog('knb'));
+
+    const amountInput = $<HTMLInputElement>('stash-bank-amount');
+    amountInput.addEventListener('input', () => this.renderBankPreview());
+    amountInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter') sendCurrency('deposit');
+    });
+
     const sendCurrency = (op: 'deposit' | 'withdraw') => {
-      const input = $<HTMLInputElement>('stash-amount');
-      const raw = Math.floor(Number(input.value));
+      const raw = Math.floor(Number(amountInput.value));
+      const inv = inventory.get();
       const fallback = op === 'deposit'
-        ? (this.currency === 'money' ? inventory.get().money : (inventory.get().knb ?? 0))
-        : (this.currency === 'money' ? this.data.money : this.data.knb);
+        ? (this.bankCurrency === 'money' ? inv.money : (inv.knb ?? 0))
+        : (this.bankCurrency === 'money' ? this.data.money : this.data.knb);
       const amount = Number.isFinite(raw) && raw > 0 ? raw : fallback;
       if (!(amount > 0)) {
         this.ctx.notice(op === 'deposit' ? 'Không có số dư để gửi.' : 'Trong rương không có số dư để rút.');
         return;
       }
-      this.ctx.actions()?.stashCurrency(op, this.currency, amount);
-      input.value = '';
+      this.ctx.actions()?.stashCurrency(op, this.bankCurrency, amount);
+      amountInput.value = '';
+      dialogs.close(BANK_DLG_ID);
     };
-    $('stash-deposit').addEventListener('click', () => sendCurrency('deposit'));
-    $('stash-withdraw').addEventListener('click', () => sendCurrency('withdraw'));
+    $('stash-bank-deposit').addEventListener('click', () => sendCurrency('deposit'));
+    $('stash-bank-withdraw').addEventListener('click', () => sendCurrency('withdraw'));
+    $('stash-bank-cancel').addEventListener('click', () => dialogs.close(BANK_DLG_ID));
+
+    stashQuickMode.watch(on => {
+      $('stash-quick').classList.toggle('on', on);
+      $('stash-grid').classList.toggle('stash-quick', on);
+      document.body.classList.toggle('stash-quick-cursor', on);
+      $('stash-note').textContent = on
+        ? 'Đang bật Cất: click vật phẩm để chuyển nhanh giữa Hành trang và Rương.'
+        : 'Nhấn Ngân lượng / KNB để gửi rút. Click vật phẩm để kéo thả.';
+      if (!on) {
+        clearGridDropPreview($('stash-grid'));
+        const bagGrid = document.getElementById('bag-grid');
+        if (bagGrid) clearGridDropPreview(bagGrid);
+      }
+    }, false);
+
+    inventory.watch(() => {
+      if (dialogs.isOpen(BANK_DLG_ID)) this.renderBankDialog();
+    }, false);
     stash.watch(msg => {
       this.data = msg;
       this.render();
+      if (dialogs.isOpen(BANK_DLG_ID)) this.renderBankDialog();
     }, false);
     let wearKey = '';
     progress.watch(p => {
@@ -100,9 +147,41 @@ export class StashWindow {
     }
   }
 
+  private openBankDialog(currency: 'money' | 'knb'): void {
+    this.bankCurrency = currency;
+    dialogs.setTitle(BANK_DLG_ID, currency === 'money' ? 'Gửi / Rút Ngân lượng' : 'Gửi / Rút KNB');
+    const input = $<HTMLInputElement>('stash-bank-amount');
+    input.value = '';
+    this.renderBankDialog();
+    dialogs.open(BANK_DLG_ID);
+    input.focus();
+  }
+
+  private renderBankDialog(): void {
+    const inv = inventory.get();
+    const isMoney = this.bankCurrency === 'money';
+    const bagBal = isMoney ? `${moneyText(inv.money)} lượng` : `${(inv.knb ?? 0).toLocaleString('vi-VN')} KNB`;
+    const stashBal = isMoney ? `${moneyText(this.data.money ?? 0)} lượng` : `${(this.data.knb ?? 0).toLocaleString('vi-VN')} KNB`;
+    $('stash-bank-balances').innerHTML = `<div>Hành trang: <b>${bagBal}</b></div><div>Trong rương: <b>${stashBal}</b></div>`;
+    this.renderBankPreview();
+  }
+
+  private renderBankPreview(): void {
+    const raw = Math.floor(Number($<HTMLInputElement>('stash-bank-amount').value));
+    const el = $('stash-bank-preview');
+    if (!(Number.isFinite(raw) && raw > 0)) {
+      el.textContent = '';
+      return;
+    }
+    el.textContent = this.bankCurrency === 'money'
+      ? `= ${moneyText(raw)} lượng`
+      : `= ${raw.toLocaleString('vi-VN')} KNB`;
+  }
+
   private showPage(page: number): void {
     if (page === this.page) return;
     this.page = page;
+    stashActivePage.set(page);
     $('stash-tabs').querySelectorAll<HTMLElement>('.bag-tab').forEach(t => t.classList.toggle('on', Number(t.dataset.page) === page));
     this.render();
   }
@@ -185,6 +264,19 @@ export class StashWindow {
     setSlotIcon(el, def, { quality: item.q, wearable: usableItem(def) || !KIND_SLOTS[def.kind].length || canWear(def, viewer), qty: itemQty(item) });
     el.addEventListener('click', e => {
       e.stopPropagation();
+      if (stashQuickMode.get()) {
+        tooltip.hide();
+        const bagGrid = document.getElementById('bag-grid');
+        if (bagGrid) clearGridDropPreview(bagGrid);
+        const targetPage = bagActivePage.get();
+        const to = findPlace(inventory.get().bag, def, -1, targetPage, BAG_SIZE);
+        if (to < 0) {
+          this.ctx.notice('Không cất được vì hiện tại không có chỗ trống.');
+          return;
+        }
+        this.ctx.actions()?.stashToBag(i, undefined, targetPage);
+        return;
+      }
       quickbarCarry.start({
         kind: 'item',
         source: 'stash',
@@ -200,13 +292,38 @@ export class StashWindow {
       }, e.clientX, e.clientY);
     });
     el.addEventListener('mouseenter', () => {
+      if (stashQuickMode.get()) {
+        const bagGrid = document.getElementById('bag-grid');
+        const targetPage = bagActivePage.get();
+        const to = findPlace(inventory.get().bag, def, -1, targetPage, BAG_SIZE);
+        if (bagGrid) {
+          if (to >= 0) updateGridDropPreview(bagGrid, to, def, true);
+          else clearGridDropPreview(bagGrid);
+        }
+        showItemTip(def, el, {
+          item,
+          viewer: this.viewer(),
+          hint: to >= 0 ? 'Click: lấy nhanh sang Hành trang' : 'Trang hành trang hiện tại không có chỗ trống',
+        });
+        return;
+      }
       showItemTip(def, el, { item, viewer: this.viewer(), hint: 'Click để di chuyển sang Hành trang' });
     });
-    el.addEventListener('mouseleave', () => showItemTip(null));
+    el.addEventListener('mouseleave', () => {
+      showItemTip(null);
+      if (stashQuickMode.get()) {
+        const bagGrid = document.getElementById('bag-grid');
+        if (bagGrid) clearGridDropPreview(bagGrid);
+      }
+    });
     return el;
   }
 
   private render(): void {
+    if (stashQuickMode.get()) {
+      const bagGrid = document.getElementById('bag-grid');
+      if (bagGrid) clearGridDropPreview(bagGrid);
+    }
     const pieces: HTMLElement[] = [];
     this.data.stash.forEach((item, i) => {
       if (item && itemDef(item) && bagPage(i) === this.page) pieces.push(this.piece(i, item));
@@ -217,7 +334,7 @@ export class StashWindow {
     const used = cover.slice(this.page * BAG_PAGE_SIZE, (this.page + 1) * BAG_PAGE_SIZE).filter(c => c >= 0).length;
     $('stash-count').textContent = `${used}/${BAG_PAGE_SIZE} ô`;
     setMoney($('stash-money'), this.data.money ?? 0);
-    $('stash-knb').textContent = `${(this.data.knb ?? 0).toLocaleString('vi-VN')} Kim nguyên bảo`;
+    $('stash-knb').textContent = `${(this.data.knb ?? 0).toLocaleString('vi-VN')} KNB`;
   }
 }
 

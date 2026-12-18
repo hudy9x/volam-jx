@@ -877,6 +877,10 @@ export class WorldScene extends Phaser.Scene {
       });
       return;
     }
+    if (npc.action === 'stash') {
+      this.ui.toggleWindow('stash', true);
+      return;
+    }
     const winId = NPC_WINDOWS[npc.action];
     if (!winId) return;
     const open = () => this.ui.toggleWindow(winId, true);

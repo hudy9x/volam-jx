@@ -1,6 +1,6 @@
 import { initMarket, openMarketPost } from './market';
 import {
-  BAG_CELL_PX, BAG_COLS, BAG_PAGES, BAG_PAGE_SIZE, BAG_ROWS, BAG_SIZE, KIND_SLOTS, STALL_SIZE, TOWN_PORTAL_ID,
+  BAG_CELL_PX, BAG_COLS, BAG_PAGES, BAG_PAGE_SIZE, BAG_ROWS, BAG_SIZE, KIND_SLOTS, STALL_SIZE, STASH_SIZE, TOWN_PORTAL_ID,
   appraiseEquip, bagCover, bagPage, canWear, equipError, findPlace, fitsAt, itemDef, itemQty,
   itemSize, moneyText, overlappingAt, sellPrice, usableItem, type InventoryMsg, type Item, type ItemViewer,
 } from '@vltk/shared';
@@ -8,6 +8,7 @@ import { itemIconUrl } from '../../art/icons';
 import { itemViewer, progress } from '../../state/progress';
 import { inventory } from '../../state/inventory';
 import { ownStallTitle } from '../../state/stall';
+import { bagActivePage, stash, stashActivePage, stashQuickMode } from '../../state/stash';
 import { trade } from '../../state/trade';
 import { dialogs } from '../kit/dialog';
 import { $, mount } from '../kit/dom';
@@ -28,9 +29,9 @@ const HTML = `
 <section id="${ID}" class="dlg hidden" data-title="Hành trang">
   <div id="bag-tabs" class="bag-tabs">${Array.from({ length: BAG_PAGES }, (_, p) =>
   `<button type="button" class="bag-tab${p ? '' : ' on'}" data-page="${p}">${p + 1}</button>`).join('')}</div>
-  <div class="row spread muted"><span id="bag-mode-hint">Vật phẩm</span><span class="row" style="gap:6px"><span id="bag-count"></span><button type="button" class="btn sm" id="bag-sort" title="Sắp xếp gọn lại trang hiện tại">Xếp</button></span></div>
+  <div class="row spread muted bag-header-row"><span id="bag-mode-hint">Vật phẩm</span><span class="row bag-header-right"><span id="bag-count"></span><button type="button" class="btn sm" id="bag-sort" title="Sắp xếp gọn lại trang hiện tại">Xếp</button></span></div>
   <div id="bag-grid" style="--cell: ${BAG_CELL_PX}px; --cols: ${BAG_COLS}; --rows: ${BAG_ROWS}"></div>
-  <div class="bag-money">${moneyHtml('bag-money')}</div><div id="bag-knb">0 Kim nguyên bảo</div>
+  <div class="bag-money">${moneyHtml('bag-money')}</div><div id="bag-knb">0 KNB</div>
   <div class="row bag-actions">
     <button type="button" class="btn sm" id="bag-split" title="Bật rồi click vào chồng vật phẩm để tách (hoặc Shift+Click)">Tách</button>
     <button type="button" class="btn sm" id="bag-throw" title="Bật rồi click vào món để vứt xuống đất (nhặt lại được trong 60 giây)">Vứt</button>
@@ -40,7 +41,6 @@ const HTML = `
     <button type="button" class="btn sm" id="bag-stall" title="Mở / Ngưng sạp bày bán tại chỗ">Bày bán</button>
     <button type="button" class="btn sm" id="bag-appraisal" title="Bật/tắt Giám định: Kém (đỏ), Khá (vàng), Xịn (xanh lá), Tuyệt (tím), Cực (cam)">Giám định</button>
   </div>
-  ${import.meta.env.DEV ? '<button type="button" class="btn sm" id="bag-dev-money" title="Dev: cộng 100 vạn lượng">+100 vạn</button>' : ''}
 </section>`;
 
 /**
@@ -60,9 +60,17 @@ export class InventoryWindow {
 
   constructor(parent: HTMLElement, private ctx: HudContext, private confirm: TradeConfirm) {
     mount(parent, HTML);
+    bagActivePage.set(0);
     initMarket(parent, ctx);
     $('bag-announce').addEventListener('click', () => this.setMode(this.mode === 'announce' ? 'none' : 'announce'));
-    dialogs.register(ID, { onClose: () => this.setMode('none') });
+    dialogs.register(ID, {
+      onClose: () => {
+        this.setMode('none');
+        stashQuickMode.set(false);
+        const stashGrid = document.getElementById('stash-grid');
+        if (stashGrid) clearGridDropPreview(stashGrid);
+      },
+    });
     this.buildBag();
     $('bag-tabs').querySelectorAll<HTMLElement>('.bag-tab').forEach(tab => {
       const page = Number(tab.dataset.page);
@@ -102,7 +110,14 @@ export class InventoryWindow {
       if (this.ctx.self()) retries = 0;
     }, false);
     trade.watch(t => $('bag-grid').classList.toggle('selling', !!t.shop && t.mode === 'sell'));
-    if (import.meta.env.DEV) $('bag-dev-money').addEventListener('click', () => this.ctx.actions()?.devMoney(1_000_000));
+    stashQuickMode.watch(on => {
+      if (on && this.mode !== 'none') this.setMode('none');
+      $('bag-grid').classList.toggle('stash-quick', on);
+      if (!on) {
+        const stashGrid = document.getElementById('stash-grid');
+        if (stashGrid) clearGridDropPreview(stashGrid);
+      }
+    }, false);
   }
 
   toggle(open?: boolean): void {
@@ -113,11 +128,13 @@ export class InventoryWindow {
   private showPage(page: number): void {
     if (page === this.page) return;
     this.page = page;
+    bagActivePage.set(page);
     $('bag-tabs').querySelectorAll<HTMLElement>('.bag-tab').forEach(t => t.classList.toggle('on', Number(t.dataset.page) === page));
     this.renderBag();
   }
 
   private setMode(mode: 'none' | 'throw' | 'sell' | 'announce' | 'split' | 'price'): void {
+    if (mode !== 'none' && stashQuickMode.get()) stashQuickMode.set(false);
     this.mode = mode;
     $('bag-announce').classList.toggle('on', mode === 'announce');
     $('bag-grid').classList.toggle('announcing', mode === 'announce');
@@ -128,11 +145,17 @@ export class InventoryWindow {
     $('bag-grid').classList.toggle('throwing', mode === 'throw');
     $('bag-grid').classList.toggle('selling-own', mode === 'sell');
     $('bag-grid').classList.toggle('pricing', mode === 'price');
-    $('bag-mode-hint').textContent = mode === 'announce' ? 'Click vào vật phẩm muốn rao bán'
+    const hintEl = $('bag-mode-hint');
+    hintEl.textContent = mode === 'announce' ? 'Rao bán'
+      : mode === 'split' ? 'Tách đồ'
+      : mode === 'throw' ? 'Vứt đồ'
+      : mode === 'sell' ? 'Bán đồ'
+      : mode === 'price' ? 'Định giá' : 'Vật phẩm';
+    hintEl.title = mode === 'announce' ? 'Click vào vật phẩm muốn rao bán'
       : mode === 'split' ? 'Click vào chồng vật phẩm muốn tách'
       : mode === 'throw' ? 'Click vào món để vứt xuống đất'
       : mode === 'sell' ? 'Click vào món để bán'
-      : mode === 'price' ? 'Click món (trang 1–2) để định giá' : 'Vật phẩm';
+      : mode === 'price' ? 'Click món (trang 1–2) để định giá' : '';
   }
 
   private viewer(): ItemViewer | null {
@@ -302,6 +325,23 @@ export class InventoryWindow {
       if (this.mode === 'throw') { tooltip.hide(); this.ctx.actions()?.discard(i); return; }
       if (this.selling()) { tooltip.hide(); askSell(this.confirm, this.ctx, i, def); return; }
       e.stopPropagation();
+      if (stashQuickMode.get()) {
+        tooltip.hide();
+        const stashGrid = document.getElementById('stash-grid');
+        if (stashGrid) clearGridDropPreview(stashGrid);
+        if (this.ctx.self()?.stallTitle) {
+          this.ctx.notice('Hãy ngưng bày bán trước khi cất vật phẩm.');
+          return;
+        }
+        const targetPage = stashActivePage.get();
+        const to = findPlace(stash.get().stash, def, -1, targetPage, STASH_SIZE);
+        if (to < 0) {
+          this.ctx.notice('Không cất được vì hiện tại không có chỗ trống.');
+          return;
+        }
+        this.ctx.actions()?.bagToStash(i, undefined, targetPage);
+        return;
+      }
       quickbarCarry.start({
         kind: 'item',
         source: 'bag',
@@ -318,6 +358,17 @@ export class InventoryWindow {
     });
     el.addEventListener('contextmenu', e => { e.preventDefault(); wearOrUse(); });
     el.addEventListener('mouseenter', () => {
+      if (stashQuickMode.get()) {
+        const stashGrid = document.getElementById('stash-grid');
+        const targetPage = stashActivePage.get();
+        const to = findPlace(stash.get().stash, def, -1, targetPage, STASH_SIZE);
+        if (stashGrid) {
+          if (to >= 0) updateGridDropPreview(stashGrid, to, def, true);
+          else clearGridDropPreview(stashGrid);
+        }
+        this.tip(item, el, to >= 0 ? 'Click: cất nhanh vào Rương chứa đồ' : 'Trang rương hiện tại không có chỗ trống');
+        return;
+      }
       const qty = itemQty(item);
       const hint = this.mode === 'split' ? 'Click: tách vật phẩm'
         : this.mode === 'price' ? 'Click: định giá bày bán'
@@ -330,7 +381,13 @@ export class InventoryWindow {
               : qty > 1 ? 'Click: di chuyển · Shift+Click: tách' : 'Click: di chuyển';
       this.tip(item, el, hint);
     });
-    el.addEventListener('mouseleave', () => showItemTip(null));
+    el.addEventListener('mouseleave', () => {
+      showItemTip(null);
+      if (stashQuickMode.get()) {
+        const stashGrid = document.getElementById('stash-grid');
+        if (stashGrid) clearGridDropPreview(stashGrid);
+      }
+    });
     return el;
   }
 
@@ -348,6 +405,10 @@ export class InventoryWindow {
   onStallOpen: (() => void) | null = null;
 
   private renderBag(): void {
+    if (stashQuickMode.get()) {
+      const stashGrid = document.getElementById('stash-grid');
+      if (stashGrid) clearGridDropPreview(stashGrid);
+    }
     const stalling = !!ownStallTitle.get();
     const stallBtn = $('bag-stall');
     stallBtn.textContent = stalling ? 'Ngưng bán' : 'Bày bán';
@@ -361,6 +422,6 @@ export class InventoryWindow {
     const used = cover.slice(this.page * BAG_PAGE_SIZE, (this.page + 1) * BAG_PAGE_SIZE).filter(c => c >= 0).length;
     $('bag-count').textContent = `${used}/${BAG_PAGE_SIZE} ô`;
     setMoney($('bag-money'), this.inv.money);
-    $('bag-knb').textContent = `${(this.inv.knb ?? 0).toLocaleString('vi-VN')} Kim nguyên bảo`;
+    $('bag-knb').textContent = `${(this.inv.knb ?? 0).toLocaleString('vi-VN')} KNB`;
   }
 }
