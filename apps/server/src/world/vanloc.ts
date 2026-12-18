@@ -110,7 +110,7 @@ export function handleVanLoc(w: World, sim: Sim, msg: VanLocMsg): boolean {
           ? TRANGBI_LENH_ID
           : null;
       if (!usedTokenId) {
-        w.hooks.notify(sim, `Cần 1 ${cfg.tokenName} hoặc 1 Trang Bị Lệnh để đổi trang bị ${cfg.label}.`);
+        w.hooks.notify(sim, `Cần 1 Trang Bị Lệnh để đổi trang bị ${cfg.label}.`);
         return false;
       }
       const usedTokenName = usedTokenId === TRANGBI_LENH_ID ? 'Trang Bị Lệnh' : cfg.tokenName;
@@ -141,7 +141,7 @@ export function handleVanLoc(w: World, sim: Sim, msg: VanLocMsg): boolean {
       const haveUniversal = countInBag(sim.bag, TRANGBI_LENH_ID);
       const haveTotal = haveSpecific + haveUniversal;
       if (haveTotal < need) {
-        w.hooks.notify(sim, `Cần ${need} ${cfg.tokenName} hoặc Trang Bị Lệnh để đổi cả bộ ${suiteInfo.name} (hiện có ${haveTotal}).`);
+        w.hooks.notify(sim, `Cần ${need} Trang Bị Lệnh để đổi cả bộ ${suiteInfo.name} (hiện có ${haveTotal}).`);
         return false;
       }
       const takeSpecific = Math.min(haveSpecific, need);
@@ -185,7 +185,7 @@ export function handleVanLoc(w: World, sim: Sim, msg: VanLocMsg): boolean {
       const haveUniversal = countInBag(sim.bag, TRANGBI_THACH_ID);
       const haveTotal = haveSpecific + haveUniversal;
       if (haveTotal < needStones) {
-        w.hooks.notify(sim, `Cần ${needStones} ${cfg.stoneName} hoặc Trang Bị Thạch để trùng luyện (hiện có ${haveTotal}).`);
+        w.hooks.notify(sim, `Cần ${needStones} Trang Bị Thạch để trùng luyện (hiện có ${haveTotal}).`);
         return false;
       }
       if ((sim.money ?? 0) < needMoney) {

@@ -133,6 +133,17 @@ export function describeItem(def: ItemDef, item?: Item, viewer?: ItemViewer, ctx
       color: TIP_COLORS.green,
     }]);
   }
+  if (def.book?.skillId) {
+    if (def.book.factionName) {
+      base.push([{ text: `Phái: ${def.book.factionName}`, color: TIP_COLORS.gold }]);
+    }
+    if (def.book.branch) {
+      base.push([{ text: `Hệ: ${def.book.branch}`, color: TIP_COLORS.green }]);
+    }
+    if (def.book.skillName) {
+      base.push([{ text: `Kỹ năng: ${def.book.skillName}`, color: TIP_COLORS.blue }]);
+    }
+  }
   if (item && maxStackOf(def) > 1) {
     base.push([{ text: `Số lượng: ${itemQty(item)} / ${maxStackOf(def)}`, color: TIP_COLORS.text }]);
   }

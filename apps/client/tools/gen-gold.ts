@@ -94,6 +94,8 @@ rows('goldequip.txt').slice(1).forEach((r, i) => {
 
 // Icons of the Kỳ Trân Các bí kíp (packages/shared/src/items/books.ts): the original mật tịch sprites.
 icons.set('\\spr\\item\\questkey\\obj_item_lection.spr', 'items/obj_item_lection');
+icons.set('\\spr\\item\\task\\stunt.spr', 'items/book_120_stunt');
+icons.set('\\spr\\item\\questkey\\taskobj090.spr', 'items/book_150_miji');
 icons.set('\\spr\\item\\questkey\\obj_item_lection02.spr', 'items/obj_item_lection02');
 // Lệnh bài (packages/shared/src/items/token.ts): the original "Lệnh bài thông hành" sprite (questkey.txt).
 icons.set('\\spr\\item\\questkey\\taskobj126.spr', 'items/taskobj126');

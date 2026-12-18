@@ -1,7 +1,6 @@
 // Cấu hình và kiểu dữ liệu cho hệ thống Boss Hoàng Kim theo 10 môn phái (packages/shared/src/bosses/).
 // Được sử dụng chung bởi game server (@vltk/server), client (@vltk/client) và công cụ quản trị web (tools/boss).
 import type { Element } from '../characters/factions.js';
-import { TAYTUY_STONE_IDS } from '../items/taytuy.js';
 
 /** Chế độ xuất hiện của Boss Hoàng Kim trên toàn máy chủ. */
 export type GoldenBossSpawnMode = 'continuous' | 'fixedTimes' | 'hourlyMinutes';
@@ -175,30 +174,7 @@ export const GOLD_SUITES: readonly GoldSuiteMeta[] = [
 
 /** Danh sách ID vật phẩm đặc biệt rơi ra từ Boss Hoàng Kim khi trúng nhóm 'specialRatePct'. */
 export const GOLDEN_BOSS_SPECIAL_ITEMS: readonly string[] = [
-  'book-90',
-  'book-120',
-  'book-150',
-  'book-max-90',
-  'book-max-120',
-  'book-max-150',
   'potion-2-5',
   'potion-0-5',
   'potion-1-5',
-  'vanloc-thach',
-  'vanloc-lenh',
-  'huyenvien-thach',
-  'huyenvien-lenh',
-  'kimo-thach',
-  'kimo-lenh',
-  'xichlan-thach',
-  'xichlan-lenh',
-  'minhphuong-thach',
-  'minhphuong-lenh',
-  'danglong-thach',
-  'danglong-lenh',
-  'tinhsuong-thach',
-  'tinhsuong-lenh',
-  'trangbi-thach',
-  'trangbi-lenh',
-  ...TAYTUY_STONE_IDS,
 ];

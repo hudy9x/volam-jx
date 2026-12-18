@@ -123,9 +123,9 @@ export class VanLocWindow {
     $('vl-tab-reforge').textContent = `Trùng Luyện (${cfg.reforgeStones} Thạch)`;
 
     $('vl-res').innerHTML = `
-      <span class="vl-res-item">${cfg.tokenName}: <strong>${tokens}</strong></span>
+      ${tokens > 0 ? `<span class="vl-res-item">${cfg.tokenName}: <strong>${tokens}</strong></span>` : ''}
       <span class="vl-res-item">Trang Bị Lệnh: <strong>${universalTokens}</strong></span>
-      <span class="vl-res-item">${cfg.stoneName}: <strong>${stones}</strong></span>
+      ${stones > 0 ? `<span class="vl-res-item">${cfg.stoneName}: <strong>${stones}</strong></span>` : ''}
       <span class="vl-res-item">Trang Bị Thạch: <strong>${universalStones}</strong></span>
       <span class="vl-res-item">Ngân lượng: <strong>${moneyText(inv.money)}</strong> lượng</span>
     `;
@@ -248,22 +248,24 @@ export class VanLocWindow {
     uniBtn.addEventListener('click', () => this.ctx.actions()?.vanloc({ op: 'craftToken', universal: true }));
     uniBox.appendChild(uniBtn);
 
-    const can = stones >= cfg.stonesPerToken && money >= cfg.craftMoney;
-    const box = document.createElement('div');
-    box.className = 'vl-craft-box';
-    box.innerHTML = `
-      <div><strong>Ghép ${cfg.tokenName}</strong></div>
-      <div class="muted">Nguyên liệu: <strong>${cfg.stonesPerToken} ${cfg.stoneName}</strong> + <strong>${moneyText(cfg.craftMoney)} lượng</strong> → <strong>1 ${cfg.tokenName}</strong>.</div>
-    `;
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'btn vl-btn';
-    btn.textContent = `Ghép 1 ${cfg.tokenName}`;
-    btn.disabled = !can;
-    btn.addEventListener('click', () => this.ctx.actions()?.vanloc({ op: 'craftToken', tier: this.tier }));
-    box.appendChild(btn);
-
-    stack.append(uniBox, box);
+    stack.append(uniBox);
+    if (stones > 0) {
+      const can = stones >= cfg.stonesPerToken && money >= cfg.craftMoney;
+      const box = document.createElement('div');
+      box.className = 'vl-craft-box';
+      box.innerHTML = `
+        <div><strong>Ghép ${cfg.tokenName}</strong></div>
+        <div class="muted">Nguyên liệu: <strong>${cfg.stonesPerToken} ${cfg.stoneName}</strong> + <strong>${moneyText(cfg.craftMoney)} lượng</strong> → <strong>1 ${cfg.tokenName}</strong>.</div>
+      `;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn vl-btn';
+      btn.textContent = `Ghép 1 ${cfg.tokenName}`;
+      btn.disabled = !can;
+      btn.addEventListener('click', () => this.ctx.actions()?.vanloc({ op: 'craftToken', tier: this.tier }));
+      box.appendChild(btn);
+      stack.append(box);
+    }
     $('vl-body').replaceChildren(stack);
   }
 

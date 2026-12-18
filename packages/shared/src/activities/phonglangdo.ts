@@ -1,4 +1,5 @@
 import type { Element } from '../characters/factions.js';
+import { SKILL_BOOK_IDS } from '../items/books.js';
 import { MAPS } from '../maps/index.js';
 import { VUOTAI_CANDIDATE_MAP_IDS } from './vuotai.js';
 
@@ -54,6 +55,8 @@ export interface SpecialMapBonus {
   extraRolls: Record<0 | 1 | 2, number>;
   specialRatePct: Record<0 | 1 | 2, number>;
   specialItems: readonly string[];
+  /** Xác suất (%) rơi 1 Trang Bị Lệnh mỗi lần hạ quái/boss (tung 1 lần độc lập, không nhân theo `rolls`). */
+  trangBiLenhRatePct?: Record<0 | 1 | 2, number>;
   /** Sàn cấp trang bị xanh rơi (thu hẹp dải `npcdroprate`); 0 = không đổi. */
   minItemLevel: Record<0 | 1 | 2, number>;
 }
@@ -65,39 +68,35 @@ const MACBAC_BONUS: SpecialMapBonus = {
   moneyMul: 3.5,
   luckBonus: 45,
   extraRolls: { 0: 1, 1: 3, 2: 5 },
-  specialRatePct: { 0: 6, 1: 35, 2: 75 },
+  specialRatePct: { 0: 1.5, 1: 8, 2: 20 },
   specialItems: [
-    'book-learn-90',
-    'book-learn-120',
-    'book-learn-150',
+    ...SKILL_BOOK_IDS,
     'book-master-90',
     'book-master-120',
     'book-master-150',
-    'huyenvien-lenh',
-    'kimo-lenh',
-    'trangbi-lenh',
-    'xichlan-lenh',
   ],
+  trangBiLenhRatePct: { 0: 0.3, 1: 5, 2: 25 },
   minItemLevel: { 0: 9, 1: 9, 2: 10 },
 };
 
-const PLD_BONUS: SpecialMapBonus = {
+const PLD_DOCK_BONUS: SpecialMapBonus = {
   hpMul: 1,
   dmgMul: 1,
   expMul: 1.8,
   moneyMul: 2.0,
   luckBonus: 20,
   extraRolls: { 0: 0, 1: 2, 2: 2 },
-  specialRatePct: { 0: 3, 1: 22, 2: 45 },
+  specialRatePct: { 0: 3, 1: 15, 2: 30 },
   specialItems: [
     'shxt-piece',
-    'book-learn-90',
-    'vanloc-lenh',
-    'huyenvien-lenh',
-    'trangbi-lenh',
   ],
   // Chuẩn bị theo dải 3 cấp (map thường 8–10): Boss trên thuyền rơi 9–10, quái thường 8–10.
   minItemLevel: { 0: 8, 1: 9, 2: 9 },
+};
+
+const PLD_BOAT_BONUS: SpecialMapBonus = {
+  ...PLD_DOCK_BONUS,
+  trangBiLenhRatePct: { 0: 0.2, 1: 4, 2: 20 },
 };
 
 export function availablePldBoatMapIds(): number[] {
@@ -138,6 +137,7 @@ export function pldWaveScaling(progress01: number): { hpMul: number; dmgMul: num
 
 export function getSpecialMapBonus(mapId: number): SpecialMapBonus | null {
   if (mapId === MACBAC_MAP_ID) return MACBAC_BONUS;
-  if (mapId === PLD_DOCK_MAP_ID || isPldBoatMap(mapId)) return PLD_BONUS;
+  if (isPldBoatMap(mapId)) return PLD_BOAT_BONUS;
+  if (mapId === PLD_DOCK_MAP_ID) return PLD_DOCK_BONUS;
   return null;
 }

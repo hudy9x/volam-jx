@@ -1,3 +1,21 @@
+## 2026-12-18 · Chia nhỏ 82 bí kíp võ công 90 / 120 / 150 theo kỹ năng, môn phái & tuyến hệ (3 icon Phương án A)
+
+- **Thay đổi:**
+  - `apps/client/public/assets/items/{book_120_stunt,book_150_miji}.webp` & `apps/client/tools/gen-gold.ts`: trích xuất icon cấp 120 (`\spr\item\task\stunt.spr`, xanh dương) và cấp 150 (`\spr\item\questkey\taskobj090.spr`, đỏ thẫm), giữ nguyên cấp 90 (`items/obj_item_lection`, vàng cam).
+  - `packages/shared/src/items/books.ts` & `packages/shared/src/items/describe.ts`: định nghĩa `SKILL_BOOK_SPECS` / `SKILL_BOOK_ITEMS` (`82` bí kíp `book-${tier}-${skillId}` khớp 100% `learnTiers()` của 13 môn phái, giữ `MASTER_BOOK_ITEMS` & `LEGACY_LEARN_BOOK_ITEMS` tương thích ngược), hiển thị tooltip `Phái:`, `Hệ:` (bỏ qua ở cấp 120 chỉ có 1 chiêu) và `Kỹ năng:`.
+  - `apps/server/src/world/progress.ts`, `packages/shared/src/activities/phonglangdo.ts`, `packages/shared/src/items/shops.ts`, `apps/client/src/ui/windows/shop.ts`, `tools/bots/runner/BotProgression.ts`: `useBook()` kiểm tra đúng môn phái và học đúng `skillId`; Mạc Bắc Thảo Nguyên (`341`) rơi đủ `SKILL_BOOK_IDS` + Đại thành; Kỳ Trân Các lọc bí kíp theo môn phái đang vào (khi đã vào phái) kèm nhãn `Phái · Hệ · Kỹ năng`; Bot tự mua/dùng đúng bí kíp theo kỹ năng còn thiếu.
+  - `tests/{skill-books,activities,starter-village-and-progression,auto-scavenge-and-potions}.test.ts`: bổ sung & cập nhật unit test.
+- **Kiểm chứng:** `tests/{skill-books,drop-config,starter-village-and-progression,auto-scavenge-and-potions,token}.test.ts` (**61/61 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Đã commit trên `main`, chưa push.
+
+## 2026-12-18 · Tăng độ hiếm Thủy Tinh & Tinh Hồng, giới hạn Bí kíp ở Mạc Bắc Thảo Nguyên và chuẩn hóa dùng Trang Bị Lệnh
+
+- **Thay đổi:**
+  - `packages/shared/src/items/taytuy.ts`, `packages/shared/src/activities/datau.ts`, `apps/server/src/world/activities.ts`, `apps/server/src/world/systems/drops.ts`: thêm `TAYTUY_DROP_RATES` giảm độ rơi 3 Thủy Tinh (Lam/Tử/Lục) & Tinh Hồng Bảo Thạch (`blueBoss: 0.01`, `goldenBoss: 0.15` tung 1 lần độc lập, `satThu: 0.05`, `daTau: 0.03`), đồng thời giảm thưởng mốc Dã Tẩu chu kỳ `50 / 70 / 100` xuống `0+1 / 1+1 / 1+2`.
+  - `packages/shared/src/bosses/{types,index}.ts`, `packages/shared/src/items/shops.ts`, `apps/server/src/world/{activities,vanloc}.ts`, `apps/client/src/ui/windows/vanloc.ts`: loại bỏ toàn bộ lệnh/thạch theo bậc (`vanloc-*`, `huyenvien-*`, `kimo-*`, `xichlan-*`, `minhphuong-*`, `danglong-*`, `tinhsuong-*`), `book-*` và `TAYTUY_STONE_IDS` khỏi `GOLDEN_BOSS_SPECIAL_ITEMS` (chỉ giữ 3 bình thuốc quý); Quân Nhu Quan (`tongkim`) và Vượt Ải chỉ còn `Trang Bị Lệnh` & `Trang Bị Thạch`; `handleVanLoc` và `VanLocWindow` giữ tương thích ngược cho vật phẩm cũ nếu còn trong túi.
+  - `packages/shared/src/activities/phonglangdo.ts` & `apps/server/src/world/systems/drops.ts`: tách `PLD_DOCK_BONUS` (336) và `PLD_BOAT_BONUS` (337–339); **Bí kíp võ công (`book-*`)** chỉ rơi ở Mạc Bắc Thảo Nguyên (`341`, `specialRatePct: { 0: 1.5, 1: 8, 2: 20 }`); **`Trang Bị Lệnh`** tăng độ khó và chỉ rơi 1 lần độc lập ở Mạc Bắc Thảo Nguyên (`{ 0: 0.3, 1: 5, 2: 25 }%`) hoặc Thuyền Phong Lăng Độ (`{ 0: 0.2, 1: 4, 2: 20 }%`); `dropLoot()` lọc bảo vệ theo map.
+  - `tests/{drop-config,tay-tuy-dao,vanloc,huyenvien-kimo,high-gold-tiers,activities}.test.ts`: cập nhật kiểm chứng quy tắc mới.
+- **Kiểm chứng:** `tests/{drop-config,tay-tuy-dao,vanloc,huyenvien-kimo,high-gold-tiers,tremble-crystal}.test.ts` (**47/47 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Đã commit trên `main`, chưa push.
+
 ## 2026-12-18 · Cộng dồn hiển thị sát thương lên quái (`180 ms`), màu đỏ/da cam & bỏ bold
 
 - **Thay đổi:**

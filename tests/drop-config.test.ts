@@ -374,3 +374,152 @@ test('chỉ rơi bình máu + mana ở Phong Lăng Độ (336/337) và Mạc B�
     assert.equal(sawPotion, true, `Map ${mapId} phải rơi được bình máu/mana`);
   }
 });
+
+test('rollMagicLines không ép ra allskill_v trên nhẫn hoặc allres_p trên dây chuyền khi ít prefix', () => {
+  const ring = ITEMS['ring-0-10'];
+  const amulet = ITEMS['amulet-0-10'];
+  assert.ok(ring && amulet);
+
+  const samples = 10_000;
+  for (const luck of [5, 20, 50]) {
+    const rng = mulberry32(20261218 + luck);
+    let allSkillCount = 0;
+    for (let i = 0; i < samples; i++) {
+      const lines = rollMagicLines(ring, i % 5, luck, rng);
+      const seen = new Set<string>();
+      for (let idx = 0; idx < lines.length; idx++) {
+        const [attr, , hidden] = lines[idx];
+        assert.equal(hidden, idx % 2 === 0 ? undefined : 1, `ring parity mismatch at idx ${idx} (luck=${luck})`);
+        assert.ok(!seen.has(attr), `ring duplicate attr ${attr} at luck=${luck}`);
+        seen.add(attr);
+        if (attr === 'allskill_v') allSkillCount++;
+      }
+    }
+    assert.ok(
+      allSkillCount <= 5,
+      `ring-0-10 tại luck=${luck} không được ép ra allskill_v (kỳ vọng <= 5/${samples}, nhận ${allSkillCount})`,
+    );
+  }
+
+  const rngAmulet = mulberry32(20261219);
+  let allResCount = 0;
+  for (let i = 0; i < samples; i++) {
+    const lines = rollMagicLines(amulet, i % 5, 20, rngAmulet);
+    if (lines.some(([attr]) => attr === 'allres_p')) allResCount++;
+  }
+  assert.ok(
+    allResCount < samples * 0.2,
+    `amulet-0-10 tại luck=20 không được ép ra allres_p (kỳ vọng < 20%, nhận ${((allResCount / samples) * 100).toFixed(2)}%)`,
+  );
+});
+
+test('Bí kíp chỉ rơi ở Mạc Bắc Thảo Nguyên (341); Trang Bị Lệnh chỉ rơi ở 341 & Thuyền PLĐ (337); không rơi lệnh bậc cũ', () => {
+  const grid = decodeGrid(
+    {
+      kind: 'grid',
+      cellSize: { width: 32, height: 32 },
+      columns: 16,
+      rows: 16,
+      blockedBase64: Buffer.alloc((16 * 16) / 8, 0).toString('base64'),
+    },
+    { width: 16 * 32, height: 16 * 32 },
+  );
+  const killer = { id: 'p1', kind: 'player', stats: { luck: 20 } } as unknown as Sim;
+  const blueBoss = {
+    id: 'm1',
+    kind: 'monster',
+    a: { level: 90, boss: 1, x: 128, y: 128 },
+    def: { id: 100, dummy: false },
+  } as unknown as Sim;
+  const goldenBoss = {
+    id: 'm2',
+    kind: 'monster',
+    a: { level: 95, boss: 2, x: 128, y: 128 },
+    def: { id: 740, dummy: false },
+  } as unknown as Sim;
+
+  const TIER_LENH_IDS = new Set([
+    'vanloc-lenh',
+    'huyenvien-lenh',
+    'kimo-lenh',
+    'xichlan-lenh',
+    'minhphuong-lenh',
+    'danglong-lenh',
+    'tinhsuong-lenh',
+  ]);
+
+  const dropSetFor = (mapId: number, boss: Sim, runs: number) => {
+    const world = {
+      now: 10_000,
+      meta: { id: mapId, name: `Map ${mapId}` },
+      grid,
+      ground: new Map(),
+    } as unknown as World;
+    const seen = new Set<string>();
+    for (let i = 0; i < runs; i++) {
+      world.ground.clear();
+      dropLoot(world, boss, killer);
+      for (const d of world.ground.values()) {
+        seen.add(d.g.def);
+        assert.equal(TIER_LENH_IDS.has(d.g.def), false, `Map ${mapId} không được rơi lệnh bậc cũ (${d.g.def})`);
+      }
+    }
+    return seen;
+  };
+
+  // Map thường (319) & Bến PLĐ (336): tuyệt đối không rơi book-* hay trangbi-lenh
+  for (const mapId of [319, 336]) {
+    for (const boss of [blueBoss, goldenBoss]) {
+      const seen = dropSetFor(mapId, boss, 120);
+      assert.equal([...seen].some(id => id.startsWith('book-')), false, `Map ${mapId} không được rơi bí kíp`);
+      assert.equal(seen.has('trangbi-lenh'), false, `Map ${mapId} không được rơi trangbi-lenh`);
+    }
+  }
+
+  // Thuyền PLĐ (337): rơi được trangbi-lenh từ Boss, tuyệt đối không rơi bí kíp
+  const boatSeen = dropSetFor(337, goldenBoss, 200);
+  assert.equal([...boatSeen].some(id => id.startsWith('book-')), false, 'Thuyền PLĐ (337) không được rơi bí kíp');
+  assert.equal(boatSeen.has('trangbi-lenh'), true, 'Thuyền PLĐ (337) phải rơi được trangbi-lenh');
+
+  // Mạc Bắc Thảo Nguyên (341): rơi được cả bí kíp lẫn trangbi-lenh
+  const mbSeen = dropSetFor(341, goldenBoss, 200);
+  assert.equal([...mbSeen].some(id => id.startsWith('book-')), true, 'Mạc Bắc (341) phải rơi được bí kíp');
+  assert.equal(mbSeen.has('trangbi-lenh'), true, 'Mạc Bắc (341) phải rơi được trangbi-lenh');
+});
+
+test('Độ hiếm Thủy Tinh & Tinh Hồng Bảo Thạch trên Boss Xanh (1%) và Boss Hoàng Kim (15%)', () => {
+  const grid = decodeGrid(
+    {
+      kind: 'grid',
+      cellSize: { width: 32, height: 32 },
+      columns: 16,
+      rows: 16,
+      blockedBase64: Buffer.alloc((16 * 16) / 8, 0).toString('base64'),
+    },
+    { width: 16 * 32, height: 16 * 32 },
+  );
+  const killer = { id: 'p1', kind: 'player', stats: { luck: 5 } } as unknown as Sim;
+  const world = { now: 10_000, meta: { id: 319, name: 'Lâm Du Quan' }, grid, ground: new Map() } as unknown as World;
+  const stoneIds = new Set(['tinhhong-baothach', 'lam-thuytinh', 'tu-thuytinh', 'luc-thuytinh']);
+
+  const blueBoss = { id: 'm1', kind: 'monster', a: { level: 90, boss: 1, x: 128, y: 128 }, def: { id: 100, dummy: false } } as unknown as Sim;
+  const goldenBoss = { id: 'm2', kind: 'monster', a: { level: 95, boss: 2, x: 128, y: 128 }, def: { id: 740, dummy: false } } as unknown as Sim;
+
+  let blueHits = 0;
+  const blueRuns = 1000;
+  for (let i = 0; i < blueRuns; i++) {
+    world.ground.clear();
+    dropLoot(world, blueBoss, killer);
+    for (const d of world.ground.values()) if (stoneIds.has(d.g.def)) blueHits++;
+  }
+  assert.ok(blueHits >= 1 && blueHits <= 30, `Boss Xanh 1% trong ${blueRuns} lần kỳ vọng ~10, nhận ${blueHits}`);
+
+  let goldHits = 0;
+  const goldRuns = 400;
+  for (let i = 0; i < goldRuns; i++) {
+    world.ground.clear();
+    dropLoot(world, goldenBoss, killer);
+    for (const d of world.ground.values()) if (stoneIds.has(d.g.def)) goldHits++;
+  }
+  assert.ok(goldHits >= 35 && goldHits <= 90, `Boss Hoàng Kim 15% trong ${goldRuns} lần kỳ vọng ~60, nhận ${goldHits}`);
+});

@@ -916,16 +916,20 @@ test('10. Chặn Auto tự quay lại Phong Lăng Độ (336) & Mạc Bắc Th�
   assert.equal(db.getCharacter(p.charId!)!.trainingReturn, undefined);
 
   // 3. Bonus Phong Lăng Độ & Mạc Bắc Thảo Nguyên
-  const pldBonus = getSpecialMapBonus(PLD_DOCK_MAP_ID)!;
+  const pldDockBonus = getSpecialMapBonus(PLD_DOCK_MAP_ID)!;
+  const pldBoatBonus = getSpecialMapBonus(337)!;
   const mbBonus = getSpecialMapBonus(MACBAC_MAP_ID)!;
-  assert.ok(pldBonus && pldBonus.expMul > 1 && pldBonus.moneyMul > 1 && pldBonus.luckBonus > 0);
+  assert.ok(pldDockBonus && pldDockBonus.expMul > 1 && pldDockBonus.moneyMul > 1 && pldDockBonus.luckBonus > 0);
+  assert.equal(pldDockBonus.trangBiLenhRatePct, undefined);
+  assert.ok(pldBoatBonus && pldBoatBonus.trangBiLenhRatePct && pldBoatBonus.trangBiLenhRatePct[1] > 0);
+  assert.equal(pldBoatBonus.specialItems.some(id => id.startsWith('book-')), false);
   assert.ok(mbBonus && mbBonus.expMul >= 3 && mbBonus.moneyMul >= 3 && mbBonus.luckBonus >= 40);
-  assert.ok(mbBonus.specialItems.includes('book-learn-90'));
-  assert.ok(mbBonus.specialItems.includes('book-learn-120'));
-  assert.ok(mbBonus.specialItems.includes('book-learn-150'));
-  assert.ok(mbBonus.specialItems.includes('kimo-lenh'));
-  assert.ok(mbBonus.specialItems.includes('huyenvien-lenh'));
-  assert.ok(mbBonus.specialItems.includes('trangbi-lenh'));
+  assert.ok(mbBonus.specialItems.includes('book-90-318'));
+  assert.ok(mbBonus.specialItems.includes('book-120-709'));
+  assert.ok(mbBonus.specialItems.includes('book-150-1055'));
+  assert.equal(mbBonus.specialItems.includes('book-learn-90'), false);
+  assert.equal(mbBonus.specialItems.some(id => id.endsWith('-lenh')), false);
+  assert.ok(mbBonus.trangBiLenhRatePct && mbBonus.trangBiLenhRatePct[1] > 0);
   assert.equal(getSpecialMapBonus(70), null);
 
   // 4. Quái Mạc Bắc Thảo Nguyên (341) được nhân HP & damage

@@ -67,13 +67,13 @@ test('Toàn bộ icon .webp của Huyền Viên, Kim Ô và 4 nguyên liệu đ�
   }
 });
 
-test('Nguyên liệu Huyền Viên & Kim Ô đăng ký trong Quân Nhu Quan (tongkim), GOLDEN_BOSS_SPECIAL_ITEMS và maxStack 500', () => {
+test('Nguyên liệu Huyền Viên & Kim Ô có maxStack 500 nhưng không còn bán ở Quân Nhu Quan hay rơi trong GOLDEN_BOSS_SPECIAL_ITEMS', () => {
   for (const mat of ALL_GOLD_TIER_MATERIALS) {
     assert.equal(mat.maxStack, 500, `${mat.id} phải xếp chồng tối đa 500`);
   }
   for (const id of [HUYENVIEN_LENH_ID, HUYENVIEN_THACH_ID, KIMO_LENH_ID, KIMO_THACH_ID]) {
-    assert.ok(SHOP_ITEMS.tongkim.some(it => it.id === id), `${id} phải có trong Quân Nhu Quan`);
-    assert.ok(GOLDEN_BOSS_SPECIAL_ITEMS.includes(id), `${id} phải có trong GOLDEN_BOSS_SPECIAL_ITEMS`);
+    assert.equal(SHOP_ITEMS.tongkim.some(it => it.id === id), false, `${id} không còn bán ở Quân Nhu Quan`);
+    assert.equal(GOLDEN_BOSS_SPECIAL_ITEMS.includes(id), false, `${id} không còn nằm trong GOLDEN_BOSS_SPECIAL_ITEMS`);
   }
 });
 
@@ -140,7 +140,7 @@ test('Server handleVanLoc hỗ trợ ghép Lệnh, đổi trang bị và trùng 
     // 5. Thiếu đá (còn 2 < 3) -> từ chối
     bag[pieceIdx]!.gq = 5;
     assert.equal(handleVanLoc(w, sim, { op: 'reforge', bagIndex: pieceIdx, tier }), false);
-    assert.ok(notices.some(n => n.includes(`Cần 3 ${GOLD_TIER_CONFIG[tier].stoneName}`)));
+    assert.ok(notices.some(n => n.includes('Cần 3 Trang Bị Thạch')));
   }
 });
 

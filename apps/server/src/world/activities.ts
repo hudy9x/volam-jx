@@ -16,14 +16,11 @@ import {
   getLongNguNpcRawPos,
   longNguBossStats,
   nextLongNguStage,
-  HUYENVIEN_THACH_ID,
   ITEMS,
-  KIMO_THACH_ID,
   LUCKY_BET_MONEY,
   LUCKY_PICK_COUNT,
   LUCKY_SPIN_COOLDOWN_MS,
   MAPS,
-  MINHPHUONG_THACH_ID,
   PHUQUY_CAMHAP_ID,
   PLD_ARRIVING_SEC,
   PLD_BOARDING_SEC,
@@ -68,13 +65,13 @@ import {
   SATTHU_MIN_LEVEL,
   SATTHU_RESPAWN_MS,
   SHXT_PIECE_ID,
+  TAYTUY_DROP_RATES,
   TAYTUY_STONE_IDS,
   THUY_TINH_IDS,
   TINH_HONG_ID,
   TOWN_MAP_ID,
   TOWN_NPCS,
   TRANGBI_THACH_ID,
-  VANLOC_THACH_ID,
   VUOTAI_120_SKILLS,
   VUOTAI_150_SKILLS,
   VUOTAI_3X_SKILLS,
@@ -91,7 +88,6 @@ import {
   VUOTAI_SIGNUP_SEC,
   VUOTAI_SKILL_LEVEL_90_150,
   VUOTAI_TOTAL_WAVES,
-  XICHLAN_THACH_ID,
   addToBag,
   availablePldBoatMapIds,
   availableVuotAiMapIds,
@@ -888,7 +884,7 @@ export class ActivityManager {
       gainExp(w, p, SATTHU_EXP);
       const gotToken = giveBagItem(p, SATTHU_GIAN_ID, 1);
       let bonusStoneName = '';
-      if (Math.random() < 0.2) {
+      if (Math.random() < TAYTUY_DROP_RATES.satThu) {
         const stoneId = TAYTUY_STONE_IDS[Math.floor(Math.random() * TAYTUY_STONE_IDS.length)];
         if (giveBagItem(p, stoneId, 1)) bonusStoneName = ITEMS[stoneId]?.name ?? stoneId;
       }
@@ -1333,7 +1329,7 @@ export class ActivityManager {
       w.hooks.notify(sim, `Hoàn thành Dã Tẩu! Nhận ${pieces} Mảnh Sơn Hà Xã Tắc.`, 'victory');
     }
 
-    if (Math.random() < 0.15) {
+    if (Math.random() < TAYTUY_DROP_RATES.daTau) {
       const stoneId = TAYTUY_STONE_IDS[Math.floor(Math.random() * TAYTUY_STONE_IDS.length)];
       if (giveBagItem(sim, stoneId, 1)) {
         invChanged = true;
@@ -1962,9 +1958,7 @@ export class ActivityManager {
   }
 
   private dropVuotAiRewards(w: World, target: Sim, wave: number, isBoss: boolean, ownerId: string): void {
-    const stonePool = wave >= 25
-      ? [KIMO_THACH_ID, HUYENVIEN_THACH_ID, XICHLAN_THACH_ID, MINHPHUONG_THACH_ID]
-      : [VANLOC_THACH_ID, HUYENVIEN_THACH_ID, KIMO_THACH_ID, TRANGBI_THACH_ID];
+    const stonePool = [TRANGBI_THACH_ID];
 
     const stoneCount = isBoss && wave >= 25 ? 3 : wave >= 25 ? 2 : 1;
     for (let i = 0; i < stoneCount; i++) {

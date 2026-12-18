@@ -16,6 +16,14 @@ export const TAYTUY_STONE_IDS = [
   ...THUY_TINH_IDS,
 ] as const;
 
+/** Tỉ lệ rơi Thủy Tinh (Lam/Tử/Lục) và Tinh Hồng Bảo Thạch từ các nguồn trong game. */
+export const TAYTUY_DROP_RATES = {
+  blueBoss: 0.01,    // 1% mỗi Boss Xanh
+  goldenBoss: 0.15,  // 15% mỗi Boss Hoàng Kim (tung 1 lần độc lập)
+  satThu: 0.05,      // 5% mỗi nhiệm vụ Sát Thủ
+  daTau: 0.03,       // 3% mỗi lượt Dã Tẩu
+} as const;
+
 /** Vật phẩm dùng để lên Đảo Tẩy Tủy (bán ở Kỳ Trân Các, rơi từ Boss và thưởng Dã Tẩu). */
 export const TAYTUY_ITEMS: ItemDef[] = [
   {

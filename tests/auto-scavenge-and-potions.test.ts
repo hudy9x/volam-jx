@@ -453,10 +453,10 @@ test('BotProgression chừa quỹ BOT_SHOP_RESERVE_MONEY trước khi mua bí k�
   assert.equal(progLow.update(1000), false);
   assert.equal(sent.length, 0);
 
-  // Có đủ 100.000 + BOT_SHOP_RESERVE_MONEY -> mua bình thường
+  // Có đủ 100.000 + BOT_SHOP_RESERVE_MONEY -> mua đúng bí kíp 90 đầu tiên của Thiếu Lâm
   const progOk = new BotProgression(makeBot(100_000 + BOT_SHOP_RESERVE_MONEY));
   assert.equal(progOk.update(2000), true);
-  assert.equal(sent[0]?.msg?.item, 'book-learn-90');
+  assert.equal(sent[0]?.msg?.item, 'book-90-318');
 });
 
 test('normalizeAuto chuẩn hóa autoLuckElixir (mặc định false)', () => {

@@ -3,7 +3,7 @@ import {
   TAYTUY_CITIES, TAYTUY_COST_POTENTIAL, TAYTUY_COST_SKILLS, TAYTUY_MIN_LEVEL, THUY_TINH_IDS, TINH_HONG_ID, TOWN_MAP_ID, TOWN_PORTAL_ID,
   botHorsePool, classicSuitePieces, createItem, expectedEquipTier, factionsFor, getSkill, guessRoute, isBotSupportAttack, isCastable,
   isClassicGoldItem, isPldBoatMap, isTayTuyCity, isTayTuyMap, isTkBattleMap, isVuotAiMap, itemDef, itemQty, learnTiers, planSkills,
-  resolveBotFactionProfile, skillCategory, skillGrowth, skillRoutes, weaponTypeOf,
+  resolveBotFactionProfile, skillBookIdFor, skillCategory, skillGrowth, skillRoutes, weaponTypeOf,
   type BotProfileDecision, type EquipSlot, type Item, type ItemDef, type SkillDef,
 } from '@vltk/shared';
 import type { BotClient } from './BotClient.js';
@@ -426,6 +426,15 @@ export class BotProgression {
       if (!def?.book || def.book.kind !== 'learn') continue;
       const reqLv = def.book.tier === 90 ? 80 : def.book.tier;
       if (level < reqLv) continue;
+      if (def.book.skillId !== undefined) {
+        if (def.book.faction && def.book.faction !== faction) continue;
+        const sk = getSkill(def.book.skillId);
+        if (!sk) continue;
+        const cur = this.bot.levels?.[def.book.skillId];
+        const learned = cur !== undefined && (cur > 0 || skillGrowth(sk) === 'points');
+        if (!learned) return i;
+        continue;
+      }
       if (this.hasUnlearnedTierSkill(faction, def.book.tier)) return i;
     }
     return -1;
@@ -434,8 +443,16 @@ export class BotProgression {
   private findBookToBuy(faction: string, level: number): string | null {
     if (!faction) return null;
     for (const [tier, reqLv] of [[90, 80], [120, 120], [150, 150]] as const) {
-      if (level < reqLv || !this.hasUnlearnedTierSkill(faction, tier)) continue;
-      const bookId = `book-learn-${tier}`;
+      if (level < reqLv) continue;
+      const nextId = tierSkillsForFaction(faction, tier).find(id => {
+        const sk = getSkill(id);
+        if (!sk) return false;
+        const cur = this.bot.levels?.[id];
+        return cur === undefined || (cur <= 0 && skillGrowth(sk) !== 'points');
+      });
+      if (nextId === undefined) continue;
+      const specificId = skillBookIdFor(tier, nextId);
+      const bookId = ITEMS[specificId] ? specificId : `book-learn-${tier}`;
       if (this.bot.bag.some(it => it?.def === bookId)) continue;
       const def = ITEMS[bookId];
       if (def && this.bot.money >= def.price + BOT_SHOP_RESERVE_MONEY) return bookId;

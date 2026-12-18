@@ -9,6 +9,7 @@ import {
   NO_AUTO_RETURN_MAP_IDS,
   SHOP_ITEMS,
   SHOP_OF,
+  TAYTUY_DROP_RATES,
   TAYTUY_MAP_ID,
   TAYTUY_STONE_IDS,
   THUY_TINH_IDS,
@@ -62,20 +63,24 @@ function makeWorld(mapId: number) {
   return { world, transfers };
 }
 
-test('4 vật phẩm tẩy tủy: mua ở Kỳ Trân Các, rơi từ Boss Hoàng Kim', () => {
+test('4 vật phẩm tẩy tủy: mua ở Kỳ Trân Các, không còn trong GOLDEN_BOSS_SPECIAL_ITEMS chung & giảm tỉ lệ rơi', () => {
   for (const id of TAYTUY_STONE_IDS) {
     assert.ok(ITEMS[id], id);
     assert.equal(SHOP_OF[id], 'kytran');
     assert.ok(SHOP_ITEMS.kytran.some(it => it.id === id));
-    assert.ok(GOLDEN_BOSS_SPECIAL_ITEMS.includes(id));
+    assert.equal(GOLDEN_BOSS_SPECIAL_ITEMS.includes(id), false);
     assert.ok(fs.existsSync(`apps/client/public/assets/${ITEMS[id].icon}.webp`), `icon ${id}`);
   }
+  assert.equal(TAYTUY_DROP_RATES.blueBoss, 0.01);
+  assert.equal(TAYTUY_DROP_RATES.goldenBoss, 0.15);
+  assert.equal(TAYTUY_DROP_RATES.satThu, 0.05);
+  assert.equal(TAYTUY_DROP_RATES.daTau, 0.03);
 });
 
-test('Dã Tẩu: mốc 50 / 70 / 100 thưởng kèm đá tẩy tủy', () => {
-  assert.deepEqual(findDaTauMilestoneSpec(50)?.tayTuyStones, { thuyTinh: 1, tinhHong: 2 });
-  assert.deepEqual(findDaTauMilestoneSpec(70)?.tayTuyStones, { thuyTinh: 2, tinhHong: 3 });
-  assert.deepEqual(findDaTauMilestoneSpec(100)?.tayTuyStones, { thuyTinh: 3, tinhHong: 6 });
+test('Dã Tẩu: mốc 50 / 70 / 100 thưởng kèm đá tẩy tủy đã giảm độ rơi', () => {
+  assert.deepEqual(findDaTauMilestoneSpec(50)?.tayTuyStones, { thuyTinh: 0, tinhHong: 1 });
+  assert.deepEqual(findDaTauMilestoneSpec(70)?.tayTuyStones, { thuyTinh: 1, tinhHong: 1 });
+  assert.deepEqual(findDaTauMilestoneSpec(100)?.tayTuyStones, { thuyTinh: 1, tinhHong: 2 });
 });
 
 test('Map 242: không phải bãi luyện, vùng an toàn trung tâm, Cọc gỗ / Mộc nhân / Bao cát là dummy', () => {

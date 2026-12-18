@@ -138,7 +138,7 @@ export function rollGoldenBossItemWithRates(
 
   // 2. Trúng nhóm Vật phẩm Đặc biệt
   if (roll < goldRate + specialRate) {
-    const ids = rates.specialItems?.length ? rates.specialItems : GOLDEN_BOSS_SPECIAL_ITEMS;
+    const ids = rates.specialItems !== undefined ? rates.specialItems : GOLDEN_BOSS_SPECIAL_ITEMS;
     const spPool = ids.map(id => ITEMS[id]).filter((it): it is ItemDef => !!it);
     if (spPool.length > 0) {
       return spPool[Math.floor(rng() * spPool.length)] ?? null;

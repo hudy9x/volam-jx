@@ -119,11 +119,11 @@ test('Công thức volam-3005: *_yan_* cộng vào sinh/nội lực, kháng, ph�
   assert.equal(hitAnti.dmg, hitPlain.dmg);
 });
 
-test('VANLOC_MATERIALS đăng ký trong Quân Nhu Quan (tongkim) và GOLDEN_BOSS_SPECIAL_ITEMS', () => {
-  assert.ok(SHOP_ITEMS.tongkim.some(it => it.id === VANLOC_LENH_ID));
-  assert.ok(SHOP_ITEMS.tongkim.some(it => it.id === VANLOC_THACH_ID));
-  assert.ok(GOLDEN_BOSS_SPECIAL_ITEMS.includes(VANLOC_LENH_ID));
-  assert.ok(GOLDEN_BOSS_SPECIAL_ITEMS.includes(VANLOC_THACH_ID));
+test('VANLOC_MATERIALS không còn bán trong Quân Nhu Quan (tongkim) hoặc GOLDEN_BOSS_SPECIAL_ITEMS (chỉ giữ tương thích ngược)', () => {
+  assert.equal(SHOP_ITEMS.tongkim.some(it => it.id === VANLOC_LENH_ID), false);
+  assert.equal(SHOP_ITEMS.tongkim.some(it => it.id === VANLOC_THACH_ID), false);
+  assert.equal(GOLDEN_BOSS_SPECIAL_ITEMS.includes(VANLOC_LENH_ID), false);
+  assert.equal(GOLDEN_BOSS_SPECIAL_ITEMS.includes(VANLOC_THACH_ID), false);
 });
 
 test('Server handleVanLoc: ghép Vân Lộc Lệnh, đổi trang bị Vân Lộc và trùng luyện', () => {
@@ -175,7 +175,7 @@ test('Server handleVanLoc: ghép Vân Lộc Lệnh, đổi trang bị Vân Lộc
   // 4. Thiếu đá (còn 2 < 3) -> từ chối
   bag[vlIdx]!.gq = 5;
   assert.equal(handleVanLoc(w, sim, { op: 'reforge', bagIndex: vlIdx }), false);
-  assert.ok(notices.some(n => n.includes('Cần 3 Vân Lộc Thạch')));
+  assert.ok(notices.some(n => n.includes('Cần 3 Trang Bị Thạch')));
 });
 
 test('Lệnh bài useToken vanlocMaterials: nhận 100 Vân Lộc Lệnh và 100 Vân Lộc Thạch', () => {

@@ -3,8 +3,11 @@ import {
   DROPS,
   GOLDEN_BOSS_SPECIAL_ITEMS,
   ITEMS,
+  MACBAC_MAP_ID,
   MAX_BAG_POTIONS,
+  TAYTUY_DROP_RATES,
   TAYTUY_STONE_IDS,
+  TRANGBI_LENH_ID,
   addToBag,
   bagPotionCount,
   createGold,
@@ -12,6 +15,7 @@ import {
   dropTableFor,
   getGoldenBossConfig,
   getSpecialMapBonus,
+  isPldBoatMap,
   isPldTeamClusterMap,
   isStackablePotion,
   isoDistance,
@@ -140,16 +144,24 @@ export function dropLoot(w: World, monster: Sim, killer: Sim | undefined): void 
         luckBonus: baseProfile.luckBonus + mapBonus.luckBonus,
       }
     : baseProfile;
-  // Chỉ rơi bình máu + mana ở Phong Lăng Độ (336, thuyền 337–339) và Mạc Bắc Thảo Nguyên (341).
-  const allowPotionDrop = isPldTeamClusterMap(w.meta?.id ?? 0);
-  let baseMapProfile = rawBaseMapProfile;
-  if (!allowPotionDrop) {
-    const sourceSpecialItems = rawBaseMapProfile.specialItems ?? GOLDEN_BOSS_SPECIAL_ITEMS;
-    const filteredSpecialItems = sourceSpecialItems.filter(id => !isHpMpPotionDef(ITEMS[id]));
-    baseMapProfile = filteredSpecialItems.length === 0
-      ? { ...rawBaseMapProfile, specialRatePct: 0, specialItems: [] }
-      : { ...rawBaseMapProfile, specialItems: filteredSpecialItems };
-  }
+  const mapId = w.meta?.id ?? 0;
+  // Bảo vệ theo map:
+  // - Bình máu + mana: chỉ rơi ở Phong Lăng Độ (336, thuyền 337–339) và Mạc Bắc Thảo Nguyên (341).
+  // - Bí kíp võ công: chỉ rơi ở Mạc Bắc Thảo Nguyên (341).
+  // - Lệnh bài trang bị (*-lenh): không rơi qua specialItems (Trang Bị Lệnh quay 1 lần độc lập bên dưới).
+  const allowPotionDrop = isPldTeamClusterMap(mapId);
+  const allowBookDrop = mapId === MACBAC_MAP_ID;
+  const sourceSpecialItems = rawBaseMapProfile.specialItems ?? GOLDEN_BOSS_SPECIAL_ITEMS;
+  const filteredSpecialItems = sourceSpecialItems.filter(id => {
+    if (id.endsWith('-lenh')) return false;
+    const def = ITEMS[id];
+    if (!allowPotionDrop && isHpMpPotionDef(def)) return false;
+    if (!allowBookDrop && def?.kind === 'book') return false;
+    return true;
+  });
+  const baseMapProfile = filteredSpecialItems.length === 0
+    ? { ...rawBaseMapProfile, specialRatePct: 0, specialItems: [] }
+    : { ...rawBaseMapProfile, specialItems: filteredSpecialItems };
   const ev = tier < 2 ? serverEvent.activeBonus() : undefined;
   const maxEquipPct = Math.max(0, 100 - baseMapProfile.specialRatePct - baseMapProfile.goldRatePct);
   const profile: DropProfile = ev?.active
@@ -172,19 +184,28 @@ export function dropLoot(w: World, monster: Sim, killer: Sim | undefined): void 
     if (!def) continue;
     out.push({ item: buildDroppedItem(def, magicEnabled, effectiveLuck, Math.random, monsterSeries), money: 0 });
   }
-  if (mapBonus && tier >= 2) {
+  if (mapBonus && tier >= 2 && baseMapProfile.specialItems && baseMapProfile.specialItems.length > 0 && baseMapProfile.specialRatePct > 0) {
     for (let i = 0; i < 2; i++) {
       if (Math.random() * 100 < mapBonus.specialRatePct[2]) {
-        const id = mapBonus.specialItems[Math.floor(Math.random() * mapBonus.specialItems.length)];
+        const id = baseMapProfile.specialItems[Math.floor(Math.random() * baseMapProfile.specialItems.length)];
         const def = id ? ITEMS[id] : undefined;
         if (def) out.push({ item: buildDroppedItem(def, magicEnabled, effectiveLuck, Math.random, monsterSeries), money: 0 });
       }
     }
   }
-  // Boss Xanh: tỷ lệ 4% rơi 1 viên Tinh Hồng Bảo Thạch hoặc Thủy Tinh.
-  if (tier === 1 && Math.random() < 0.04) {
+  // Boss Xanh & Boss Hoàng Kim: tỉ lệ rơi Tinh Hồng Bảo Thạch hoặc Thủy Tinh theo TAYTUY_DROP_RATES.
+  const tayTuyRate = tier >= 2 ? TAYTUY_DROP_RATES.goldenBoss : tier === 1 ? TAYTUY_DROP_RATES.blueBoss : 0;
+  if (tayTuyRate > 0 && Math.random() < tayTuyRate) {
     const id = TAYTUY_STONE_IDS[Math.floor(Math.random() * TAYTUY_STONE_IDS.length)];
     const def = ITEMS[id];
+    if (def) out.push({ item: buildDroppedItem(def, false, effectiveLuck, Math.random), money: 0 });
+  }
+  // Trang Bị Lệnh: chỉ rơi ở Mạc Bắc Thảo Nguyên (341) hoặc Thuyền Phong Lăng Độ (337–339), tung 1 lần độc lập.
+  const lenhRatePct = (mapId === MACBAC_MAP_ID || isPldBoatMap(mapId))
+    ? (mapBonus?.trangBiLenhRatePct?.[tier] ?? 0)
+    : 0;
+  if (lenhRatePct > 0 && Math.random() * 100 < lenhRatePct) {
+    const def = ITEMS[TRANGBI_LENH_ID];
     if (def) out.push({ item: buildDroppedItem(def, false, effectiveLuck, Math.random), money: 0 });
   }
 

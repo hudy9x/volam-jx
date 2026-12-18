@@ -357,6 +357,27 @@ export function useBook(w: World, sim: Sim, book: BookEffect): boolean {
   const need = book.tier === 90 ? 80 : book.tier;
   if (!sim.a.faction) { w.hooks.notify(sim, 'Phải gia nhập môn phái mới lĩnh ngộ được bí kíp.'); return false; }
   if (p.level < need) { w.hooks.notify(sim, `Cần đạt cấp ${need}.`); return false; }
+  if (book.kind === 'learn' && book.skillId !== undefined) {
+    if (book.faction && sim.a.faction !== book.faction) {
+      w.hooks.notify(sim, `Bí kíp này chỉ dành cho môn phái ${book.factionName ?? book.faction}.`);
+      return false;
+    }
+    const s = getSkill(book.skillId);
+    if (!s) { w.hooks.notify(sim, 'Kỹ năng của bí kíp không tồn tại.'); return false; }
+    if (sim.skills.has(book.skillId) && (sim.skills.get(book.skillId) ?? 0) > 0) {
+      w.hooks.notify(sim, `Đã lĩnh ngộ ${s.name} rồi.`);
+      return false;
+    }
+    if (sim.skills.has(book.skillId) && skillGrowth(s) === 'points') {
+      w.hooks.notify(sim, `Đã lĩnh ngộ ${s.name} rồi.`);
+      return false;
+    }
+    sim.skills.set(book.skillId, startLevel(s));
+    w.hooks.notify(sim, `Lĩnh ngộ được ${s.name}!`);
+    refreshStats(sim);
+    w.hooks.skills(sim);
+    return true;
+  }
   const tier = learnTiers(sim.a.faction).filter(t => t.level === book.tier && t.label.startsWith('Cấp')).flatMap(t => t.skills).filter(id => getSkill(id));
   if (!tier.length) { w.hooks.notify(sim, `Môn phái không có kỹ năng cấp ${book.tier}.`); return false; }
   if (book.kind === 'learn') {

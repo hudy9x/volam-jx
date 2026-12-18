@@ -541,7 +541,7 @@ test('Giá bí kíp lĩnh ngộ giảm còn 10 vạn, BotProgression ưu tiên v
   assert.equal(fieldSent.at(-1)?.type, C2S.use);
   assert.equal(fieldSent.at(-1)?.msg.index, 0);
 
-  // 2. Ở thành cấp 80, đủ 10 vạn -> ưu tiên mua book-learn-90 trước giáp/ngựa
+  // 2. Ở thành cấp 80, đủ 10 vạn -> ưu tiên mua bí kíp 90 đầu tiên của Thiếu Lâm (book-90-318)
   const townSent: { type: string; msg: any }[] = [];
   const botTown: any = {
     ...botField,
@@ -552,7 +552,7 @@ test('Giá bí kíp lĩnh ngộ giảm còn 10 vạn, BotProgression ưu tiên v
   const progTown = new BotProgression(botTown);
   assert.equal(progTown.update(1000), true);
   assert.equal(townSent.at(-1)?.type, C2S.buy);
-  assert.equal(townSent.at(-1)?.msg.item, 'book-learn-90');
+  assert.equal(townSent.at(-1)?.msg.item, `book-90-${shaolin90[0]}`);
 
   // 3. Ở thành cấp 80, chưa đủ 10 vạn -> giữ tiền, không mua ngựa/giáp làm hụt tiền bí kíp
   const lowMoneySent: { type: string; msg: any }[] = [];
@@ -565,9 +565,9 @@ test('Giá bí kíp lĩnh ngộ giảm còn 10 vạn, BotProgression ưu tiên v
   assert.equal(progSaving.update(1000), false);
   assert.equal(lowMoneySent.length, 0);
 
-  // 4. Có sẵn book-learn-90 trong túi -> tự dùng để học
+  // 4. Có sẵn bí kíp 90 Thiếu Lâm trong túi -> tự dùng để học
   const bagWithBook = [...bagWithPortal];
-  bagWithBook[1] = { uid: 'bk-1', def: 'book-learn-90' };
+  bagWithBook[1] = { uid: 'bk-1', def: `book-90-${shaolin90[0]}` };
   const useSent: { type: string; msg: any }[] = [];
   const botUse: any = {
     ...botTown,

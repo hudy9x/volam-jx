@@ -112,6 +112,11 @@ export class ShopWindow {
       return [...SHOP_ITEMS.gold].sort((a, b) => a.gold!.suite - b.gold!.suite || a.kind.localeCompare(b.kind));
     }
     const all = SHOP_ITEMS[this.shop];
+    if (this.shop === 'kytran') {
+      const faction = this.ctx.self()?.faction;
+      if (!faction) return all;
+      return all.filter(it => !it.book?.faction || it.book.faction === faction);
+    }
     if (this.shop !== 'smith') return all;
     const sex = this.ctx.self()?.gender === 'female' ? 'f' : 'm';
     return all.filter(it => it.kind === this.tab && (this.allSexes || !it.sex || it.sex === sex))
@@ -142,8 +147,14 @@ export class ShopWindow {
       el.innerHTML = '<div class="slot"></div><div class="grow"><div class="fname"></div><div class="muted"></div><div class="price"></div></div>';
       setSlotIcon(el.querySelector('.slot') as HTMLElement, def);
       (el.querySelector('.fname') as HTMLElement).textContent = def.name;
-      const sub = [def.gold ? `Bộ ${def.gold.suite}` : def.kind === 'mask' || def.kind === 'potion' || def.kind === 'book' || def.kind === 'token' || def.kind === 'elixir' || def.kind === 'portal' ? '' : `Cấp ${def.level}`, def.sex ? (def.sex === 'm' ? 'Nam' : 'Nữ') : '']
-        .filter(Boolean).join(' · ');
+      const bookSub = def.book?.factionName
+        ? [def.book.factionName, def.book.branch, def.book.skillName].filter(Boolean).join(' · ')
+        : '';
+      const sub = [
+        bookSub,
+        def.gold ? `Bộ ${def.gold.suite}` : def.kind === 'mask' || def.kind === 'potion' || def.kind === 'book' || def.kind === 'token' || def.kind === 'elixir' || def.kind === 'portal' ? '' : `Cấp ${def.level}`,
+        def.sex ? (def.sex === 'm' ? 'Nam' : 'Nữ') : '',
+      ].filter(Boolean).join(' · ');
       (el.querySelector('.muted') as HTMLElement).textContent = sub;
       (el.querySelector('.price') as HTMLElement).textContent = isKnb ? `${def.knbPrice!.toLocaleString('vi-VN')} KNB`
         : isTk ? `${def.tkAccumPrice!.toLocaleString('vi-VN')} điểm tích lũy`

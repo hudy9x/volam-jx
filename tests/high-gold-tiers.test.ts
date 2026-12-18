@@ -110,13 +110,15 @@ test('Toàn bộ icon .webp của 4 bậc mới và Trang Bị Lệnh/Thạch t�
   }
 });
 
-test('Nguyên liệu 4 bậc mới & Trang Bị Lệnh/Thạch có maxStack = 500, nằm trong tongkim và GOLDEN_BOSS_SPECIAL_ITEMS', () => {
+test('Quân Nhu Quan (tongkim) chỉ bán Trang Bị Lệnh/Thạch; GOLDEN_BOSS_SPECIAL_ITEMS không chứa lệnh/thạch theo bậc', () => {
   for (const mat of ALL_GOLD_TIER_MATERIALS) {
     assert.equal(mat.maxStack, 500, `${mat.id} phải xếp chồng tối đa 500`);
   }
+  for (const id of [TRANGBI_LENH_ID, TRANGBI_THACH_ID]) {
+    assert.ok(SHOP_ITEMS.tongkim.some(it => it.id === id), `${id} phải có trong Quân Nhu Quan`);
+    assert.equal(GOLDEN_BOSS_SPECIAL_ITEMS.includes(id), false, `${id} không nằm trong GOLDEN_BOSS_SPECIAL_ITEMS`);
+  }
   for (const id of [
-    TRANGBI_LENH_ID,
-    TRANGBI_THACH_ID,
     XICHLAN_LENH_ID,
     XICHLAN_THACH_ID,
     MINHPHUONG_LENH_ID,
@@ -126,8 +128,8 @@ test('Nguyên liệu 4 bậc mới & Trang Bị Lệnh/Thạch có maxStack = 50
     TINHSUONG_LENH_ID,
     TINHSUONG_THACH_ID,
   ]) {
-    assert.ok(SHOP_ITEMS.tongkim.some(it => it.id === id), `${id} phải có trong Quân Nhu Quan`);
-    assert.ok(GOLDEN_BOSS_SPECIAL_ITEMS.includes(id), `${id} phải có trong GOLDEN_BOSS_SPECIAL_ITEMS`);
+    assert.equal(SHOP_ITEMS.tongkim.some(it => it.id === id), false, `${id} không còn trong Quân Nhu Quan`);
+    assert.equal(GOLDEN_BOSS_SPECIAL_ITEMS.includes(id), false, `${id} không còn trong GOLDEN_BOSS_SPECIAL_ITEMS`);
   }
 });
 
