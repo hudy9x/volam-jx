@@ -104,7 +104,7 @@ export function registerBotRoutes(app: Application): void {
     for (const id of ids) {
       const user = db.getUser(id); const old = user && db.getCharacter(user.characters[0] ?? '');
       if (old && isOnline(old.id)) { skipped.push(id); continue; }
-      if (!user) db.addUser({ username: id, ...newPassword(t.password), characters: [], bot: true });
+      if (!user) db.addUser({ username: id, ...newPassword(t.password), characters: [], bot: true, botPassword: t.password });
       const fresh = botCharacter(id, BOT_IDENTITIES.get(id)!.name, t, templateName(req.body?.templateName), Number(id.split('_')[1]));
       if (old) db.replaceCharacter({ ...fresh, id: old.id }); else db.addCharacter(fresh);
       updated.push(id);
@@ -130,7 +130,7 @@ export function registerBotRoutes(app: Application): void {
       for (const id of ids) {
         if (db.getUser(id)) continue;
         const identity = BOT_IDENTITIES.get(id)!;
-        db.addUser({ username: id, ...newPassword(t.password), characters: [], bot: true });
+        db.addUser({ username: id, ...newPassword(t.password), characters: [], bot: true, botPassword: t.password });
         db.addCharacter(botCharacter(id, identity.name, t, templateName(req.body?.templateName), Number(id.split('_')[1])));
         created.push(id);
       }
@@ -144,7 +144,7 @@ export function registerBotRoutes(app: Application): void {
     for (let i = 0; i < count; i++, n++) {
       const username = `${t.prefix}_${n}`;
       if (db.getUser(username)) { i--; continue; }
-      db.addUser({ username, ...newPassword(t.password), characters: [], bot: true });
+      db.addUser({ username, ...newPassword(t.password), characters: [], bot: true, botPassword: t.password });
       db.addCharacter(botCharacter(username, charName(t.prefix, n), t, name, n));
       created.push(username);
     }
@@ -628,13 +628,14 @@ const selected = (names: unknown) => (Array.isArray(names) ? names : [])
   .map(n => (typeof n === 'string' ? db.getUser(n) : undefined))
   .filter((u): u is NonNullable<typeof u> => !!u?.bot);
 
-function info(user: { username: string; characters: string[] }): BotInfo | null {
+function info(user: { username: string; characters: string[]; botPassword?: string }): BotInfo | null {
   const c = db.getCharacter(user.characters[0] ?? '');
   if (!c) return null;
   const tong = db.getTongByChar(c.id);
   const member = tong?.members.find(m => m.charId === c.id);
+  const password = user.botPassword ?? c.bot?.setup.password;
   return {
-    username: user.username, charId: c.id, gender: c.gender, name: c.name, faction: c.faction || c.bot?.faction || '',
+    username: user.username, ...(password ? { password } : {}), charId: c.id, gender: c.gender, name: c.name, faction: c.faction || c.bot?.faction || '',
     level: c.bot?.pending ? c.bot.level : c.level, mapId: c.mapId, online: isOnline(c.id), template: c.bot?.template ?? '',
     pending: !!c.bot?.pending, gear: c.bot?.setup.gear, horse: c.bot?.pending ? c.bot.setup.horse : c.horse || c.bot?.setup.horse, templateTitle: c.bot?.setup.title || c.bot?.template,
     ...(tong && member ? { tongId: tong.id, tongName: tong.name, tongRole: member.role, tongCamp: tong.camp } : {}),
@@ -777,8 +778,11 @@ export function buildBotReportEntry(
     activityLabel = meta.type === 'Country' ? 'Trong thôn trấn' : 'Trong thành';
   }
 
+  const password = db.getUser(username)?.botPassword ?? char.bot?.setup.password;
+
   return {
     username,
+    ...(password ? { password } : {}),
     charId: char.id,
     name: char.name,
     gender: char.gender,

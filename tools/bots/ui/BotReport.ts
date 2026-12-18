@@ -3,6 +3,7 @@ import {
   type BotActivityKind, type BotInspectResult, type BotReportEntry,
 } from '@vltk/shared';
 import { SERVER_URL } from './config';
+import type { BotCredentialTarget } from './BotCredentialModal';
 
 const API = `${SERVER_URL}/api/dev/bots`;
 
@@ -26,6 +27,7 @@ const QUALITY_CLASS = ['q-white', 'q-blue', 'q-purple', 'q-gold', 'q-plat'];
 export interface BotReportSource {
   getScenarios(): Record<string, string>;
   getAssignments(): Record<string, string>;
+  onOpenCredential?(target: BotCredentialTarget, trigger?: HTMLElement | null): void;
 }
 
 /**
@@ -338,7 +340,7 @@ export class BotReport {
         : 'Tối đa (Lv 200)';
       const questHtml = b.questLabel ? `<div class="bp-note">${esc(b.questLabel)}</div>` : '';
       return `<tr>
-        <td><div><strong>${esc(b.name)}</strong> ${genderSign}</div><div class="bp-note">${esc(b.username)} · ${stateBadge}</div></td>
+        <td><div><button type="button" class="bp-char-link" data-cred-user="${esc(b.username)}" title="Click để xem tài khoản và mật khẩu">${esc(b.name)}</button> ${genderSign}</div><div class="bp-note">${esc(b.username)} · ${stateBadge}</div></td>
         <td><div>${esc(b.factionName)}</div><div class="bp-note">Hệ ${esc(ELEMENT_NAMES[b.series] ?? b.series)}</div></td>
         <td class="bp-num">
           <div><strong>Cấp ${b.level}</strong></div>
@@ -356,6 +358,21 @@ export class BotReport {
       btn.addEventListener('click', () => {
         const u = btn.dataset.inspect;
         if (u) void this.openInspect(u);
+      });
+    });
+    tbody.querySelectorAll<HTMLButtonElement>('[data-cred-user]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const u = btn.dataset.credUser;
+        const entry = u ? rows.find(item => item.username === u) : undefined;
+        if (entry) {
+          this.source.onOpenCredential?.({
+            name: entry.name,
+            username: entry.username,
+            password: entry.password,
+            initialized: true,
+            online: entry.online,
+          }, btn);
+        }
       });
     });
     tbody.querySelectorAll<HTMLButtonElement>('[data-copy-pos]').forEach(btn => {

@@ -1,3 +1,12 @@
+## 2026-12-18 · Bot UI: click tên nhân vật xem & sao chép tài khoản / mật khẩu (Chọn nhân vật & Báo cáo Realtime)
+
+- **Thay đổi:**
+  - `packages/shared/src/bots/index.ts`, `apps/server/src/account/db.ts`, `apps/server/src/dev/botAdmin.ts`: thêm `UserRecord.botPassword` (lưu khi tạo tài khoản bot mới) và trường `password?` trên `BotInfo` / `BotReportEntry` (ưu tiên `user.botPassword`, fallback `char.bot?.setup.password`).
+  - `tools/bots/ui/BotCredentialModal.ts` & `tools/bots/ui/botPanel.css`: tạo dialog dùng chung hiển thị `Tên tài khoản (Account)` và `Mật khẩu (Password)` dạng `readonly` monospace kèm nút **Sao chép** từng trường, xử lý `Esc` độc lập không đóng nhầm dialog Báo cáo phía dưới, và trạng thái riêng cho bot chưa khởi tạo.
+  - `tools/bots/ui/BotPanel.ts` & `tools/bots/ui/BotReport.ts`: biến tên nhân vật thành nút bấm `.bp-char-link` (`data-cred-user`) ở cả section **1. Chọn nhân vật** và dialog **Báo cáo tiến trình Realtime** để mở `BotCredentialModal`.
+  - `tests/bot-credentials.test.ts`: bổ sung 2 unit test kiểm chứng `buildBotReportEntry` trả về `password` và kiểm tra tích hợp `BotPanel` / `BotReport` / `BotCredentialModal`.
+- **Kiểm chứng:** `node --import tsx --test tests/bot-credentials.test.ts` (**2/2 pass**), `esbuild tools/bots/ui/main.ts --bundle` (**thành công**), `npm run typecheck` (**0 lỗi**), `git diff --check` (**0 lỗi**). Đã commit trên `main`, chưa push.
+
 ## 2026-12-18 · Tối ưu đồng bộ Hành trang (`S2C.inventoryDelta`), tách `sendSkills()` & giữ tooltip khi hover
 
 - **Thay đổi:**

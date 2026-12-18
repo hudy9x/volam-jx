@@ -373,6 +373,7 @@ export function splitBehaviors(weights: Partial<Record<BotBehavior, number>>, to
 /** One bot of the dev API's list (GET /api/dev/bots). */
 export interface BotInfo {
   username: string;
+  password?: string;
   charId: string;
   gender?: Gender;
   gear?: BotTemplate['gear'];
@@ -406,6 +407,7 @@ export type BotActivityKind = 'dead' | 'vuotai' | 'tongkim' | 'pld' | 'stall' | 
 
 export interface BotReportEntry {
   username: string;
+  password?: string;
   charId: string;
   name: string;
   gender: Gender;

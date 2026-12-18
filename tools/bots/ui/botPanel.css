@@ -285,3 +285,19 @@
   #bots-page .btong-split {grid-template-columns:1fr}
   #bots-page .btong-pick {min-height:44px}
 }
+
+/* Bot Credential Modal & clickable character name */
+#bots-page .bp-char-link {display:inline;min-height:0;padding:1px 3px;margin:-1px -3px;border:none;border-radius:4px;background:transparent;color:#f5f9f6;font-weight:650;font-size:inherit;line-height:inherit;text-align:left;cursor:pointer}
+#bots-page .bp-char-link:hover {color:#b9d8bf;text-decoration:underline;background:transparent}
+#bots-page .bp-char-link:focus-visible {outline:2px solid #acd4b5;outline-offset:2px}
+#bots-page .bp-cred-backdrop {z-index:45}
+#bots-page .bp-cred-card {width:min(460px,100%)}
+#bots-page .bp-cred-body {gap:14px}
+#bots-page .bp-cred-field {display:flex;flex-direction:column;gap:6px}
+#bots-page .bp-cred-field label {font-size:13px;color:#b8c1ba;font-weight:500}
+#bots-page .bp-cred-copy-row {display:flex;gap:8px;align-items:center}
+#bots-page .bp-cred-copy-row input {flex:1 1 auto;min-width:0;min-height:40px;padding:8px 11px;border:1px solid #404b43;border-radius:6px;background:#202621;color:#e6e9e6;font-size:14px}
+#bots-page .bp-cred-copy-row button {flex:0 0 auto;min-height:40px}
+@media (max-width:760px) {
+  #bots-page .bp-cred-copy-row button {min-height:44px}
+}

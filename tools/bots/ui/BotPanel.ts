@@ -6,6 +6,7 @@ import { SERVER_URL } from './config';
 import { storage } from '../../../apps/client/src/platform/storage';
 import { SetupDialogs } from './SetupDialogs';
 import { BotReport } from './BotReport';
+import { BotCredentialModal } from './BotCredentialModal';
 import { BotFactionProfiles } from './BotFactionProfiles';
 import { BotTongManager } from './BotTongManager';
 import { ItemFilterModal } from './ItemFilterModal';
@@ -224,6 +225,7 @@ class BotPanel {
   private savingScenario = false;
   private updating = false;
   private setupDialogs: SetupDialogs;
+  private credentialModal: BotCredentialModal;
   private report: BotReport;
   private factionProfiles: BotFactionProfiles;
   private tongManager: BotTongManager;
@@ -259,9 +261,11 @@ class BotPanel {
         <small class="bp-note" id="sc-item-filter-summary">Chưa cấu hình bộ lọc riêng (dùng mẫu chuẩn).</small>
       </div>`;
     this.setupDialogs = new SetupDialogs(root);
+    this.credentialModal = new BotCredentialModal(root);
     this.report = new BotReport(root, {
       getScenarios: () => this.scenarioTitles,
       getAssignments: () => this.assignments,
+      onOpenCredential: (target, trigger) => this.credentialModal.open(target, trigger),
     });
     this.factionProfiles = new BotFactionProfiles(root);
     this.tongManager = new BotTongManager(root, () => this.bots, () => [...this.picked], b => this.isTongKimBot(b), () => this.refresh(true));
@@ -416,6 +420,19 @@ class BotPanel {
       const box = e.target as HTMLInputElement;
       if (box.dataset.user) box.checked ? this.picked.add(box.dataset.user) : this.picked.delete(box.dataset.user);
       this.savedScenario = ''; this.showCommand(); this.updatePicked();
+    });
+    this.$('bl-body').addEventListener('click', e => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-cred-user]');
+      if (!btn?.dataset.credUser) return;
+      const bot = this.bots.find(item => item.username === btn.dataset.credUser);
+      if (!bot) return;
+      this.credentialModal.open({
+        name: bot.name,
+        username: bot.username,
+        password: bot.password,
+        initialized: !!bot.charId,
+        online: bot.online,
+      }, btn);
     });
 
     void this.refreshFiles().then(() => this.restoreLast());
@@ -1244,7 +1261,7 @@ class BotPanel {
     this.root.querySelectorAll<HTMLButtonElement>('#bl-quick-select button').forEach(button => { button.disabled = empty; });
     const rows = this.filtered().slice(0, 1000).map(b => `<tr class="${b.online ? 'on' : ''}">
       <td><label class="bp-select-cell"><input type="checkbox" aria-label="Chọn ${esc(b.name)}" data-user="${esc(b.username)}" ${this.picked.has(b.username) ? 'checked' : ''}></label></td>
-      <td class="bp-name" title="${esc(b.username)}">${esc(b.name)} <span class="bp-gender ${b.gender === 'female' ? 'female' : 'male'}" role="img" aria-label="${b.gender === 'female' ? 'Nữ' : 'Nam'}" title="${b.gender === 'female' ? 'Nữ' : 'Nam'}">${b.gender === 'female' ? '♀' : '♂'}</span>${b.tongName ? ` <span class="btong-tag" style="color:${CAMP_COLORS[b.tongCamp ?? 'balance']}" title="Bang hội">${esc(b.tongName)}</span>` : ''}</td><td>${esc(FACTIONS[b.faction]?.name ?? '—')} / ${ELEMENT_NAMES[FACTIONS[b.faction]?.element] ?? '—'}</td><td>${b.level || '—'}</td>
+      <td class="bp-name" title="${esc(b.username)}"><button type="button" class="bp-char-link" data-cred-user="${esc(b.username)}" title="Click để xem tài khoản và mật khẩu">${esc(b.name)}</button> <span class="bp-gender ${b.gender === 'female' ? 'female' : 'male'}" role="img" aria-label="${b.gender === 'female' ? 'Nữ' : 'Nam'}" title="${b.gender === 'female' ? 'Nữ' : 'Nam'}">${b.gender === 'female' ? '♀' : '♂'}</span>${b.tongName ? ` <span class="btong-tag" style="color:${CAMP_COLORS[b.tongCamp ?? 'balance']}" title="Bang hội">${esc(b.tongName)}</span>` : ''}</td><td>${esc(FACTIONS[b.faction]?.name ?? '—')} / ${ELEMENT_NAMES[FACTIONS[b.faction]?.element] ?? '—'}</td><td>${b.level || '—'}</td>
       <td>${esc(MAPS[b.mapId]?.name ?? (b.mapId ? String(b.mapId) : '—'))}</td><td>${b.gear === 'green' ? 'Đồ xanh' : b.gear === 'gold' ? 'Hoàng kim' : '—'}</td><td>${esc(b.horse === 'random' ? 'Theo cấp' : HORSES[b.horse ?? '']?.name ?? '—')}</td><td>${this.botStatusLabel(b)}</td><td>${esc(b.templateTitle || b.template || (b.charId ? 'Tự cài đặt' : '—'))}</td><td>${esc(this.scenarioTitles[this.assignments[b.username]] ?? this.running.get(b.username)?.title ?? this.assignments[b.username] ?? '—')}</td></tr>`);
     this.$('bl-body').innerHTML = rows.join('') || '<tr><td colspan="10" class="bp-empty">Không có nhân vật khớp bộ lọc.</td></tr>';
   }

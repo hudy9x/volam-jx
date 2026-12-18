@@ -16,6 +16,8 @@ export interface UserRecord {
   chat?: number[];
   /** Made by the bot dev API (dev/botAdmin.ts): only such accounts can be reset / deleted / logged in there. */
   bot?: true;
+  /** Plaintext password stored for dev bot accounts so Bot UI can inspect/copy credentials. */
+  botPassword?: string;
   /** Account-shared stash (3 pages = STASH_SIZE, shared across all characters of this account). */
   stash?: Bag;
   stashMoney?: number;
