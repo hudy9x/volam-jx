@@ -930,10 +930,15 @@ test('shouldKeepBlueItem dùng Giám định (appraiseEquip): bán Kém/Khá, gi
   assert.equal(appraiseEquip(fairArmor)?.tier, 'fair');
   assert.equal(shouldKeepBlueItem(fairArmor, opts), false);
 
-  // Xịn (>= 48đ): giày tốc chạy 40%
-  const goodBoot: Item = { uid: 'g1', def: bootDef, q: QUALITY.magic, magic: [['fastwalkrun_p', 40]] };
+  // Xịn (3 sao): giày tốc chạy 32% + kháng hỏa 17%
+  const goodBoot: Item = { uid: 'g1', def: bootDef, q: QUALITY.magic, series: 2, magic: [['fastwalkrun_p', 32], ['fireres_p', 17, 1]] };
   assert.equal(appraiseEquip(goodBoot)?.tier, 'good');
   assert.equal(shouldKeepBlueItem(goodBoot, opts), true);
+
+  // Giày chỉ có tốc chạy 40% nhưng thiếu kháng -> bị giữ ở Khá (2 sao) và tự bán
+  const speedOnlyBoot: Item = { uid: 'f2', def: bootDef, q: QUALITY.magic, series: 2, magic: [['fastwalkrun_p', 40]] };
+  assert.equal(appraiseEquip(speedOnlyBoot)?.tier, 'fair');
+  assert.equal(shouldKeepBlueItem(speedOnlyBoot, opts), false);
 
   // Tuyệt: vũ khí tốc đánh + băng sát ngoại + hút NL (lệch Ngũ hành)
   const superbWeapon: Item = {

@@ -52,14 +52,14 @@ function makeSampleEntries(): [number, Item][] {
       def: BOOT_DEF,
       q: QUALITY.magic,
       series: 0,
-      magic: [['fastwalkrun_p', 30], ['lifemax_v', 60]],
+      magic: [['fastwalkrun_p', 30], ['lifemax_v', 120]],
     }],
     [5, {
       uid: 'blue-3star',
       def: AMULET_DEF,
       q: QUALITY.magic,
       series: 2,
-      magic: [['allres_p', 18], ['lifemax_v', 180]],
+      magic: [['allres_p', 12], ['fireres_p', 12, 1], ['lifemax_v', 100]],
     }],
     [6, {
       uid: 'blue-4star',

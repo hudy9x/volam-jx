@@ -279,6 +279,123 @@ function evaluateComboTier(
   return bestMatch;
 }
 
+type DefenseGateResult =
+  | { tier: 'good' | 'superb' | 'extreme'; note?: string }
+  | { tier: null; capReason: string };
+
+/** Đánh giá cổng thuộc tính bắt buộc 3★ / 4★ / 5★ cho phòng cụ & trang sức (ẩn 4★/5★ giới hạn trong 4 dòng đầu). */
+function evaluateDefenseSlotTier(
+  kind: ItemKind,
+  series: number | undefined,
+  rawLines: { attr: string; val: number; hidden: boolean; pos: number }[],
+  seriesMatch: boolean,
+  cfg: AppraisalConfig,
+): DefenseGateResult {
+  const g = cfg.slotGates;
+  const maxOf = (attrs: readonly string[], maxPos = 5): number => {
+    let best = 0;
+    for (const l of rawLines) {
+      if (l.pos <= maxPos && attrs.includes(l.attr) && l.val > best) best = l.val;
+    }
+    return best;
+  };
+  const tierLabels: readonly ['good', 'superb', 'extreme'] = ['good', 'superb', 'extreme'];
+  const finish = (idx: 0 | 1 | 2, specNote?: string): DefenseGateResult => {
+    let tier = tierLabels[idx];
+    let note = specNote;
+    if (tier === 'extreme' && cfg.requireSeriesForExtreme && !seriesMatch) {
+      tier = 'superb';
+      note = specNote ? `4 sao (${specNote} · lệch Ngũ hành bộ Thủy)` : '4 sao (lệch Ngũ hành bộ Thủy)';
+    } else if (tier === 'extreme') {
+      note = specNote ? `5 sao (${specNote})` : undefined;
+    } else if (tier === 'superb') {
+      note = specNote ? `4 sao (${specNote})` : undefined;
+    }
+    return { tier, note };
+  };
+
+  if (kind === 'amulet') {
+    for (const idx of [2, 1, 0] as const) {
+      const hiddenCap = idx >= 1 ? 3 : 5;
+      const allResOk = maxOf(['allres_p']) >= g.amulet.allRes[idx];
+      const singleOk = maxOf(RES_ALL_SINGLE, hiddenCap) >= g.amulet.singleRes[idx]
+        || (series === 1 && maxOf(['lucky_v'], hiddenCap) >= g.amulet.altLucky[idx])
+        || (series === 3 && maxOf(REDUCE_ATTRS, hiddenCap) >= g.amulet.altReduce[idx]);
+      if (allResOk && singleOk) {
+        return finish(idx, idx >= 1 ? `Kháng tất cả ≥ ${g.amulet.allRes[idx]}% & Kháng` : undefined);
+      }
+    }
+    return { tier: null, capReason: `Tối đa 2 sao (cần Kháng tất cả ≥ ${g.amulet.allRes[0]}% & Kháng ≥ ${g.amulet.singleRes[0]}%)` };
+  }
+
+  if (kind === 'armor') {
+    const isKimOrMoc = series === 0 || series === 1;
+    for (const idx of [2, 1, 0] as const) {
+      const hiddenCap = idx >= 1 ? 3 : 5;
+      const hitOk = maxOf(['fasthitrecover_v']) >= g.armor.hitRecover[idx];
+      const resOk = maxOf(RES_ALL_SINGLE, hiddenCap) >= g.armor.res[idx];
+      const extOk = idx < 2
+        || maxOf(REDUCE_ATTRS, 3) >= g.armor.extremeReduce
+        || (isKimOrMoc && maxOf(['lifemax_v']) >= g.armor.extremeAltLife);
+      if (hitOk && resOk && extOk) {
+        return finish(idx, idx === 2 ? 'Phục hồi + Kháng + Giảm hiệu ứng' : idx === 1 ? 'Phục hồi + Kháng' : undefined);
+      }
+    }
+    return { tier: null, capReason: `Tối đa 2 sao (cần Phục hồi ≥ ${g.armor.hitRecover[0]} & Kháng ≥ ${g.armor.res[0]}%)` };
+  }
+
+  if (kind === 'boot') {
+    const isKimOrMoc = series === 0 || series === 1;
+    for (const idx of [2, 1, 0] as const) {
+      const hiddenCap = idx >= 1 ? 3 : 5;
+      const walkOk = maxOf(['fastwalkrun_p']) >= g.boot.walkRun[idx];
+      const resOk = maxOf(RES_ALL_SINGLE, hiddenCap) >= g.boot.res[idx];
+      const extOk = idx < 2
+        || maxOf(REDUCE_ATTRS, 3) >= g.boot.extremeReduce
+        || (isKimOrMoc && maxOf(['lifemax_v']) >= g.boot.extremeAltLife);
+      if (walkOk && resOk && extOk) {
+        return finish(idx, idx === 2 ? 'Tốc chạy + Kháng + Giảm hiệu ứng' : idx === 1 ? 'Tốc chạy + Kháng' : undefined);
+      }
+    }
+    return { tier: null, capReason: `Tối đa 2 sao (cần Tốc chạy ≥ ${g.boot.walkRun[0]}% & Kháng ≥ ${g.boot.res[0]}%)` };
+  }
+
+  // Mũ, Đai lưng, Bao tay, Nhẫn, Ngọc bội
+  const isJewelry = kind === 'ring' || kind === 'pendant';
+  const isKimOrMoc = series === 0 || series === 1;
+  const isFireJewelry = isJewelry && series === 3;
+  const allSkill = kind === 'ring' ? maxOf(['allskill_v']) : 0;
+
+  let best: DefenseGateResult | null = null;
+  if (allSkill >= 2) best = finish(2, 'Đột biến Kỹ năng vốn có +2');
+  else if (allSkill >= 1) best = finish(1, 'Đột biến Kỹ năng vốn có +1');
+
+  if (!best || best.tier !== 'extreme') {
+    for (const idx of [2, 1, 0] as const) {
+      const hiddenCap = idx >= 1 ? 3 : 5;
+      const resOk = maxOf(RES_ALL_SINGLE, hiddenCap) >= g.other.res[idx];
+      const reduceOk = maxOf(REDUCE_ATTRS, hiddenCap) >= g.other.reduce[idx];
+      const kimMocOk = isKimOrMoc && resOk && (
+        maxOf(['lifemax_v']) >= g.other.altLife[idx]
+        || (isJewelry && series === 1 && maxOf(['lucky_v'], hiddenCap) >= g.other.altLucky[idx])
+      );
+      const fireJewelOk = isFireJewelry
+        && maxOf(['freezetimereduce_p'], 3) >= 40
+        && maxOf(['lifemax_v']) >= g.other.altLife[idx];
+
+      if ((resOk && reduceOk) || kimMocOk || fireJewelOk) {
+        const candidate = finish(idx, idx >= 1 ? 'Kháng + Giảm hiệu ứng' : undefined);
+        if (!best || (candidate.tier !== null && TIER_RANK[candidate.tier] > TIER_RANK[best.tier!])) {
+          best = candidate;
+        }
+        break;
+      }
+    }
+  }
+
+  return best ?? { tier: null, capReason: `Tối đa 2 sao (cần Kháng ≥ ${g.other.res[0]}% & Giảm hiệu ứng ≥ ${g.other.reduce[0]}%)` };
+}
+
 /** Giám định trang bị theo bảng trọng số & ngưỡng cấu hình (`APPRAISAL_CONFIG`). */
 export function appraiseEquip(
   item: Item | null | undefined,
@@ -364,8 +481,9 @@ export function appraiseEquip(
     const coreOk = (def.kind === 'armor' && has('fasthitrecover_v', 30, 3))
       || (def.kind === 'boot' && has('fastwalkrun_p', 30, 3))
       || (def.kind === 'amulet' && has('allres_p', 15, 3));
-    const subOk = RES_ALL_SINGLE.some(a => has(a, 20, 3))
-      || REDUCE_ATTRS.some(a => has(a, 30, 3));
+    const subOk = def.kind === 'amulet'
+      ? RES_ELEMENTAL.some(a => has(a, 15, 3))
+      : RES_ALL_SINGLE.some(a => has(a, 20, 3));
     if (coreOk && subOk) {
       bonusPct += cfg.comboBonusPct;
       notes.push(`Combo 4 dòng đầu (+${Math.round(cfg.comboBonusPct * 100)}%)`);
@@ -393,14 +511,25 @@ export function appraiseEquip(
   let tier: AppraisalTier = total >= cfg.goodMin ? 'good' : total >= cfg.fairMin ? 'fair' : 'poor';
 
   if (!bootCapped) {
-    const combo = evaluateComboTier(def.kind, rawLines, isSongDao, total, seriesMatch, cfg);
-    if (combo) {
-      tier = combo.tier;
-      notes.unshift(combo.tier === 'extreme'
-        ? `5 sao (${combo.specName} · MAX mốc & đúng Ngũ hành)`
-        : combo.missedSeries
-          ? `4 sao (${combo.specName} · lệch Ngũ hành bộ Thủy)`
-          : `4 sao (${combo.specName})`);
+    if (def.kind === 'melee' || def.kind === 'range') {
+      const combo = evaluateComboTier(def.kind, rawLines, isSongDao, total, seriesMatch, cfg);
+      if (combo) {
+        tier = combo.tier;
+        notes.unshift(combo.tier === 'extreme'
+          ? `5 sao (${combo.specName} · MAX mốc${cfg.requireSeriesForExtreme ? ' & đúng Ngũ hành' : ''})`
+          : combo.missedSeries
+            ? `4 sao (${combo.specName} · lệch Ngũ hành bộ Thủy)`
+            : `4 sao (${combo.specName})`);
+      }
+    } else {
+      const gate = evaluateDefenseSlotTier(def.kind, item.series, rawLines, seriesMatch, cfg);
+      if (gate.tier !== null) {
+        tier = gate.tier;
+        if (gate.note) notes.unshift(gate.note);
+      } else {
+        tier = total >= cfg.fairMin ? 'fair' : 'poor';
+        if (total >= cfg.goodMin) notes.unshift(gate.capReason);
+      }
     }
   }
 

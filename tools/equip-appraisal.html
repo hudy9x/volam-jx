@@ -758,10 +758,10 @@
           <div class="formula-box">
             <div class="formula-code">Điểm = Σ (W[ô, dòng] × M(val / max) × K(vị trí)) × (1 + Combo) + Ngũ hành</div>
             <ul class="formula-rules">
-              <li><b>1 sao / 2 sao / 3 sao:</b> Chấm theo tổng điểm (Xám &lt; 28 / Xanh lam 28–47 / Xanh lá ≥ 48). Giày thiếu tốc chạy ≥ 20% bị kẹp trần dưới ngưỡng 2 sao.</li>
-              <li><b>Ngũ hành bộ Vũ khí Thủy (+12đ):</b> Vũ khí &amp; Mũ: Thủy · Áo &amp; Dây chuyền: Kim · Đai &amp; Nhẫn: Thổ · Bao tay &amp; Ngọc bội: Hỏa · Giày &amp; Nhẫn: Mộc.</li>
-              <li><b>4 sao (Tím):</b> Đạt điểm 3 sao + đủ bộ thuộc tính cốt lõi + dòng hiếm ≥ 60% max (đơn giản ≥ 40%); hoặc Kỹ năng vốn có +1.</li>
-              <li><b>5 sao (Vàng):</b> Đạt 4 sao + <b>MAX 100%</b> (Tốc đánh, Tốc chạy, Phục hồi, Kháng tất cả, Giảm hiệu ứng, Kỹ năng +2) + dòng hiếm dải rộng cận max (≥ 80%) + <b>đúng Ngũ hành bộ Thủy</b>.</li>
+              <li><b>1 sao / 2 sao:</b> Xám &lt; 28 / Xanh lam 28–47 (hoặc chưa qua cổng thuộc tính 3★ của từng ô). Giày thiếu tốc chạy ≥ 20% luôn 1 sao.</li>
+              <li><b>Ngũ hành bộ Vũ khí Thủy (+6đ):</b> Vũ khí &amp; Mũ: Thủy · Áo &amp; Dây chuyền: Kim · Đai &amp; Nhẫn: Thổ · Bao tay &amp; Ngọc bội: Hỏa · Giày &amp; Nhẫn: Mộc.</li>
+              <li><b>Cổng phòng cụ &amp; trang sức (3★ / 4★ / 5★, ẩn 4★/5★ ở dòng 2 &amp; 4):</b> Dây chuyền (KTC 10/15/20 + Kháng 10/15/20) · Áo (PH 30/40/40 + Kháng 18/20/22 + Giảm 40 ở 5★) · Giày (TC 30/38/40 + Kháng 16/20/24 + Giảm 30 ở 5★) · Mũ/Đai/Tay/Nhẫn/Ngọc bội (Kháng 18/20/24 + Giảm 30/40/40).</li>
+              <li><b>Vũ khí (3★ / 4★ / 5★):</b> Chấm theo tổng điểm ≥ 48 và combo cốt lõi (Tốc đánh + Băng sát/Hút SL-NL hoặc Nội công + Hút) + MAX 100% ở 5★.</li>
             </ul>
           </div>
 
@@ -799,12 +799,12 @@
             </div>
             <div class="field">
               <label for="th-series-bonus">Điểm cộng đúng Ngũ hành bộ Thủy</label>
-              <input type="number" id="th-series-bonus" min="0" max="50" step="1" value="12" />
+              <input type="number" id="th-series-bonus" min="0" max="50" step="1" value="6" />
               <div class="hint">Cộng thêm khi khớp vòng Thủy</div>
             </div>
             <div class="field" style="justify-content: center;">
               <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; min-height: 40px;">
-                <input type="checkbox" id="th-require-series" checked style="width: 18px; height: 18px; accent-color: var(--tool-accent);" />
+                <input type="checkbox" id="th-require-series" style="width: 18px; height: 18px; accent-color: var(--tool-accent);" />
                 <span>Bắt buộc đúng Ngũ hành bộ Thủy để lên 5 sao</span>
               </label>
             </div>
@@ -825,7 +825,7 @@
               <div class="mini-row"><span>Hiện (1, 3, 5)</span><input type="number" step="0.05" min="0" max="2" data-k="vis" value="1.00" /></div>
               <div class="mini-row"><span>Ẩn 1 (Dòng 2)</span><input type="number" step="0.05" min="0" max="2" data-k="h1" value="1.00" /></div>
               <div class="mini-row"><span>Ẩn 2 (Dòng 4)</span><input type="number" step="0.05" min="0" max="2" data-k="h2" value="0.90" /></div>
-              <div class="mini-row"><span>Ẩn 3 (Dòng 6)</span><input type="number" step="0.05" min="0" max="2" data-k="h3" value="0.60" /></div>
+              <div class="mini-row"><span>Ẩn 3 (Dòng 6)</span><input type="number" step="0.05" min="0" max="2" data-k="h3" value="0.25" /></div>
             </div>
           </details>
 
@@ -986,9 +986,9 @@
 
     const DEFAULT_WEIGHTS_BY_KIND = (() => {
       const baseArmor = {
-        physicsres_p: 26, poisonres_p: 22, coldres_p: 22, fireres_p: 22, lightingres_p: 22,
-        freezetimereduce_p: 22, stuntimereduce_p: 22, poisontimereduce_p: 22,
-        lifemax_v: 20, manamax_v: 14, lifereplenish_v: 14, manareplenish_v: 6,
+        physicsres_p: 32, poisonres_p: 24, coldres_p: 24, fireres_p: 24, lightingres_p: 24,
+        freezetimereduce_p: 10, stuntimereduce_p: 10, poisontimereduce_p: 10,
+        lifemax_v: 20, manamax_v: 14, lifereplenish_v: 8, manareplenish_v: 4,
         meleedamagereturn_v: 10, strength_v: 5, dexterity_v: 5, vitality_v: 6,
         damage2addmana_p: 4, staminamax_v: 1, staminareplenish_v: 1, indestructible_b: 1,
       };
@@ -999,19 +999,19 @@
         addphysicsdamage_v: 10, addpoisondamage_v: 8, attackratingenhance_v: 6,
         ignoredefense_p: 8, addfiredamage_v: 2, addlightingdamage_v: 2,
         lifemax_v: 6, manamax_v: 5, physicsres_p: 6, poisonres_p: 4, coldres_p: 4, fireres_p: 4, lightingres_p: 4,
-        freezetimereduce_p: 6, stuntimereduce_p: 6, poisontimereduce_p: 6,
+        freezetimereduce_p: 2, stuntimereduce_p: 2, poisontimereduce_p: 2,
       };
       return {
         melee: { ...weapon },
         range: { ...weapon },
-        armor: { ...baseArmor, fasthitrecover_v: 34, physicsres_p: 28 },
+        armor: { ...baseArmor, fasthitrecover_v: 24, physicsres_p: 36 },
         helm: { ...baseArmor, lifemax_v: 22 },
-        boot: { ...baseArmor, fastwalkrun_p: 42, physicsres_p: 24, poisonres_p: 20, coldres_p: 20, fireres_p: 20, lightingres_p: 20, freezetimereduce_p: 20, stuntimereduce_p: 20, poisontimereduce_p: 20, lifemax_v: 18 },
+        boot: { ...baseArmor, fastwalkrun_p: 26, physicsres_p: 30, poisonres_p: 22, coldres_p: 22, fireres_p: 22, lightingres_p: 22, freezetimereduce_p: 10, stuntimereduce_p: 10, poisontimereduce_p: 10, lifemax_v: 18 },
         belt: { ...baseArmor, lifemax_v: 22 },
         cuff: { ...baseArmor, lifemax_v: 22 },
-        amulet: { ...baseArmor, allres_p: 45, lucky_v: 40, physicsres_p: 24, lifemax_v: 18 },
-        ring: { ...baseArmor, allskill_v: 90, lucky_v: 40, physicsres_p: 24 },
-        pendant: { ...baseArmor, lucky_v: 40, physicsres_p: 24 },
+        amulet: { ...baseArmor, allres_p: 50, lucky_v: 40, physicsres_p: 30, lifemax_v: 18 },
+        ring: { ...baseArmor, allskill_v: 90, lucky_v: 40, physicsres_p: 30 },
+        pendant: { ...baseArmor, lucky_v: 40, physicsres_p: 30 },
       };
     })();
 
@@ -1022,10 +1022,10 @@
       superbSimplePct: 40,
       extremeRarePct: 80,
       extremeSimplePct: 60,
-      seriesBonus: 12,
-      requireSeriesForExtreme: true,
+      seriesBonus: 6,
+      requireSeriesForExtreme: false,
       mSteps: [0.20, 0.45, 0.75, 1.10, 1.50],
-      kPos: { vis: 1.0, h1: 1.0, h2: 0.9, h3: 0.6 },
+      kPos: { vis: 1.0, h1: 1.0, h2: 0.9, h3: 0.25 },
       weights: structuredClone(DEFAULT_WEIGHTS_BY_KIND),
       cfgKind: 'melee',
     };
@@ -1315,6 +1315,119 @@
       return bestMatch;
     }
 
+    const SLOT_GATES = {
+      amulet: { allRes: [10, 15, 20], singleRes: [10, 15, 20], altLucky: [6, 8, 10], altReduce: [30, 40, 40] },
+      armor: { hitRecover: [30, 40, 40], res: [18, 20, 22], extremeReduce: 40, extremeAltLife: 180 },
+      boot: { walkRun: [30, 38, 40], res: [16, 20, 24], extremeReduce: 30, extremeAltLife: 180 },
+      other: { res: [18, 20, 24], reduce: [30, 40, 40], altLife: [120, 150, 180], altLucky: [6, 8, 10] },
+    };
+
+    function evaluateDefenseSlotTier(item, seriesMatch) {
+      const kind = item.kind;
+      const series = item.series;
+      const g = SLOT_GATES;
+      const maxOf = (attrs, maxPos = 5) => {
+        let best = 0;
+        for (const l of item.lines) {
+          if (l.pos <= maxPos && attrs.includes(l.attr) && l.val > best) best = l.val;
+        }
+        return best;
+      };
+      const tierLabels = ['good', 'superb', 'extreme'];
+      const finish = (idx, specNote) => {
+        let tier = tierLabels[idx];
+        let note = specNote;
+        if (tier === 'extreme' && state.requireSeriesForExtreme && !seriesMatch) {
+          tier = 'superb';
+          note = specNote ? `4 sao (${specNote} · lệch Ngũ hành bộ Thủy)` : '4 sao (lệch Ngũ hành bộ Thủy)';
+        } else if (tier === 'extreme') {
+          note = specNote ? `5 sao (${specNote})` : undefined;
+        } else if (tier === 'superb') {
+          note = specNote ? `4 sao (${specNote})` : undefined;
+        }
+        return { tier, note };
+      };
+
+      if (kind === 'amulet') {
+        for (const idx of [2, 1, 0]) {
+          const hiddenCap = idx >= 1 ? 3 : 5;
+          const allResOk = maxOf(['allres_p']) >= g.amulet.allRes[idx];
+          const singleOk = maxOf(RES_ALL_SINGLE, hiddenCap) >= g.amulet.singleRes[idx]
+            || (series === 1 && maxOf(['lucky_v'], hiddenCap) >= g.amulet.altLucky[idx])
+            || (series === 3 && maxOf(REDUCE_ATTRS, hiddenCap) >= g.amulet.altReduce[idx]);
+          if (allResOk && singleOk) {
+            return finish(idx, idx >= 1 ? `Kháng tất cả ≥ ${g.amulet.allRes[idx]}% & Kháng` : undefined);
+          }
+        }
+        return { tier: null, capReason: `Tối đa 2 sao (cần Kháng tất cả ≥ ${g.amulet.allRes[0]}% & Kháng ≥ ${g.amulet.singleRes[0]}%)` };
+      }
+
+      if (kind === 'armor') {
+        const isKimOrMoc = series === 0 || series === 1;
+        for (const idx of [2, 1, 0]) {
+          const hiddenCap = idx >= 1 ? 3 : 5;
+          const hitOk = maxOf(['fasthitrecover_v']) >= g.armor.hitRecover[idx];
+          const resOk = maxOf(RES_ALL_SINGLE, hiddenCap) >= g.armor.res[idx];
+          const extOk = idx < 2
+            || maxOf(REDUCE_ATTRS, 3) >= g.armor.extremeReduce
+            || (isKimOrMoc && maxOf(['lifemax_v']) >= g.armor.extremeAltLife);
+          if (hitOk && resOk && extOk) {
+            return finish(idx, idx === 2 ? 'Phục hồi + Kháng + Giảm hiệu ứng' : idx === 1 ? 'Phục hồi + Kháng' : undefined);
+          }
+        }
+        return { tier: null, capReason: `Tối đa 2 sao (cần Phục hồi ≥ ${g.armor.hitRecover[0]} & Kháng ≥ ${g.armor.res[0]}%)` };
+      }
+
+      if (kind === 'boot') {
+        const isKimOrMoc = series === 0 || series === 1;
+        for (const idx of [2, 1, 0]) {
+          const hiddenCap = idx >= 1 ? 3 : 5;
+          const walkOk = maxOf(['fastwalkrun_p']) >= g.boot.walkRun[idx];
+          const resOk = maxOf(RES_ALL_SINGLE, hiddenCap) >= g.boot.res[idx];
+          const extOk = idx < 2
+            || maxOf(REDUCE_ATTRS, 3) >= g.boot.extremeReduce
+            || (isKimOrMoc && maxOf(['lifemax_v']) >= g.boot.extremeAltLife);
+          if (walkOk && resOk && extOk) {
+            return finish(idx, idx === 2 ? 'Tốc chạy + Kháng + Giảm hiệu ứng' : idx === 1 ? 'Tốc chạy + Kháng' : undefined);
+          }
+        }
+        return { tier: null, capReason: `Tối đa 2 sao (cần Tốc chạy ≥ ${g.boot.walkRun[0]}% & Kháng ≥ ${g.boot.res[0]}%)` };
+      }
+
+      const isJewelry = kind === 'ring' || kind === 'pendant';
+      const isKimOrMoc = series === 0 || series === 1;
+      const isFireJewelry = isJewelry && series === 3;
+      const allSkill = kind === 'ring' ? maxOf(['allskill_v']) : 0;
+
+      let best = null;
+      if (allSkill >= 2) best = finish(2, 'Đột biến Kỹ năng vốn có +2');
+      else if (allSkill >= 1) best = finish(1, 'Đột biến Kỹ năng vốn có +1');
+
+      if (!best || best.tier !== 'extreme') {
+        for (const idx of [2, 1, 0]) {
+          const hiddenCap = idx >= 1 ? 3 : 5;
+          const resOk = maxOf(RES_ALL_SINGLE, hiddenCap) >= g.other.res[idx];
+          const reduceOk = maxOf(REDUCE_ATTRS, hiddenCap) >= g.other.reduce[idx];
+          const kimMocOk = isKimOrMoc && resOk && (
+            maxOf(['lifemax_v']) >= g.other.altLife[idx]
+            || (isJewelry && series === 1 && maxOf(['lucky_v'], hiddenCap) >= g.other.altLucky[idx])
+          );
+          const fireJewelOk = isFireJewelry
+            && maxOf(['freezetimereduce_p'], 3) >= 40
+            && maxOf(['lifemax_v']) >= g.other.altLife[idx];
+
+          if ((resOk && reduceOk) || kimMocOk || fireJewelOk) {
+            const candidate = finish(idx, idx >= 1 ? 'Kháng + Giảm hiệu ứng' : undefined);
+            if (!best || (candidate.tier !== null && TIER_RANK[candidate.tier] > TIER_RANK[best.tier])) {
+              best = candidate;
+            }
+            break;
+          }
+        }
+      }
+      return best ?? { tier: null, capReason: `Tối đa 2 sao (cần Kháng ≥ ${g.other.res[0]}% & Giảm hiệu ứng ≥ ${g.other.reduce[0]}%)` };
+    }
+
     function scoreItem(item) {
       const slotW = state.weights[item.kind] || {};
       const isSongDao = Boolean(item.dual) || item.name.includes('Song Đao');
@@ -1355,8 +1468,9 @@
         const coreOk = (item.kind === 'armor' && has('fasthitrecover_v', 30, 3))
           || (item.kind === 'boot' && has('fastwalkrun_p', 30, 3))
           || (item.kind === 'amulet' && has('allres_p', 15, 3));
-        const subOk = RES_ALL_SINGLE.some(a => has(a, 20, 3))
-          || REDUCE_ATTRS.some(a => has(a, 30, 3));
+        const subOk = item.kind === 'amulet'
+          ? RES_ELEMENTAL.some(a => has(a, 15, 3))
+          : RES_ALL_SINGLE.some(a => has(a, 20, 3));
         if (coreOk && subOk) {
           bonusPct += 0.15;
           notes.push('Combo 4 dòng đầu (+15%)');
@@ -1387,14 +1501,25 @@
       let tier = total >= state.goodMin ? 'good' : total >= state.fairMin ? 'fair' : 'poor';
 
       if (!bootCapped) {
-        const combo = evaluateComboTier(item, isSongDao, total, seriesMatch);
-        if (combo) {
-          tier = combo.tier;
-          notes.unshift(combo.tier === 'extreme'
-            ? `5 sao (${combo.specName} · MAX mốc & đúng Ngũ hành)`
-            : combo.missedSeries
-              ? `4 sao (${combo.specName} · lệch Ngũ hành bộ Thủy)`
-              : `4 sao (${combo.specName})`);
+        if (item.kind === 'melee' || item.kind === 'range') {
+          const combo = evaluateComboTier(item, isSongDao, total, seriesMatch);
+          if (combo) {
+            tier = combo.tier;
+            notes.unshift(combo.tier === 'extreme'
+              ? `5 sao (${combo.specName} · MAX mốc${state.requireSeriesForExtreme ? ' & đúng Ngũ hành' : ''})`
+              : combo.missedSeries
+                ? `4 sao (${combo.specName} · lệch Ngũ hành bộ Thủy)`
+                : `4 sao (${combo.specName})`);
+          }
+        } else {
+          const gate = evaluateDefenseSlotTier(item, seriesMatch);
+          if (gate.tier !== null) {
+            tier = gate.tier;
+            if (gate.note) notes.unshift(gate.note);
+          } else {
+            tier = total >= state.fairMin ? 'fair' : 'poor';
+            if (total >= state.goodMin) notes.unshift(gate.capReason);
+          }
         }
       }
 
@@ -1483,21 +1608,22 @@
         mk('melee', 2, [['attackspeed_v', 30], ['addcolddamage_v', 90, 1], ['stealmanaenhance_p', 8], ['fireres_p', 22, 1]], true),
         // 2. Vũ khí tầm xa (Thủy): Tuyệt (tốc 20 chưa MAX + băng sát 75 + hút NL 7%)
         mk('range', 2, [['attackspeed_v', 20], ['addcolddamage_v', 75, 1], ['stealmanaenhance_p', 7]]),
-        // 3. Áo (Kim): Cực (phục hồi 40 MAX + kháng độc 22% + SL 140)
-        mk('armor', 0, [['fasthitrecover_v', 40], ['poisonres_p', 22, 1], ['lifemax_v', 140]]),
-        // 4. Dây chuyền (Kim): Cực (kháng tất cả 20% MAX + kháng độc 22% + SL 130)
+        // 3. Áo (Thủy): Cực (phục hồi 40 + kháng hỏa 22% + giảm choáng 40% ở dòng 2 & 4)
+        mk('armor', 2, [['fasthitrecover_v', 40], ['fireres_p', 22, 1], ['lifemax_v', 140], ['stuntimereduce_p', 40, 1]]),
+        // 4. Dây chuyền (Kim): Cực (kháng tất cả 20% + kháng độc 22%)
         mk('amulet', 0, [['allres_p', 20], ['poisonres_p', 22, 1], ['lifemax_v', 130]]),
-        // 5. Giày (Mộc): Cực (tốc chạy 40% MAX + kháng lôi 25% + SL 130)
-        mk('boot', 1, [['fastwalkrun_p', 40], ['lightingres_p', 25, 1], ['lifemax_v', 130]]),
-        // 6. Mũ (Thủy): Cực (SL 130 [65%] + kháng hỏa 22% + giảm choáng 40% MAX)
-        mk('helm', 2, [['lifemax_v', 130], ['fireres_p', 22, 1], ['manamax_v', 110], ['stuntimereduce_p', 40, 1]]),
-        // 7. Đai lưng (Thổ): Cực (SL 130 + kháng băng 22% + giảm độc 40% MAX)
-        mk('belt', 4, [['lifemax_v', 130], ['coldres_p', 22, 1], ['poisontimereduce_p', 40, 1]]),
-        // 8. Bao tay (Hỏa): Cực (SL 135 + phòng thủ VL 22% + giảm làm chậm 40% MAX)
-        mk('cuff', 3, [['lifemax_v', 135], ['physicsres_p', 22, 1], ['freezetimereduce_p', 40, 1]]),
-        // 9. Nhẫn (Mộc): Cực (Kỹ năng vốn có +2 MAX)
+        // 5. Giày (Thổ): Cực (tốc chạy 40% + kháng băng 24% + giảm độc 30% ở dòng 2 & 4)
+        mk('boot', 4, [['fastwalkrun_p', 40], ['coldres_p', 24, 1], ['lifemax_v', 130], ['poisontimereduce_p', 30, 1]]),
+        // 6. Mũ (Thủy): Cực (kháng hỏa 24% + giảm choáng 40% ở dòng 2 & 4)
+        mk('helm', 2, [['lifemax_v', 130], ['fireres_p', 24, 1], ['manamax_v', 110], ['stuntimereduce_p', 40, 1]]),
+        // 7. Đai lưng (Thổ): Cực (kháng băng 24% + giảm độc 40% ở dòng 2 & 4)
+        mk('belt', 4, [['lifemax_v', 130], ['coldres_p', 24, 1], ['poisontimereduce_p', 40, 1]]),
+        // 8. Bao tay (Hỏa): Cực (phòng thủ VL 24% + giảm làm chậm 40% ở dòng 2 & 4)
+        mk('cuff', 3, [['lifemax_v', 135], ['physicsres_p', 24, 1], ['freezetimereduce_p', 40, 1]]),
+        // 9. Nhẫn (Mộc): Cực (Kỹ năng vốn có +2)
         mk('ring', 1, [['allskill_v', 2], ['lucky_v', 8, 1], ['lifemax_v', 150]]),
-        // 10. Ngọc bội (Hỏa): Cực (SL 130 + giảm làm chậm 40% MAX)
+        // 10. Ngọc bội (Hỏa): Cực (SL 180 + giảm làm chậm 40% dòng 2)
+        mk('pendant', 3, [['lifemax_v', 180], ['freezetimereduce_p', 40, 1]]),
         mk('pendant', 3, [['lifemax_v', 130], ['freezetimereduce_p', 40, 1], ['manamax_v', 100]]),
       ];
 
@@ -1835,10 +1961,10 @@
         state.superbSimplePct = 40;
         state.extremeRarePct = 80;
         state.extremeSimplePct = 60;
-        state.seriesBonus = 12;
-        state.requireSeriesForExtreme = true;
+        state.seriesBonus = 6;
+        state.requireSeriesForExtreme = false;
         state.mSteps = [0.20, 0.45, 0.75, 1.10, 1.50];
-        state.kPos = { vis: 1.0, h1: 1.0, h2: 0.9, h3: 0.6 };
+        state.kPos = { vis: 1.0, h1: 1.0, h2: 0.9, h3: 0.25 };
         state.weights = structuredClone(DEFAULT_WEIGHTS_BY_KIND);
         $('th-fair').value = '28';
         $('th-good').value = '48';
@@ -1846,8 +1972,8 @@
         $('th-superb-simple').value = '40';
         $('th-extreme-rare').value = '80';
         $('th-extreme-simple').value = '60';
-        $('th-series-bonus').value = '12';
-        $('th-require-series').checked = true;
+        $('th-series-bonus').value = '6';
+        $('th-require-series').checked = false;
         $('tier-mult-inputs').querySelectorAll('input').forEach(inp => { inp.value = state.mSteps[Number(inp.dataset.m)].toFixed(2); });
         $('pos-mult-inputs').querySelectorAll('input').forEach(inp => { inp.value = state.kPos[inp.dataset.k].toFixed(2); });
         renderWeightEditor();

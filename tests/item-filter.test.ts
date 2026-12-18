@@ -188,7 +188,8 @@ test('PRESET_VALUABLE_DEFAULT giữ đồ xanh ngon và loại bỏ đồ xanh c
     uid: 'b1',
     def: BOOT_DEF,
     q: QUALITY.magic,
-    magic: [['fastwalkrun_p', 40]],
+    series: 2,
+    magic: [['fastwalkrun_p', 32], ['fireres_p', 18, 1]],
   };
   assert.equal(
     shouldKeepBlueItem(goodBoot, { ...DEFAULT_AUTO, autoKeepValuable: true, autoSellAllBlue: false }),
@@ -209,7 +210,7 @@ test('Round-trip normalizeAuto + tích hợp AutoPlay.sellJunk gộp 1 gói sell
   assert.equal(norm.autoScavengeTargetMoney, 25000);
 
   const bag: (Item | null)[] = [
-    { uid: 'keep-boot', def: BOOT_DEF, q: QUALITY.magic, magic: [['fastwalkrun_p', 40]] },
+    { uid: 'keep-boot', def: BOOT_DEF, q: QUALITY.magic, series: 2, magic: [['fastwalkrun_p', 32], ['fireres_p', 18, 1]] },
     { uid: 'sell-armor', def: ARMOR_DEF, q: QUALITY.magic, magic: [['lifemax_v', 15], ['damage2addmana_p', 3, 1]] },
     { uid: 'sell-armor-2', def: ARMOR_DEF, q: QUALITY.magic, magic: [['manamax_v', 10]] },
   ];

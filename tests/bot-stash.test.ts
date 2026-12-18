@@ -40,7 +40,7 @@ function makeStash(): (Item | null)[] {
 }
 
 test('isBotStashCandidate phân biệt đúng vật phẩm cần cất và vật phẩm giữ lại hành trang', () => {
-  const goodBoot: Item = { uid: 'g-boot', def: BOOT_DEF, q: QUALITY.magic, magic: [['fastwalkrun_p', 40]] };
+  const goodBoot: Item = { uid: 'g-boot', def: BOOT_DEF, q: QUALITY.magic, series: 2, magic: [['fastwalkrun_p', 32], ['fireres_p', 18, 1]] };
   const poorBoot: Item = { uid: 'p-boot', def: BOOT_DEF, q: QUALITY.magic, magic: [['fireres_p', 15]] };
   const fairArmor: Item = {
     uid: 'f-armor',
@@ -93,7 +93,7 @@ test('BotStashManager chỉ cất trong thành, tôn trọng trạng thái bày 
   const sent: number[] = [];
 
   bag[0] = { uid: 'pot', def: 'potion-0-5', qty: 15 };
-  bag[1] = { uid: 'good-1', def: BOOT_DEF, q: QUALITY.magic, magic: [['fastwalkrun_p', 40]] };
+  bag[1] = { uid: 'good-1', def: BOOT_DEF, q: QUALITY.magic, series: 2, magic: [['fastwalkrun_p', 32], ['fireres_p', 18, 1]] };
   bag[2] = { uid: 'gold-1', def: GOLD_DEF, q: QUALITY.gold };
 
   const host: BotStashHost = {
@@ -212,7 +212,8 @@ test('BotStallMarket chỉ bày bán đồ xanh >= Xịn, tự rút rương ra 2
     uid: 'good-boot',
     def: BOOT_DEF,
     q: QUALITY.magic,
-    magic: [['fastwalkrun_p', 40]],
+    series: 2,
+    magic: [['fastwalkrun_p', 32], ['fireres_p', 18, 1]],
   };
 
   // 1) Bày bán: bỏ qua đồ xanh Khá, rút đồ xanh Xịn từ rương ra trang 0 rồi định giá + mở sạp

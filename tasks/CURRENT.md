@@ -1,3 +1,12 @@
+## 2026-12-19 · Cập nhật trọng số & Cổng thuộc tính 3★ / 4★ / 5★ cho Giám định trang bị
+
+- **Thay đổi:**
+  - `packages/shared/src/items/appraisal-config.ts`: thêm `SlotTierGates` & `APPRAISAL_CONFIG.slotGates`; hạ trọng số nhóm giảm hiệu ứng (`22 → 10` phòng cụ/trang sức, `6 → 2` vũ khí), hạ `fasthitrecover_v` Áo (`34 → 24`), `fastwalkrun_p` Giày (`42 → 26`), `lifereplenish_v` (`14 → 8`), `manareplenish_v` (`6 → 4`), tăng nhóm kháng (`physicsres_p` `24–28 → 30–36`, kháng ngũ hành `20–22 → 22–24`, `allres_p` `45 → 50`); hạ `kPos.hidden3` (`0.6 → 0.25`), `seriesBonus` (`12 → 6`) và đổi `requireSeriesForExtreme = false`.
+  - `packages/shared/src/items/appraisal.ts`: thêm `evaluateDefenseSlotTier()` áp dụng cổng thuộc tính bắt buộc 3★ / 4★ / 5★ cho phòng cụ & trang sức (dòng ẩn ở 4★/5★ bắt buộc nằm trong 4 dòng đầu `pos <= 3`, bỏ `REDUCE_ATTRS` khỏi điều kiện thưởng combo `+15%` của Áo/Giày/Dây chuyền, giữ nhánh bù hợp lệ cho hệ Kim/Mộc và Nhẫn/Ngọc bội Hỏa, giữ nguyên kẹp 1★ cho Giày thiếu tốc chạy `< 20%`).
+  - `tools/equip-appraisal.html` & `docs/giam-dinh-trang-bi.md`: đồng bộ trọng số, cổng thuộc tính, giá trị reset mặc định và tài liệu chuẩn.
+  - `tests/{equip-appraisal,sell-all-bag,auto-scavenge-and-potions,bot-stash,item-filter}.test.ts`: cập nhật fixture và bổ sung kiểm chứng 3 case thực tế (Dây chuyền thiếu `allres_p`, Áo Phục hồi 40 thiếu kháng, Giày tốc chạy 24%), Đai lưng làm chậm 40% + PTVL 4% đều ra 2 sao, kiểm chứng đủ bậc 3★/4★/5★, vị trí dòng 6 (`pos = 5`) và nhánh bù.
+- **Kiểm chứng:** `tests/{equip-appraisal,sell-all-bag,auto-scavenge-and-potions,bot-stash,bot-needs,item-filter}.test.ts` (**45/45 pass**), `npm run test:market` (**19/19 pass**), `npx tsc -p packages/shared && npx tsc -p apps/server && npx tsc -p apps/client` (**0 lỗi**, lưu ý `npm run typecheck` gốc đang vướng `tools/map-creator` đã xóa trước đó ngoài phạm vi), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Chưa commit/push.
+
 ## 2026-12-18 · Style khung chat theo `volam-3005`, hệ thống 2 màu Đỏ/Vàng & rút gọn log EXP
 
 - **Thay đổi:**
