@@ -113,7 +113,7 @@ export function fillItemTip(tip: HTMLElement, def: ItemDef, opts: ItemTipOptions
     flush(sp);
   }
 
-  // Kết quả Giám định trang bị (Kém / Khá / Xịn / Tuyệt / Cực)
+  // Kết quả Giám định trang bị (1 sao .. 5 sao)
   if (opts.appraisal) {
     const ap = opts.appraisal;
     const sg = section();
@@ -121,9 +121,23 @@ export function fillItemTip(tip: HTMLElement, def: ItemDef, opts: ItemTipOptions
     box.className = `tip-appraisal tier-${ap.tier}`;
     const title = document.createElement('div');
     title.className = 'tip-appraisal-title';
-    title.textContent = ap.special
-      ? `Giám định: ${ap.label}`
-      : `Giám định: ${ap.label} · ${ap.score.toFixed(1)}đ`;
+    title.appendChild(document.createTextNode('Giám định: '));
+    const starsWrap = document.createElement('span');
+    starsWrap.className = 'tip-appraisal-stars';
+    const starsOn = document.createElement('span');
+    starsOn.className = 'tip-appraisal-stars-on';
+    starsOn.textContent = '★'.repeat(ap.stars);
+    starsWrap.appendChild(starsOn);
+    if (ap.stars < 5) {
+      const starsOff = document.createElement('span');
+      starsOff.className = 'tip-appraisal-stars-off';
+      starsOff.textContent = '☆'.repeat(5 - ap.stars);
+      starsWrap.appendChild(starsOff);
+    }
+    title.appendChild(starsWrap);
+    title.appendChild(document.createTextNode(
+      ap.special ? ` (${ap.label})` : ` (${ap.label}) · ${ap.score.toFixed(1)}đ`,
+    ));
     box.appendChild(title);
     for (const note of ap.notes) {
       const row = document.createElement('div');

@@ -25,21 +25,27 @@ test('appraiseEquip bỏ qua vật phẩm không áp dụng, xử lý đồ tr�
 
   const white = appraiseEquip({ uid: 'w1', def: ARMOR_DEF, q: QUALITY.normal });
   assert.equal(white?.tier, 'poor');
+  assert.equal(white?.stars, 1);
+  assert.equal(white?.label, '1 sao');
   assert.equal(white?.score, 0);
 
   const gold = appraiseEquip({ uid: 'g1', def: GOLD_DEF, q: QUALITY.gold });
   assert.equal(gold?.tier, 'extreme');
+  assert.equal(gold?.stars, 5);
+  assert.equal(gold?.label, '5 sao');
   assert.equal(gold?.special, true);
   assert.ok(gold?.notes[0]?.includes('Hoàng Kim'));
 
   const purple = appraiseEquip({ uid: 'pu1', def: ARMOR_DEF, q: QUALITY.purple });
   assert.equal(purple?.tier, 'extreme');
+  assert.equal(purple?.stars, 5);
+  assert.equal(purple?.label, '5 sao');
   assert.equal(purple?.special, true);
   assert.ok(purple?.notes[0]?.includes('Tím'));
 });
 
-test('appraiseEquip phân loại đúng 5 cấp độ (Kém, Khá, Xịn, Tuyệt, Cực) và MAX 100%', () => {
-  // Kém: Giày thiếu tốc chạy bị kẹp trần
+test('appraiseEquip phân loại đúng 5 cấp độ (1 sao – 5 sao) và MAX 100%', () => {
+  // 1 sao: Giày thiếu tốc chạy bị kẹp trần
   const slowBoot = appraiseEquip({
     uid: 'b-slow',
     def: BOOT_DEF,
@@ -48,9 +54,11 @@ test('appraiseEquip phân loại đúng 5 cấp độ (Kém, Khá, Xịn, Tuyệ
     magic: [['lifemax_v', 180], ['lightingres_p', 25, 1]],
   });
   assert.equal(slowBoot?.tier, 'poor');
+  assert.equal(slowBoot?.stars, 1);
+  assert.equal(slowBoot?.label, '1 sao');
   assert.ok((slowBoot?.score ?? 99) < APPRAISAL_CONFIG.fairMin);
 
-  // Khá: Giày tốc chạy 30% + SL vừa
+  // 2 sao: Giày tốc chạy 30% + SL vừa
   const fairBoot = appraiseEquip({
     uid: 'b-fair',
     def: BOOT_DEF,
@@ -59,8 +67,10 @@ test('appraiseEquip phân loại đúng 5 cấp độ (Kém, Khá, Xịn, Tuyệ
     magic: [['fastwalkrun_p', 30], ['lifemax_v', 60]],
   });
   assert.equal(fairBoot?.tier, 'fair');
+  assert.equal(fairBoot?.stars, 2);
+  assert.equal(fairBoot?.label, '2 sao');
 
-  // Xịn: Dây chuyền Kháng tất cả cao + SL cao nhưng chưa đủ bộ 2 dòng
+  // 3 sao: Dây chuyền Kháng tất cả cao + SL cao nhưng chưa đủ bộ 2 dòng
   const goodAmulet = appraiseEquip({
     uid: 'a-good',
     def: AMULET_DEF,
@@ -69,8 +79,10 @@ test('appraiseEquip phân loại đúng 5 cấp độ (Kém, Khá, Xịn, Tuyệ
     magic: [['allres_p', 18], ['lifemax_v', 180]],
   });
   assert.equal(goodAmulet?.tier, 'good');
+  assert.equal(goodAmulet?.stars, 3);
+  assert.equal(goodAmulet?.label, '3 sao');
 
-  // Tuyệt: Vũ khí Thủy Tốc 20 (chưa MAX 30) + Băng sát 90 + Hút NL 8%
+  // 4 sao: Vũ khí Thủy Tốc 20 (chưa MAX 30) + Băng sát 90 + Hút NL 8%
   const superbWeapon = appraiseEquip({
     uid: 'wp-sup',
     def: WEAPON_DEF,
@@ -79,8 +91,10 @@ test('appraiseEquip phân loại đúng 5 cấp độ (Kém, Khá, Xịn, Tuyệ
     magic: [['attackspeed_v', 20], ['addcolddamage_v', 90, 1], ['stealmanaenhance_p', 8]],
   });
   assert.equal(superbWeapon?.tier, 'superb');
+  assert.equal(superbWeapon?.stars, 4);
+  assert.equal(superbWeapon?.label, '4 sao');
 
-  // Cực: Vũ khí Thủy Tốc 30 MAX + Băng sát 90 + Hút NL 8%
+  // 5 sao: Vũ khí Thủy Tốc 30 MAX + Băng sát 90 + Hút NL 8%
   const extremeWeapon = appraiseEquip({
     uid: 'wp-ext',
     def: WEAPON_DEF,
@@ -89,6 +103,8 @@ test('appraiseEquip phân loại đúng 5 cấp độ (Kém, Khá, Xịn, Tuyệ
     magic: [['attackspeed_v', 30], ['addcolddamage_v', 90, 1], ['stealmanaenhance_p', 8]],
   });
   assert.equal(extremeWeapon?.tier, 'extreme');
+  assert.equal(extremeWeapon?.stars, 5);
+  assert.equal(extremeWeapon?.label, '5 sao');
 });
 
 test('appraiseEquip kiểm tra Ngũ hành bộ Thủy, Song Đao và config tùy chỉnh', () => {

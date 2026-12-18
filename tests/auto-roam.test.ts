@@ -601,3 +601,36 @@ test('autoInviteTeam invites nearest living unteamed player, skips non-leaders/s
   assert.equal(invited.length, 3);
   assert.equal(invited[2].name, 'Near');
 });
+
+test('autoFindQuietSpot vẫn chạy cho đội trưởng hoặc người chơi solo khi bật autoFollowLeader, chỉ bỏ qua thành viên đang theo đội trưởng', () => {
+  const makeMob = (id: string, x: number, y: number): AutoActor => ({
+    id, x, y, isSelf: false,
+    state: { kind: 'monster', level: 70, hp: 500, maxHp: 500, mp: 0, maxMp: 0, boss: 0, sprite: 'm' },
+  });
+  const makePlayer = (id: string, x: number, y: number, team: string, teamLeader = false): AutoActor => ({
+    id, x, y, isSelf: false,
+    state: { kind: 'player', level: 70, hp: 500, maxHp: 500, mp: 100, maxMp: 100, boss: 0, sprite: '', team, teamLeader },
+  });
+
+  const mob1 = makeMob('mob-1', 5080, 3000);
+  const outsiders = [
+    makePlayer('o1', 5120, 3020, 'other-1'),
+    makePlayer('o2', 5150, 2990, 'other-2'),
+    makePlayer('o3', 5180, 3010, ''),
+  ];
+
+  // Đội trưởng có autoFollowLeader=true vẫn né đám đông khi thiếu quái
+  const leaderRig = makeRig({ x: 5000, y: 3000, team: 'team-a', teamLeader: true });
+  const opts = { ...leaderRig.baseOpts, autoSeek: true, autoRoam: true, autoFindQuietSpot: true, autoFollowLeader: true, autoFollowLeaderRadius: 300 };
+  leaderRig.setActors([mob1, ...outsiders]);
+  leaderRig.tick(1000, opts);
+  assert.equal(leaderRig.casts.length, 0, 'team leader should relocate from crowded spot even when autoFollowLeader is true');
+  assert.equal(leaderRig.moves.length, 1);
+
+  // Thành viên đang theo đội trưởng không tự chạy né tách khỏi đội trưởng
+  const memberRig = makeRig({ x: 5000, y: 3000, team: 'team-a', teamLeader: false });
+  memberRig.setActors([mob1, makePlayer('leader', 5020, 3000, 'team-a', true), ...outsiders]);
+  memberRig.tick(1000, opts);
+  assert.equal(memberRig.casts.length, 1, 'party member following leader should stay and fight instead of relocating away');
+  assert.equal(memberRig.moves.length, 0);
+});

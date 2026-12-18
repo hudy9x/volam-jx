@@ -23,17 +23,17 @@
       --tool-row-selected: #263a2c;
       --tool-error: #f2ad9b;
 
-      /* Màu phân loại nghiệp vụ 5 cấp độ (đỏ / vàng / xanh lá / tím / cam vàng kim) */
-      --tier-poor: #ff6b6b;
-      --tier-poor-bg: rgba(255, 71, 71, 0.14);
-      --tier-fair: #ffd24a;
-      --tier-fair-bg: rgba(255, 210, 74, 0.14);
+      /* Màu phân loại nghiệp vụ 5 cấp độ (xám / xanh lam / xanh lá / tím / vàng) */
+      --tier-poor: #9aa4b2;
+      --tier-poor-bg: rgba(154, 164, 178, 0.14);
+      --tier-fair: #4db8ff;
+      --tier-fair-bg: rgba(77, 184, 255, 0.14);
       --tier-good: #4dff88;
       --tier-good-bg: rgba(61, 255, 114, 0.14);
       --tier-superb: #c985ff;
       --tier-superb-bg: rgba(201, 133, 255, 0.16);
-      --tier-extreme: #ff9b3d;
-      --tier-extreme-bg: rgba(255, 155, 61, 0.18);
+      --tier-extreme: #ffd24a;
+      --tier-extreme-bg: rgba(255, 210, 74, 0.18);
 
       margin: 0;
       padding: 0;
@@ -568,7 +568,7 @@
     .tier-pill.extreme {
       color: var(--tier-extreme);
       background: var(--tier-extreme-bg);
-      border: 1px solid rgba(255, 155, 61, 0.6);
+      border: 1px solid rgba(255, 210, 74, 0.6);
     }
 
     .tier-pill.superb {
@@ -586,13 +586,13 @@
     .tier-pill.fair {
       color: var(--tier-fair);
       background: var(--tier-fair-bg);
-      border: 1px solid rgba(255, 210, 74, 0.45);
+      border: 1px solid rgba(77, 184, 255, 0.45);
     }
 
     .tier-pill.poor {
       color: var(--tier-poor);
       background: var(--tier-poor-bg);
-      border: 1px solid rgba(255, 107, 107, 0.45);
+      border: 1px solid rgba(154, 164, 178, 0.45);
     }
 
     .empty-state {
@@ -662,7 +662,7 @@
 
     .bulk-card.good { border-color: rgba(77, 255, 136, 0.35); }
     .bulk-card.superb { border-color: rgba(201, 133, 255, 0.4); }
-    .bulk-card.extreme { border-color: rgba(255, 155, 61, 0.45); }
+    .bulk-card.extreme { border-color: rgba(255, 210, 74, 0.45); }
 
     .bulk-card-head {
       display: flex;
@@ -741,7 +741,7 @@
     <header class="tool-header">
       <div>
         <h1 class="tool-title">Giám Định Trang Bị Xanh — Mô phỏng Chấm điểm</h1>
-        <p class="tool-subtitle">Dùng bảng thuộc tính thật (272 dòng magicattrib đang bật) &amp; thuật toán rollMagicLines của game để kiểm tra công thức phân loại 5 cấp độ: Kém / Khá / Xịn / Tuyệt / Cực.</p>
+        <p class="tool-subtitle">Dùng bảng thuộc tính thật (272 dòng magicattrib đang bật) &amp; thuật toán rollMagicLines của game để kiểm tra công thức phân loại 5 cấp độ: 1 sao / 2 sao / 3 sao / 4 sao / 5 sao.</p>
       </div>
       <div class="hint" id="meta-summary"></div>
     </header>
@@ -758,42 +758,42 @@
           <div class="formula-box">
             <div class="formula-code">Điểm = Σ (W[ô, dòng] × M(val / max) × K(vị trí)) × (1 + Combo) + Ngũ hành</div>
             <ul class="formula-rules">
-              <li><b>Kém / Khá / Xịn:</b> Chấm theo tổng điểm (Đỏ &lt; 28 / Vàng 28–47 / Xanh lá ≥ 48). Giày thiếu tốc chạy ≥ 20% bị kẹp trần dưới ngưỡng Khá.</li>
+              <li><b>1 sao / 2 sao / 3 sao:</b> Chấm theo tổng điểm (Xám &lt; 28 / Xanh lam 28–47 / Xanh lá ≥ 48). Giày thiếu tốc chạy ≥ 20% bị kẹp trần dưới ngưỡng 2 sao.</li>
               <li><b>Ngũ hành bộ Vũ khí Thủy (+12đ):</b> Vũ khí &amp; Mũ: Thủy · Áo &amp; Dây chuyền: Kim · Đai &amp; Nhẫn: Thổ · Bao tay &amp; Ngọc bội: Hỏa · Giày &amp; Nhẫn: Mộc.</li>
-              <li><b>Tuyệt (Tím):</b> Đạt điểm Xịn + đủ bộ thuộc tính cốt lõi + dòng hiếm ≥ 60% max (đơn giản ≥ 40%); hoặc Kỹ năng vốn có +1.</li>
-              <li><b>Cực (Cam):</b> Đạt Tuyệt + <b>MAX 100%</b> (Tốc đánh, Tốc chạy, Phục hồi, Kháng tất cả, Giảm hiệu ứng, Kỹ năng +2) + dòng hiếm dải rộng cận max (≥ 80%) + <b>đúng Ngũ hành bộ Thủy</b>.</li>
+              <li><b>4 sao (Tím):</b> Đạt điểm 3 sao + đủ bộ thuộc tính cốt lõi + dòng hiếm ≥ 60% max (đơn giản ≥ 40%); hoặc Kỹ năng vốn có +1.</li>
+              <li><b>5 sao (Vàng):</b> Đạt 4 sao + <b>MAX 100%</b> (Tốc đánh, Tốc chạy, Phục hồi, Kháng tất cả, Giảm hiệu ứng, Kỹ năng +2) + dòng hiếm dải rộng cận max (≥ 80%) + <b>đúng Ngũ hành bộ Thủy</b>.</li>
             </ul>
           </div>
 
           <div class="group-title">Ngưỡng phân loại 5 màu</div>
           <div class="field-grid">
             <div class="field">
-              <label for="th-fair">Ngưỡng Khá (Vàng, ≥)</label>
+              <label for="th-fair">Ngưỡng 2 sao (Xanh lam, ≥)</label>
               <input type="number" id="th-fair" min="1" max="300" step="1" value="28" />
-              <div class="hint">Dưới mức này là Kém (Đỏ)</div>
+              <div class="hint">Dưới mức này là 1 sao (Xám)</div>
             </div>
             <div class="field">
-              <label for="th-good">Ngưỡng Xịn (Xanh lá, ≥)</label>
+              <label for="th-good">Ngưỡng 3 sao (Xanh lá, ≥)</label>
               <input type="number" id="th-good" min="1" max="500" step="1" value="48" />
-              <div class="hint">Đủ điểm đạt Xịn</div>
+              <div class="hint">Đủ điểm đạt 3 sao</div>
             </div>
             <div class="field">
-              <label for="th-superb-rare">Sàn dòng hiếm cho Tuyệt (%)</label>
+              <label for="th-superb-rare">Sàn dòng hiếm cho 4 sao (%)</label>
               <input type="number" id="th-superb-rare" min="20" max="95" step="5" value="60" />
               <div class="hint">Mỗi dòng hiếm trong bộ ≥ mức này</div>
             </div>
             <div class="field">
-              <label for="th-superb-simple">Sàn dòng đơn giản cho Tuyệt (%)</label>
+              <label for="th-superb-simple">Sàn dòng đơn giản cho 4 sao (%)</label>
               <input type="number" id="th-superb-simple" min="10" max="95" step="5" value="40" />
               <div class="hint">SL/NL tối đa trong bộ ≥ mức này</div>
             </div>
             <div class="field">
-              <label for="th-extreme-rare">Cận max dòng hiếm cho Cực (%)</label>
+              <label for="th-extreme-rare">Cận max dòng hiếm cho 5 sao (%)</label>
               <input type="number" id="th-extreme-rare" min="50" max="100" step="5" value="80" />
               <div class="hint">Kháng đơn, Băng/Lôi/Độc sát, Hút…</div>
             </div>
             <div class="field">
-              <label for="th-extreme-simple">Cận max dòng đơn giản cho Cực (%)</label>
+              <label for="th-extreme-simple">Cận max dòng đơn giản cho 5 sao (%)</label>
               <input type="number" id="th-extreme-simple" min="20" max="100" step="5" value="60" />
               <div class="hint">Sinh lực, nội lực tối đa…</div>
             </div>
@@ -805,7 +805,7 @@
             <div class="field" style="justify-content: center;">
               <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; min-height: 40px;">
                 <input type="checkbox" id="th-require-series" checked style="width: 18px; height: 18px; accent-color: var(--tool-accent);" />
-                <span>Bắt buộc đúng Ngũ hành bộ Thủy để lên Cực</span>
+                <span>Bắt buộc đúng Ngũ hành bộ Thủy để lên 5 sao</span>
               </label>
             </div>
           </div>
@@ -844,7 +844,7 @@
       <section aria-label="Roll hàng loạt và nhật ký trang bị">
         <div class="panel">
           <div class="panel-head">
-            <h2 class="panel-title">2. Roll hàng loạt &amp; Nhật ký Xịn / Tuyệt / Cực</h2>
+            <h2 class="panel-title">2. Roll hàng loạt &amp; Nhật ký 3 sao / 4 sao / 5 sao</h2>
           </div>
 
           <div class="toolbar">
@@ -887,7 +887,7 @@
               <button type="button" class="btn btn-sm" data-bulk="100000">100.000</button>
             </div>
             <div style="display: flex; flex-wrap: wrap; gap: 8px;">
-              <button type="button" class="btn btn-sm" id="btn-showcase" title="Tạo 10 món mẫu đủ bộ Tuyệt và Cực của 10 nhóm để kiểm chứng">Tạo mẫu Tuyệt / Cực</button>
+              <button type="button" class="btn btn-sm" id="btn-showcase" title="Tạo 10 món mẫu đủ bộ 4 sao và 5 sao của 10 nhóm để kiểm chứng">Tạo mẫu 4 sao / 5 sao</button>
               <button type="button" class="btn btn-sm" id="btn-bulk-clear">Xóa log</button>
             </div>
           </div>
@@ -900,29 +900,29 @@
 
           <div class="bulk-cards">
             <div class="bulk-card extreme">
-              <div class="bulk-card-head"><span>Cực (Cam)</span><span id="bk-ext-pct">0%</span></div>
+              <div class="bulk-card-head"><span>5 sao (Vàng)</span><span id="bk-ext-pct">0%</span></div>
               <div class="bulk-card-main" id="bk-ext-cnt">0 món</div>
               <div class="bulk-card-sub" id="bk-ext-sub">Lần đầu: — · Trung bình: —</div>
             </div>
             <div class="bulk-card superb">
-              <div class="bulk-card-head"><span>Tuyệt (Tím)</span><span id="bk-sup-pct">0%</span></div>
+              <div class="bulk-card-head"><span>4 sao (Tím)</span><span id="bk-sup-pct">0%</span></div>
               <div class="bulk-card-main" id="bk-sup-cnt">0 món</div>
               <div class="bulk-card-sub" id="bk-sup-sub">Lần đầu: — · Trung bình: —</div>
             </div>
             <div class="bulk-card good">
-              <div class="bulk-card-head"><span>Xịn (Xanh lá)</span><span id="bk-good-pct">0%</span></div>
+              <div class="bulk-card-head"><span>3 sao (Xanh lá)</span><span id="bk-good-pct">0%</span></div>
               <div class="bulk-card-main" id="bk-good-cnt">0 món</div>
               <div class="bulk-card-sub" id="bk-good-sub">Lần đầu: — · Trung bình: —</div>
             </div>
           </div>
-          <div class="bulk-other-summary" id="bk-other">Khá: 0 · Kém: 0</div>
+          <div class="bulk-other-summary" id="bk-other">2 sao: 0 · 1 sao: 0</div>
 
           <div class="filter-bar" style="margin-top: 0; padding-top: 10px; margin-bottom: 10px;">
             <div class="filter-pills" id="bulk-log-filter">
-              <button type="button" class="btn btn-sm btn-filter is-active" data-bfilter="all">Tất cả (Xịn/Tuyệt/Cực)</button>
-              <button type="button" class="btn btn-sm btn-filter" data-bfilter="extreme">Chỉ Cực</button>
-              <button type="button" class="btn btn-sm btn-filter" data-bfilter="superb">Chỉ Tuyệt</button>
-              <button type="button" class="btn btn-sm btn-filter" data-bfilter="good">Chỉ Xịn</button>
+              <button type="button" class="btn btn-sm btn-filter is-active" data-bfilter="all">Tất cả (3–5 sao)</button>
+              <button type="button" class="btn btn-sm btn-filter" data-bfilter="extreme">Chỉ 5 sao</button>
+              <button type="button" class="btn btn-sm btn-filter" data-bfilter="superb">Chỉ 4 sao</button>
+              <button type="button" class="btn btn-sm btn-filter" data-bfilter="good">Chỉ 3 sao</button>
             </div>
             <div style="display: flex; flex-wrap: wrap; gap: 8px;">
               <div class="field" style="min-width: 175px;">
@@ -954,7 +954,7 @@
                 </tr>
               </thead>
               <tbody id="bulk-log-body">
-                <tr><td colspan="5" class="empty-state">Chưa có dữ liệu. Hãy chạy roll hàng loạt để ghi nhật ký Xịn / Tuyệt / Cực.</td></tr>
+                <tr><td colspan="5" class="empty-state">Chưa có dữ liệu. Hãy chạy roll hàng loạt để ghi nhật ký 3 sao / 4 sao / 5 sao.</td></tr>
               </tbody>
             </table>
           </div>
@@ -1031,7 +1031,7 @@
     };
 
     const TIER_RANK = { poor: 1, fair: 2, good: 3, superb: 4, extreme: 5 };
-    const TIER_LABEL = { poor: 'Kém', fair: 'Khá', good: 'Xịn', superb: 'Tuyệt', extreme: 'Cực' };
+    const TIER_LABEL = { poor: '1 sao', fair: '2 sao', good: '3 sao', superb: '4 sao', extreme: '5 sao' };
     const SIMPLE_ATTRS = new Set(['lifemax_v', 'manamax_v', 'staminamax_v', 'lifereplenish_v', 'manareplenish_v']);
     const MUST_MAX_ATTRS = new Set([
       'attackspeed_v', 'fastwalkrun_p', 'fasthitrecover_v', 'allres_p',
@@ -1081,34 +1081,17 @@
     function rollMagicLines(kind, itemLevel, series, luck) {
       const LUCK_RANGE = 1_000_000;
       const f = luckFactor(luck);
-      let hits = 0;
-      for (let pos = 0; pos < 6; pos++) {
-        const prefix = pos % 2 === 0 ? 1 : 0;
-        const threshold = Math.floor(Math.random() * LUCK_RANGE) / f;
-        const { maxW } = getPool(kind, itemLevel, prefix, series);
-        if (maxW > threshold) hits++;
-      }
       const out = [];
       const used = new Set();
-      for (let pos = 0; pos < hits; pos++) {
+      for (let pos = 0; pos < 6; pos++) {
         const prefix = pos % 2 === 0 ? 1 : 0;
         const { pool } = getPool(kind, itemLevel, prefix, series);
         if (!pool.length) break;
-        let maxW = 0;
-        const avail = [];
+        const threshold = Math.floor(Math.random() * LUCK_RANGE) / f;
+        const cands = [];
         for (let i = 0; i < pool.length; i++) {
           const item = pool[i];
-          if (used.has(item.r.a)) continue;
-          avail.push(item);
-          if (item.w > maxW) maxW = item.w;
-        }
-        if (!avail.length) break;
-        let limit = Math.max(1, Math.min(LUCK_RANGE, Math.ceil(maxW * f)));
-        if (limit > 1 && (limit - 1) / f >= maxW) limit--;
-        const threshold = Math.floor(Math.random() * limit) / f;
-        const cands = [];
-        for (let i = 0; i < avail.length; i++) {
-          if (avail[i].w > threshold) cands.push(avail[i].r);
+          if (!used.has(item.r.a) && item.w > threshold) cands.push(item.r);
         }
         if (!cands.length) break;
         const r = cands[Math.floor(Math.random() * cands.length)];
@@ -1389,7 +1372,7 @@
         bootCapped = true;
         if (total > cap) {
           total = cap;
-          notes.push('Giày thiếu tốc chạy ≥ 20% (kẹp trần Kém)');
+          notes.push('Giày thiếu tốc chạy ≥ 20% (kẹp trần 1 sao)');
         } else {
           notes.push('Giày thiếu tốc chạy ≥ 20%');
         }
@@ -1408,10 +1391,10 @@
         if (combo) {
           tier = combo.tier;
           notes.unshift(combo.tier === 'extreme'
-            ? `Cực (${combo.specName} · MAX mốc & đúng Ngũ hành)`
+            ? `5 sao (${combo.specName} · MAX mốc & đúng Ngũ hành)`
             : combo.missedSeries
-              ? `Tuyệt (${combo.specName} · lệch Ngũ hành bộ Thủy)`
-              : `Tuyệt (${combo.specName})`);
+              ? `4 sao (${combo.specName} · lệch Ngũ hành bộ Thủy)`
+              : `4 sao (${combo.specName})`);
         }
       }
 
@@ -1660,7 +1643,7 @@
       formatBulkCard('extreme', 'bk-ext-cnt', 'bk-ext-pct', 'bk-ext-sub');
       formatBulkCard('superb', 'bk-sup-cnt', 'bk-sup-pct', 'bk-sup-sub');
       formatBulkCard('good', 'bk-good-cnt', 'bk-good-pct', 'bk-good-sub');
-      $('bk-other').textContent = `Khá: ${bulkState.counts.fair.toLocaleString('vi-VN')} · Kém: ${bulkState.counts.poor.toLocaleString('vi-VN')}`;
+      $('bk-other').textContent = `2 sao: ${bulkState.counts.fair.toLocaleString('vi-VN')} · 1 sao: ${bulkState.counts.poor.toLocaleString('vi-VN')}`;
     }
 
     function renderBulkLog() {
@@ -1677,12 +1660,12 @@
       const shown = filtered.slice(0, BULK_RENDER_CAP);
 
       $('bulk-log-hint').textContent = filtered.length > BULK_RENDER_CAP
-        ? `Đang hiện ${BULK_RENDER_CAP}/${filtered.length} dòng log (ưu tiên Cực → Tuyệt → Xịn)`
+        ? `Đang hiện ${BULK_RENDER_CAP}/${filtered.length} dòng log (ưu tiên 5 sao → 4 sao → 3 sao)`
         : (filtered.length ? `Tổng ${filtered.length} dòng log` : '');
 
       const tbody = $('bulk-log-body');
       if (!shown.length) {
-        tbody.innerHTML = `<tr><td colspan="5" class="empty-state">${bulkState.done > 0 ? 'Chưa có trang bị nào đạt hạng này.' : 'Chưa có dữ liệu. Hãy chạy roll hàng loạt để ghi nhật ký Xịn / Tuyệt / Cực.'}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="5" class="empty-state">${bulkState.done > 0 ? 'Chưa có trang bị nào đạt hạng này.' : 'Chưa có dữ liệu. Hãy chạy roll hàng loạt để ghi nhật ký 3 sao / 4 sao / 5 sao.'}</td></tr>`;
         return;
       }
       tbody.innerHTML = '';

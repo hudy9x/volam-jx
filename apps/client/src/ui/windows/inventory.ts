@@ -39,7 +39,7 @@ const HTML = `
     <button type="button" class="btn sm" id="bag-sell" title="Bật rồi click vào món để bán (1/4 giá)">Bán</button>
     <button type="button" class="btn sm" id="bag-price" title="Bật rồi click vào món (trang 1–2) để định giá bày bán">Định giá</button>
     <button type="button" class="btn sm" id="bag-stall" title="Mở / Ngưng sạp bày bán tại chỗ">Bày bán</button>
-    <button type="button" class="btn sm" id="bag-appraisal" title="Bật/tắt Giám định: Kém (đỏ), Khá (vàng), Xịn (xanh lá), Tuyệt (tím), Cực (cam)">Giám định</button>
+    <button type="button" class="btn sm" id="bag-appraisal" title="Bật/tắt Giám định: 1 sao (xám), 2 sao (xanh lam), 3 sao (xanh lá), 4 sao (tím), 5 sao (vàng)">Giám định</button>
   </div>
 </section>`;
 
@@ -279,7 +279,13 @@ export class InventoryWindow {
     setSlotIcon(el, def, { quality: item.q, wearable: usableItem(def) || !KIND_SLOTS[def.kind].length || canWear(def, viewer), qty: itemQty(item) });
     if (this.appraisalOn) {
       const ap = appraiseEquip(item);
-      if (ap) el.classList.add(`eye-${ap.tier}`);
+      if (ap) {
+        el.classList.add(`eye-${ap.tier}`);
+        const starTag = document.createElement('span');
+        starTag.className = `appraisal-star-tag tier-${ap.tier}`;
+        starTag.textContent = `${ap.stars}★`;
+        el.appendChild(starTag);
+      }
     }
     if (item.stallPrice && item.stallPrice.price > 0 && i < STALL_SIZE) {
       el.classList.add('stall-priced');

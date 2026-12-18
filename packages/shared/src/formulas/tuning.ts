@@ -263,3 +263,13 @@ export const TREMBLE = {
   /** Phí ngân lượng mỗi lần khảm (0 = chỉ tốn 1 viên Thủy Tinh như volam-3005). */
   fee: 0,
 } as const;
+
+/** Thời gian hồi sinh quái thường ở bãi luyện công (DATA volam-3005 npcs.txt ReviveFrame=810..1080 → 45–60s; USER 2026-12-17). */
+export const MONSTER_RESPAWN = {
+  /** Nhân hệ số từ z.respawn của file spawn (16–18s → ~40–45s). */
+  trainingMultiplier: 2.5,
+  /** Thời gian hồi sinh tối thiểu cho quái thường ở bãi luyện công (ms). */
+  trainingMinMs: 40_000,
+  /** Thời gian hồi sinh tối đa sau nhân hệ số cho quái thường ở bãi luyện công (ms). */
+  trainingMaxMs: 60_000,
+} as const;

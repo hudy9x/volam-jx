@@ -1,6 +1,8 @@
 import {
   DROPS,
+  MAPS,
   MONSTERS,
+  MONSTER_RESPAWN,
   bossTierOf,
   canStandAt,
   getGoldenBossConfig,
@@ -56,6 +58,7 @@ export function createSpawnSlots(w: World): void {
     const rawMult = Number(process.env.SPAWN_MULTIPLIER ?? 1);
     const densityMult = Number.isFinite(rawMult) ? Math.max(1, Math.min(5, Math.round(rawMult))) : 1;
     const isTrainingOrVillage = ['Country', 'Field', 'Cave'].includes(w.meta.type);
+    const isTrainingField = !w.meta.safe && w.meta.type !== 'Country';
 
     for (const z of file.zones) {
       // Golden Bosses (boss === 2) are now managed centrally via packages/shared/src/bosses/config.ts
@@ -69,9 +72,18 @@ export function createSpawnSlots(w: World): void {
       const applyDensity = isTrainingOrVillage && zoneTier === 0;
       const spawnCount = applyDensity ? Math.min(300, z.count * densityMult) : z.count;
       const spreadR = applyDensity && densityMult > 1 ? Math.max(r, 260) : r;
+      const rawRespawnMs = z.respawn * 1000;
+      const baseRespawnMs = isTrainingField && zoneTier === 0
+        ? (rawRespawnMs >= MONSTER_RESPAWN.trainingMinMs
+            ? rawRespawnMs
+            : Math.min(
+                MONSTER_RESPAWN.trainingMaxMs,
+                Math.max(MONSTER_RESPAWN.trainingMinMs, Math.round(rawRespawnMs * MONSTER_RESPAWN.trainingMultiplier)),
+              ))
+        : rawRespawnMs;
       const respawnMs = applyDensity
-        ? Math.max(5000, Math.round((z.respawn * 1000) / Math.min(densityMult, 2)))
-        : z.respawn * 1000;
+        ? Math.max(isTrainingField ? 20_000 : 5000, Math.round(baseRespawnMs / Math.min(densityMult, 2)))
+        : baseRespawnMs;
       for (const c of centres) {
         for (let i = 0; i < spawnCount; i++) {
           const a = rng() * Math.PI * 2, d = Math.sqrt(rng()) * spreadR;
@@ -170,4 +182,20 @@ export function updateSlots(w: World): void {
       w.hooks.announce(`Boss Hoàng Kim ${def.name} đã xuất hiện tại ${w.meta.name}!`, 'danger', true);
     }
   }
+}
+
+/**
+ * Chọn ngẫu nhiên tọa độ một cụm quái thường trên bãi luyện công cho bot khi mới vào bản đồ
+ * thay vì để toàn bộ bot đổ vào đúng 1 điểm `entry`. Trả về `entry` với thành thị/thôn trấn hoặc map không có cụm cố định.
+ */
+export function pickBotTrainingSpawn(mapId: number, rng: () => number = Math.random): Point {
+  const meta = MAPS[mapId];
+  if (!meta) return { x: 0, y: 0 };
+  if (meta.safe || meta.type === 'Country') return { ...meta.raw.entry };
+  const zones = spawnsOf(mapId)?.zones.filter(
+    z => bossTierOf(z.boss) === 0 && z.x !== undefined && z.y !== undefined,
+  );
+  if (!zones?.length) return { ...meta.raw.entry };
+  const picked = zones[Math.floor(rng() * zones.length)];
+  return { x: Math.round(picked.x!), y: Math.round(picked.y!) };
 }

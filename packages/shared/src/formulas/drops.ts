@@ -132,33 +132,14 @@ export function rollMagicLines(
   disabled: ReadonlySet<string> = DISABLED_MAGIC_ATTRS,
 ): MagicLine[] {
   const f = luckFactor(luck);
-  // Count how many lines pass the luck threshold across the 6 slots (preserves drop-rate & luck scaling).
-  let hits = 0;
+  const out: MagicLine[] = [];
+  const used = new Set<string>();
   for (let pos = 0; pos < MAGIC_LINES; pos++) {
     const prefix = pos % 2 === 0;
     const threshold = Math.floor(rng() * LUCK.range) / f;
-    const hasCand = MAGIC_ATTRIBS.some(r => isMagicAttrEnabled(r.attr, disabled)
-      && r.prefix === prefix && r.level <= def.level
-      && (prefix || r.series === -1 || r.series === series) && (r.weights[def.kind] ?? 0) > threshold);
-    if (hasCand) hits++;
-  }
-  const out: MagicLine[] = [];
-  const used = new Set<string>();
-  for (let pos = 0; pos < hits; pos++) {
-    const prefix = pos % 2 === 0;
-    const pool = MAGIC_ATTRIBS.filter(r => isMagicAttrEnabled(r.attr, disabled)
+    const cands = MAGIC_ATTRIBS.filter(r => isMagicAttrEnabled(r.attr, disabled)
       && r.prefix === prefix && r.level <= def.level && !used.has(r.attr)
-      && (prefix || r.series === -1 || r.series === series) && (r.weights[def.kind] ?? 0) > 0);
-    if (!pool.length) break;
-    let maxW = 0;
-    for (const r of pool) {
-      const w = r.weights[def.kind] ?? 0;
-      if (w > maxW) maxW = w;
-    }
-    let limit = Math.max(1, Math.min(LUCK.range, Math.ceil(maxW * f)));
-    if (limit > 1 && (limit - 1) / f >= maxW) limit--;
-    const threshold = Math.floor(rng() * limit) / f;
-    const cands = pool.filter(r => (r.weights[def.kind] ?? 0) > threshold);
+      && (prefix || r.series === -1 || r.series === series) && (r.weights[def.kind] ?? 0) > threshold);
     if (!cands.length) break;
     const r = cands[Math.floor(rng() * cands.length)];
     used.add(r.attr);

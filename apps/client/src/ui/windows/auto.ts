@@ -113,7 +113,7 @@ const HTML = `
       <label class="check"><input type="checkbox" data-set="autoJunk" /> Tự bán đồ trắng không mặc được</label>
       <label class="check"><input type="checkbox" data-set="autoSellBlue" /> Tự bán đồ xanh trong túi</label>
       <label class="check"><input type="checkbox" data-set="autoSellAllBlue" /> Tự bán toàn bộ đồ xanh (bán mọi đồ xanh bất kể thuộc tính)</label>
-      <label class="check" id="auto-row-keep-valuable"><input type="checkbox" data-set="autoKeepValuable" /> Giữ đồ xanh từ Xịn trở lên (theo Giám định) để rao bán</label>
+      <label class="check" id="auto-row-keep-valuable"><input type="checkbox" data-set="autoKeepValuable" /> Giữ đồ xanh từ 3 sao trở lên (theo Giám định) để rao bán</label>
       <div class="row-inline" id="auto-row-item-filter">
         <label class="check"><input type="checkbox" data-set="autoUseItemFilter" /> Dùng bộ lọc trang bị nâng cao</label>
         <button type="button" class="btn" id="auto-open-item-filter">Cấu hình bộ lọc…</button>

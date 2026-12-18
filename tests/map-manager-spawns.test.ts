@@ -86,3 +86,38 @@ test('saved Auto and Manual zones produce real runtime slots, including monster 
     assert.equal(new Set(normal.map(s => `${s.x},${s.y}`)).size, 3);
   } finally { setSpawns(meta.id, null); await fs.rm(dir, { recursive: true, force: true }); }
 });
+
+test('Lâm Du Quan (319) tăng thời gian hồi sinh quái thường về 40–60s và pickBotTrainingSpawn tản bot theo zone', async () => {
+  const { decodeGrid } = await import('../packages/shared/src/maps/nav/grid.js');
+  const { createSpawnSlots, pickBotTrainingSpawn } = await import('../apps/server/src/world/systems/spawner.js');
+  const { MAPS } = await import('../packages/shared/src/maps/index.js');
+  const { setSpawns } = await import('../packages/shared/src/maps/spawns.js');
+  const { readFileSync } = await import('node:fs');
+
+  const rawNav = JSON.parse(readFileSync(path.join(process.cwd(), 'apps/client/public/assets/maps/319/nav.json'), 'utf8'));
+  const spawn319 = JSON.parse(readFileSync(path.join(process.cwd(), 'packages/shared/spawns/319.json'), 'utf8'));
+  setSpawns(319, spawn319);
+  const meta319 = MAPS[319];
+  const grid = decodeGrid(rawNav.navigation, meta319.raw.size);
+  const world = { meta: meta319, grid, slots: [], now: 0 } as unknown as import('../apps/server/src/world/World.js').World;
+
+  try {
+    createSpawnSlots(world);
+    const normalSlots = world.slots.filter(s => s.boss === 0);
+    const blueSlots = world.slots.filter(s => s.boss === 1);
+    assert.ok(normalSlots.length > 0);
+    assert.ok(normalSlots.every(s => s.respawnMs >= 40_000 && s.respawnMs <= 60_000));
+    assert.ok(blueSlots.every(s => s.respawnMs === 60_000));
+
+    const normalZones = spawn319.zones.filter((z: any) => !z.boss && z.x !== undefined && z.y !== undefined);
+    const p0 = pickBotTrainingSpawn(319, () => 0);
+    const pMid = pickBotTrainingSpawn(319, () => 0.5);
+    assert.ok(normalZones.some((z: any) => z.x === p0.x && z.y === p0.y));
+    assert.ok(normalZones.some((z: any) => z.x === pMid.x && z.y === pMid.y));
+    assert.notDeepEqual(p0, pMid);
+    assert.deepEqual(pickBotTrainingSpawn(53), MAPS[53].raw.entry);
+    assert.deepEqual(pickBotTrainingSpawn(37), MAPS[37].raw.entry);
+  } finally {
+    setSpawns(319, null);
+  }
+});

@@ -94,8 +94,8 @@
 }
 
 #item-tip .tip-appraisal.tier-extreme {
-  border: 1px solid rgba(255, 155, 61, 0.65);
-  background: rgba(56, 30, 8, 0.7);
+  border: 1px solid rgba(255, 210, 74, 0.65);
+  background: rgba(52, 42, 10, 0.72);
 }
 
 #item-tip .tip-appraisal.tier-superb {
@@ -109,13 +109,13 @@
 }
 
 #item-tip .tip-appraisal.tier-fair {
-  border: 1px solid rgba(255, 210, 74, 0.55);
-  background: rgba(48, 38, 10, 0.65);
+  border: 1px solid rgba(77, 184, 255, 0.55);
+  background: rgba(12, 34, 52, 0.68);
 }
 
 #item-tip .tip-appraisal.tier-poor {
-  border: 1px solid rgba(255, 71, 71, 0.55);
-  background: rgba(52, 14, 14, 0.65);
+  border: 1px solid rgba(154, 164, 178, 0.5);
+  background: rgba(28, 32, 38, 0.7);
 }
 
 #item-tip .tip-appraisal-title {
@@ -124,11 +124,19 @@
   margin-bottom: 2px;
 }
 
-#item-tip .tip-appraisal.tier-extreme .tip-appraisal-title { color: #ffb36b; }
+#item-tip .tip-appraisal-stars {
+  letter-spacing: 0.5px;
+}
+
+#item-tip .tip-appraisal-stars-off {
+  opacity: 0.35;
+}
+
+#item-tip .tip-appraisal.tier-extreme .tip-appraisal-title { color: #ffe07d; }
 #item-tip .tip-appraisal.tier-superb .tip-appraisal-title { color: #d8a8ff; }
 #item-tip .tip-appraisal.tier-good .tip-appraisal-title { color: #7dff9e; }
-#item-tip .tip-appraisal.tier-fair .tip-appraisal-title { color: #ffe07d; }
-#item-tip .tip-appraisal.tier-poor .tip-appraisal-title { color: #ff8080; }
+#item-tip .tip-appraisal.tier-fair .tip-appraisal-title { color: #7accff; }
+#item-tip .tip-appraisal.tier-poor .tip-appraisal-title { color: #bcc5d1; }
 
 #item-tip .tip-appraisal-note,
 #item-tip .tip-appraisal-line {

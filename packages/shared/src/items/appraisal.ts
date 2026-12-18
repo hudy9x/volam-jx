@@ -1,6 +1,7 @@
 import {
   APPRAISAL_CONFIG,
   APPRAISAL_TIER_LABELS,
+  APPRAISAL_TIER_STARS,
   type AppraisalConfig,
   type AppraisalTier,
 } from './appraisal-config.js';
@@ -15,6 +16,7 @@ export interface AppraisalLineDetail {
 
 export interface EquipAppraisal {
   tier: AppraisalTier;
+  stars: 1 | 2 | 3 | 4 | 5;
   label: string;
   score: number;
   special?: boolean;
@@ -297,6 +299,7 @@ export function appraiseEquip(
           : 'Trang bị thuộc tính cố định';
     return {
       tier: 'extreme',
+      stars: APPRAISAL_TIER_STARS.extreme,
       label: APPRAISAL_TIER_LABELS.extreme,
       score: 0,
       special: true,
@@ -309,6 +312,7 @@ export function appraiseEquip(
   if (q === QUALITY.normal) {
     return {
       tier: 'poor',
+      stars: APPRAISAL_TIER_STARS.poor,
       label: APPRAISAL_TIER_LABELS.poor,
       score: 0,
       lines: [],
@@ -393,15 +397,16 @@ export function appraiseEquip(
     if (combo) {
       tier = combo.tier;
       notes.unshift(combo.tier === 'extreme'
-        ? `Cực (${combo.specName} · MAX mốc & đúng Ngũ hành)`
+        ? `5 sao (${combo.specName} · MAX mốc & đúng Ngũ hành)`
         : combo.missedSeries
-          ? `Tuyệt (${combo.specName} · lệch Ngũ hành bộ Thủy)`
-          : `Tuyệt (${combo.specName})`);
+          ? `4 sao (${combo.specName} · lệch Ngũ hành bộ Thủy)`
+          : `4 sao (${combo.specName})`);
     }
   }
 
   return {
     tier,
+    stars: APPRAISAL_TIER_STARS[tier],
     label: APPRAISAL_TIER_LABELS[tier],
     score: total,
     lines: lineDetails,

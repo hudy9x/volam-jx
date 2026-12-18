@@ -94,14 +94,14 @@
     "autoReturn": true,
     "autoSeek": true,
     "autoRoam": true,
-    "autoFindQuietSpot": false,
+    "autoFindQuietSpot": true,
     "autoPickup": true,
     "autoSort": true,
     "autoInviteTeam": false,
     "autoFollowLeader": true,
     "autoFollowLeaderRadius": 300,
-    "autoPriority": "boss",
-    "autoRotate": true,
+    "autoPriority": "near",
+    "autoRotate": false,
     "autoSkill120": true,
     "autoCurse": true,
     "autoMap": false,
@@ -190,8 +190,11 @@
     ]
   },
   "maps": [
-    336,
-    319
+    152,
+    151,
+    150,
+    149,
+    91
   ],
   "human": {
     "tickMs": 150,

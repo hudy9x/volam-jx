@@ -3,25 +3,33 @@ import type { ItemKind } from './items.js';
 export type AppraisalTier = 'poor' | 'fair' | 'good' | 'superb' | 'extreme';
 
 export const APPRAISAL_TIER_LABELS: Record<AppraisalTier, string> = {
-  poor: 'Kém',
-  fair: 'Khá',
-  good: 'Xịn',
-  superb: 'Tuyệt',
-  extreme: 'Cực',
+  poor: '1 sao',
+  fair: '2 sao',
+  good: '3 sao',
+  superb: '4 sao',
+  extreme: '5 sao',
+};
+
+export const APPRAISAL_TIER_STARS: Record<AppraisalTier, 1 | 2 | 3 | 4 | 5> = {
+  poor: 1,
+  fair: 2,
+  good: 3,
+  superb: 4,
+  extreme: 5,
 };
 
 export interface AppraisalConfig {
-  /** Ngưỡng điểm tối thiểu để đạt Khá (dưới mức này là Kém). */
+  /** Ngưỡng điểm tối thiểu để đạt 2 sao (dưới mức này là 1 sao). */
   fairMin: number;
-  /** Ngưỡng điểm tối thiểu để đạt Xịn. */
+  /** Ngưỡng điểm tối thiểu để đạt 3 sao. */
   goodMin: number;
-  /** Ngưỡng % so với max tối thiểu của dòng hiếm để đạt Tuyệt (0–100). */
+  /** Ngưỡng % so với max tối thiểu của dòng hiếm để đạt 4 sao (0–100). */
   superbRarePct: number;
-  /** Ngưỡng % so với max tối thiểu của dòng đơn giản (SL/NL) để đạt Tuyệt (0–100). */
+  /** Ngưỡng % so với max tối thiểu của dòng đơn giản (SL/NL) để đạt 4 sao (0–100). */
   superbSimplePct: number;
-  /** Ngưỡng % so với max tối thiểu của dòng hiếm dải rộng để đạt Cực (0–100). */
+  /** Ngưỡng % so với max tối thiểu của dòng hiếm dải rộng để đạt 5 sao (0–100). */
   extremeRarePct: number;
-  /** Ngưỡng % so với max tối thiểu của dòng đơn giản (SL/NL) để đạt Cực (0–100). */
+  /** Ngưỡng % so với max tối thiểu của dòng đơn giản (SL/NL) để đạt 5 sao (0–100). */
   extremeSimplePct: number;
   /** Hệ số nhân độ gần max theo 5 bậc: [<40%, 40–59%, 60–79%, 80–94%, ≥95%]. */
   mSteps: readonly [number, number, number, number, number];
@@ -36,17 +44,17 @@ export interface AppraisalConfig {
   comboBonusPct: number;
   /** Hệ số giảm điểm Băng sát ngoại trên Song Đao (chuyên nội công). */
   dualBladeColdPenalty: number;
-  /** Tốc chạy tối thiểu trên Giày; thấp hơn sẽ bị kẹp trần dưới ngưỡng Khá. */
+  /** Tốc chạy tối thiểu trên Giày; thấp hơn sẽ bị kẹp trần dưới ngưỡng 2 sao. */
   bootMinWalkRun: number;
   /** Điểm cộng khi trang bị đúng vòng Ngũ hành chuẩn bộ Vũ khí Thủy. */
   seriesBonus: number;
-  /** Bắt buộc đúng vòng Ngũ hành bộ Vũ khí Thủy mới được lên Cực. */
+  /** Bắt buộc đúng vòng Ngũ hành bộ Vũ khí Thủy mới được lên 5 sao. */
   requireSeriesForExtreme: boolean;
   /** Trọng số mặc định nếu thuộc tính chưa khai báo trong `weightsByKind`. */
   defaultAttrWeight: number;
   /** Vòng Ngũ hành chuẩn bộ Vũ khí Thủy (0 Kim, 1 Mộc, 2 Thủy, 3 Hỏa, 4 Thổ). */
   preferredSeries: Partial<Record<ItemKind, readonly number[]>>;
-  /** Các thuộc tính mốc rời rạc bắt buộc đạt MAX 100% khi xét cấp Cực. */
+  /** Các thuộc tính mốc rời rạc bắt buộc đạt MAX 100% khi xét cấp 5 sao. */
   mustMaxAttrs: readonly string[];
   /** Các thuộc tính đơn giản dùng ngưỡng mềm (`superbSimplePct` / `extremeSimplePct`). */
   simpleAttrs: readonly string[];
