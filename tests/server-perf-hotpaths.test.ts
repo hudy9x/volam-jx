@@ -9,7 +9,7 @@ import {
   type EnginePort,
 } from '../packages/shared/src/index.js';
 import { Actor, Ground, MapState } from '../apps/server/src/net/schema.js';
-import { AoiManager } from '../apps/server/src/world/systems/aoi.js';
+import { AOI_STAGGER_BUCKETS, AoiManager } from '../apps/server/src/world/systems/aoi.js';
 import type { Sim } from '../apps/server/src/world/entity.js';
 import { MONSTER_SLEEP_RADIUS, PlayerSpatialGrid, canMonsterSleep, type World } from '../apps/server/src/world/World.js';
 
@@ -249,4 +249,56 @@ test('PlayerSpatialGrid & canMonsterSleep: idle monsters sleep when no player is
   assert.equal(canMonsterSleep(w, makeMob(6000, 6000, { target: 'p1' })), false, 'monster with target stays awake');
   assert.equal(canMonsterSleep(w, makeMob(6000, 6000, { hp: 800 })), false, 'injured monster stays awake');
   assert.equal(canMonsterSleep(w, makeMob(6000, 6000, {}, { boss: 2 })), false, 'Golden Boss never sleeps');
+});
+
+test('AoiManager.syncAll staggers force-sync across buckets and syncs all clients over 1 cycle', () => {
+  const state = new MapState();
+  state.mapId = 1;
+  const sims = new Map<string, Sim>();
+  const clients: { sessionId: string; view: StateView }[] = [];
+  const aoi = new AoiManager();
+
+  const makeP = (id: string, x: number, y: number): Sim => {
+    const actor = new Actor();
+    actor.kind = 'player';
+    actor.name = id;
+    actor.x = x;
+    actor.y = y;
+    actor.hp = 100;
+    actor.maxHp = 100;
+    state.actors.set(id, actor);
+    const sim = { id, sessionId: id, kind: 'player', a: actor } as unknown as Sim;
+    sims.set(id, sim);
+    return sim;
+  };
+
+  for (let i = 0; i < 4; i++) makeP(`c${i}`, 1000, 1000);
+  const world = {
+    sims,
+    actors: state.actors,
+    ground: new Map(),
+    groundSync: state.ground as unknown as Map<string, Ground>,
+  } as unknown as World;
+
+  for (let i = 0; i < 4; i++) {
+    const view = new StateView();
+    aoi.attachClient(`c${i}`, view, sims.get(`c${i}`)!, world);
+    clients.push({ sessionId: `c${i}`, view });
+  }
+
+  // Spawn a new actor nearby without moving any client
+  makeP('late_actor', 1050, 1050);
+
+  // Tick bucket 0: only c0 should see late_actor; c1..c3 wait for their buckets
+  aoi.syncAll(clients, world, true, 0, AOI_STAGGER_BUCKETS);
+  assert.equal(aoi.visibleActorsOf('c0')?.has('late_actor'), true, 'bucket 0 client c0 synced');
+  assert.equal(aoi.visibleActorsOf('c1')?.has('late_actor'), false, 'bucket 1 client c1 deferred');
+
+  // Complete remaining buckets 1..3
+  for (let b = 1; b < AOI_STAGGER_BUCKETS; b++) {
+    aoi.syncAll(clients, world, true, b, AOI_STAGGER_BUCKETS);
+  }
+  for (let i = 0; i < 4; i++) {
+    assert.equal(aoi.visibleActorsOf(`c${i}`)?.has('late_actor'), true, `client c${i} synced after full cycle`);
+  }
 });

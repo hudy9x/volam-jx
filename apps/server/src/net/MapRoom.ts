@@ -43,6 +43,7 @@ import { chatHistoryFor, chatOffline, chatOlder, chatOnline, onlineCount, chatRe
 import { addPlayer, revive } from '../world/players.js';
 import { applyBotSetup } from '../world/botSetup.js';
 import { configureBotBuffs } from '../world/botBuffs.js';
+import { pickBotTrainingSpawn } from '../world/systems/spawner.js';
 import { applySuggestion, addPotential, expNext, gainExp, joinFaction, learnHighTierSkills, raiseSkill, refreshStats, setLevelDirect, toggleSkillLock, washPoints } from '../world/progress.js';
 import { refreshMoveScale } from '../world/systems/effects.js';
 import { pickup } from '../world/systems/drops.js';
@@ -50,7 +51,7 @@ import { tongKim, scatterTkPoint } from '../world/tongkim.js';
 import { activities } from '../world/activities.js';
 import { serverEvent } from '../world/serverEvent.js';
 import { World } from '../world/World.js';
-import { AoiManager, AOI_SYNC_INTERVAL_MS, filterFxForClient } from '../world/systems/aoi.js';
+import { AoiManager, AOI_STAGGER_BUCKETS, filterFxForClient } from '../world/systems/aoi.js';
 import { MapState } from './schema.js';
 import { PATCH_RATE_MS, PERF, devTools } from '../env.js';
 
@@ -386,7 +387,7 @@ export class MapRoom extends Room<{ state: MapState }> {
   private dirtySaveTimer = 0;
   private readonly dirtySims = new Set<string>();
   private aoi = new AoiManager();
-  private aoiTimer = 0;
+  private aoiBucket = 0;
   private markerTimer = 0;
   private lastMarkerNonEmpty = new Set<string>();
   private readonly noFxSessions = new Set<string>();
@@ -1169,8 +1170,9 @@ export class MapRoom extends Room<{ state: MapState }> {
         return;
       }
       this.notify(sim, res.message);
-      const entry = MAPS[res.targetMapId].raw.entry;
-      this.transfer(sim, res.targetMapId, entry.x, entry.y);
+      const isBot = !!(sim.charId && db.getCharacter(sim.charId)?.bot);
+      const dest = isBot ? pickBotTrainingSpawn(res.targetMapId) : MAPS[res.targetMapId].raw.entry;
+      this.transfer(sim, res.targetMapId, dest.x, dest.y);
     });
 
     this.onMessage(C2S.respawn, client => {
@@ -1507,13 +1509,8 @@ export class MapRoom extends Room<{ state: MapState }> {
     const t0 = performance.now();
     this.world.update(dt);
     this.updatePlayerCount();
-    this.aoiTimer += dt;
-    if (this.aoiTimer >= AOI_SYNC_INTERVAL_MS) {
-      this.aoiTimer = 0;
-      this.aoi.syncAll(this.clients, this.world, true);
-    } else {
-      this.aoi.syncAll(this.clients, this.world, false);
-    }
+    this.aoi.syncAll(this.clients, this.world, true, this.aoiBucket, AOI_STAGGER_BUCKETS);
+    this.aoiBucket = (this.aoiBucket + 1) % AOI_STAGGER_BUCKETS;
     const events = this.world.takeEvents();
     if (events.length) {
       for (const client of this.clients) {
@@ -1570,22 +1567,26 @@ export class MapRoom extends Room<{ state: MapState }> {
       }
     }
     this.dirtySaveTimer += dt;
-    if (this.dirtySaveTimer >= 3_000) {
+    if (this.dirtySaveTimer >= 1_000) {
       this.dirtySaveTimer = 0;
       if (this.dirtySims.size > 0) {
+        let saved = 0;
         for (const id of this.dirtySims) {
+          this.dirtySims.delete(id);
           const sim = this.world.sims.get(id);
-          if (sim && sim.kind === 'player') this.saveCharacter(sim);
+          if (sim && sim.kind === 'player') {
+            this.saveCharacter(sim);
+            if (++saved >= 8) break;
+          }
         }
-        this.dirtySims.clear();
       }
     }
     this.saveTimer += dt;
-    if (this.saveTimer >= 10_000) {
+    if (this.saveTimer >= 30_000) {
       this.saveTimer = 0;
-      this.dirtySaveTimer = 0;
-      this.dirtySims.clear();
-      for (const sim of this.world.sims.values()) if (sim.kind === 'player') this.saveCharacter(sim);
+      for (const sim of this.world.sims.values()) {
+        if (sim.kind === 'player') this.dirtySims.add(sim.id);
+      }
     }
   }
 

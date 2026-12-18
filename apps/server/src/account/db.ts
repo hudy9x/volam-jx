@@ -403,7 +403,10 @@ function hasDirtyState(): boolean {
     || marketSalesDirty;
 }
 
-function flush(): void {
+const AUTO_FLUSH_MAX_CHARS = 12;
+const AUTO_FLUSH_CONT_MS = 400;
+
+function flush(maxChars?: number): void {
   if (saveTimer) {
     clearTimeout(saveTimer);
     saveTimer = null;
@@ -412,6 +415,12 @@ function flush(): void {
 
   const t0 = performance.now();
   let rows = 0;
+  const flushedChars: string[] = [];
+  const charLimit = maxChars !== undefined && maxChars > 0 ? maxChars : Infinity;
+  for (const id of dirtyChars) {
+    if (flushedChars.length >= charLimit) break;
+    flushedChars.push(id);
+  }
 
   runInTransaction(() => {
     for (const username of deletedUsers) {
@@ -426,10 +435,12 @@ function flush(): void {
     }
 
     for (const id of deletedChars) {
+      dirtyChars.delete(id);
       stmts.deleteChar.run(id);
       rows++;
     }
-    for (const id of dirtyChars) {
+    for (let i = 0; i < flushedChars.length; i++) {
+      const id = flushedChars[i];
       const char = data.characters[id];
       if (!char) continue;
       stmts.upsertChar.run(id, char.owner ?? '', char.name ?? '', JSON.stringify(char));
@@ -569,7 +580,7 @@ function flush(): void {
 
   dirtyUsers.clear();
   deletedUsers.clear();
-  dirtyChars.clear();
+  for (let i = 0; i < flushedChars.length; i++) dirtyChars.delete(flushedChars[i]);
   deletedChars.clear();
   dirtyMails.clear();
   deletedMails.clear();
@@ -591,15 +602,17 @@ function flush(): void {
   flushStats.totalMs += ms;
   if (ms > flushStats.maxMs) flushStats.maxMs = ms;
   flushStats.lastRows = rows;
+
+  if (dirtyChars.size > 0) scheduleSave(AUTO_FLUSH_CONT_MS);
 }
 
 /** Debounced write so frequent updates batch into a single SQLite transaction. */
-function scheduleSave(): void {
+function scheduleSave(delayMs = SAVE_DEBOUNCE_MS): void {
   if (closed || saveTimer) return;
   saveTimer = setTimeout(() => {
     saveTimer = null;
-    flush();
-  }, SAVE_DEBOUNCE_MS);
+    flush(AUTO_FLUSH_MAX_CHARS);
+  }, delayMs);
   saveTimer.unref?.();
 }
 
@@ -921,7 +934,7 @@ export const db = {
     marketSalesDirty = true;
     scheduleSave();
   },
-  flush,
+  flush: () => flush(),
   stats: () => ({
     ...flushStats,
     path: SQLITE_PATH,

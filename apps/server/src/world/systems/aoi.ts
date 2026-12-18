@@ -10,6 +10,7 @@ export const AOI_GROUND_ENTER = 1500;
 export const AOI_GROUND_LEAVE = 1750;
 export const AOI_FX_RADIUS = 1950;
 export const AOI_SYNC_INTERVAL_MS = 200;
+export const AOI_STAGGER_BUCKETS = 4;
 export const AOI_MOVE_RESYNC_DIST = 256;
 
 /** Uniform spatial hash grid for O(1) neighborhood queries over world coordinates. */
@@ -187,15 +188,25 @@ export class AoiManager {
     }
   }
 
-  syncAll(clients: Iterable<{ sessionId: string; view?: StateView }>, world: World, forceAll = true): void {
+  syncAll(
+    clients: Iterable<{ sessionId: string; view?: StateView }>,
+    world: World,
+    forceAll = true,
+    bucket?: number,
+    bucketCount?: number,
+  ): void {
     const clientList: { sessionId: string; view: StateView; viewer: Sim }[] = [];
+    const staggered = forceAll && bucket !== undefined && !!bucketCount && bucketCount > 1;
+    let idx = 0;
     for (const client of clients) {
       if (!client.view) continue;
       const viewer = world.sims.get(client.sessionId);
       if (!viewer) continue;
       const state = this.clients.get(client.sessionId);
       if (!state) continue;
-      if (!forceAll) {
+      const shouldForce = forceAll && (!staggered || (idx % bucketCount!) === bucket);
+      idx++;
+      if (!shouldForce) {
         const dx = viewer.a.x - state.lastX;
         const dy = viewer.a.y - state.lastY;
         if (dx * dx + dy * dy < AOI_MOVE_RESYNC_DIST * AOI_MOVE_RESYNC_DIST) continue;

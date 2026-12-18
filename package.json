@@ -8,6 +8,7 @@
   ],
   "scripts": {
     "dev": "concurrently -n server,client -c yellow,cyan \"npm run dev -w @vltk/server\" \"npm run dev -w @vltk/client\"",
+    "dev:uws": "concurrently -n server,client -c yellow,cyan \"npm run dev:uws -w @vltk/server\" \"npm run dev -w @vltk/client\"",
     "bots": "node --import tsx tools/bots/run.ts",
     "boss": "node --import tsx tools/boss/server.ts",
     "test:effects": "node --import tsx --test tests/control-effects.test.ts tests/control-effects-render.test.cjs",

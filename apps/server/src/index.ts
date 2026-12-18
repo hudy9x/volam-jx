@@ -10,7 +10,7 @@ import { registerAuthRoutes } from './account/auth.js';
 import { db } from './account/db.js';
 import { registerDevRoutes } from './dev/devtools.js';
 import { registerBotRoutes } from './dev/botAdmin.js';
-import { MAPS_DIR, PERF, PORT, SPAWNS_DIR, devTools } from './env.js';
+import { MAPS_DIR, PERF, PORT, SPAWNS_DIR, TRANSPORT, devTools, type TransportKind } from './env.js';
 import { registerRankingRoutes } from './account/rankingRoutes.js';
 import { ALL_LIVE_WORLDS, MapRoom, broadcastServerEvent, evictAccountSessions, hasLiveTkBattleWorld } from './net/MapRoom.js';
 import { tongKim } from './world/tongkim.js';
@@ -35,12 +35,34 @@ setSpawnLoader(mapId => {
   return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) as SpawnFile : null;
 });
 
-const server = new Server({
-  transport: new WebSocketTransport({
+let activeTransport: TransportKind = 'ws';
+let transport: import('@colyseus/core').Transport;
+if (TRANSPORT === 'uws') {
+  try {
+    const { uWebSocketsTransport } = await import('@colyseus/uwebsockets-transport');
+    transport = new uWebSocketsTransport({
+      maxPayloadLength: 64 * 1024,
+      idleTimeout: 20,
+    });
+    activeTransport = 'uws';
+  } catch (err) {
+    console.warn('[server] Không thể khởi tạo uWebSocketsTransport, tự động quay về WebSocketTransport (ws):', err);
+    transport = new WebSocketTransport({
+      pingInterval: 5000,
+      pingMaxRetries: 4,
+      maxPayload: 64 * 1024,
+    });
+  }
+} else {
+  transport = new WebSocketTransport({
     pingInterval: 5000,
     pingMaxRetries: 4,
     maxPayload: 64 * 1024,
-  }),
+  });
+}
+
+const server = new Server({
+  transport,
   greet: false,
   express: app => {
     registerAuthRoutes(app, { onLogin: username => { evictAccountSessions(username); } });
@@ -155,4 +177,10 @@ if (PERF) {
 }
 
 await server.listen(PORT);
-console.log(`[server] Colyseus listening on ws://localhost:${PORT}`);
+if (activeTransport === 'uws') {
+  console.log(`[server] Colyseus listening on ws://localhost:${PORT} (transport: uws — uWebSockets C++ native)`);
+  console.log('[server] Hướng dẫn: chạy "npm run dev" (hoặc bỏ TRANSPORT=uws) để chuyển về WebSocket (ws) mặc định.');
+} else {
+  console.log(`[server] Colyseus listening on ws://localhost:${PORT} (transport: ws — mặc định)`);
+  console.log('[server] Hướng dẫn: chạy "npm run dev:uws" (hoặc TRANSPORT=uws) để chuyển sang uWebSockets (C++ native).');
+}

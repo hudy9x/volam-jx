@@ -1,3 +1,23 @@
+## 2026-12-18 · Tối ưu Phần A (chia batch `db.flush()`, rải đều AOI) & cài đặt `uWebSockets` tùy chọn (`dev:uws`)
+
+- **Thay đổi:**
+  - `apps/server/src/account/db.ts`: chia batch `flush()` tự động tối đa `12` nhân vật/lần (`AUTO_FLUSH_MAX_CHARS = 12`, xả tiếp sau `400 ms` khi còn dirty), giữ `db.flush()` tường minh xả toàn bộ như cũ.
+  - `apps/server/src/world/systems/aoi.ts` & `apps/server/src/net/MapRoom.ts`: thêm `AOI_STAGGER_BUCKETS = 4` chia đều force-sync mỗi tick `50 ms` thay vì dồn 1 tick; giãn chu kỳ save định kỳ sang `30s` và rải tối đa `8` nhân vật/giây qua `dirtySims`.
+  - `tests/server-perf-hotpaths.test.ts`: bổ sung test cho `AoiManager.syncAll` theo bucket.
+  - `apps/server/package.json`, `package.json`, `package-lock.json`, `apps/server/src/{env,index,dev/botAdmin}.ts`: cài `@colyseus/uwebsockets-transport@^0.18.6` + `uwebsockets-express@^2.0.4`, giữ mặc định `TRANSPORT=ws` (`npm run dev`), thêm `npm run dev:uws` / `start:uws` (`TRANSPORT=uws` kèm fallback về `ws`), log hướng dẫn chuyển mode khi khởi động và phòng thủ IP loopback trong `botAdmin.ts`.
+- **Kiểm chứng:**
+  - Đo A/B 120 bot trên `:2568` (`PERF=1`): `db flush` giảm từ `17.41–35.73 ms` xuống **`2.41–2.89 ms`**, `eventLoopDelay max` giảm từ `42.07–60.29 ms` xuống **`14.80–20.30 ms`**, map `319` (`99–111` người) `tick p99` giảm còn **`5.34–7.12 ms`**.
+  - Kiểm tra cả `ws` và `TRANSPORT=uws` trên `:2568` (`/api/health`, `/api/maps`, `/api/dev/bots` trả `200`, 3 bot kết nối qua `uWebSockets`), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Đã commit trên `main`, chưa push.
+
+## 2026-12-18 · Nâng cấp UX Rương chứa đồ (nút Cất nhanh, dialog Gửi/Rút Ngân lượng & KNB, mở thẳng từ NPC)
+
+- **Thay đổi:**
+  - `apps/client/src/state/stash.ts`: bổ sung `stashQuickMode`, `stashActivePage`, `bagActivePage` để đồng bộ chế độ cất/lấy nhanh và trang đang mở giữa `StashWindow` và `InventoryWindow`.
+  - `apps/client/src/ui/windows/stash.{ts,css}`: bỏ chữ `"Dùng chung tài khoản"`, đổi `"Kim nguyên bảo"` → `"KNB"`, thêm nút **Cất** (`#stash-quick`, đổi con trỏ `var(--cur-pick, pointer)`), bỏ khối input/nút Gửi·Rút/Ngân lượng·KNB cố định bên dưới và biến 2 ô hiển thị số dư Ngân lượng & KNB thành nút mở dialog `#stash-bank-dlg` (`Gửi / Rút`).
+  - `apps/client/src/ui/windows/inventory.{ts,css}`: khi bật **Cất**, hover lên vật phẩm trong Hành trang hoặc Rương chứa đồ sẽ highlight trước vị trí đặt ở trang đích đang mở (`updateGridDropPreview`), click để cất/lấy ngay sang trang đang mở và báo `"Không cất được vì hiện tại không có chỗ trống."` nếu trang đó không đủ ô; khóa chiều rộng `.bag-header-row` + rút gọn nhãn `#bag-mode-hint` (`Rao bán`, `Tách đồ`, `Vứt đồ`, `Bán đồ`, `Định giá`) để không xô lệch layout; đổi `"Kim nguyên bảo"` → `"KNB"` và xóa nút dev `+100 vạn` (`#bag-dev-money`).
+  - `apps/client/src/game/WorldScene.ts`: click NPC `Rương chứa đồ` (`npc.action === 'stash'`) mở thẳng Rương chứa đồ (kèm Hành trang) không qua hộp thoại trung gian.
+- **Kiểm chứng:** `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `node --import tsx --test tests/bot-stash.test.ts` (**4/4 pass**), `git diff --check` (**0 lỗi**). Đã commit trên `main` (`3602269`), chưa push.
+
 ## 2026-12-18 · Sửa `rollMagicLines()` về cơ chế quay tuần tự từng dòng theo `LUCK.range` (hết ép `allskill_v` trên nhẫn)
 
 - **Nguyên nhân:** Sau khi tắt `staminamax_v` và `staminareplenish_v`, Nhẫn chỉ còn 3 prefix (`lifemax_v`, `manamax_v`, `allskill_v`), Dây chuyền chỉ còn 3 prefix (`lifemax_v`, `manamax_v`, `allres_p`). Việc `rollMagicLines()` đếm trước `hits` rồi tự co `limit` theo `maxW` còn lại khiến dòng thứ 5 ép trúng 100% thuộc tính hiếm còn sót (`allskill_v` trọng số `1/1.000.000` trên nhẫn, `allres_p` trên dây chuyền).

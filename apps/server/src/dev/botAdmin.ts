@@ -17,6 +17,7 @@ import { regearCharRecordGold, regearSimGold } from '../world/botSetup.js';
 import { activities } from '../world/activities.js';
 import { addMoney } from '../world/inventory.js';
 import { addMemberDirect, createTong, disbandTong, removeMemberFromTong, setCityOwner } from '../world/tong.js';
+import { pickBotTrainingSpawn } from '../world/systems/spawner.js';
 
 /**
  * Bot dev API (docs/bots.md; page /?bots = apps/client/src/dev/bot-panel): make bot accounts from a template, list / reset /
@@ -34,8 +35,13 @@ export function registerBotRoutes(app: Application): void {
     try { setActiveBotFactionProfiles(JSON.parse(fs.readFileSync(profilesPath, 'utf8'))); } catch { /* keep defaults */ }
   }
   const local = (req: Request, res: Response, next: NextFunction) => {
-    const ip = req.socket.remoteAddress ?? '';
-    if (process.env.BOT_API_REMOTE === '1' || ip === '::1' || ip.startsWith('127.') || ip === '::ffff:127.0.0.1') { next(); return; }
+    const ip = req.ip || req.socket?.remoteAddress || '';
+    const isLoopback = ip === '::1'
+      || ip.startsWith('127.')
+      || ip === '::ffff:127.0.0.1'
+      || ip === '0000:0000:0000:0000:0000:0000:0000:0001'
+      || ip === '0000:0000:0000:0000:0000:ffff:7f00:0001';
+    if (process.env.BOT_API_REMOTE === '1' || isLoopback) { next(); return; }
     res.status(403).json({ error: 'API bot chỉ nhận yêu cầu từ máy chạy server (đặt BOT_API_REMOTE=1 để mở cho mạng LAN).' });
   };
 
@@ -663,7 +669,7 @@ function botCharacter(owner: string, name: string, t: BotTemplate, template: str
   const fixedFaction = identity?.faction ?? faction;
   const series: Element = fixedFaction ? FACTIONS[fixedFaction].element as Element : SERIES[n % SERIES.length];
   const mapId = placeMap(t, level, n, series);
-  const entry = MAPS[mapId].raw.entry;
+  const entry = pickBotTrainingSpawn(mapId);
   const a = Math.random() * Math.PI * 2, r = Math.random() * t.map.radius;
   const [x, y] = snapToMap(mapId, entry.x + Math.cos(a) * r, entry.y + (Math.sin(a) * r) / 2);
   return {
@@ -931,7 +937,7 @@ export function syncBotMaps(
       }
       if (!validMaps.includes(char.mapId)) {
         const targetMapId = validMaps[relocated % validMaps.length];
-        const entry = MAPS[targetMapId].raw.entry;
+        const entry = pickBotTrainingSpawn(targetMapId);
         const a = Math.random() * Math.PI * 2;
         const r = Math.random() * radius;
         let x = Math.round(entry.x);
