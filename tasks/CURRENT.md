@@ -1,3 +1,23 @@
+## 2026-12-18 · Sửa `rollMagicLines()` về cơ chế quay tuần tự từng dòng theo `LUCK.range` (hết ép `allskill_v` trên nhẫn)
+
+- **Nguyên nhân:** Sau khi tắt `staminamax_v` và `staminareplenish_v`, Nhẫn chỉ còn 3 prefix (`lifemax_v`, `manamax_v`, `allskill_v`), Dây chuyền chỉ còn 3 prefix (`lifemax_v`, `manamax_v`, `allres_p`). Việc `rollMagicLines()` đếm trước `hits` rồi tự co `limit` theo `maxW` còn lại khiến dòng thứ 5 ép trúng 100% thuộc tính hiếm còn sót (`allskill_v` trọng số `1/1.000.000` trên nhẫn, `allres_p` trên dây chuyền).
+- **Thay đổi:**
+  - `packages/shared/src/formulas/drops.ts`: bỏ vòng đếm `hits` và co `limit`; quay tuần tự từng dòng `pos = 0..5` với `threshold = Math.floor(rng() * LUCK.range) / f` trên các thuộc tính chưa dùng (`!used.has(r.attr)`), trượt thì `break` ngay.
+  - `tools/equip-appraisal.html`: đồng bộ hàm `rollMagicLines()` cùng logic tuần tự 1 vòng lặp.
+  - `tests/drop-config.test.ts`: bổ sung test hồi quy kiểm chứng `ring-0-10` (`luck = 5, 20, 50`) và `amulet-0-10` (`luck = 20`) không còn bị ép ra `allskill_v` / `allres_p`.
+- **Kiểm chứng:** `node --import tsx --test tests/drop-config.test.ts tests/disabled-magic-attrs.test.ts tests/tremble-crystal.test.ts tests/equip-appraisal.test.ts` (**27/27 pass**), `npm run test:market` (**19/19 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Chưa commit/push.
+
+## 2026-12-18 · Nối Giám định (`appraiseEquip`) & rút rương bày bán (`C2S.stashToBag`) vào vòng lặp kinh tế Bot
+
+- **Thay đổi:**
+  - `packages/shared/src/bots/needs/index.ts`: tích hợp `appraiseEquip()` vào `evaluateNeeds()` (`APPRAISAL_NEED_BONUS`: `+0.03` Khá / `+0.08` Xịn / `+0.13` Tuyệt / `+0.18` Cực) bên cạnh logic kích dòng ẩn Ngũ hành (`activeHidden`) và ưu tiên vũ khí Thủy giai đoạn luyện công.
+  - `tools/bots/runner/BotStallMarket.ts` & `BotClient.ts`:
+    - Bày bán (`pickNeededItemsToSell` / `pickItemsToSell`): chỉ đưa đồ xanh đạt Giám định từ **Xịn (`good`)** trở lên lên sạp (giữ ngoại lệ trang sức Dã Tẩu cho `forceStallSeller`).
+    - Thu mua sạp (`pickNeededFromStall` / `pickLegacyFromStall`): khi ô trang bị đã có đồ xanh trở lên, chỉ mua đồ xanh từ **Xịn (`good`)** trở lên phù hợp Ngũ hành (`gainOf`), cộng thêm tiebreaker theo điểm Giám định.
+    - Rút rương bày bán (`SellPhase = 'withdraw_stash'`): tự động rút đồ tốt từ `stash` ra 2 trang đầu hành trang (`page 0..1`, `C2S.stashToBag`) giãn nhịp `ACTION_INTERVAL_MS = 1600 ms` trước khi định giá và mở sạp.
+  - `tests/bot-stash.test.ts` & `tests/bot-needs.test.ts`: bổ sung unit test cho `upgradeGain` theo Giám định + Ngũ hành, bày bán đồ `>= Xịn`, rút rương ra 2 trang đầu và thu mua đồ `>= Xịn`.
+- **Kiểm chứng:** `node --import tsx --test tests/bot-stash.test.ts tests/bot-needs.test.ts tests/bot-gear-awareness.test.ts tests/equip-appraisal.test.ts tests/auto-scavenge-and-potions.test.ts` (**41/41 pass**), `npm run test:market` (**19/19 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Chưa commit/push.
+
 ## 2026-12-18 · Bot tự cất vật phẩm giá trị vào rương tài khoản (`BotStashManager`)
 
 - **Thay đổi:**

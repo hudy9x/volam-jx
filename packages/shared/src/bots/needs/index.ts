@@ -1,7 +1,9 @@
 // Nhu cầu trang bị của bot (docs/research/bot-needs-spec.md). Hàm thuần dữ liệu: KHÔNG gửi lệnh, KHÔNG đụng mạng.
 // Runner bot (tools/bots) gọi trong tiến trình tool; server không chạy module này.
+import { appraiseEquip } from '../../items/appraisal.js';
+import type { AppraisalTier } from '../../items/appraisal-config.js';
 import { attrText } from '../../items/describe.js';
-import { baseValue, itemDef, KIND_SLOTS, type EquipSlot, type Equipment, type Item, type ItemDef } from '../../items/items.js';
+import { baseValue, itemDef, KIND_SLOTS, QUALITY, type EquipSlot, type Equipment, type Item, type ItemDef } from '../../items/items.js';
 import {
   CLASSIC_SUITE_HIEPCOT, CLASSIC_SUITE_KIMPHONG, CLASSIC_SUITE_NHUTINH, CLASSIC_SUITE_THIENHOANG,
 } from '../../items/classic-gold.js';
@@ -221,6 +223,14 @@ export interface NeedsReport {
   worst?: SlotNeed;
 }
 
+const APPRAISAL_NEED_BONUS: Record<AppraisalTier, number> = {
+  poor: 0,
+  fair: 0.03,
+  good: 0.08,
+  superb: 0.13,
+  extreme: 0.18,
+};
+
 /** Đánh giá bộ đồ đang mặc: ô nào thiếu, thiếu gì, mức hài lòng chung. */
 export function evaluateNeeds(input: NeedsInput): NeedsReport {
   const { equip, charSeries, kind } = input;
@@ -253,6 +263,10 @@ export function evaluateNeeds(input: NeedsInput): NeedsReport {
       score = base ? base.ratio * base.weight + magicScore * (1 - base.weight) : magicScore;
       if (slot === 'weapon' && stage === 'train' && kind === 'external' && item.series === 2) {
         score = Math.min(1, score + 0.12);
+      }
+      if ((item.q ?? QUALITY.normal) === QUALITY.magic) {
+        const ap = appraiseEquip(item);
+        if (ap) score = Math.min(1, score + APPRAISAL_NEED_BONUS[ap.tier]);
       }
       if (isClassicGoldItem(def)) {
         const suite = def.gold?.suite;

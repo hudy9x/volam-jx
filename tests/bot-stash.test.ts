@@ -2,10 +2,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   BAG_SIZE,
+  C2S,
+  DEFAULT_BOT_SCENARIO,
   ITEMS,
   QUALITY,
   STASH_SIZE,
+  evaluateNeeds,
+  upgradeGain,
   type Item,
+  type StallDetailMsg,
 } from '../packages/shared/src/index.js';
 import {
   BOT_STASH_GAP_MS,
@@ -13,6 +18,12 @@ import {
   isBotStashCandidate,
   type BotStashHost,
 } from '../tools/bots/runner/BotStash.js';
+import {
+  BotStallMarket,
+  StallCoordinator,
+  type StallMarketHost,
+  type StallNeeds,
+} from '../tools/bots/runner/BotStallMarket.js';
 
 const BOOT_DEF = Object.values(ITEMS).find(d => d.kind === 'boot' && !d.gold)!.id;
 const ARMOR_DEF = Object.values(ITEMS).find(d => d.kind === 'armor' && !d.gold)!.id;
@@ -167,4 +178,146 @@ test('BotStashManager chỉ cất trong thành, tôn trọng trạng thái bày 
   });
   for (let t = 1000; t <= 3000; t += 50) mgrRate.update(t);
   assert.ok(rateSent <= 6 && rateSent >= 5, `Tốc độ gửi phải <= 6 gói / 2s (thực tế ${rateSent})`);
+});
+
+test('evaluateNeeds & upgradeGain ưu tiên đồ xanh Giám định cao hơn khi cùng Ngũ hành', () => {
+  const fairBoot: Item = {
+    uid: 'fair-boot',
+    def: BOOT_DEF,
+    q: QUALITY.magic,
+    series: 1,
+    magic: [['fastwalkrun_p', 20], ['lifemax_v', 40]],
+  };
+  const extremeBoot: Item = {
+    uid: 'ext-boot',
+    def: BOOT_DEF,
+    q: QUALITY.magic,
+    series: 1,
+    magic: [['fastwalkrun_p', 40], ['fireres_p', 25, 1], ['lifemax_v', 150]],
+  };
+  const base = evaluateNeeds({ equip: {}, charSeries: 2, kind: 'external', level: 90 });
+  const gainFair = upgradeGain({ equip: {}, charSeries: 2, kind: 'external', level: 90 }, fairBoot, 'boot', base);
+  const gainExt = upgradeGain({ equip: {}, charSeries: 2, kind: 'external', level: 90 }, extremeBoot, 'boot', base);
+  assert.ok(gainExt > gainFair, `Đồ Cực (${gainExt}) phải thắng đồ Khá (${gainFair})`);
+});
+
+test('BotStallMarket chỉ bày bán đồ xanh >= Xịn, tự rút rương ra 2 trang đầu & chỉ thu mua đồ >= Xịn khi ô đã có đồ xanh', () => {
+  const fairArmor: Item = {
+    uid: 'fair-armor',
+    def: ARMOR_DEF,
+    q: QUALITY.magic,
+    magic: [['fasthitrecover_v', 20], ['lifemax_v', 80, 1]],
+  };
+  const goodBoot: Item = {
+    uid: 'good-boot',
+    def: BOOT_DEF,
+    q: QUALITY.magic,
+    magic: [['fastwalkrun_p', 40]],
+  };
+
+  // 1) Bày bán: bỏ qua đồ xanh Khá, rút đồ xanh Xịn từ rương ra trang 0 rồi định giá + mở sạp
+  const bag = makeBag();
+  bag[0] = fairArmor;
+  const stash = makeStash();
+  stash[0] = goodBoot;
+  const sent: Array<{ type: string; msg: any }> = [];
+  const sc = {
+    ...DEFAULT_BOT_SCENARIO,
+    activities: { ...DEFAULT_BOT_SCENARIO.activities, sell: true },
+    mail: { forceStallSeller: true, stallCities: [78] },
+  };
+  const needsSell: StallNeeds = {
+    mode: 'earn',
+    gainOf: () => null,
+    keepForSelf: () => false,
+    sellPrice: () => ({ currency: 'money', price: 25_000 }),
+    maxPayMoney: () => 50_000,
+    wealth: () => 100_000,
+  };
+  let mePos = { x: 1000, y: 1000 };
+  let stallTitle = '';
+  const sellHost: StallMarketHost = {
+    name: 'seller_stash_bot',
+    mapId: 78,
+    bag,
+    stash,
+    equip: {},
+    money: 50_000,
+    knb: 0,
+    levels: { 1: 1 },
+    stats: { progress: { level: 80 } } as any,
+    rand: () => 0,
+    scenario: sc,
+    lastStallDetail: null,
+    stallDetailVersion: 0,
+    online: true,
+    stopped: false,
+    safe: () => true,
+    me: () => ({ id: 's1', x: mePos.x, y: mePos.y, hp: 1000, level: 80, faction: 'shaolin', mounted: false, stallTitle }),
+    actors: () => [],
+    sessionId: () => 's1',
+    wearable: () => true,
+    needs: needsSell,
+    send: (type, msg) => {
+      sent.push({ type, msg });
+      if (type === C2S.stashToBag) {
+        const it = stash[msg.from];
+        stash[msg.from] = null;
+        bag[1] = it;
+      } else if (type === C2S.move) {
+        mePos = { x: msg.x, y: msg.y };
+      } else if (type === C2S.stallOpen) {
+        stallTitle = msg.title || 'Shop';
+      }
+    },
+  };
+  const market = new BotStallMarket(sellHost, 0, new StallCoordinator());
+  for (let t = 65_000; t <= 90_000; t += 400) market.update(t);
+
+  const withdrawCmd = sent.find(s => s.type === C2S.stashToBag);
+  assert.ok(withdrawCmd, 'Phải gửi C2S.stashToBag để rút đồ tốt từ rương');
+  assert.deepEqual(withdrawCmd.msg, { from: 0, page: 0 });
+  const priceCmds = sent.filter(s => s.type === C2S.stallPrice);
+  assert.deepEqual(priceCmds.map(p => p.msg.uid), ['good-boot']);
+  assert.ok(sent.some(s => s.type === C2S.stallOpen), 'Phải mở sạp sau khi rút & định giá');
+
+  // 2) Thu mua: khi ô boot đã có đồ xanh, bỏ qua boot Khá và chỉ mua boot Xịn
+  const curBoot: Item = { uid: 'cur-boot', def: BOOT_DEF, q: QUALITY.magic, magic: [['fastwalkrun_p', 20]] };
+  const detail: StallDetailMsg = {
+    charId: 'seller-2',
+    name: 'seller2',
+    title: 'Shop',
+    mapId: 78,
+    open: true,
+    items: [
+      { uid: 'stall-fair', def: BOOT_DEF, q: QUALITY.magic, magic: [['fastwalkrun_p', 20], ['lifemax_v', 40]] },
+      goodBoot,
+    ],
+    prices: {
+      'stall-fair': { price: 10_000, currency: 'money' },
+      'good-boot': { price: 20_000, currency: 'money' },
+    },
+  };
+  const buyHost: StallMarketHost = {
+    ...sellHost,
+    equip: { boot: curBoot },
+    needs: {
+      mode: 'shop',
+      gainOf: it => ({ slot: 'boot', gain: it.uid === 'stall-fair' ? 0.05 : 0.08 }),
+      keepForSelf: () => false,
+      sellPrice: () => ({ currency: 'money', price: 20_000 }),
+      maxPayMoney: () => 100_000,
+      wealth: () => 100_000,
+    },
+  };
+  const buyMarket = new BotStallMarket(buyHost, 0, new StallCoordinator());
+  // Kiểm tra trường hợp chỉ có món Khá trên sạp -> không mua
+  const fairOnlyDetail: StallDetailMsg = {
+    ...detail,
+    items: [detail.items[0]],
+  };
+  assert.equal((buyMarket as any).pickNeededFromStall(fairOnlyDetail, buyHost.needs!), null);
+  // Có món Xịn -> mua món Xịn
+  const pick = (buyMarket as any).pickNeededFromStall(detail, buyHost.needs!);
+  assert.equal(pick?.uid, 'good-boot');
 });

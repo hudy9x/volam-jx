@@ -1,8 +1,8 @@
 import {
-  C2S, KIND_SLOTS, KNB_PRICE, MAPS, STALL_MIN_LEVEL, STALL_NPC_CLEARANCE, STALL_SIZE,
-  TOKEN_ITEM_ID, TOWN_NPCS, TOWN_PORTAL_ID, botTradeReasons, combatRulesAt,
-  isClassicGoldItem, isDaTauAccessory, isPldBoatMap, isTkBattleMap, isVuotAiMap, itemDef, valueMarketItem,
-  weaponTypeOf,
+  BAG_PAGE_SIZE, C2S, KIND_SLOTS, KNB_PRICE, MAPS, QUALITY, STALL_MIN_LEVEL, STALL_NPC_CLEARANCE, STALL_SIZE,
+  TOKEN_ITEM_ID, TOWN_NPCS, TOWN_PORTAL_ID, appraiseEquip, botTradeReasons, combatRulesAt,
+  isAppraisalTierAtLeast, isClassicGoldItem, isDaTauAccessory, isPldBoatMap, isTkBattleMap, isVuotAiMap,
+  itemDef, roomFor, valueMarketItem, weaponTypeOf,
   type AutoActor, type BotScenario, type EquipSlot, type Item, type ItemDef,
   type StallBuyMsg, type StallDetailMsg, type StallPriceMsg, type StatsMsg,
   type TradeCurrency,
@@ -13,7 +13,7 @@ import { NEEDS_STATS } from './BotNeeds.js';
 /** Phần của lớp nhu cầu (BotNeeds) mà chợ cần; thiếu thì chợ dùng luật cũ (đếm số dòng, giá valueMarketItem). */
 export interface StallNeeds {
   readonly mode: 'earn' | 'shop' | 'content';
-  gainOf(item: Item): { gain: number } | null;
+  gainOf(item: Item): { slot?: EquipSlot; gain: number } | null;
   keepForSelf(item: Item): boolean;
   sellPrice(item: Item): { currency: 'money' | 'knb'; price: number } | null;
   maxPayMoney(item: Item): number;
@@ -97,6 +97,8 @@ export interface StallMarketHost {
   onStallPurchase?(itemName: string, sellerName: string): void;
   /** Kim nguyên bảo hiện có (để mua món rao bằng KNB). */
   readonly knb?: number;
+  /** Rương tài khoản (dùng để rút đồ tốt ra 2 trang đầu hành trang bày bán). */
+  readonly stash?: readonly (Item | null)[];
   /** Lớp nhu cầu của bot; không có thì dùng luật cũ. */
   readonly needs?: StallNeeds | null;
 }
@@ -278,12 +280,20 @@ function isStallCity(mapId: number): boolean {
   return (STALL_CITY_IDS as readonly number[]).includes(mapId);
 }
 
-type SellPhase = 'travel_city' | 'dismount' | 'move_to_spot' | 'pricing' | 'open';
+function isGoodAppraisalBlue(item: Item): boolean {
+  if ((item.q ?? QUALITY.normal) !== QUALITY.magic) return true;
+  const ap = appraiseEquip(item);
+  return Boolean(ap && isAppraisalTierAtLeast(ap.tier, 'good'));
+}
+
+type SellPhase = 'travel_city' | 'withdraw_stash' | 'dismount' | 'move_to_spot' | 'pricing' | 'open';
 
 interface PendingSellPlan {
   phase: SellPhase;
   targetMapId: number;
   items: { slot: number; uid: string; price: number; currency: TradeCurrency }[];
+  withdrawQueue?: number[];
+  forceSeller?: boolean;
   priceCursor: number;
   teleportSentAt?: number;
   moveTarget?: { x: number; y: number; zoneId: string };
@@ -532,9 +542,11 @@ export class BotStallMarket {
       return false;
     }
 
-    const picks = this.pickItemsToSell(forceSeller);
+    const bagPicks = this.pickItemsToSell(forceSeller);
+    const needFromStash = Math.max(0, MAX_SELL_ITEMS - bagPicks.length);
+    const stashIndices = needFromStash > 0 ? this.pickStashIndicesToWithdraw(forceSeller, needFromStash) : [];
     const minItems = forceSeller ? 1 : MIN_SELL_ITEMS;
-    if (picks.length < minItems) {
+    if (bagPicks.length + stashIndices.length < minItems) {
       this.nextSellAt = now + 3 * 60_000;
       return false;
     }
@@ -550,10 +562,12 @@ export class BotStallMarket {
     this.coordinator.reserveSpot(this.bot.name, targetMapId, me.x, me.y, 'pending', now);
     this.sellPlan = {
       phase: this.bot.mapId === targetMapId
-        ? (me.mounted ? 'dismount' : 'move_to_spot')
+        ? (stashIndices.length > 0 ? 'withdraw_stash' : (me.mounted ? 'dismount' : 'move_to_spot'))
         : 'travel_city',
       targetMapId,
-      items: picks,
+      items: bagPicks,
+      withdrawQueue: stashIndices,
+      forceSeller,
       priceCursor: 0,
       spotRetries: 0,
       rejectedSpots: [],
@@ -570,7 +584,9 @@ export class BotStallMarket {
 
     if (plan.phase === 'travel_city') {
       if (this.bot.mapId === plan.targetMapId) {
-        plan.phase = me.mounted ? 'dismount' : 'move_to_spot';
+        plan.phase = (plan.withdrawQueue?.length ?? 0) > 0
+          ? 'withdraw_stash'
+          : (me.mounted ? 'dismount' : 'move_to_spot');
         plan.teleportSentAt = undefined;
       } else {
         if (!plan.teleportSentAt) {
@@ -586,6 +602,39 @@ export class BotStallMarket {
         this.abortSellPlan(now, 3 * 60_000);
         return false;
       }
+    }
+
+    if (plan.phase === 'withdraw_stash') {
+      const stash = this.bot.stash ?? [];
+      while (plan.withdrawQueue && plan.withdrawQueue.length > 0) {
+        const from = plan.withdrawQueue.shift()!;
+        const stItem = stash[from];
+        const stDef = stItem ? itemDef(stItem) : undefined;
+        if (!stItem || !stDef) continue;
+        // Chỉ rút vào 2 trang đầu hành trang (0..119) vì sạp chỉ bán trong STALL_SIZE.
+        let targetPage: number | undefined;
+        for (const page of [0, 1]) {
+          const slice = this.bot.bag.slice(page * BAG_PAGE_SIZE, (page + 1) * BAG_PAGE_SIZE);
+          while (slice.length < BAG_PAGE_SIZE) slice.push(null);
+          if (roomFor(slice, stDef, 1, BAG_PAGE_SIZE) > 0) {
+            targetPage = page;
+            break;
+          }
+        }
+        if (targetPage === undefined) {
+          plan.withdrawQueue.length = 0;
+          break;
+        }
+        this.bot.send(C2S.stashToBag, { from, page: targetPage });
+        this.nextActionAt = now + ACTION_INTERVAL_MS;
+        return true;
+      }
+      plan.items = this.pickItemsToSell(Boolean(plan.forceSeller));
+      if (plan.items.length === 0) {
+        this.abortSellPlan(now, 3 * 60_000);
+        return false;
+      }
+      plan.phase = me.mounted ? 'dismount' : 'move_to_spot';
     }
 
     if (plan.phase === 'dismount') {
@@ -917,8 +966,13 @@ export class BotStallMarket {
       if (!sp || sp.price <= 0 || (sp.currency !== 'money' && sp.currency !== 'knb')) continue;
       const def = itemDef(item);
       if (!def) continue;
-      const gain = needs.gainOf(item)?.gain ?? 0;
+      const gainInfo = needs.gainOf(item);
+      const gain = gainInfo?.gain ?? 0;
       if (gain < NEEDS_MIN_BUY_GAIN) continue;
+      if (gainInfo?.slot) {
+        const cur = this.bot.equip[gainInfo.slot];
+        if (cur && (cur.q ?? QUALITY.normal) >= QUALITY.magic && !isGoodAppraisalBlue(item)) continue;
+      }
       const costMoney = sp.currency === 'knb' ? sp.price * KNB_PRICE : sp.price;
       if (costMoney > needs.maxPayMoney(item)) continue;
       let needKnb = 0;
@@ -928,8 +982,9 @@ export class BotStallMarket {
         needKnb = Math.max(0, sp.price - knb);
         if (needKnb > 99 || needKnb * KNB_PRICE > money) continue;
       }
-      // Ưu tiên tăng nhiều; hòa thì rẻ hơn.
-      const score = gain - costMoney / 1e12;
+      // Ưu tiên tăng nhiều + điểm Giám định cao; hòa thì rẻ hơn.
+      const apScore = (item.q ?? QUALITY.normal) === QUALITY.magic ? (appraiseEquip(item)?.score ?? 0) : 0;
+      const score = gain + Math.min(0.05, apScore / 2000) - costMoney / 1e12;
       if (!best || score > best.score) {
         best = { uid: item.uid, price: sp.price, currency: sp.currency, itemName: def.name, needKnb, score };
       }
@@ -976,6 +1031,9 @@ export class BotStallMarket {
         const cur = this.bot.equip[slot];
         const curDef = cur ? itemDef(cur) : undefined;
         const mismatchWeapon = slot === 'weapon' && reqWt !== null && (!curDef || weaponTypeOf(curDef) !== reqWt);
+        if (!mismatchWeapon && cur && (cur.q ?? QUALITY.normal) >= QUALITY.magic && !isGoodAppraisalBlue(item)) {
+          continue;
+        }
         const curScore = !mismatchWeapon && cur && curDef ? botItemScore(cur, curDef) : -1;
         if (candidateScore > curScore && curScore < lowestCur) {
           lowestCur = curScore;
@@ -1013,6 +1071,8 @@ export class BotStallMarket {
       const def = itemDef(it);
       if (!def || def.kind === 'potion' || def.kind === 'book' || def.kind === 'portal' || def.kind === 'token') continue;
       if (isClassicGoldItem(def)) continue;
+      const daTau = includeDaTau && isDaTauAccessory(it);
+      if ((it.q ?? QUALITY.normal) === QUALITY.magic && !daTau && !isGoodAppraisalBlue(it)) continue;
       if (includeDaTau && needs) {
         const p = needs.sellPrice(it);
         const daTau = isDaTauAccessory(it);
@@ -1032,7 +1092,6 @@ export class BotStallMarket {
       }
       const valuation = valueMarketItem(it);
       const reasons = botTradeReasons(it);
-      const daTau = includeDaTau && isDaTauAccessory(it);
       if (!valuation && reasons.length === 0 && !daTau) continue;
       const rawPrice = valuation?.money ?? (daTau ? Math.max(5000, Math.min(30_000, (def.level || 1) * 3000)) : Math.max(3000, def.price ?? 5000));
       if (rawPrice < 3000 && reasons.length === 0 && !daTau) continue;
@@ -1053,6 +1112,7 @@ export class BotStallMarket {
       const def = itemDef(it);
       if (!def || !KIND_SLOTS[def.kind]?.length || def.kind === 'horse') continue;
       if (isClassicGoldItem(def) || needs.keepForSelf(it)) continue;
+      if ((it.q ?? QUALITY.normal) === QUALITY.magic && !isGoodAppraisalBlue(it)) continue;
       const p = needs.sellPrice(it);
       if (!p) continue;
       const value = p.currency === 'knb' ? p.price * KNB_PRICE : p.price;
@@ -1062,6 +1122,37 @@ export class BotStallMarket {
     }
     picks.sort((a, b) => b.value - a.value);
     return picks.slice(0, MAX_SELL_ITEMS).map(({ slot, uid, price, currency }) => ({ slot, uid, price, currency }));
+  }
+
+  private pickStashIndicesToWithdraw(includeDaTau: boolean, maxCount: number): number[] {
+    const stash = this.bot.stash;
+    if (!stash?.length || maxCount <= 0) return [];
+    const needs = this.bot.needs;
+    const picks: { idx: number; score: number }[] = [];
+    for (let i = 0; i < stash.length; i++) {
+      const it = stash[i];
+      if (!it || it.def === TOKEN_ITEM_ID || it.def === TOWN_PORTAL_ID) continue;
+      const def = itemDef(it);
+      if (!def || !KIND_SLOTS[def.kind]?.length || def.kind === 'horse') continue;
+      if (isClassicGoldItem(def)) continue;
+      if (needs?.keepForSelf(it)) continue;
+      const daTau = includeDaTau && isDaTauAccessory(it);
+      if ((it.q ?? QUALITY.normal) === QUALITY.magic && !daTau && !isGoodAppraisalBlue(it)) continue;
+      if (needs) {
+        const p = needs.sellPrice(it);
+        if (!p) continue;
+        const val = p.currency === 'knb' ? p.price * KNB_PRICE : p.price;
+        if (val <= Math.max(3000, Math.floor((def.price ?? 0) / 4) * 1.5) && !daTau) continue;
+        picks.push({ idx: i, score: val });
+      } else {
+        const valuation = valueMarketItem(it);
+        const reasons = botTradeReasons(it);
+        if (!valuation && reasons.length === 0 && !daTau) continue;
+        picks.push({ idx: i, score: valuation?.money ?? def.price ?? 5000 });
+      }
+    }
+    picks.sort((a, b) => b.score - a.score);
+    return picks.slice(0, maxCount).map(p => p.idx);
   }
 
   private hasAnyPricedItem(): boolean {

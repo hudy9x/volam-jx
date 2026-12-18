@@ -146,6 +146,7 @@ export class BotClient {
       get name() { return selfRef.name; },
       get mapId() { return selfRef.mapId; },
       get bag() { return selfRef.bag; },
+      get stash() { return selfRef.stash; },
       get equip() { return selfRef.equip; },
       get money() { return selfRef.money; },
       get knb() { return selfRef.knb; },

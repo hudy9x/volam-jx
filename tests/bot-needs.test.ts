@@ -167,7 +167,7 @@ test('BotStallMarket + nhu cầu: đi tới sạp, xem hàng, đổi KNB rồi m
 
 test('BotStallMarket + nhu cầu: không bày bán món bot cần, giá bán do bot tự tính', () => {
   const keep = blue('keep', 'armor-0-10', [['fasthitrecover_v', 40], ['lifemax_v', 200]]);
-  const sell = blue('sell', 'melee-0-10', [['steallifeenhance_p', 8]]);
+  const sell = blue('sell', 'melee-0-10', [['attackspeed_v', 30], ['steallifeenhance_p', 8]]);
   const bag: (Item | null)[] = [keep, sell, null];
   const needs = new BotNeeds(needsHost({ money: 1000, level: 150, bag }));
   needs.update(0);
