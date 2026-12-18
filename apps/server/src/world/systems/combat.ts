@@ -316,6 +316,10 @@ export function kill(w: World, target: Sim, killer: Sim | undefined): void {
       shareKillExp(w, target, killer);
       dropLoot(w, target, killer);
       onMonsterKilled(w, target, killer);
+    } else if (target.gmSummoned) {
+      shareKillExp(w, target, killer);
+      dropLoot(w, target, killer);
+      onMonsterKilled(w, target, killer);
     }
   } else if (killer?.kind === 'player') {
     w.hooks.announce(`${killer.a.name} đã đánh trọng thương ${target.a.name}.`);

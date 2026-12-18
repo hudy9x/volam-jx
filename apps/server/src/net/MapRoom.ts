@@ -1023,6 +1023,7 @@ export class MapRoom extends Room<{ state: MapState }> {
         Number(msg.suite),
         typeof msg.faction === 'string' ? msg.faction : undefined,
         msg.fortune === null ? null : (typeof msg.fortune === 'number' ? msg.fortune : undefined),
+        msg.boss && typeof msg.boss === 'object' ? msg.boss : undefined,
       );
       if (hadToken && isRankingDisqualifyingTokenOp(msg.op)) this.excludeForDevBuff(sim);
       if (changed) this.sendInventory(client, sim);

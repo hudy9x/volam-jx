@@ -8,6 +8,15 @@
   - `tests/server-perf-hotpaths.test.ts`: bổ sung unit test cho `applyInventoryDelta`, `captureBagKeys` và `diffBagDelta`.
 - **Kiểm chứng:** `tests/{server-perf-hotpaths,bot-stash,equip-appraisal}.test.ts` (**13/13 pass**), `npm run test:market` (**19/19 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Đã commit trên `main`, chưa push.
 
+## 2026-12-18 · Bổ sung chức năng Gọi Boss Xanh / Sát Thủ cho Lệnh bài GM
+
+- **Thay đổi:**
+  - `packages/shared/src/items/token.ts` & `packages/shared/src/protocol.ts`: thêm `TokenOp = 'spawnBlueBoss'`, `TOKEN_BLUE_BOSS_LEVELS` (`10, 20, ..., 100`), `TokenBlueBossSpec` (`kind: 'blue' | 'satthu'`, `level`, `element: Element | 'random'`, `count`), giới hạn `blueBossDefaultCount = 5`, `blueBossMaxCount = 20`, `blueBossMapCap = 40`, và trường `boss?` trên `TokenMsg`.
+  - `apps/server/src/world/{entity,token}.ts`, `apps/server/src/world/systems/combat.ts`, `apps/server/src/net/MapRoom.ts`: thêm `Sim.gmSummoned`, `spawnGmBlueBosses()` gọi Boss Xanh hoặc Boss Sát Thủ xung quanh nhân vật ở bãi luyện công ngoài thành (tính chỉ số theo cấp `10..100`, snap `nearestWalkable`, chặn vùng an toàn & Đảo Tẩy Tủy, không gắn `activityTag`, chết vẫn chia EXP và rơi đồ qua `kill()`).
+  - `apps/client/src/ui/windows/token.ts`: thêm mục **Gọi Boss Xanh / Sát Thủ** và form `blueBossSpawner()` cho phép chọn loại boss (`Boss Xanh` / `Boss Sát Thủ`), cấp (`10..100`), hệ ngũ hành (`Kim..Thổ` + `Ngẫu nhiên`) và số lượng (mặc định `5`, nút chọn nhanh `1/3/5/10/20`).
+  - `tests/token-blue-boss.test.ts`: bổ sung 4 unit test kiểm chứng gọi Boss Xanh, Boss Sát Thủ, chặn vùng an toàn / Đảo Tẩy Tủy, kẹp trần số lượng và tích hợp `combat.ts` / `TokenWindow`.
+- **Kiểm chứng:** `tests/{token-blue-boss,token,sell-all-bag,server-event}.test.ts` (**25/25 pass**), `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**). Chưa commit/push.
+
 ## 2026-12-18 · Nút Bán hết (dialog 5 chế độ theo Giám định) & đổi tên Lệnh bài tân thủ → Lệnh bài GM
 
 - **Thay đổi:**

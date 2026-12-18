@@ -6,7 +6,7 @@ import type { Progress } from './characters/progression.js';
 import type { CharacterStats, Potential } from './formulas/character.js';
 import type { CombatStats } from './formulas/combat.js';
 import type { Element } from './characters/factions.js';
-import type { TokenOp } from './items/token.js';
+import type { TokenBlueBossSpec, TokenOp } from './items/token.js';
 import type { ActivityActionMsg, ActivityStateMsg } from './activities/types.js';
 import type { ServerEventConfig, ServerEventStateMsg } from './events/serverEvent.js';
 import type { TongRole } from './tong/index.js';
@@ -301,8 +301,8 @@ export type TayTuyMsg =
   | { op: 'wash'; what: 'skills' | 'potential' }
   | { op: 'addStat'; stat: Potential; amount: number }
   | { op: 'leave' };
-/** Token option (items/token.ts): `suite` for 'gold', `faction` for 'faction', `fortune` for 'fortune', `event` for 'serverEvent'. */
-export interface TokenMsg { op: TokenOp; suite?: number; faction?: string; fortune?: number | null; event?: Partial<ServerEventConfig> }
+/** Token option (items/token.ts): `suite` for 'gold', `faction` for 'faction', `fortune` for 'fortune', `event` for 'serverEvent', `boss` for 'spawnBlueBoss'. */
+export interface TokenMsg { op: TokenOp; suite?: number; faction?: string; fortune?: number | null; event?: Partial<ServerEventConfig>; boss?: Partial<TokenBlueBossSpec> }
 /** Dev (server DEV_TOOLS on): add money until earning it exists (drops, VT7–VT9). */
 export interface DevMoneyMsg { amount: number }
 /** Dev (server DEV_TOOLS on): gain `levels` levels (exactly the exp they need). */

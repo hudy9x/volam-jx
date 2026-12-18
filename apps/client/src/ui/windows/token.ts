@@ -1,19 +1,25 @@
 import {
   CLASSIC_GIFT_BOXES,
   DEFAULT_SERVER_EVENT_CONFIG,
+  ELEMENT_NAMES,
   FACTIONS,
   GOLD_TIER_CONFIG,
   KIND_SLOTS,
+  SERIES_KEYS,
   SERVER_EVENT_LIMITS,
   SERVER_EVENT_LUCK_OPTIONS,
   TOKEN,
+  TOKEN_BLUE_BOSS_LEVELS,
   factionAllowsGender,
   factionSuites,
   formatServerEventEffects,
   formatServerEventWindow,
   itemDef,
   normalizeServerEventConfig,
+  type Element,
   type ServerEventConfig,
+  type TokenBlueBossElement,
+  type TokenBlueBossKind,
   type TokenOp,
 } from '@vltk/shared';
 import { inventory } from '../../state/inventory';
@@ -48,6 +54,7 @@ const HTML = `
       ${itemBtn('tkAccum', `Nhận ${TOKEN.tkAccum.toLocaleString('vi-VN')} điểm tích lũy`)}
       ${itemBtn('resetVuotAi', 'Reset số lần Vượt Ải', 'Đặt lại lượt Vượt Ải hôm nay về 0/4')}
       ${itemBtn('arrangeBots', 'Sắp xếp bot', 'Xếp gọn bot trong tầm nhìn, không đè nhau & tránh portal')}
+      ${itemBtn('spawnBlueBoss', 'Gọi Boss Xanh / Sát Thủ', 'Chọn loại boss, cấp 10–100, hệ ngũ hành & số lượng (mặc định 5)', true)}
       ${itemBtn('fortune', 'Chỉnh sửa điểm Tài phú', 'Đặt điểm Tài phú tùy ý hoặc về mặc định', true)}
     </div>
 
@@ -134,6 +141,8 @@ export class TokenWindow {
         );
       } else if (op === 'sellAllEquip') {
         this.sellAllMenu();
+      } else if (op === 'spawnBlueBoss') {
+        this.blueBossSpawner();
       } else if (op === 'serverEvent') {
         this.serverEventEditor();
       } else this.send({ op: op as TokenOp });
@@ -516,6 +525,129 @@ export class TokenWindow {
     });
 
     form.append(checkRow, grid, note, actions);
+    $('token-sub-list').replaceChildren(form);
+    $('token-main').classList.add('hidden');
+    $('token-sub').classList.remove('hidden');
+  }
+
+  private blueBossSpawner(): void {
+    $('token-sub-title').textContent = 'Gọi Boss Xanh / Sát Thủ xung quanh nhân vật (ngoài thành):';
+
+    const form = document.createElement('form');
+    form.className = 'token-event-form';
+
+    const grid = document.createElement('div');
+    grid.className = 'token-event-grid';
+
+    const makeField = (labelText: string, el: HTMLElement) => {
+      const wrap = document.createElement('label');
+      wrap.className = 'token-event-field';
+      const lbl = document.createElement('span');
+      lbl.className = 'token-event-label';
+      lbl.textContent = labelText;
+      wrap.append(lbl, el);
+      return wrap;
+    };
+
+    const kindSelect = document.createElement('select');
+    kindSelect.className = 'token-event-input token-event-select';
+    for (const [val, label] of [
+      ['blue', 'Boss Xanh (Quái tinh anh)'],
+      ['satthu', 'Boss Sát Thủ'],
+    ] as const) {
+      const opt = document.createElement('option');
+      opt.value = val;
+      opt.textContent = label;
+      kindSelect.appendChild(opt);
+    }
+
+    const curLv = progress.get()?.progress.level ?? 90;
+    const defaultLv = TOKEN_BLUE_BOSS_LEVELS.reduce(
+      (best, lv) => (Math.abs(lv - curLv) < Math.abs(best - curLv) ? lv : best),
+      TOKEN_BLUE_BOSS_LEVELS[TOKEN_BLUE_BOSS_LEVELS.length - 1],
+    );
+    const levelSelect = document.createElement('select');
+    levelSelect.className = 'token-event-input token-event-select';
+    for (const lv of TOKEN_BLUE_BOSS_LEVELS) {
+      const opt = document.createElement('option');
+      opt.value = String(lv);
+      opt.textContent = `Cấp ${lv}`;
+      if (lv === defaultLv) opt.selected = true;
+      levelSelect.appendChild(opt);
+    }
+
+    const ownSeries = progress.get()?.series;
+    const elementSelect = document.createElement('select');
+    elementSelect.className = 'token-event-input token-event-select';
+    for (const el of SERIES_KEYS) {
+      const opt = document.createElement('option');
+      opt.value = el;
+      opt.textContent = ELEMENT_NAMES[el as Element];
+      if (el === ownSeries) opt.selected = true;
+      elementSelect.appendChild(opt);
+    }
+    const randOpt = document.createElement('option');
+    randOpt.value = 'random';
+    randOpt.textContent = 'Ngẫu nhiên (5 hệ)';
+    elementSelect.appendChild(randOpt);
+
+    const countInput = document.createElement('input');
+    countInput.type = 'number';
+    countInput.className = 'token-event-input';
+    countInput.min = '1';
+    countInput.max = String(TOKEN.blueBossMaxCount);
+    countInput.step = '1';
+    countInput.value = String(TOKEN.blueBossDefaultCount);
+
+    grid.append(
+      makeField('Loại boss', kindSelect),
+      makeField('Cấp độ boss', levelSelect),
+      makeField('Hệ ngũ hành', elementSelect),
+      makeField(`Số lượng (1–${TOKEN.blueBossMaxCount})`, countInput),
+    );
+
+    const presets = document.createElement('div');
+    presets.className = 'token-fortune-presets';
+    for (const n of [1, 3, 5, 10, 20]) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn sm';
+      b.textContent = `${n} con`;
+      b.addEventListener('click', () => { countInput.value = String(n); });
+      presets.appendChild(b);
+    }
+
+    const note = document.createElement('p');
+    note.className = 'token-event-note muted';
+    note.textContent = `Chỉ gọi được ở bãi luyện công ngoài thành (tối đa ${TOKEN.blueBossMapCap} Boss GM/map). Boss Sát Thủ có HP ×12 và sát thương cao hơn Boss Xanh thường; không tính vào lượt nhiệm vụ Sát Thủ hằng ngày.`;
+
+    const actions = document.createElement('div');
+    actions.className = 'token-event-actions';
+    const spawnBtn = document.createElement('button');
+    spawnBtn.type = 'submit';
+    spawnBtn.className = 'btn sm';
+    spawnBtn.textContent = 'Gọi Boss ngay';
+    actions.appendChild(spawnBtn);
+
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      const rawCount = Math.floor(Number(countInput.value));
+      const count = Number.isFinite(rawCount) && rawCount > 0
+        ? Math.min(TOKEN.blueBossMaxCount, rawCount)
+        : TOKEN.blueBossDefaultCount;
+      this.send({
+        op: 'spawnBlueBoss',
+        boss: {
+          kind: kindSelect.value as TokenBlueBossKind,
+          level: Number(levelSelect.value),
+          element: elementSelect.value as TokenBlueBossElement,
+          count,
+        },
+      });
+      dialogs.close(ID);
+    });
+
+    form.append(grid, presets, note, actions);
     $('token-sub-list').replaceChildren(form);
     $('token-main').classList.add('hidden');
     $('token-sub').classList.remove('hidden');

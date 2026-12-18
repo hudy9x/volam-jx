@@ -159,6 +159,8 @@ export interface Sim {
   tkWaypointIdx?: number;
   /** Thẻ gắn cho quái/boss sinh bởi ActivityManager (Sát Thủ, Phong Lăng Độ, Vượt Ải). */
   activityTag?: { kind: 'satthu' | 'pld' | 'vuotai' | 'longngu'; bossId?: number; stageId?: string; isBoss?: boolean; wave?: number; boatMapId?: number };
+  /** Quái/boss được gọi qua Lệnh bài GM (không gắn slot hồi sinh, chết vẫn chia EXP và rơi đồ). */
+  gmSummoned?: boolean;
 }
 
 export function makeSim(id: string, kind: Sim['kind'], a: Actor, element: Element, speed: number): Sim {

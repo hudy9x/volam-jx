@@ -8,11 +8,21 @@
 import { MENPAI } from './equip.js';
 import { SUITES } from './gold.js';
 import { sexOf, type ItemDef } from './items.js';
-import type { Gender } from '../characters/factions.js';
+import type { Element, Gender } from '../characters/factions.js';
 export { TOKEN_ITEM, TOKEN_ITEM_ID, TOWN_PORTAL_ITEM, TOWN_PORTAL_ID } from './books.js';
 
 /** Options; 'faction' / 'gender' reset potential + skill points to their defaults, keep items and level (USER 2026-11-12). */
-export type TokenOp = 'level' | 'exp' | 'skills' | 'money' | 'gold' | 'classicGold' | 'trangbiThach' | 'vanlocMaterials' | 'huyenvienMaterials' | 'kimoMaterials' | 'faction' | 'gender' | 'washPotential' | 'washSkills' | 'ring' | 'graduate' | 'tkAccum' | 'fortune' | 'horse150' | 'potionMax' | 'resetVuotAi' | 'sellAllEquip' | 'sellAllEquipAndTk' | 'arrangeBots' | 'serverEvent';
+export type TokenOp = 'level' | 'exp' | 'skills' | 'money' | 'gold' | 'classicGold' | 'trangbiThach' | 'vanlocMaterials' | 'huyenvienMaterials' | 'kimoMaterials' | 'faction' | 'gender' | 'washPotential' | 'washSkills' | 'ring' | 'graduate' | 'tkAccum' | 'fortune' | 'horse150' | 'potionMax' | 'resetVuotAi' | 'sellAllEquip' | 'sellAllEquipAndTk' | 'arrangeBots' | 'serverEvent' | 'spawnBlueBoss';
+
+export const TOKEN_BLUE_BOSS_LEVELS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100] as const;
+export type TokenBlueBossKind = 'blue' | 'satthu';
+export type TokenBlueBossElement = Element | 'random';
+export interface TokenBlueBossSpec {
+  kind: TokenBlueBossKind;
+  level: number;
+  element: TokenBlueBossElement;
+  count: number;
+}
 
 export const TOKEN = {
   /** "Thăng cấp 150". */
@@ -43,6 +53,10 @@ export const TOKEN = {
   huyenvienThachQty: 100,
   kimoLenhQty: 100,
   kimoThachQty: 100,
+  /** Gọi Boss Xanh / Sát Thủ qua Lệnh bài GM. */
+  blueBossDefaultCount: 5,
+  blueBossMaxCount: 20,
+  blueBossMapCap: 40,
 };
 
 /** Hoàng kim môn phái sets a faction can take: suite number, a name (the words its pieces share) and the pieces. */

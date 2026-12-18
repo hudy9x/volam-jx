@@ -1,14 +1,16 @@
 import {
-  CAMP_NAMES, CANKHON_RING_ID, FACTIONS, GOLD_TIER_CONFIG, ITEMS, KIND_SLOTS, LEVEL, MAX_BAG_POTIONS, MAX_MONEY, TOKEN, TOKEN_ITEM, TOKEN_ITEM_ID, TRANGBI_LENH_ID, TRANGBI_THACH_ID, addToBag, bagPotionCount, campOf, canStandAt, classicGiftBoxForSuite, createGold, createItem, expToNext, factionAllowsGender, factionSuites, findPlace, getSkill,
-  isoDistance, itemDef, learnTiers, levelCap, pointsAtLevel, roomFor, type Element, type GoldTier, type Item, type TokenOp,
+  CAMP_NAMES, CANKHON_RING_ID, ELEMENT_NAMES, FACTIONS, GOLD_TIER_CONFIG, ITEMS, KIND_SLOTS, LEVEL, MAX_BAG_POTIONS, MAX_MONEY, MONSTERS, SATTHU_BOSSES, SATTHU_DAMAGE_MUL, SATTHU_HP_MUL, SATTHU_RESIST, SERIES_KEYS, TOKEN, TOKEN_BLUE_BOSS_LEVELS, TOKEN_ITEM, TOKEN_ITEM_ID, TRANGBI_LENH_ID, TRANGBI_THACH_ID, addToBag, bagPotionCount, campOf, canStandAt, classicGiftBoxForSuite, combatRulesAt, createGold, createItem, expToNext, factionAllowsGender, factionSuites, findPlace, getSkill,
+  isTayTuyMap, isoDistance, itemDef, learnTiers, levelCap, maxLevelOf, monsterAt, monsterCurve, nearestWalkable, pointsAtLevel, roomFor, type Element, type GoldTier, type Item, type MonsterDef, type TokenBlueBossSpec, type TokenOp,
 } from '@vltk/shared';
+import { Actor } from '../net/schema.js';
 import { db } from '../account/db.js';
 import { invalidateRankingsCache } from '../account/rankingRoutes.js';
 import { activities } from './activities.js';
-import type { Sim } from './entity.js';
+import { BASIC_ATTACK, makeSim, type Sim } from './entity.js';
 import { addMoney, makeItem, newItemUid, sellItems } from './inventory.js';
 import { gainExp, refreshStats, unlockSkills, washPoints } from './progress.js';
 import { AOI_ACTOR_ENTER } from './systems/aoi.js';
+import { refreshMonsterCombat } from './systems/effects.js';
 import { refreshCamp } from './teams.js';
 import type { World } from './World.js';
 
@@ -31,6 +33,7 @@ export const RANKING_DISQUALIFYING_TOKEN_OPS: ReadonlySet<TokenOp> = new Set<Tok
   'horse150',
   'potionMax',
   'resetVuotAi',
+  'spawnBlueBoss',
 ]);
 
 /** Kiểm tra thao tác Lệnh bài có thuộc nhóm buff/hỗ trợ Dev làm mất tư cách Bảng xếp hạng hay không. */
@@ -61,6 +64,7 @@ export function useToken(
   suite?: number,
   faction?: string,
   fortune?: number | null,
+  boss?: Partial<TokenBlueBossSpec>,
 ): boolean {
   if (sim.dead || !sim.progress) return false;
   if (!sim.bag?.some(it => it?.def === TOKEN_ITEM_ID)) { w.hooks.notify(sim, 'Không có Lệnh bài GM trong hành trang.'); return false; }
@@ -174,6 +178,9 @@ export function useToken(
       return sellAllBagEquip(w, sim, true);
     case 'arrangeBots':
       arrangeVisibleBots(w, sim);
+      return false;
+    case 'spawnBlueBoss':
+      spawnGmBlueBosses(w, sim, boss);
       return false;
   }
   return false;
@@ -415,4 +422,167 @@ function changeGender(w: World, sim: Sim): boolean {
   w.hooks.progress(sim);
   w.hooks.skills(sim);
   return true;
+}
+
+function normalizeBlueBossLevel(raw?: number): number {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return 90;
+  let best: number = TOKEN_BLUE_BOSS_LEVELS[0];
+  let bestDiff = Math.abs(n - best);
+  for (const lv of TOKEN_BLUE_BOSS_LEVELS) {
+    const diff = Math.abs(n - lv);
+    if (diff < bestDiff) {
+      best = lv;
+      bestDiff = diff;
+    }
+  }
+  return best;
+}
+
+/**
+ * Gọi Boss Xanh hoặc Boss Sát Thủ xung quanh nhân vật từ Lệnh bài GM.
+ * Chỉ gọi được ngoài thành (không safe, không phải Đảo Tẩy Tủy); quái có `gmSummoned = true` (không hồi sinh, chết vẫn rơi đồ & EXP).
+ */
+export function spawnGmBlueBosses(w: World, sim: Sim, raw?: Partial<TokenBlueBossSpec>): number {
+  if (combatRulesAt(w.meta, sim.a, w.rules).safe || isTayTuyMap(w.meta.id)) {
+    w.hooks.notify(sim, 'Không thể gọi Boss Xanh trong vùng an toàn hoặc Đảo Tẩy Tủy. Hãy ra ngoài thành.');
+    return 0;
+  }
+
+  const kind = raw?.kind === 'satthu' ? 'satthu' : 'blue';
+  const level = normalizeBlueBossLevel(raw?.level);
+  const rawEl = raw?.element;
+  const element = rawEl && (SERIES_KEYS as readonly string[]).includes(rawEl) ? rawEl as Element : 'random';
+  const reqCount = Math.floor(Number(raw?.count ?? TOKEN.blueBossDefaultCount));
+  const count = Math.max(1, Math.min(TOKEN.blueBossMaxCount, Number.isFinite(reqCount) ? reqCount : TOKEN.blueBossDefaultCount));
+
+  let aliveGm = 0;
+  for (const s of w.sims.values()) {
+    if (s.kind === 'monster' && s.gmSummoned && !s.dead) aliveGm++;
+  }
+  if (aliveGm >= TOKEN.blueBossMapCap) {
+    w.hooks.notify(sim, `Bản đồ đã đạt tối đa ${TOKEN.blueBossMapCap} Boss GM đang hoạt động.`);
+    return 0;
+  }
+  const toSpawn = Math.min(count, TOKEN.blueBossMapCap - aliveGm);
+
+  const mapPool: MonsterDef[] = [];
+  if (kind === 'blue') {
+    const seenIds = new Set<number>();
+    for (const slot of w.slots ?? []) {
+      const def = MONSTERS[slot.monsterId];
+      if (!def || def.boss || def.dummy || def.wildHorse || seenIds.has(def.id)) continue;
+      seenIds.add(def.id);
+      mapPool.push(def);
+    }
+    if (!mapPool.length) {
+      for (const def of Object.values(MONSTERS)) {
+        if (!def.boss && !def.dummy && !def.wildHorse && def.sprite.startsWith('enemy')) {
+          mapPool.push(def);
+        }
+      }
+    }
+  }
+
+  for (let i = 0; i < toSpawn; i++) {
+    const el: Element = element === 'random'
+      ? (SERIES_KEYS[Math.floor(Math.random() * SERIES_KEYS.length)] as Element)
+      : element;
+    const angle = (Math.PI * 2 * i) / toSpawn;
+    const dist = 130 + (i % 2) * 55;
+    const rawX = Math.round(sim.a.x + Math.cos(angle) * dist);
+    const rawY = Math.round(sim.a.y + Math.sin(angle) * dist * 0.5);
+    const [x, y] = w.grid ? nearestWalkable(w.grid, rawX, rawY) : [rawX, rawY];
+
+    let def: MonsterDef;
+    let hp: number;
+    let damage: [number, number];
+    let skills: [number, number][];
+    let scale = 1;
+
+    if (kind === 'satthu') {
+      const matching = SATTHU_BOSSES.filter(b => b.element === el);
+      const specPool = matching.length ? matching : SATTHU_BOSSES;
+      const spec = specPool[i % specPool.length]!;
+      const c = monsterCurve(level);
+      hp = Math.max(1, c.life * SATTHU_HP_MUL);
+      damage = [Math.round(c.damage * SATTHU_DAMAGE_MUL[0]), Math.round(c.damage * SATTHU_DAMAGE_MUL[1])];
+      scale = 1.08;
+      skills = [[BASIC_ATTACK, 1]];
+      def = {
+        id: 9500 + spec.id,
+        name: `${spec.name} (Sát Thủ)`,
+        sprite: spec.sprite,
+        level,
+        element: el,
+        hp,
+        damage,
+        resist: SATTHU_RESIST,
+        speed: 110,
+        skills,
+        attackCooldown: 1.2,
+        vision: 320,
+        leash: 900,
+        scale,
+        boss: 1,
+      };
+    } else {
+      const baseDef = mapPool[i % mapPool.length]!;
+      const stats = monsterAt(baseDef, level, 1);
+      def = baseDef;
+      hp = stats.hp;
+      damage = stats.damage;
+      skills = stats.skills
+        .filter(([sid]) => getSkill(sid))
+        .map(([sid, lvl]) => [sid, Math.min(lvl, maxLevelOf(getSkill(sid)!))] as [number, number]);
+      if (!skills.length) skills.push([BASIC_ATTACK, 1]);
+      scale = baseDef.scale;
+    }
+
+    const id = `gm_b_${w.nextMonsterId++}`;
+    const a = new Actor();
+    Object.assign(a, {
+      kind: 'monster',
+      name: def.name,
+      sprite: def.sprite,
+      faction: '',
+      series: el,
+      level,
+      x: Math.round(x),
+      y: Math.round(y),
+      dir: Math.floor(Math.random() * 8),
+      anim: 'idle',
+      animSeq: 0,
+      jumpMs: 0,
+      moveScale: 1,
+      hp,
+      maxHp: hp,
+      mp: 0,
+      maxMp: 0,
+      pk: 0,
+      camp: '',
+      team: '',
+      boss: 1,
+      scale,
+      protectedUntil: 0,
+      mantle: -1,
+    });
+    const monsterSim = makeSim(id, 'monster', a, el, def.speed);
+    monsterSim.hp = hp;
+    monsterSim.def = def;
+    monsterSim.skills = new Map(skills);
+    monsterSim.baseDamage = damage;
+    monsterSim.home = { x, y };
+    monsterSim.target = null;
+    monsterSim.nextAttack = 0;
+    monsterSim.wanderAt = w.now + 2000 + Math.random() * 3000;
+    monsterSim.gmSummoned = true;
+    refreshMonsterCombat(monsterSim);
+    w.add(monsterSim);
+  }
+
+  const elLabel = element === 'random' ? 'Ngẫu nhiên' : ELEMENT_NAMES[element];
+  const kindLabel = kind === 'satthu' ? 'Boss Sát Thủ' : 'Boss Xanh';
+  w.hooks.notify(sim, `Đã gọi ${toSpawn} ${kindLabel} cấp ${level} (hệ ${elLabel}).`);
+  return toSpawn;
 }
