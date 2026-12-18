@@ -1,3 +1,11 @@
+## 2026-12-18 · Style khung chat theo `volam-3005`, hệ thống 2 màu Đỏ/Vàng & rút gọn log EXP
+
+- **Thay đổi:**
+  - `apps/client/tools/gen-chat-ui.ts`: trích xuất 13 sprite khung chat từ `volam-3005/Client/data/` (`jxck.pak`, `jxcuukiem.pak`, `update03.pak`) sang `apps/client/public/assets/ui/chat/*.webp` và cập nhật `manifest.json`.
+  - `apps/client/src/ui/hud/chat.{ts,css}`: đưa cột thanh cuộn & nút điều khiển (`scroll-top/shadow/mid/thumb/up/down/bottom`) sang bên trái, chuyển thanh tab kênh xuống dưới dùng `tab.webp`, gắn icon đầu dòng theo kênh, ẩn giờ (`hh:mm`, giữ qua tooltip), giữ nguyên nút thả cảm xúc (`☺+`) & reaction chips; kênh Hệ thống chỉ dùng 2 màu Đỏ (mặc định) + Vàng (highlight).
+  - `apps/server/src/world/progress.ts`: trong `shareKillExp()`, quái thường & Boss Xanh chỉ ghi `Đạt được +X điểm kinh nghiệm.` (không kèm tên quái/boss), giữ đầy đủ tên với Boss Hoàng Kim.
+- **Kiểm chứng:** `npm run typecheck` (**0 lỗi**), `npm run build` (**thành công**), `git diff --check` (**0 lỗi**), `tests/{server-event,golden-boss-exp,team-map-transfer}.test.ts` (**14/14 pass**). Đã commit trên `main`, chưa push.
+
 ## 2026-12-18 · Bot UI: click tên nhân vật xem & sao chép tài khoản / mật khẩu (Chọn nhân vật & Báo cáo Realtime)
 
 - **Thay đổi:**

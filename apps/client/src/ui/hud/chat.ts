@@ -11,6 +11,24 @@ import { localPoint } from '../kit/viewport';
 
 const HTML = `
 <div id="hud-chat" class="on-world">
+  <div class="chat-body">
+    <div class="chat-rail" aria-hidden="true">
+      <button type="button" class="chat-rail-btn chat-rail-top" id="chat-top" title="Xuống tin mới nhất"></button>
+      <button type="button" class="chat-rail-btn chat-rail-shadow" id="chat-shadow" title="Đậm / nhạt nền khung chat"></button>
+      <div class="chat-scroll-track" id="chat-scroll-track">
+        <div class="chat-scroll-thumb" id="chat-scroll-thumb"></div>
+      </div>
+      <button type="button" class="chat-rail-btn chat-rail-up" id="chat-up" title="Cuộn lên"></button>
+      <button type="button" class="chat-rail-btn chat-rail-down" id="chat-down" title="Cuộn xuống"></button>
+      <button type="button" class="chat-rail-btn chat-rail-size" id="chat-size" title="Mở rộng / thu nhỏ chiều cao"></button>
+    </div>
+    <div class="chat-main">
+      <div class="chat-log" id="chat-log" role="log" aria-live="polite"></div>
+      <div class="chat-log sys-log" id="sys-log" role="log"></div>
+      <input id="chat-input" type="text" maxlength="${CHAT.maxLength}" autocomplete="off"
+        placeholder="Bấm vào đây để chat (Thế giới)" aria-label="Nội dung chat" />
+    </div>
+  </div>
   <div class="chat-head" role="tablist">
     <button type="button" class="chat-tab on" id="chat-tab-world" role="tab" data-ch="world">Thế giới</button>
     <button type="button" class="chat-tab" id="chat-tab-trade" role="tab" data-ch="trade">Mua bán</button>
@@ -19,38 +37,54 @@ const HTML = `
     <span class="chat-online" id="chat-online" title="Số nhân vật đang trực tuyến (mọi bản đồ)"></span>
     <button type="button" class="chat-fold" id="chat-fold" title="Thu gọn / mở khung chat">–</button>
   </div>
-  <div class="chat-body">
-    <div class="chat-log" id="chat-log" role="log" aria-live="polite"></div>
-    <div class="chat-log sys-log" id="sys-log" role="log"></div>
-    <input id="chat-input" type="text" maxlength="${CHAT.maxLength}" autocomplete="off"
-      placeholder="Bấm vào đây để chat (Thế giới)" aria-label="Nội dung chat" />
-  </div>
 </div>`;
 
 const FOLD_KEY = 'vltk.chatFolded';
 const TAB_KEY = 'vltk.chatTab';
 type Channel = 'world' | 'trade' | 'tong' | 'sys';
-/** Hệ thống line time with seconds (many lines a minute under Auto). */
+
 const hhmmss = (at: number) => new Date(at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-/** Time of a line; older days with their date. */
-const hhmm = (at: number) => {
-  const d = new Date(at), time = d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-  return d.toDateString() === new Date().toDateString() ? time : `${d.getDate()}/${d.getMonth() + 1} ${time}`;
+
+const CH_ICON: Record<string, string> = {
+  world: '/assets/ui/chat/ch-world.webp',
+  trade: '/assets/ui/chat/ch-city.webp',
+  tong: '/assets/ui/chat/ch-tong.webp',
 };
 
 /**
- * Khung chat (USER 2026-11-13), bottom left above the quick bar, two tabs:
- * - Thế giới: every online character on every map (server world/chat.ts). Typing needs a click / tap on the box; a click
- *   anywhere else (the map too) leaves it, as do Esc and Enter on an empty line. While it has focus the game's hotkeys
- *   are off (WorldScene "typing"). Lines are plain text (textContent).
- * - Hệ thống: the own character's kills / exp, pick-ups, map changes, buying / selling (state/syslog.ts, kept on this
- *   device only, 100 lines, newest at the bottom). A dot on the tab = new lines while another tab is shown.
+ * Tách dòng log hệ thống thành text mặc định (đỏ) và phần cần nhấn mạnh (vàng).
+ * Dùng DOM textNode thuần (không innerHTML).
+ */
+const SYS_HL_RE = /(Boss Hoàng Kim [^.(:\n]+(?:\s*\(cấp\s*\d+\))?|[+-−]\s*[\d.,]+(?:\s*(?:điểm\s*)?(?:kinh nghiệm|EXP|lượng|KNB|điểm tích lũy))?|\(×[\d.,]+\)|(?<=Nhặt được\s|Mua\s|Bán\s|Mở\s|Chế tạo\s|Vào bản đồ\s|Đổi\s)[^.:(\n]+)/g;
+
+function renderSysText(container: HTMLElement, text: string): void {
+  let last = 0;
+  SYS_HL_RE.lastIndex = 0;
+  for (const m of text.matchAll(SYS_HL_RE)) {
+    const idx = m.index ?? 0;
+    if (idx > last) container.appendChild(document.createTextNode(text.slice(last, idx)));
+    const hl = document.createElement('span');
+    hl.className = 'sys-hl';
+    hl.textContent = m[0];
+    container.appendChild(hl);
+    last = idx + m[0].length;
+  }
+  if (last < text.length) container.appendChild(document.createTextNode(text.slice(last)));
+}
+
+/**
+ * Khung chat phong cách VLTK1 (volam-3005 UiMsgCentrePad):
+ * - Cột trái: thanh cuộn & các nút điều khiển bằng sprite gốc.
+ * - Tab kênh nằm phía dưới khung log; ẩn timestamp, giữ nút thả cảm xúc.
+ * - Kênh Hệ thống chỉ dùng 2 màu: đỏ (text mặc định) + vàng (highlight).
  */
 export class ChatBox {
   private readonly log: HTMLElement;
   private readonly sys: HTMLElement;
   private readonly input: HTMLInputElement;
   private readonly root: HTMLElement;
+  private readonly track: HTMLElement;
+  private readonly thumb: HTMLElement;
   private channel: Channel = 'world';
 
   constructor(parent: HTMLElement, private ctx: HudContext) {
@@ -58,6 +92,9 @@ export class ChatBox {
     this.log = $('chat-log');
     this.sys = $('sys-log');
     this.input = $<HTMLInputElement>('chat-input');
+    this.track = $('chat-scroll-track');
+    this.thumb = $('chat-scroll-thumb');
+
     const folded = (() => {
       try {
         return storage.get(FOLD_KEY) === null ? isTouchDevice() : storage.getJson<boolean>(FOLD_KEY) === true;
@@ -72,13 +109,39 @@ export class ChatBox {
       if (persist) {
         try { storage.setJson(FOLD_KEY, f); } catch { /* per-device convenience only */ }
       }
+      if (!f) this.syncThumb();
     };
     fold(folded, false);
     $('chat-fold').addEventListener('click', () => fold(!root.classList.contains('folded')));
-    // A tab of the folded box opens it on that channel.
-    for (const ch of ['world', 'trade', 'tong', 'sys'] as const) $(`chat-tab-${ch}`).addEventListener('click', () => { this.show(ch); fold(false); });
+    for (const ch of ['world', 'trade', 'tong', 'sys'] as const) {
+      $(`chat-tab-${ch}`).addEventListener('click', () => { this.show(ch); fold(false); });
+    }
+
+    // Các nút trên cột trái
+    $('chat-shadow').addEventListener('click', () => root.classList.toggle('opaque'));
+    $('chat-size').addEventListener('click', () => {
+      root.classList.toggle('tall');
+      requestAnimationFrame(() => this.syncThumb());
+    });
+    $('chat-top').addEventListener('click', () => {
+      const el = this.activeLog();
+      el.scrollTop = el.scrollHeight;
+      if (this.channel === 'sys') this.sysStick = true;
+      else this.stick = true;
+      this.syncThumb();
+    });
+    $('chat-up').addEventListener('click', () => {
+      const el = this.activeLog();
+      el.scrollTop = Math.max(0, el.scrollTop - 54);
+    });
+    $('chat-down').addEventListener('click', () => {
+      const el = this.activeLog();
+      el.scrollTop = Math.min(el.scrollHeight, el.scrollTop + 54);
+    });
+    this.bindScrollbarDrag();
+
     this.input.addEventListener('keydown', e => {
-      e.stopPropagation(); // not the game's / windows' keys (Esc closes windows)
+      e.stopPropagation();
       if (e.key === 'Enter') {
         const text = this.input.value.trim();
         if (text) this.ctx.actions()?.chat(text, this.channel === 'trade' ? 'trade' : this.channel === 'tong' ? 'tong' : 'world');
@@ -86,25 +149,33 @@ export class ChatBox {
         if (!text) this.input.blur();
       } else if (e.key === 'Escape') this.input.blur();
     });
-    // A press anywhere but the box leaves it. Capture phase: the game canvas stops the browser's own focus change.
     document.addEventListener('pointerdown', e => {
       if (document.activeElement === this.input && e.target !== this.input) this.input.blur();
     }, true);
+
     this.sys.addEventListener('scroll', () => {
       if (this.sys.clientHeight > 0) this.sysStick = this.sys.scrollHeight - this.sys.scrollTop - this.sys.clientHeight < 24;
+      if (this.channel === 'sys') this.syncThumb();
     }, { passive: true });
-    new ResizeObserver(() => { if (this.sysStick) this.sys.scrollTop = this.sys.scrollHeight; }).observe(this.sys);
+    new ResizeObserver(() => {
+      if (this.sysStick) this.sys.scrollTop = this.sys.scrollHeight;
+      if (this.channel === 'sys') this.syncThumb();
+    }).observe(this.sys);
     syslog.watch(v => this.renderSys(v));
+
     let saved: string | null = null;
     try { saved = storage.getJson<string>(TAB_KEY); } catch { /* per-device convenience only */ }
     this.show(saved === 'sys' || saved === 'trade' || saved === 'tong' ? saved : 'world');
-    // Scrolling near the top asks for the previous page of the account's history (server world/chat.ts chatOlder).
-    // `stick`: the player reads the newest lines (follow the bottom). Kept while the box is hidden / resized too.
+
     this.log.addEventListener('scroll', () => {
       if (this.log.clientHeight > 0) this.stick = this.log.scrollHeight - this.log.scrollTop - this.log.clientHeight < 24;
       if (this.log.scrollTop < 30 && !this.stick) this.loadOlder();
+      if (this.channel !== 'sys') this.syncThumb();
     }, { passive: true });
-    new ResizeObserver(() => { if (this.stick) this.log.scrollTop = this.log.scrollHeight; }).observe(this.log);
+    new ResizeObserver(() => {
+      if (this.stick) this.log.scrollTop = this.log.scrollHeight;
+      if (this.channel !== 'sys') this.syncThumb();
+    }).observe(this.log);
     chat.watch(v => this.render(v));
     chatOnlineCount.watch(n => {
       const el = $('chat-online');
@@ -113,11 +184,64 @@ export class ChatBox {
     });
   }
 
-  /**
-   * Reactions under a line (count chips; own ones lit; hover = who) and a "+" that opens the picker of CHAT.reactions.
-   * Click a chip = the list of who reacted (ui/windows/chatReacts.ts). One reaction per person: picking another in the
-   * "+" picker replaces it, the same one takes it back. The "+" shows on hover (desktop) and always on touch screens.
-   */
+  private activeLog(): HTMLElement {
+    return this.channel === 'sys' ? this.sys : this.log;
+  }
+
+  private syncThumb(): void {
+    const el = this.activeLog();
+    const trackH = this.track.clientHeight;
+    const thumbH = this.thumb.offsetHeight || 27;
+    if (trackH <= thumbH) return;
+    const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+    const ratio = maxScroll > 0 ? Math.min(1, Math.max(0, el.scrollTop / maxScroll)) : 1;
+    this.thumb.style.top = `${Math.round(ratio * (trackH - thumbH))}px`;
+  }
+
+  private bindScrollbarDrag(): void {
+    let dragging = false;
+    let startY = 0;
+    let startTop = 0;
+
+    const scrollToRatio = (ratio: number) => {
+      const el = this.activeLog();
+      const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+      el.scrollTop = Math.round(Math.min(1, Math.max(0, ratio)) * maxScroll);
+    };
+
+    this.thumb.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      dragging = true;
+      startY = e.clientY;
+      startTop = this.thumb.offsetTop;
+      this.thumb.setPointerCapture(e.pointerId);
+    });
+    this.thumb.addEventListener('pointermove', e => {
+      if (!dragging) return;
+      const trackH = this.track.clientHeight;
+      const thumbH = this.thumb.offsetHeight || 27;
+      const span = Math.max(1, trackH - thumbH);
+      scrollToRatio((startTop + (e.clientY - startY)) / span);
+    });
+    const endDrag = (e: PointerEvent) => {
+      if (!dragging) return;
+      dragging = false;
+      if (this.thumb.hasPointerCapture(e.pointerId)) this.thumb.releasePointerCapture(e.pointerId);
+    };
+    this.thumb.addEventListener('pointerup', endDrag);
+    this.thumb.addEventListener('pointercancel', endDrag);
+
+    this.track.addEventListener('pointerdown', e => {
+      if (e.target === this.thumb) return;
+      const rect = this.track.getBoundingClientRect();
+      const thumbH = this.thumb.offsetHeight || 27;
+      const span = Math.max(1, rect.height - thumbH);
+      scrollToRatio((e.clientY - rect.top - thumbH / 2) / span);
+    });
+  }
+
+  /** Reactions dưới mỗi dòng chat và nút "+" mở bảng chọn CHAT.reactions. */
   private reactRow(l: ChatLine, self: string | undefined): HTMLElement {
     const box = document.createElement('span');
     box.className = 'chat-reacts';
@@ -169,7 +293,6 @@ export class ChatBox {
   private sysStick = true;
   private sysAdded = 0;
 
-  /** Show a tab (remembered on this device). */
   private show(ch: Channel): void {
     this.channel = ch;
     this.root.classList.toggle('on-world', ch !== 'sys');
@@ -187,29 +310,33 @@ export class ChatBox {
     if (ch === 'sys') { $('chat-tab-sys').classList.remove('new'); this.sysStick = true; this.sys.scrollTop = this.sys.scrollHeight; }
     else { this.stick = true; this.log.scrollTop = this.log.scrollHeight; }
     this.render(chat.get());
+    this.syncThumb();
     try { storage.setJson(TAB_KEY, ch); } catch { /* per-device convenience only */ }
   }
 
-  /** The Hệ thống lines (oldest on top). A new line while the tab is hidden lights its dot. */
+  /** Kênh Hệ thống: 2 màu Đỏ (mặc định) + Vàng (highlight). */
   private renderSys({ lines, added }: SysLog): void {
     if (added > this.sysAdded && this.channel !== 'sys') $('chat-tab-sys').classList.add('new');
     this.sysAdded = added;
     const head = document.createElement('div');
     head.className = 'chat-more';
-    head.textContent = lines.length ? `— ${lines.length} / ${SYSLOG_KEEP} dòng gần nhất, lưu trên máy này —` : 'Chưa có thông báo hệ thống.';
+    head.textContent = lines.length ? `— ${lines.length} / ${SYSLOG_KEEP} dòng gần nhất —` : 'Chưa có thông báo hệ thống.';
     this.sys.replaceChildren(head, ...lines.map(l => {
       const row = document.createElement('div');
-      row.className = `chat-line sys-${l.kind}`;
-      const time = document.createElement('span');
-      time.className = 'chat-time';
-      time.textContent = hhmmss(l.at);
+      row.className = `chat-line sys-line sys-${l.kind}`;
+      row.title = hhmmss(l.at);
+      const icon = document.createElement('img');
+      icon.className = 'chat-ch-icon sys';
+      icon.src = '/assets/ui/chat/ch-gm.webp';
+      icon.alt = '';
       const text = document.createElement('span');
       text.className = 'chat-text';
-      text.textContent = l.text;
-      row.append(time, text);
+      renderSysText(text, l.text);
+      row.append(icon, text);
       return row;
     }));
     if (this.sysStick) this.sys.scrollTop = this.sys.scrollHeight;
+    if (this.channel === 'sys') this.syncThumb();
   }
 
   /** Opens the "who reacted" window (set by the Hud). */
@@ -230,7 +357,6 @@ export class ChatBox {
     const { lines } = v;
     const fromBottom = this.log.scrollHeight - this.log.scrollTop;
     const prepended = this.firstId >= 0 && lines.length > 0 && lines[0].id < this.firstId;
-    // Entering a map replaces the lines (a new page from the server): show the newest.
     if (!prepended && lines[0]?.id !== this.firstId) this.stick = true;
     const atBottom = this.stick;
     this.firstId = lines[0]?.id ?? -1;
@@ -241,29 +367,30 @@ export class ChatBox {
     const activeCh = this.channel === 'trade' ? 'trade' : this.channel === 'tong' ? 'tong' : 'world';
     this.log.replaceChildren(head, ...lines.filter(l => l.ch === activeCh).map(l => {
       const row = document.createElement('div');
-      row.className = 'chat-line';
-      const time = document.createElement('span');
-      time.className = 'chat-time';
-      time.textContent = hhmm(l.at);
+      row.className = `chat-line ch-${l.ch}`;
+      row.title = hhmmss(l.at);
+      const icon = document.createElement('img');
+      icon.className = 'chat-ch-icon';
+      icon.src = CH_ICON[l.ch] ?? CH_ICON.world;
+      icon.alt = '';
       const from = document.createElement('span');
       from.className = `chat-from${l.from === self ? ' me' : ''}`;
       from.textContent = `${l.from}:`;
       const text = document.createElement('span');
       text.className = 'chat-text';
       text.textContent = l.text;
-      row.append(time, from, text);
+      row.append(icon, from, text);
       if (l.offer) {
         const item = document.createElement('button'); item.type = 'button'; item.className = 'chat-item';
-        item.textContent = `[${itemDef(l.offer.item)?.name ?? 'Vật phẩm'}] · ${offerPrice(l)}`;
+        item.textContent = `<${itemDef(l.offer.item)?.name ?? 'Vật phẩm'}> · ${offerPrice(l)}`;
         item.addEventListener('click', () => openMarketPreview(l)); row.appendChild(item);
       }
       row.appendChild(this.reactRow(l, self));
       return row;
     }));
-    // Older lines put on top keep what the player was reading in place; new ones follow the bottom.
     if (prepended && !atBottom) this.log.scrollTop = this.log.scrollHeight - fromBottom;
     else if (atBottom) this.log.scrollTop = this.log.scrollHeight;
-    // Not enough lines to scroll yet: fetch the next page right away.
     if (!v.done && !v.loading && this.log.clientHeight > 0 && this.log.scrollHeight <= this.log.clientHeight + 4) this.loadOlder();
+    if (this.channel !== 'sys') this.syncThumb();
   }
 }

@@ -1,89 +1,157 @@
-/* Khung chat (ui/hud/chat.ts): bottom left above the quick bar, in the look of the original windows — the original tab
-   art (tab.webp, like .tab in kit/theme.css), the dark jade body and teal lines, Tahoma with the black outline. */
-/* One block: a header strip (tabs · online · fold) on the body; folded = the strip alone, as wide as its content.
-   Sits right above the quickbar key slots (54 px from bottom, scaled by --qb like it). */
+/* Khung chat phong cách VLTK1 (volam-3005 UiMsgCentrePad): cột điều khiển & scrollbar bên trái,
+   tab kênh ở dưới dùng sprite gốc, nền trong suốt mờ, chữ viền đen. */
 #hud-chat {
-  position: absolute; left: 8px; bottom: calc(54px * var(--qb, 1) + 2px); width: min(400px, calc(var(--hud-w, 100vw) - 16px));
+  position: absolute; left: 8px; bottom: calc(54px * var(--qb, 1) + 2px);
+  width: min(410px, calc(var(--hud-w, 100vw) - 16px));
   display: flex; flex-direction: column; pointer-events: auto;
   font: 12px Tahoma, sans-serif; color: var(--text);
 }
 #hud-chat.folded { width: max-content; }
-.chat-head {
-  display: flex; align-items: center; gap: 2px; height: 25px; padding: 0 3px;
-  background: var(--body); border: 1px solid var(--teal); border-bottom: 0;
-  box-shadow: inset 0 0 0 1px #000, 0 0 0 1px #000;
-}
-#hud-chat.folded .chat-head { border-bottom: 1px solid var(--teal); }
-.chat-tab {
-  position: relative; height: 19px; min-width: 77px; padding: 0 8px; border: 0; cursor: pointer;
-  font: 12px Tahoma, sans-serif; color: #d8d2b8; text-shadow: var(--outline);
-  background: url(/assets/ui/tab.webp) 0 0 / 200% 100%;
-}
-.chat-tab.on { background-position: 100% 0; color: var(--gold); }
-.chat-tab:hover { color: #fff; }
-/* new Hệ thống lines while another tab is shown */
-.chat-dot { display: none; position: absolute; top: 2px; right: 2px; width: 6px; height: 6px; border-radius: 50%;
-  background: var(--gold); box-shadow: 0 0 4px var(--gold); }
-.chat-tab.new .chat-dot { display: block; }
-/* "4 online" (S2C.online), right of the tabs */
-.chat-online { margin-left: auto; padding: 0 6px 0 10px; color: var(--green); font-size: 11px; text-shadow: var(--outline); white-space: nowrap; }
-.chat-online:not(:empty)::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%;
-  background: var(--green); box-shadow: 0 0 3px var(--green); vertical-align: 1px; }
-.chat-fold { flex: none; width: 19px; height: 17px; padding: 0; line-height: 15px; cursor: pointer;
-  background: #0b0d0c; color: var(--muted); border: 1px solid var(--teal); font: 12px Tahoma, sans-serif;
-}
-.chat-fold:hover { color: var(--hl); border-color: var(--teal-hi); }
+
 .chat-body {
-  display: flex; flex-direction: column; padding: 3px; gap: 3px;
-  background: linear-gradient(#070808e6, #070808cc); border: 1px solid var(--teal);
-  box-shadow: inset 0 0 0 1px #000, 0 0 0 1px #000, 0 2px 6px #000a;
+  display: flex; align-items: stretch; gap: 0;
+  background: rgba(0, 0, 0, 0.35);
 }
+#hud-chat.opaque .chat-body { background: rgba(0, 0, 0, 0.78); }
+#hud-chat.folded .chat-body { display: none; }
+
+/* Cột trái 15px: nút đầu -> nút bóng -> thanh cuộn -> nút lên/xuống -> nút kéo giãn */
+.chat-rail {
+  flex: none; width: 15px; display: flex; flex-direction: column; align-items: center;
+  background: #00000066; user-select: none;
+}
+.chat-rail-btn {
+  flex: none; width: 15px; padding: 0; border: 0; cursor: pointer; background-color: transparent;
+  background-repeat: no-repeat;
+}
+.chat-rail-top { height: 16px; background-image: url(/assets/ui/chat/scroll-top.webp); }
+.chat-rail-shadow { height: 16px; background-image: url(/assets/ui/chat/scroll-shadow.webp); }
+.chat-rail-up { height: 14px; background-image: url(/assets/ui/chat/sys-up.webp); background-size: 300% 100%; background-position: 0 0; }
+.chat-rail-up:hover { background-position: 100% 0; }
+.chat-rail-up:active { background-position: 50% 0; }
+.chat-rail-down { height: 14px; background-image: url(/assets/ui/chat/sys-down.webp); background-size: 300% 100%; background-position: 0 0; }
+.chat-rail-down:hover { background-position: 100% 0; }
+.chat-rail-down:active { background-position: 50% 0; }
+.chat-rail-size { height: 16px; background-image: url(/assets/ui/chat/scroll-bottom.webp); }
+.chat-rail-btn:hover { filter: brightness(1.18); }
+
+.chat-scroll-track {
+  position: relative; flex: 1; width: 15px; min-height: 36px; cursor: pointer;
+  background: url(/assets/ui/chat/scroll-mid.webp) repeat-y center top;
+}
+.chat-scroll-thumb {
+  position: absolute; left: 1px; top: 0; width: 13px; height: 27px; cursor: grab;
+  background: url(/assets/ui/chat/scroll-thumb.webp) no-repeat center;
+}
+.chat-scroll-thumb:active { cursor: grabbing; }
+
+/* Vùng nội dung chính bên phải cột scrollbar */
+.chat-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
 .chat-log {
-  height: 150px; overflow-y: auto; padding: 2px 5px; border: 1px solid var(--line); background: #00000059;
-  text-shadow: var(--outline); overscroll-behavior: contain;
-  scrollbar-width: thin; scrollbar-color: var(--teal) transparent;
+  height: 164px; overflow-y: auto; padding: 2px 5px;
+  text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
 }
-.chat-log::-webkit-scrollbar { width: 7px; }
-.chat-log::-webkit-scrollbar-thumb { background: var(--teal); border: 1px solid #000; }
-.chat-log::-webkit-scrollbar-track { background: #000a; }
+.chat-log::-webkit-scrollbar { display: none; }
+#hud-chat.tall .chat-log { height: 252px; }
 #hud-chat.on-world .sys-log, #hud-chat.on-sys #chat-log, #hud-chat.on-sys #chat-input { display: none; }
-.chat-line { line-height: 1.4; word-break: break-word; }
-.chat-time { color: #6f7a6f; margin-right: 4px; font-size: 11px; }
-.chat-from { color: var(--gold); margin-right: 4px; font-weight: 700; }
-.chat-from.me { color: var(--green); }
-.chat-text { color: var(--text); }
-.chat-more { text-align: center; color: #6f7a6f; font-size: 11px; min-height: 14px; }
+
+.chat-line { line-height: 1.45; word-break: break-word; }
+.chat-ch-icon {
+  display: inline-block; vertical-align: -2px; margin-right: 3px;
+  width: 23px; height: 13px; image-rendering: pixelated;
+}
+.chat-ch-icon.sys { width: 13px; height: 12px; vertical-align: -1px; margin-right: 4px; }
+
+.chat-from { color: #dcdcdc; margin-right: 4px; font-weight: 400; }
+.chat-from.me { color: #ffffff; }
+
+/* Màu nội dung theo kênh gốc */
+.chat-line.ch-world .chat-text { color: #92ff8f; }
+.chat-line.ch-trade .chat-text { color: #a9ffe0; }
+.chat-line.ch-tong .chat-text { color: #fff400; }
+
+/* Link vật phẩm rao bán */
+.chat-item {
+  display: inline; margin-left: 4px; padding: 0; border: 0; background: none; cursor: pointer;
+  font: inherit; color: #ffd94e; text-shadow: inherit;
+}
+.chat-item:hover { color: #fff; text-decoration: underline; }
+
+.chat-more { text-align: center; color: #8b948b; font-size: 11px; min-height: 14px; }
+
 #chat-input {
-  height: 24px; margin: 0; padding: 0 6px; border: 1px solid var(--line); background: #0b0d0c; color: #fff;
+  height: 21px; margin: 1px 0 0; padding: 0 6px;
+  border: 1px solid #3a3a36; background: rgba(10, 12, 10, 0.72); color: #feffa0;
   font: 12px Tahoma, sans-serif; cursor: text;
 }
-#chat-input::placeholder { color: #5f6a62; }
-#chat-input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 4px #ffe27a66; }
-#hud-chat.folded .chat-body { display: none; }
-@container (max-width: 700px) { .chat-log { height: 96px; } .chat-tab { min-width: 64px; } }
+#chat-input::placeholder { color: #7a857a; }
+#chat-input:focus { outline: none; border-color: #c8a84e; background: rgba(15, 20, 12, 0.88); }
 
-/* Hệ thống lines: colour by what happened (LogMsg.kind) */
-.sys-kill .chat-text { color: #ff9a6a; }
-.sys-exp .chat-text { color: var(--green); }
-.sys-item .chat-text { color: var(--blue); }
-.sys-money .chat-text { color: rgb(255, 217, 78); }
-.sys-buy .chat-text, .sys-sell .chat-text { color: var(--hl); }
-.sys-map .chat-text { color: var(--teal-hi); }
-.sys-notice .chat-text { color: var(--hl); }
-.sys-danger .chat-text { color: #ff6e5e; }
-.sys-victory .chat-text { color: #66f07e; }
+/* Thanh Tab kênh nằm phía dưới (theo UiMsgCentrePad.ini) */
+.chat-head {
+  display: flex; align-items: center; gap: 1px; height: 20px; padding: 2px 2px 0 15px;
+  background: transparent;
+}
+#hud-chat.folded .chat-head { padding-left: 2px; background: rgba(0, 0, 0, 0.55); border: 1px solid #3b3b36; }
+.chat-tab {
+  position: relative; height: 16px; min-width: 53px; padding: 0 6px; border: 0; cursor: pointer;
+  font: 12px Tahoma, sans-serif; line-height: 16px;
+  color: #00ffff;
+  text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;
+  background: url(/assets/ui/chat/tab.webp) 0 0 / 300% 100% no-repeat;
+}
+.chat-tab:hover { background-position: 100% 0; color: #fffd7a; }
+.chat-tab.on { background-position: 100% 0; color: #80ff00; }
 
-/* Reactions (CHAT.reactions): chips under a line, a "+" on hover (always on touch screens), a picker above it. */
+/* Chấm báo tin mới ở tab Hệ thống */
+.chat-dot {
+  display: none; position: absolute; top: 1px; right: 2px; width: 5px; height: 5px; border-radius: 50%;
+  background: #ffd700; box-shadow: 0 0 4px #ffd700;
+}
+.chat-tab.new .chat-dot { display: block; }
+
+.chat-online {
+  margin-left: auto; padding: 0 5px 0 8px; color: #92ff8f; font-size: 11px;
+  text-shadow: 1px 1px 0 #000, -1px -1px 0 #000; white-space: nowrap;
+}
+.chat-online:not(:empty)::before {
+  content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%;
+  background: #92ff8f; box-shadow: 0 0 3px #92ff8f; vertical-align: 1px;
+}
+.chat-fold {
+  flex: none; width: 17px; height: 16px; padding: 0; line-height: 14px; cursor: pointer;
+  background: #0b0d0ccc; color: #dcdcdc; border: 1px solid #4a4a44; font: 12px Tahoma, sans-serif;
+}
+.chat-fold:hover { color: #ffd700; border-color: #80ff00; }
+
+@container (max-width: 700px) {
+  .chat-log { height: 104px; }
+  #hud-chat.tall .chat-log { height: 170px; }
+  .chat-tab { min-width: 50px; padding: 0 4px; }
+}
+
+/* Kênh Hệ thống: CHỈ 2 màu Đỏ (mặc định text) + Vàng (highlight) */
+.sys-line .chat-text { color: #ff3b30; }
+.sys-line .sys-hl { color: #ffd700; }
+
+/* Reactions (CHAT.reactions): giữ lại nút cảm xúc và chip dưới dòng */
 .chat-reacts { display: inline-flex; flex-wrap: wrap; gap: 3px; margin-left: 4px; vertical-align: middle; text-shadow: none; }
-.chat-react, .chat-react-add { padding: 0 5px; height: 18px; line-height: 16px; font-size: 12px; border-radius: 9px; cursor: pointer;
-  background: #0b0d0ccc; color: var(--text); border: 1px solid var(--teal); }
-.chat-react:hover, .chat-react-add:hover { border-color: var(--teal-hi); }
+.chat-react, .chat-react-add {
+  padding: 0 5px; height: 17px; line-height: 15px; font-size: 11px; border-radius: 9px; cursor: pointer;
+  background: #0b0d0ccc; color: var(--text); border: 1px solid #4a5a4a;
+}
+.chat-react:hover, .chat-react-add:hover { border-color: #92ff8f; }
 .chat-react.mine { border-color: var(--gold); background: #3a3010cc; }
-.chat-react-add { visibility: hidden; color: var(--muted); }
+.chat-react-add { visibility: hidden; color: #9aa69a; }
 .chat-line:hover .chat-react-add, .chat-line:focus-within .chat-react-add { visibility: visible; }
 @media (hover: none) { .chat-react-add { visibility: visible; } }
-.chat-picker { position: absolute; z-index: 5; display: flex; gap: 2px; padding: 3px 4px; background: var(--body); border: 1px solid var(--gold);
-  border-radius: 16px; box-shadow: 0 2px 6px #000; }
+.chat-picker {
+  position: absolute; z-index: 5; display: flex; gap: 2px; padding: 3px 4px; background: var(--body);
+  border: 1px solid var(--gold); border-radius: 16px; box-shadow: 0 2px 6px #000;
+}
 .chat-picker button { width: 30px; height: 28px; font-size: 18px; background: none; border: 0; cursor: pointer; border-radius: 6px; }
 .chat-picker button:hover { background: #ffffff22; }
 .chat-picker button.mine { background: #ffe27a33; outline: 1px solid var(--gold); }
