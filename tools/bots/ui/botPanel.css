@@ -232,26 +232,14 @@
   #bots-page .bpf-skills {grid-template-columns:1fr}
 }
 
-/* Item Filter Modal & controls */
-#bots-page .bp-if-actions {display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-#bots-page .bp-if-slots {display:flex;flex-wrap:wrap;gap:6px}
-#bots-page .bp-if-slot {background:#111613;color:#e6e9e6;border:1px solid #404b43}
-#bots-page .bp-if-slot.on {background:#263a2c;border-color:#b9d8bf;color:#ffffff;font-weight:700}
-#bots-page .bp-if-groups {display:flex;flex-direction:column;gap:10px;max-height:42dvh;overflow-y:auto;padding-right:4px}
-#bots-page .bp-if-group {display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid #303832;border-radius:8px;background:#141916}
-#bots-page .bp-if-group-head {display:grid;grid-template-columns:minmax(0,1fr) 140px auto;gap:8px;align-items:center}
-#bots-page .bp-if-cond {display:grid;grid-template-columns:minmax(0,1.4fr) 110px 72px 90px auto auto;gap:6px;align-items:center}
-#bots-page .bp-if-range {font-size:12px;color:#9ba69e;font-variant-numeric:tabular-nums;white-space:nowrap}
-#bots-page .bp-if-preview {padding:10px;border:1px dashed #404b43;border-radius:6px;background:#111613;font-size:12px;color:#b8c1ba;line-height:1.5;max-height:110px;overflow-y:auto}
-#bots-page .bp-if-errors {color:#f2ad9b;font-size:12px;line-height:1.45}
-#bots-page .bp-if-json {display:flex;flex-direction:column;gap:8px}
-#bots-page .bp-if-json textarea {width:100%;min-height:90px;padding:8px 10px;border:1px solid #404b43;border-radius:6px;background:#111613;color:#e6e9e6;font-family:monospace;font-size:12px}
-#bots-page .bp-if-bar {grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:8px;border-top:1px solid #303832}
+/* Lọc trang bị nâng cao theo Giám định */
+#bots-page .bp-if-bar {grid-column:1/-1;display:flex;flex-direction:column;gap:10px;padding-top:10px;border-top:1px solid #303832}
+#bots-page .bp-if-bar h3 {margin:0;font-size:13px;color:#b8c1ba}
+#bots-page .bp-if-checks {display:flex;flex-wrap:wrap;gap:6px 14px}
+#bots-page .bp-if-checks .bp-c {min-height:36px}
+#bots-page .bp-if-row {display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
 @media (max-width:760px) {
-  #bots-page .bp-if-group-head,
-  #bots-page .bp-if-cond {grid-template-columns:1fr}
-  #bots-page .bp-if-slot,
-  #bots-page .bp-if-bar button {min-height:44px}
+  #bots-page .bp-if-checks .bp-c {min-height:44px}
 }
 #bots-page .bp-sc-maps-box {margin-top:14px}
 #bots-page .bp-sc-maps {display:flex;flex-wrap:wrap;gap:8px;align-items:center}

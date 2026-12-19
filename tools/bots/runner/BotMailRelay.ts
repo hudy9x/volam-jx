@@ -90,8 +90,8 @@ export class BotMailRelay {
       if (!it) continue;
       if (shouldMailFarmItem(it, {
         sendDaTauAccessories: cfg.sendDaTauAccessories !== false,
-        autoUseItemFilter: this.host.autoSettings.autoUseItemFilter,
-        autoItemFilter: this.host.autoSettings.autoItemFilter ?? undefined,
+        autoUseAppraisalFilter: this.host.autoSettings.autoUseAppraisalFilter,
+        autoAppraisalFilter: this.host.autoSettings.autoAppraisalFilter,
       })) {
         bagIndices.push(i);
         if (bagIndices.length >= MAIL_LIMITS.maxItemsPerMail) break;

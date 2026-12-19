@@ -442,8 +442,8 @@ export class BotClient {
         this.lastAutoRevision = msg.revision;
         const norm = normalizeAuto(msg.settings);
         this.hotAutoOverride = {
-          autoUseItemFilter: norm.autoUseItemFilter,
-          autoItemFilter: norm.autoItemFilter,
+          autoUseAppraisalFilter: norm.autoUseAppraisalFilter,
+          autoAppraisalFilter: norm.autoAppraisalFilter,
           autoScavenge: norm.autoScavenge,
           autoScavengeMinMoney: norm.autoScavengeMinMoney,
           autoScavengeTargetMoney: norm.autoScavengeTargetMoney,
@@ -860,6 +860,7 @@ export class BotClient {
       use: index => this.send(C2S.use, { index }),
       sell: index => this.send(C2S.sell, { index }),
       sellBatch: indices => { if (indices.length) this.send(C2S.sell, { indices }); },
+      discard: index => this.send(C2S.discard, { index }),
       buy: (item, count) => this.send(C2S.buy, { item, count }),
       sortBag: () => this.send(C2S.bagSort, { page: -1, target: 'bag' }),
       wearable: def => {

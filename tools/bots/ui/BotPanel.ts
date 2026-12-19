@@ -1,6 +1,6 @@
 import {
   BOT_LEVEL_BANDS, botMapIds, BOT_ROSTER, BOT_IDENTITIES, BOT_TONGKIM_TACTICS, BOT_TONGKIM_TACTIC_IDS, CAMP_COLORS, ELEMENT_NAMES, DEFAULT_AUTO, DEFAULT_BOT_SCENARIO, DEFAULT_BOT_TEMPLATE, FACTIONS, FACTION_IDS, HORSES, MAPS,
-  SHOP_ITEMS, TK_SIGNUP_MAP_ID, describeFilter, isMapEnabled, isTkBattleMap, potionTotal, selectBotsBalanced, type AutoSettings, type BotInfo, type BotScenario, type BotTemplate, type BotTongKimTactic, type ItemFilter,
+  APPRAISAL_FILTER_KINDS, SERIES_NAMES, SHOP_ITEMS, TK_SIGNUP_MAP_ID, describeAppraisalFilter, isMapEnabled, isTkBattleMap, normalizeAppraisalFilter, potionTotal, selectBotsBalanced, type AppraisalFilter, type AutoSettings, type BotInfo, type BotScenario, type BotTemplate, type BotTongKimTactic,
 } from '@vltk/shared';
 import { SERVER_URL } from './config';
 import { storage } from '../../../apps/client/src/platform/storage';
@@ -9,7 +9,6 @@ import { BotReport } from './BotReport';
 import { BotCredentialModal } from './BotCredentialModal';
 import { BotFactionProfiles } from './BotFactionProfiles';
 import { BotTongManager } from './BotTongManager';
-import { ItemFilterModal } from './ItemFilterModal';
 import { matchesLevelFilter, type LevelFilterOp } from './levelFilter';
 import './botPanel.css';
 
@@ -30,7 +29,7 @@ const LAST_KEY = 'vltk.botPanel.last';
 
 const AUTO_LABELS: Record<keyof AutoSettings, string> = {
   autoMoney: 'Tự nhặt ngân lượng', autoLootPriority: 'Ưu tiên nhặt đồ (phạm vi 1200)', autoSellBlue: 'Tự bán đồ xanh trong túi', autoSellAllBlue: 'Tự bán toàn bộ đồ xanh (bất kể dòng)', autoKeepValuable: 'Giữ đồ xanh có giá trị để rao bán',
-  autoUseItemFilter: 'Dùng bộ lọc trang bị nâng cao', autoItemFilter: 'Bộ lọc trang bị nâng cao',
+  autoUseAppraisalFilter: 'Lọc trang bị nâng cao theo giám định (bán / ném đồ xanh không phù hợp)', autoAppraisalFilter: 'Tiêu chí lọc theo giám định',
   autoScavenge: 'Tự động Nhặt rác khi nghèo', autoScavengeMinMoney: 'Nhặt rác: kích hoạt khi dưới (lượng)', autoScavengeTargetMoney: 'Nhặt rác: mục tiêu dừng (lượng)',
   autoRadius: 'Bán kính quanh chỗ bắt đầu', autoMonster: 'Tự động đánh quái', autoMount: 'Tự động lên ngựa', autoSkipBoss: 'Bỏ qua boss', autoPk: 'Tự động đánh người (ưu tiên hơn quái)', autoBuff: 'Tự động buff kỹ năng đã học và duy trì hào quang', autoReturn: 'Quay về chỗ cũ khi hết quái',
   autoSeek: 'Tìm quái ở xa', autoRoam: 'Tự động dò đường khi không có quái', autoFindQuietSpot: 'Tìm bãi vắng (né khi đông người ngoài tổ đội)', autoPickup: 'Tự nhặt đồ', autoSort: 'Tự sắp xếp hành trang khi hết chỗ', autoPriority: 'Mục tiêu ưu tiên', autoRotate: 'Xoay chiêu', autoSkill120: 'Tự động sử dụng chiêu 120',
@@ -229,8 +228,7 @@ class BotPanel {
   private report: BotReport;
   private factionProfiles: BotFactionProfiles;
   private tongManager: BotTongManager;
-  private itemFilterModal: ItemFilterModal;
-  private currentItemFilter: ItemFilter | null = null;
+  private currentAppraisalFilter: AppraisalFilter = normalizeAppraisalFilter(null);
   private availableMaps: number[] = [];
   private selectedMaps: number[] = [];
   private scenarioMaps: number[] = [];
@@ -246,7 +244,7 @@ class BotPanel {
   constructor(private root: HTMLElement) {
     this.$('bp-server').textContent = `Server: ${SERVER_URL}`;
     this.$('sc-auto').innerHTML = (Object.keys(DEFAULT_AUTO) as (keyof AutoSettings)[])
-      .filter(k => k !== 'autoItemFilter')
+      .filter(k => k !== 'autoAppraisalFilter')
       .map(k => {
         const d = DEFAULT_AUTO[k];
         if (typeof d === 'boolean') return chk(`sc-a-${k}`, AUTO_LABELS[k]);
@@ -256,9 +254,20 @@ class BotPanel {
         return f(AUTO_LABELS[k], num(`sc-a-${k}`, 0, 100000));
       }).join('') + `
       <div class="bp-if-bar">
-        <button type="button" class="bp-btn-sm" id="sc-open-item-filter">Cấu hình bộ lọc trang bị…</button>
-        <button type="button" class="bp-btn-sm" id="sc-sync-item-filter">Đồng bộ bộ lọc cho bot</button>
-        <small class="bp-note" id="sc-item-filter-summary">Chưa cấu hình bộ lọc riêng (dùng mẫu chuẩn).</small>
+        <h3>Lọc trang bị nâng cao theo giám định (chỉ áp dụng khi bật ô trên)</h3>
+        <div class="bp-if-checks" id="sc-af-kinds">${APPRAISAL_FILTER_KINDS.map(k => chk(`sc-af-kind-${k.id}`, k.label)).join('')}</div>
+        <small class="bp-note">Loại trang bị được giữ — không tích ô nào = tất cả.</small>
+        <div class="bp-if-row">
+          ${f('Số sao tối thiểu', sel('sc-af-stars', [1, 2, 3, 4, 5].map(n => opt(String(n), `≥ ${n} sao`)).join('')))}
+          ${f('Cấp độ tối thiểu', sel('sc-af-level', opt('0', 'Tất cả') + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => opt(String(n), `≥ ${n}`)).join('')))}
+        </div>
+        <div class="bp-if-checks" id="sc-af-series">${SERIES_NAMES.map((name, i) => chk(`sc-af-series-${i}`, name)).join('')}</div>
+        <small class="bp-note">Hệ Ngũ hành được giữ — không tích ô nào = tất cả.</small>
+        ${chk('sc-af-sell', 'Bán hết các vật phẩm không phù hợp (bỏ tích = ném xuống đất)')}
+        <div class="bp-if-actions" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+          <button type="button" class="bp-btn-sm" id="sc-sync-item-filter">Đồng bộ bộ lọc cho bot</button>
+          <small class="bp-note" id="sc-item-filter-summary"></small>
+        </div>
       </div>`;
     this.setupDialogs = new SetupDialogs(root);
     this.credentialModal = new BotCredentialModal(root);
@@ -269,16 +278,6 @@ class BotPanel {
     });
     this.factionProfiles = new BotFactionProfiles(root);
     this.tongManager = new BotTongManager(root, () => this.bots, () => [...this.picked], b => this.isTongKimBot(b), () => this.refresh(true));
-    this.itemFilterModal = new ItemFilterModal(root);
-    this.$('sc-open-item-filter').addEventListener('click', () => {
-      this.itemFilterModal.open(this.currentItemFilter, filter => {
-        this.currentItemFilter = filter;
-        this.set('sc-a-autoUseItemFilter', true);
-        this.set('sc-a-autoSellAllBlue', false);
-        this.updateItemFilterSummary();
-      }, this.$('sc-open-item-filter'));
-    });
-    this.$('sc-sync-item-filter').addEventListener('click', () => void this.syncItemFilterToBots());
     this.$('bp-open-profiles').addEventListener('click', () => void this.factionProfiles.open(this.$('bp-open-profiles')));
     this.$('bp-open-tong').addEventListener('click', () => void this.tongManager.open(this.$('bp-open-tong')));
     this.$('bp-open-report').addEventListener('click', () => this.report.open('', this.$('bp-open-report')));
@@ -303,15 +302,19 @@ class BotPanel {
     this.$('sc-a-autoSellAllBlue')?.addEventListener('change', () => {
       if (this.on_('sc-a-autoSellAllBlue')) {
         this.set('sc-a-autoKeepValuable', false);
-        this.set('sc-a-autoUseItemFilter', false);
+        this.set('sc-a-autoUseAppraisalFilter', false);
       }
     });
     this.$('sc-a-autoKeepValuable')?.addEventListener('change', () => {
       if (this.on_('sc-a-autoKeepValuable')) this.set('sc-a-autoSellAllBlue', false);
     });
-    this.$('sc-a-autoUseItemFilter')?.addEventListener('change', () => {
-      if (this.on_('sc-a-autoUseItemFilter')) this.set('sc-a-autoSellAllBlue', false);
+    this.$('sc-a-autoUseAppraisalFilter')?.addEventListener('change', () => {
+      if (this.on_('sc-a-autoUseAppraisalFilter')) this.set('sc-a-autoSellAllBlue', false);
     });
+    this.$('sc-auto').addEventListener('change', e => {
+      if ((e.target as HTMLElement).id.startsWith('sc-af-')) this.updateItemFilterSummary();
+    });
+    this.$('sc-sync-item-filter').addEventListener('click', () => void this.syncItemFilterToBots());
     for (const id of ['sc-grind', 'sc-tongkim', 'sc-chat', 'sc-sell']) this.$(id).addEventListener('change', () => this.showActivities());
     this.on('sc-save', () => void this.saveScenario());
     this.on('sc-edit', () => this.startEditScenario());
@@ -564,8 +567,8 @@ class BotPanel {
   private readScenario(): BotScenario {
     const auto = { ...DEFAULT_AUTO } as Record<string, unknown>;
     for (const k of Object.keys(DEFAULT_AUTO) as (keyof AutoSettings)[]) {
-      if (k === 'autoItemFilter') {
-        auto[k] = this.currentItemFilter;
+      if (k === 'autoAppraisalFilter') {
+        auto[k] = this.readAppraisalFilter();
         continue;
       }
       const d = DEFAULT_AUTO[k]; auto[k] = typeof d === 'boolean' ? this.on_(`sc-a-${k}`) : typeof d === 'number' ? this.n(`sc-a-${k}`) : this.val(`sc-a-${k}`);
@@ -607,25 +610,41 @@ class BotPanel {
     this.set('sc-tk-hp', Math.round((s.tongkim?.hpHealThreshold ?? 0.7) * 100));
     this.set('sc-tk-scan', s.tongkim?.scanRadius ?? 850);
     for (const k of Object.keys(DEFAULT_AUTO) as (keyof AutoSettings)[]) {
-      if (k === 'autoItemFilter') continue;
+      if (k === 'autoAppraisalFilter') continue;
       this.set(`sc-a-${k}`, s.auto[k] as string | number | boolean);
     }
-    this.currentItemFilter = s.auto.autoItemFilter ? structuredClone(s.auto.autoItemFilter) : null;
+    this.writeAppraisalFilter(normalizeAppraisalFilter(s.auto.autoAppraisalFilter));
     this.scenarioMaps = [...(s.maps ?? [])];
     this.renderScenarioMaps();
     this.updateItemFilterSummary();
     this.showActivities(); this.renderList();
   }
 
+  private readAppraisalFilter(): AppraisalFilter {
+    return normalizeAppraisalFilter({
+      kinds: APPRAISAL_FILTER_KINDS.filter(k => this.on_(`sc-af-kind-${k.id}`)).map(k => k.id),
+      minStars: this.n('sc-af-stars'),
+      series: SERIES_NAMES.map((_, i) => i).filter(i => this.on_(`sc-af-series-${i}`)),
+      minLevel: this.n('sc-af-level'),
+      sellRest: this.on_('sc-af-sell'),
+    });
+  }
+
+  private writeAppraisalFilter(f: AppraisalFilter): void {
+    this.currentAppraisalFilter = f;
+    for (const k of APPRAISAL_FILTER_KINDS) this.set(`sc-af-kind-${k.id}`, f.kinds.includes(k.id));
+    SERIES_NAMES.forEach((_, i) => this.set(`sc-af-series-${i}`, f.series.includes(i)));
+    this.set('sc-af-stars', f.minStars);
+    this.set('sc-af-level', f.minLevel);
+    this.set('sc-af-sell', f.sellRest);
+    this.updateItemFilterSummary();
+  }
+
   private updateItemFilterSummary(): void {
     const el = this.root.querySelector<HTMLElement>('#sc-item-filter-summary');
     if (!el) return;
-    if (!this.currentItemFilter) {
-      el.textContent = 'Chưa cấu hình bộ lọc riêng (dùng mẫu chuẩn).';
-      return;
-    }
-    const lines = describeFilter(this.currentItemFilter);
-    el.textContent = `Đang cấu hình ${lines.length} nhóm (${this.currentItemFilter.name ?? 'Tùy chỉnh'}).`;
+    this.currentAppraisalFilter = this.readAppraisalFilter();
+    el.textContent = describeAppraisalFilter(this.currentAppraisalFilter);
   }
 
   private async syncItemFilterToBots(): Promise<void> {
@@ -634,13 +653,13 @@ class BotPanel {
     if (!usernames.length && !confirm('Chưa chọn bot ở mục 1. Đồng bộ bộ lọc & cài đặt Nhặt rác cho toàn bộ bot trong DB?')) return;
     this.status(`Đang đồng bộ bộ lọc cho ${scopeLabel}…`);
     try {
-      const r = await fetch(`${API}/sync-item-filter`, {
+      const r = await fetch(`${API}/sync-appraisal-filter`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           usernames,
-          autoUseItemFilter: this.on_('sc-a-autoUseItemFilter'),
-          autoItemFilter: this.currentItemFilter,
+          autoUseAppraisalFilter: this.on_('sc-a-autoUseAppraisalFilter'),
+          autoAppraisalFilter: this.readAppraisalFilter(),
           autoScavenge: this.on_('sc-a-autoScavenge'),
           autoScavengeMinMoney: this.n('sc-a-autoScavengeMinMoney'),
           autoScavengeTargetMoney: this.n('sc-a-autoScavengeTargetMoney'),
